@@ -25,13 +25,17 @@ export type CategoryNumbers = {
   balance: number;
   goal: number | null;
   isLongGoal: boolean;
+  /** The target is snoozed this month: it asks for nothing. */
+  isSnoozed?: boolean;
 };
 
 /** Status, bar fill and hint for one category in one month, YNAB style. */
 export function describeCategory(
-  { budgeted, spent, balance, goal, isLongGoal }: CategoryNumbers,
+  { budgeted, spent, balance, goal, isLongGoal, isSnoozed }: CategoryNumbers,
   decimalPlaces = 2,
 ) {
+  const hasTarget = goal != null && goal > 0;
+  const snoozed = hasTarget && isSnoozed === true;
   const have = isLongGoal ? balance : budgeted;
   const outflow = Math.max(0, -spent);
 
@@ -41,10 +45,11 @@ export function describeCategory(
       progress: 100,
       need: 0,
       outflow,
+      snoozed,
     };
   }
 
-  if (goal != null && goal > 0) {
+  if (goal != null && goal > 0 && !snoozed) {
     const difference = getGoalDifference(have, goal, decimalPlaces);
     if (difference < 0) {
       return {
@@ -52,12 +57,19 @@ export function describeCategory(
         progress: getGoalProgress(have, goal, decimalPlaces),
         need: -difference,
         outflow,
+        snoozed,
       };
     }
   }
 
   if (budgeted === 0 && balance === 0) {
-    return { status: 'empty' as CategoryStatus, progress: 0, need: 0, outflow };
+    return {
+      status: 'empty' as CategoryStatus,
+      progress: 0,
+      need: 0,
+      outflow,
+      snoozed,
+    };
   }
 
   // Funded: the bar shows how much of what was assigned has been spent,
@@ -66,7 +78,13 @@ export function describeCategory(
     outflow > 0 && budgeted > 0
       ? Math.min(100, Math.round(((budgeted - outflow) / budgeted) * 100))
       : 100;
-  return { status: 'funded' as CategoryStatus, progress, need: 0, outflow };
+  return {
+    status: 'funded' as CategoryStatus,
+    progress,
+    need: 0,
+    outflow,
+    snoozed,
+  };
 }
 
 export function matchesFilter(

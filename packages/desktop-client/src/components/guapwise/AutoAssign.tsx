@@ -10,6 +10,7 @@ import { useFormat } from '#hooks/useFormat';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { gw } from './tokens';
+import { useSnoozed } from './useSnoozed';
 
 export type AutoAssignOption =
   | 'underfunded'
@@ -37,6 +38,8 @@ export function useAutoAssignPreview(month: string, categoryIds: string[]) {
   const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget);
   const totalBudgeted = useEnvelopeSheetValue(envelopeBudget.totalBudgeted);
   const totalSpent = useEnvelopeSheetValue(envelopeBudget.totalSpent);
+  const { ids: snoozedIds } = useSnoozed(month);
+  const snoozedKey = snoozedIds.join(',');
   const [preview, setPreview] = useState<AutoAssignPreview | null>(null);
   const selectionKey = categoryIds.join(',');
 
@@ -52,7 +55,7 @@ export function useAutoAssignPreview(month: string, categoryIds: string[]) {
     return () => {
       isCurrent = false;
     };
-  }, [month, selectionKey, toBudget, totalBudgeted, totalSpent]);
+  }, [month, selectionKey, snoozedKey, toBudget, totalBudgeted, totalSpent]);
 
   return preview;
 }

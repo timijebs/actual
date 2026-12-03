@@ -18,6 +18,7 @@ import { envelopeBudget } from '#spreadsheet/bindings';
 import { describeCategory, matchesFilter, splitEmoji } from './planUtils';
 import type { CategoryNumbers, CategoryStatus, PlanFilter } from './planUtils';
 import { gw } from './tokens';
+import { useSnoozed } from './useSnoozed';
 
 type PlanTableProps = {
   months: string[];
@@ -40,8 +41,8 @@ export function gridColumns(monthCount: number) {
 }
 
 /**
- * With several months shown, each month gets a divider and its own tint so
- * the months read as separate cards. The cell stretches over the row's
+ * With several months shown, every other month gets a soft tint so the
+ * months read as separate panels without any vertical lines. The cell stretches over the row's
  * padding, and over its right edge on the last month, so the shading runs
  * end to end.
  */
@@ -56,7 +57,6 @@ function monthEdgeStyle(
     alignSelf: 'stretch',
     margin: isLast ? `-${padY}px -20px -${padY}px 0` : `-${padY}px 0`,
     padding: isLast ? `${padY}px 32px ${padY}px 12px` : `${padY}px 12px`,
-    borderLeft: `2px solid ${gw.tile}`,
     background: index % 2 === 1 ? gw.monthTint : undefined,
   };
 }
@@ -140,7 +140,7 @@ export function PlanTable({
         style={{
           ...rowBase,
           gridTemplateColumns: columns,
-          padding: '8px 20px 8px 12px',
+          padding: '8px 20px',
           background: gw.surfaceRaised,
           borderBottom: `1px solid ${gw.line}`,
         }}
@@ -153,6 +153,8 @@ export function PlanTable({
             gap: 6,
             alignItems: 'center',
             flexWrap: 'wrap',
+            // Buttons have their own padding; pull them back to the edge.
+            marginLeft: -8,
           }}
         >
           <ToolbarButton primary onPress={onAddGroup}>
@@ -438,7 +440,11 @@ type CategoryRowProps = {
   onSelect: (isSelected: boolean) => void;
 };
 
-function useCategoryNumbers(categoryId: string): CategoryNumbers {
+function useCategoryNumbers(
+  categoryId: string,
+  month: string,
+): CategoryNumbers {
+  const snoozed = useSnoozed(month);
   const budgeted = useEnvelopeSheetValue(
     envelopeBudget.catBudgeted(categoryId),
   );
@@ -454,6 +460,7 @@ function useCategoryNumbers(categoryId: string): CategoryNumbers {
     balance: balance ?? 0,
     goal: typeof goal === 'number' ? goal : null,
     isLongGoal: longGoal === 1,
+    isSnoozed: snoozed.ids.includes(categoryId),
   };
 }
 
@@ -476,8 +483,9 @@ function CategoryRow({
 }: CategoryRowProps) {
   const { t } = useTranslation();
   const format = useFormat();
-  const numbers = useCategoryNumbers(category.id);
-  const { status, progress, need, outflow } = describeCategory(
+  const numbers = useCategoryNumbers(category.id, months[0]);
+  const snooze = useSnoozed(months[0]);
+  const { status, progress, need, outflow, snoozed } = describeCategory(
     numbers,
     format.currency.decimalPlaces,
   );
@@ -500,6 +508,9 @@ function CategoryRow({
       amount: format(-numbers.balance, 'financial'),
     });
     hintColour = gw.red;
+  } else if (snoozed) {
+    hint = t('Snoozed');
+    hintColour = gw.lilac;
   } else if (status === 'funded' && outflow > 0) {
     hint = t('Spent {{spent}} of {{assigned}}', {
       spent: format(outflow, 'financial'),
@@ -518,6 +529,7 @@ function CategoryRow({
         borderBottom: `1px solid ${gw.line}`,
         background: isSelected ? gw.rowSelected : undefined,
         '&:hover': { background: isSelected ? gw.rowSelected : gw.rowHover },
+        '&:hover .gw-snooze, & .gw-snooze:focus-visible': { opacity: 1 },
       })}
     >
       <div
@@ -578,6 +590,40 @@ function CategoryRow({
               >
                 {label}
               </span>
+              {numbers.goal != null && numbers.goal > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={snoozed}
+                  aria-label={
+                    snoozed
+                      ? t('Unsnooze target for {{name}}', { name: label })
+                      : t('Snooze target for {{name}} this month', {
+                          name: label,
+                        })
+                  }
+                  title={
+                    snoozed ? t('Unsnooze target') : t('Snooze this month')
+                  }
+                  onClick={() => snooze.toggle(category.id)}
+                  className={`gw-snooze ${css({
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                    width: 26,
+                    height: 26,
+                    padding: 0,
+                    borderRadius: 8,
+                    border: 0,
+                    background: snoozed ? gw.tile : 'transparent',
+                    color: snoozed ? gw.lilac : gw.muted,
+                    cursor: 'pointer',
+                    opacity: snoozed ? 1 : 0,
+                    '&:hover': { background: gw.tile, color: gw.lilac },
+                  })}`}
+                >
+                  <SnoozeIcon />
+                </button>
+              )}
             </span>
             {hint && months.length === 1 && (
               <PrivacyFilter>
@@ -655,8 +701,8 @@ function CategoryMonthCells({
   onShowActivity,
 }: CategoryMonthCellsProps) {
   const format = useFormat();
-  const numbers = useCategoryNumbers(category.id);
-  const { status, progress } = describeCategory(
+  const numbers = useCategoryNumbers(category.id, month);
+  const { status, progress, snoozed } = describeCategory(
     numbers,
     format.currency.decimalPlaces,
   );
@@ -699,7 +745,10 @@ function CategoryMonthCells({
             fontSize: 14,
           }}
         >
-          {status === 'funded' && numbers.goal != null && <CircleCheckIcon />}
+          {snoozed && status !== 'overspent' && <SnoozeIcon />}
+          {!snoozed && status === 'funded' && numbers.goal != null && (
+            <CircleCheckIcon />
+          )}
           {status === 'underfunded' && <ProgressIcon progress={progress} />}
           {status === 'overspent' && <AlertIcon />}
           <PrivacyFilter>{format(numbers.balance, 'financial')}</PrivacyFilter>
@@ -901,6 +950,26 @@ export function CheckIcon() {
       aria-hidden="true"
     >
       <path d="M5 12l5 5L20 7" />
+    </svg>
+  );
+}
+
+/** "zz": the target is snoozed for this month. */
+function SnoozeIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 11h7l-7 9h7" />
+      <path d="M14 4h7l-7 8h7" />
     </svg>
   );
 }

@@ -13,7 +13,7 @@ import { isElectron } from '@actual-app/core/shared/environment';
 import * as Platform from '@actual-app/core/shared/platform';
 
 import { closeBudget } from '#budgetfiles/budgetfilesSlice';
-import { GuapwiseLogo } from '#components/guapwise/GuapwiseLogo';
+import { GuapwiseLogoTile } from '#components/guapwise/GuapwiseLogo';
 import { useContextMenu } from '#hooks/useContextMenu';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useNavigate } from '#hooks/useNavigate';
@@ -45,7 +45,7 @@ export function BudgetName({ children }: BudgetNameProps) {
           : {}),
       }}
     >
-      <GuapwiseLogo size={34} style={{ marginRight: 10, flexShrink: 0 }} />
+      <GuapwiseLogoTile style={{ marginRight: 10 }} />
       <EditableBudgetName />
 
       <View style={{ flex: 1, flexDirection: 'row' }} />
