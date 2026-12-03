@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+
+import { describeCategory, matchesFilter, splitEmoji } from './planUtils';
+
+describe('splitEmoji', () => {
+  it('splits a leading emoji from the name', () => {
+    expect(splitEmoji('🧠 Claude')).toEqual({ emoji: '🧠', label: 'Claude' });
+    expect(splitEmoji('☁️ iCloud+')).toEqual({ emoji: '☁️', label: 'iCloud+' });
+  });
+
+  it('leaves names without an emoji alone', () => {
+    expect(splitEmoji('Rent')).toEqual({ emoji: null, label: 'Rent' });
+  });
+});
+
+describe('describeCategory', () => {
+  const base = {
+    budgeted: 0,
+    spent: 0,
+    balance: 0,
+    goal: null,
+    isLongGoal: false,
+  };
+
+  it('flags overspending', () => {
+    expect(
+      describeCategory({ ...base, budgeted: 1000, spent: -1500, balance: -500 })
+        .status,
+    ).toBe('overspent');
+  });
+
+  it('reports what an underfunded target still needs', () => {
+    const result = describeCategory({
+      ...base,
+      budgeted: 2500,
+      balance: 2500,
+      goal: 10000,
+    });
+    expect(result.status).toBe('underfunded');
+    expect(result.need).toBe(7500);
+    expect(result.progress).toBe(25);
+  });
+
+  it('shows how much of a funded category is left', () => {
+    const result = describeCategory({
+      ...base,
+      budgeted: 1500,
+      spent: -500,
+      balance: 1000,
+    });
+    expect(result.status).toBe('funded');
+    expect(result.progress).toBe(67);
+  });
+
+  it('treats an untouched category as empty', () => {
+    expect(describeCategory(base).status).toBe('empty');
+  });
+});
+
+describe('matchesFilter', () => {
+  it('shows only categories with money for "available"', () => {
+    const numbers = {
+      budgeted: 0,
+      spent: 0,
+      balance: 100,
+      goal: null,
+      isLongGoal: false,
+    };
+    expect(matchesFilter('available', 'funded', numbers)).toBe(true);
+    expect(
+      matchesFilter('available', 'empty', { ...numbers, balance: 0 }),
+    ).toBe(false);
+  });
+});

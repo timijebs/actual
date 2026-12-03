@@ -17,6 +17,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { setAppState, sync } from '#app/appSlice';
 import { closeBudget, loadBudget } from '#budgetfiles/budgetfilesSlice';
+import { GuapwiseThemeStyle } from '#components/guapwise/GuapwiseThemeStyle';
 import { handleGlobalEvents } from '#global-events';
 import { useIsTestEnv } from '#hooks/useIsTestEnv';
 import { useMetadataPref } from '#hooks/useMetadataPref';
@@ -241,6 +242,7 @@ export function App() {
                       </ErrorBoundary>
                       <ThemeStyle />
                       <CustomThemeStyle />
+                      <GuapwiseThemeStyle />
                       <ErrorBoundary FallbackComponent={FatalError}>
                         <Modals />
                       </ErrorBoundary>

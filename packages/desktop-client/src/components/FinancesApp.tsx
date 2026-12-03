@@ -30,6 +30,7 @@ import { ContextMenu } from './ContextMenu';
 import { EnableBankingCallback } from './EnableBankingCallback';
 import { FeatureErrorFallback } from './FeatureErrorFallback';
 import { GlobalKeys } from './GlobalKeys';
+import { PlanPage } from './guapwise/PlanPage';
 import { MobileBankSyncAccountEditPage } from './mobile/banksync/MobileBankSyncAccountEditPage';
 import { MobileNavTabs } from './mobile/MobileNavTabs';
 import { TransactionEdit } from './mobile/transactions/TransactionEdit';
@@ -281,6 +282,22 @@ export function FinancesApp() {
 
                     <Route
                       path="/budget"
+                      element={
+                        <ErrorBoundary
+                          FallbackComponent={FeatureErrorFallback}
+                          resetKeys={[location.pathname]}
+                        >
+                          {isNarrowWidth ? (
+                            <NarrowAlternate name="Budget" />
+                          ) : (
+                            <PlanPage />
+                          )}
+                        </ErrorBoundary>
+                      }
+                    />
+
+                    <Route
+                      path="/budget/classic"
                       element={
                         <ErrorBoundary
                           FallbackComponent={FeatureErrorFallback}
