@@ -60,8 +60,11 @@ function MonthBlock({
         alignItems: 'center',
         alignSelf: 'stretch',
         ...(isMulti && {
-          margin: '-10px 0',
-          padding: '10px 12px',
+          // Stretch to the row's full height, and to its right edge on the
+          // last month, so each month's shading runs end to end.
+          margin: index === monthCount - 1 ? '-10px -20px -10px 0' : '-10px 0',
+          padding:
+            index === monthCount - 1 ? '10px 32px 10px 12px' : '10px 12px',
           borderLeft: `2px solid ${gw.tile}`,
           background: index % 2 === 1 ? gw.monthTint : undefined,
         }),
@@ -159,8 +162,14 @@ export function PlanTable({
               key={month}
               style={{
                 alignSelf: 'stretch',
-                margin: '-10px 0 0',
-                padding: '10px 12px 4px',
+                margin:
+                  months.indexOf(month) === months.length - 1
+                    ? '-10px -20px 0 0'
+                    : '-10px 0 0',
+                padding:
+                  months.indexOf(month) === months.length - 1
+                    ? '10px 32px 4px 12px'
+                    : '10px 12px 4px',
                 borderLeft: `2px solid ${gw.tile}`,
                 background:
                   months.indexOf(month) % 2 === 1 ? gw.monthTint : undefined,
