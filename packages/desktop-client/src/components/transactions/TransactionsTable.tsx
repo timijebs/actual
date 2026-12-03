@@ -1599,9 +1599,6 @@ const Transaction = memo(function Transaction({
     <SelectCell
       /* Checkmark field for non-child transaction */
       exposed
-      buttonProps={{
-        className: selected || editing ? undefined : 'hover-visible',
-      }}
       focused={focusedField === 'select'}
       onSelect={(e: KeyboardEvent<HTMLDivElement>) => {
         dispatchSelected({
@@ -3017,7 +3014,8 @@ function TransactionTableInner({
          //   the full height of the container ??? */}
 
       <View
-        style={{ flex: 1, overflow: 'hidden' }}
+        // GuapWise: slightly larger text for easier reading.
+        style={{ flex: 1, overflow: 'hidden', fontSize: 14 }}
         data-testid="transaction-table"
       >
         <Table

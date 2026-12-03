@@ -97,6 +97,7 @@ export const guapwiseThemeCss = `:root {
   --color-sidebarBudgetName: ${gw.text};
   --color-sidebarBorder: ${gw.line};
   --color-sidebarBrand: ${gw.gold};
+  --color-sidebarTextPositive: ${gw.green};
   --color-sidebarRedesignBackground: ${gw.sidebar};
   --color-sidebarRedesignItemText: ${gw.text};
   --color-sidebarRedesignItemBackgroundHover: ${gw.surfaceRaised};

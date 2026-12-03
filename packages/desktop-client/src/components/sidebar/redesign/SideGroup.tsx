@@ -60,7 +60,7 @@ export function SideGroup({
           flexDirection: 'row',
           alignItems: 'center',
           gap: spacing.xs,
-          paddingBlock: spacing.xs,
+          paddingBlock: spacing.sm,
           paddingLeft: spacing.xs,
           paddingRight: spacing.sm,
         }}
@@ -110,7 +110,7 @@ export function SideGroup({
           <SidebarBalance
             binding={totalBinding}
             testId={balanceTestId}
-            style={{ fontSize: 12, fontWeight: 600, color: 'inherit' }}
+            style={{ fontSize: 13, fontWeight: 600, color: 'inherit' }}
           />
         </Link>
       </View>

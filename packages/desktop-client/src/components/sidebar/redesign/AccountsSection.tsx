@@ -79,7 +79,7 @@ export function AccountsSection() {
           )}
           {tree.onBudget.buckets.length > 0 && (
             <SideGroup
-              label={t('Budget accounts')}
+              label={t('Budget')}
               side="on"
               isDragDisabled={isSearching}
               sideData={visibleTree.onBudget}
@@ -95,7 +95,7 @@ export function AccountsSection() {
           )}
           {tree.offBudget.buckets.length > 0 && (
             <SideGroup
-              label={t('Tracking accounts')}
+              label={t('Tracking')}
               side="off"
               isDragDisabled={isSearching}
               sideData={visibleTree.offBudget}
