@@ -97,6 +97,17 @@ export const guapwiseThemeCss = `:root {
   --color-sidebarBudgetName: ${gw.text};
   --color-sidebarBorder: ${gw.line};
   --color-sidebarBrand: ${gw.gold};
+  --color-sidebarRedesignBackground: ${gw.sidebar};
+  --color-sidebarRedesignItemText: ${gw.text};
+  --color-sidebarRedesignItemBackgroundHover: ${gw.surfaceRaised};
+  --color-sidebarRedesignItemAccentSelected: ${gw.gold};
+  --color-sidebarRedesignItemTextSelected: ${gw.gold};
+  --color-sidebarRedesignItemBackgroundSelected: ${gw.goldSoft};
+  --color-sidebarRedesignItemBackgroundFailed: ${gw.red};
+  --color-sidebarRedesignHeaderText: ${gw.text};
+  --color-sidebarRedesignTextSubdued: ${gw.muted};
+  --color-sidebarRedesignTextMuted: ${gw.muted};
+  --color-sidebarRedesignRightBorder: ${gw.line};
   --color-menuBackground: ${gw.surfaceRaised};
   --color-menuItemBackgroundHover: ${gw.tile};
   --color-menuItemText: ${gw.text};

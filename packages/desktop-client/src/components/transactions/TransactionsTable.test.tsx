@@ -717,7 +717,7 @@ describe('Transactions', () => {
 
     input = await editField(container, 'payee', 2);
     await userEvent.type(input, '[Tab]');
-    expectToBeEditingField(container, 'notes', 2);
+    expectToBeEditingField(container, 'category', 2);
 
     // Shift+enter/tab goes up/left
     input = await editField(container, 'notes', 2);

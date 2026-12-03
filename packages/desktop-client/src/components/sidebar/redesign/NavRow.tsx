@@ -15,16 +15,19 @@ type NavRowProps = {
     | ComponentType<SVGProps<SVGElement>>
     | ComponentType<SVGProps<SVGSVGElement>>;
   to: string;
+  /** Only highlight on this exact path, not on paths below it. */
+  isExact?: boolean;
 };
 
-export function NavRow({ title, Icon, to }: NavRowProps) {
-  const isActive = useMatch({ path: to, end: false }) !== null;
+export function NavRow({ title, Icon, to, isExact = false }: NavRowProps) {
+  const isActive = useMatch({ path: to, end: isExact }) !== null;
 
   return (
     <View style={{ flexShrink: 0 }}>
       <Link
         variant="internal"
         to={to}
+        isExactPathMatch={isExact}
         style={{
           display: 'flex',
           flexDirection: 'row',
@@ -33,8 +36,8 @@ export function NavRow({ title, Icon, to }: NavRowProps) {
           padding: spacing.sm,
           borderRadius: radius.sm,
           marginBottom: 1,
-          fontSize: 13,
-          fontWeight: 500,
+          fontSize: 14,
+          fontWeight: 600,
           textDecoration: 'none',
           color: theme.sidebarItemText,
           ':hover': { backgroundColor: theme.sidebarItemBackgroundHover },
