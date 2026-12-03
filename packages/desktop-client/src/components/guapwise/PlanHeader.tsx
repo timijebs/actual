@@ -120,7 +120,7 @@ export function PlanHeader({
             border: `1px solid ${gw.line}`,
           }}
         >
-          {[1, 2, 3].map(count => (
+          {[1, 2].map(count => (
             <button
               key={count}
               type="button"

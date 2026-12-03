@@ -57,7 +57,7 @@ function EnvelopePlan() {
   const applyBudgetAction = useBudgetActions();
   const createCategoryGroup = useCreateCategoryGroupMutation();
 
-  const monthCount = Math.min(3, Math.max(1, maxMonthsPref || 1));
+  const monthCount = Math.min(2, Math.max(1, maxMonthsPref || 1));
   const collapsed = collapsedPref ?? [];
 
   let month = startMonthPref || currentMonth;
