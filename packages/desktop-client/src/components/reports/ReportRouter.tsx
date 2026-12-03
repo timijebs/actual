@@ -3,6 +3,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { Route, Routes, useLocation } from 'react-router';
 
 import { FeatureErrorFallback } from '#components/FeatureErrorFallback';
+import { ReflectPage } from '#components/guapwise/reflect/ReflectPage';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
 
 import { AgeOfMoney } from './reports/AgeOfMoney';
@@ -40,7 +41,10 @@ export function ReportRouter() {
 
   return (
     <Routes>
-      <Route path="/" element={<ReportsDashboardRouter />} />
+      {/* GuapWise: Reflect replaces the dashboard. The old dashboards stay
+          reachable at /reports/dashboards. */}
+      <Route path="/" element={<ReflectPage />} />
+      <Route path="/dashboards" element={<ReportsDashboardRouter />} />
       <Route path="/:dashboardId" element={<ReportsDashboardRouter />} />
       <Route
         path="/net-worth"
