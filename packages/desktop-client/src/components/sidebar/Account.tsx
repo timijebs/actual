@@ -38,10 +38,10 @@ import type { Binding, SheetFields } from '#spreadsheet';
 import { isTouchDevice } from '#util/isTouchDevice';
 
 export const accountNameStyle: CSSProperties = {
-  marginTop: -2,
+  marginTop: 0,
   marginBottom: 2,
-  paddingTop: 4,
-  paddingBottom: 4,
+  paddingTop: 8,
+  paddingBottom: 8,
   paddingRight: 15,
   paddingLeft: 10,
   textDecoration: 'none',

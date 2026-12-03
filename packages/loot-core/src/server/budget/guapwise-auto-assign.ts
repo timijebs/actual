@@ -1,0 +1,147 @@
+// GuapWise: YNAB-style Auto-Assign for envelope budgets.
+//
+// Each option sets every visible expense category's assigned amount for a
+// month in one undoable step. The preview reports the euro total behind each
+// option so the Plan screen can show it next to the button.
+import * as db from '#server/db';
+import * as sheet from '#server/sheet';
+import { batchMessages } from '#server/sync';
+import * as monthUtils from '#shared/months';
+
+import { setBudget } from './actions';
+
+export const AUTO_ASSIGN_OPTIONS = [
+  'underfunded',
+  'assigned-last-month',
+  'spent-last-month',
+  'average-assigned',
+  'average-spent',
+  'reset-available',
+  'reset-assigned',
+] as const;
+
+export type AutoAssignOption = (typeof AUTO_ASSIGN_OPTIONS)[number];
+
+export type AutoAssignPreview = Record<AutoAssignOption, number> & {
+  /** Sum of every category's target for the month ("Cost to be me"). */
+  targets: number;
+};
+
+const AVERAGE_MONTHS = 3;
+
+function cellNumber(sheetName: string, cell: string): number | null {
+  try {
+    const value = sheet.getCell(sheetName, cell).value;
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function num(sheetName: string, cell: string): number {
+  return cellNumber(sheetName, cell) ?? 0;
+}
+
+async function getExpenseCategoryIds(): Promise<string[]> {
+  const rows = await db.all<{ id: string }>(
+    `
+    SELECT c.id
+    FROM categories c
+    LEFT JOIN category_groups g ON c.cat_group = g.id
+    WHERE c.tombstone = 0 AND c.hidden = 0 AND c.is_income = 0
+      AND (g.hidden IS NULL OR g.hidden = 0)
+    `,
+  );
+  return rows.map(row => row.id);
+}
+
+/** What each option would assign to one category, in integer cents. */
+function targetsForCategory(month: string, id: string) {
+  const sheetName = monthUtils.sheetForMonth(month);
+  const budgeted = num(sheetName, `budget-${id}`);
+  const leftover = num(sheetName, `leftover-${id}`);
+  const goal = cellNumber(sheetName, `goal-${id}`);
+  const isLongGoal = num(sheetName, `long-goal-${id}`) === 1;
+
+  const prevMonths = Array.from({ length: AVERAGE_MONTHS }, (_, i) =>
+    monthUtils.sheetForMonth(monthUtils.subMonths(month, i + 1)),
+  );
+  const prev = prevMonths[0];
+  const assignedHistory = prevMonths.map(name => num(name, `budget-${id}`));
+  const spentHistory = prevMonths.map(name =>
+    Math.max(0, -num(name, `sum-amount-${id}`)),
+  );
+  const average = (values: number[]) =>
+    Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+
+  const have = isLongGoal ? leftover : budgeted;
+  const need = goal == null ? 0 : Math.max(0, goal - have);
+
+  return {
+    budgeted,
+    goal: goal ?? 0,
+    values: {
+      underfunded: budgeted + need,
+      'assigned-last-month': num(prev, `budget-${id}`),
+      'spent-last-month': Math.max(0, -num(prev, `sum-amount-${id}`)),
+      'average-assigned': average(assignedHistory),
+      'average-spent': average(spentHistory),
+      'reset-available': leftover > 0 ? budgeted - leftover : budgeted,
+      'reset-assigned': 0,
+    } satisfies Record<AutoAssignOption, number>,
+  };
+}
+
+export async function previewAutoAssign({
+  month,
+}: {
+  month: string;
+}): Promise<AutoAssignPreview> {
+  const ids = await getExpenseCategoryIds();
+  const totals: AutoAssignPreview = {
+    underfunded: 0,
+    'assigned-last-month': 0,
+    'spent-last-month': 0,
+    'average-assigned': 0,
+    'average-spent': 0,
+    'reset-available': 0,
+    'reset-assigned': 0,
+    targets: 0,
+  };
+  for (const id of ids) {
+    const { budgeted, goal, values } = targetsForCategory(month, id);
+    totals.targets += goal;
+    // Underfunded and the resets show how much money moves; the others show
+    // the total they would assign, as YNAB does.
+    totals.underfunded += values.underfunded - budgeted;
+    totals['assigned-last-month'] += values['assigned-last-month'];
+    totals['spent-last-month'] += values['spent-last-month'];
+    totals['average-assigned'] += values['average-assigned'];
+    totals['average-spent'] += values['average-spent'];
+    totals['reset-available'] += budgeted - values['reset-available'];
+    totals['reset-assigned'] += budgeted;
+  }
+  return totals;
+}
+
+export async function applyAutoAssign({
+  month,
+  option,
+}: {
+  month: string;
+  option: AutoAssignOption;
+}): Promise<void> {
+  if (!AUTO_ASSIGN_OPTIONS.includes(option)) {
+    throw new Error(`Unknown auto-assign option: ${option}`);
+  }
+  const ids = await getExpenseCategoryIds();
+  await batchMessages(async () => {
+    for (const id of ids) {
+      const { budgeted, values } = targetsForCategory(month, id);
+      const amount = values[option];
+      if (amount !== budgeted) {
+        void setBudget({ category: id, month, amount });
+      }
+    }
+  });
+}

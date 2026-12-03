@@ -1,0 +1,132 @@
+/* oxlint-disable actual/no-color-literals, actual/no-raw-color-variables, actual/theme-token-roles -- GuapWise defines its own fixed dark palette here, in one place. */
+
+/**
+ * GuapWise "Aubergine Gold" palette. Dark only.
+ * Every GuapWise screen reads its colours from here.
+ */
+export const gw = {
+  page: '#181020',
+  sidebar: '#110A17',
+  surface: '#221729',
+  surfaceRaised: '#2C1F35',
+  tile: '#3A2A47',
+  tileHover: '#46345A',
+  line: '#3E2E4A',
+  text: '#F5EEF6',
+  muted: '#BBABC2',
+  gold: '#FFD60A',
+  onGold: '#2A1C00',
+  goldSoft: '#3D2E1F',
+  goldHover: '#FFE14D',
+  rowHover: '#261B2E',
+  monthTint: 'rgba(0, 0, 0, 0.16)',
+  lilac: '#C79BFF',
+  green: '#77BA21',
+  onGreen: '#0E1505',
+  readyBg: '#346011',
+  readyButton: '#508316',
+  overBg: '#7A1E2B',
+  overButton: '#9E2B3B',
+  red: '#FF6B7A',
+  onRed: '#2E0509',
+  zero: '#3E3348',
+  onZero: '#E9DFF0',
+  white: '#FFFFFF',
+  font: "'Inter Variable', system-ui, sans-serif",
+} as const;
+
+/**
+ * Maps Actual's own theme tokens onto the GuapWise palette, so the screens
+ * GuapWise has not redesigned yet (accounts, reports, settings) match.
+ */
+export const guapwiseThemeCss = `:root {
+  --color-accent: ${gw.gold};
+  --color-accentContrast: ${gw.onGold};
+  --color-accentHover: #FFE14D;
+  --color-accentText: ${gw.gold};
+  --color-accentBorder: ${gw.gold};
+  --color-accentSubtle: ${gw.goldSoft};
+  --color-accentSubtleText: ${gw.gold};
+  --color-backgroundPage: ${gw.page};
+  --color-background: ${gw.surface};
+  --color-backgroundRaised: ${gw.surfaceRaised};
+  --color-backgroundHover: ${gw.surfaceRaised};
+  --color-backgroundSelected: ${gw.tile};
+  --color-border: ${gw.line};
+  --color-borderStrong: ${gw.tileHover};
+  --color-text: ${gw.text};
+  --color-textSecondary: ${gw.muted};
+  --color-pageBackground: ${gw.page};
+  --color-pageBackgroundTopLeft: ${gw.surface};
+  --color-pageBackgroundBottomRight: ${gw.surfaceRaised};
+  --color-pageText: ${gw.text};
+  --color-pageTextLight: ${gw.muted};
+  --color-pageTextSubdued: ${gw.muted};
+  --color-pageTextLink: ${gw.lilac};
+  --color-pageTextLinkLight: ${gw.lilac};
+  --color-cardBackground: ${gw.surface};
+  --color-cardBorder: ${gw.line};
+  --color-tableBackground: ${gw.surface};
+  --color-tableRowBackgroundAlternate: ${gw.surface};
+  --color-tableRowBackgroundHover: ${gw.surfaceRaised};
+  --color-tableText: ${gw.text};
+  --color-tableTextLight: ${gw.muted};
+  --color-tableTextSubdued: ${gw.muted};
+  --color-tableHeaderText: ${gw.muted};
+  --color-tableHeaderBackground: ${gw.surfaceRaised};
+  --color-tableBorder: ${gw.line};
+  --color-tableRowHeaderBackground: ${gw.surfaceRaised};
+  --color-tableRowHeaderText: ${gw.text};
+  --color-numberPositive: ${gw.green};
+  --color-numberNegative: ${gw.red};
+  --color-budgetNumberNegative: ${gw.red};
+  --color-budgetNumberPositive: ${gw.green};
+  --color-templateNumberFunded: ${gw.green};
+  --color-templateNumberUnderFunded: ${gw.gold};
+  --color-toBudgetPositive: ${gw.green};
+  --color-toBudgetNegative: ${gw.red};
+  --color-sidebarBackground: ${gw.sidebar};
+  --color-sidebarItemBackgroundHover: ${gw.surfaceRaised};
+  --color-sidebarItemBackgroundSelected: ${gw.goldSoft};
+  --color-sidebarItemAccentSelected: ${gw.gold};
+  --color-sidebarItemText: ${gw.text};
+  --color-sidebarItemTextSelected: ${gw.gold};
+  --color-sidebarItemTextSubdued: ${gw.muted};
+  --color-sidebarTextSubdued: ${gw.muted};
+  --color-sidebarBudgetName: ${gw.text};
+  --color-sidebarBorder: ${gw.line};
+  --color-sidebarBrand: ${gw.gold};
+  --color-menuBackground: ${gw.surfaceRaised};
+  --color-menuItemBackgroundHover: ${gw.tile};
+  --color-menuItemText: ${gw.text};
+  --color-menuBorder: ${gw.line};
+  --color-modalBackground: ${gw.surface};
+  --color-modalBorder: ${gw.line};
+  --color-buttonPrimaryText: ${gw.onGold};
+  --color-buttonPrimaryTextHover: ${gw.onGold};
+  --color-buttonPrimaryBackground: ${gw.gold};
+  --color-buttonPrimaryBackgroundHover: #FFE14D;
+  --color-buttonPrimaryBorder: ${gw.gold};
+  --color-buttonNormalText: ${gw.text};
+  --color-buttonNormalBackground: ${gw.tile};
+  --color-buttonNormalBackgroundHover: ${gw.tileHover};
+  --color-buttonNormalBorder: ${gw.line};
+  --color-buttonBareText: ${gw.text};
+  --color-buttonBareBackgroundHover: ${gw.tile};
+  --color-formInputBackground: ${gw.surfaceRaised};
+  --color-formInputBorder: ${gw.line};
+  --color-formInputText: ${gw.text};
+  --color-formInputBorderSelected: ${gw.gold};
+  --color-tooltipBackground: ${gw.surfaceRaised};
+  --color-tooltipBorder: ${gw.line};
+  --color-tooltipText: ${gw.text};
+  --color-budgetCurrentMonth: ${gw.surface};
+  --color-budgetOtherMonth: ${gw.page};
+  --color-budgetHeaderCurrentMonth: ${gw.surfaceRaised};
+  --color-budgetHeaderOtherMonth: ${gw.surface};
+  --color-mobilePageBackground: ${gw.page};
+  --color-mobileHeaderBackground: ${gw.sidebar};
+  --color-mobileNavBackground: ${gw.sidebar};
+  --color-mobileNavItemSelected: ${gw.gold};
+}
+`;

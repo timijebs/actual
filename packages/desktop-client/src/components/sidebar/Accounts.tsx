@@ -84,7 +84,7 @@ export function Accounts() {
         style={{
           height: 1,
           backgroundColor: theme.sidebarItemBackgroundHover,
-          marginTop: 15,
+          marginTop: 24,
           flexShrink: 0,
         }}
       />
@@ -94,7 +94,7 @@ export function Accounts() {
           name={t('All accounts')}
           to="/accounts"
           query={bindings.allAccountBalance()}
-          style={{ fontWeight, marginTop: 15 }}
+          style={{ fontWeight, marginTop: 24 }}
           isExactPathMatch
           balanceTestId="sidebar-all-accounts-balance"
         />
@@ -165,7 +165,7 @@ export function Accounts() {
 
         {closedAccounts.length > 0 && (
           <SecondaryItem
-            style={{ marginTop: 15 }}
+            style={{ marginTop: 24 }}
             title={
               showClosedAccounts
                 ? t('Closed accounts')
