@@ -34,7 +34,42 @@ type PlanTableProps = {
 
 export function gridColumns(monthCount: number) {
   const name = monthCount === 1 ? 'minmax(240px, 3fr)' : 'minmax(200px, 1.6fr)';
-  return `${name} repeat(${monthCount * 3}, minmax(${monthCount === 1 ? 84 : 72}px, 1fr))`;
+  return `${name} repeat(${monthCount}, minmax(${monthCount === 1 ? 252 : 228}px, 1fr))`;
+}
+
+/**
+ * One month's three columns. With several months shown, each month gets a
+ * divider and its own tint so the months read as separate cards.
+ */
+function MonthBlock({
+  index,
+  monthCount,
+  children,
+}: {
+  index: number;
+  monthCount: number;
+  children: ReactNode;
+}) {
+  const isMulti = monthCount > 1;
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+        columnGap: 12,
+        alignItems: 'center',
+        alignSelf: 'stretch',
+        ...(isMulti && {
+          margin: '-10px 0',
+          padding: '10px 12px',
+          borderLeft: `2px solid ${gw.tile}`,
+          background: index % 2 === 1 ? gw.monthTint : undefined,
+        }),
+      }}
+    >
+      {children}
+    </div>
+  );
 }
 
 const rowBase: CSSProperties = {
@@ -123,16 +158,29 @@ export function PlanTable({
             <div
               key={month}
               style={{
-                gridColumn: 'span 3',
-                textAlign: 'center',
-                padding: '4px 0',
-                borderRadius: 8,
+                alignSelf: 'stretch',
+                margin: '-10px 0 0',
+                padding: '10px 12px 4px',
+                borderLeft: `2px solid ${gw.tile}`,
                 background:
-                  month === monthUtils.currentMonth() ? gw.goldSoft : undefined,
-                color: month === monthUtils.currentMonth() ? gw.gold : gw.text,
+                  months.indexOf(month) % 2 === 1 ? gw.monthTint : undefined,
               }}
             >
-              {monthUtils.format(month, 'MMMM yyyy')}
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: '4px 0',
+                  borderRadius: 8,
+                  background:
+                    month === monthUtils.currentMonth()
+                      ? gw.goldSoft
+                      : gw.surfaceRaised,
+                  color:
+                    month === monthUtils.currentMonth() ? gw.gold : gw.text,
+                }}
+              >
+                {monthUtils.format(month, 'MMMM yyyy')}
+              </div>
             </div>
           ))}
         </div>
@@ -155,7 +203,13 @@ export function PlanTable({
           <Trans>Category</Trans>
         </div>
         {months.map(month => (
-          <MonthHeaders key={month} />
+          <MonthBlock
+            key={month}
+            index={months.indexOf(month)}
+            monthCount={months.length}
+          >
+            <MonthHeaders />
+          </MonthBlock>
         ))}
       </div>
 
@@ -280,7 +334,9 @@ function GroupRow({
       </button>
       {months.map(month => (
         <SheetNameProvider key={month} name={monthUtils.sheetForMonth(month)}>
-          <GroupMonthCells groupId={group.id} />
+          <MonthBlock index={months.indexOf(month)} monthCount={months.length}>
+            <GroupMonthCells groupId={group.id} />
+          </MonthBlock>
         </SheetNameProvider>
       ))}
     </div>
@@ -473,12 +529,14 @@ function CategoryRow({
       </div>
       {months.map(month => (
         <SheetNameProvider key={month} name={monthUtils.sheetForMonth(month)}>
-          <CategoryMonthCells
-            category={category}
-            month={month}
-            onSetBudget={onSetBudget}
-            onShowActivity={onShowActivity}
-          />
+          <MonthBlock index={months.indexOf(month)} monthCount={months.length}>
+            <CategoryMonthCells
+              category={category}
+              month={month}
+              onSetBudget={onSetBudget}
+              onShowActivity={onShowActivity}
+            />
+          </MonthBlock>
         </SheetNameProvider>
       ))}
     </div>
