@@ -173,7 +173,7 @@ function ReadyToAssign({ month }: { month: string }) {
   const { t } = useTranslation();
   const format = useFormat();
   const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
-  const preview = useAutoAssignPreview(month);
+  const preview = useAutoAssignPreview(month, []);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
 
@@ -273,6 +273,7 @@ function ReadyToAssign({ month }: { month: string }) {
             <AutoAssignList
               month={month}
               preview={preview}
+              selected={[]}
               onDone={() => setIsOpen(false)}
             />
           </Popover>

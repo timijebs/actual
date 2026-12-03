@@ -19,6 +19,7 @@ export const gw = {
   goldSoft: '#3D2E1F',
   goldHover: '#FFE14D',
   rowHover: '#261B2E',
+  rowSelected: '#3A2650',
   monthTint: 'rgba(0, 0, 0, 0.16)',
   lilac: '#C79BFF',
   green: '#77BA21',

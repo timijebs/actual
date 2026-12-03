@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 
 import * as monthUtils from '@actual-app/core/shared/months';
+import { css } from '@emotion/css';
 
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { PrivacyFilter } from '#components/PrivacyFilter';
@@ -11,10 +12,21 @@ import { envelopeBudget } from '#spreadsheet/bindings';
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
 import { gw } from './tokens';
 
-export function SideCards({ month }: { month: string }) {
+type SideCardsProps = {
+  month: string;
+  selected: string[];
+  onClearSelection: () => void;
+};
+
+export function SideCards({
+  month,
+  selected,
+  onClearSelection,
+}: SideCardsProps) {
   const { t } = useTranslation();
   const format = useFormat();
-  const preview = useAutoAssignPreview(month);
+  const preview = useAutoAssignPreview(month, selected);
+  const hasSelection = selected.length > 0;
   const fromLastMonth =
     useEnvelopeSheetValue(envelopeBudget.fromLastMonth) ?? 0;
   const totalBudgeted =
@@ -34,23 +46,68 @@ export function SideCards({ month }: { month: string }) {
         gap: 16,
       }}
     >
-      <Card title={t("{{month}}'s summary", { month: monthName })}>
-        <Line
-          label={t('Left over from last month')}
-          value={format(fromLastMonth, 'financial')}
-        />
-        <Line
-          label={t('Assigned in {{month}}', { month: monthName })}
-          value={format(-totalBudgeted, 'financial')}
-        />
-        <Line label={t('Activity')} value={format(totalSpent, 'financial')} />
-        <Divider />
-        <Line
-          label={t('Available')}
-          value={format(totalBalance, 'financial')}
-          isBold
-        />
-      </Card>
+      {hasSelection ? (
+        <Card
+          title={t('{{count}} categories selected', { count: selected.length })}
+          action={
+            <button
+              type="button"
+              onClick={onClearSelection}
+              className={css({
+                border: 0,
+                padding: '4px 8px',
+                borderRadius: 8,
+                background: 'transparent',
+                color: gw.lilac,
+                font: 'inherit',
+                fontSize: 13,
+                fontWeight: 700,
+                cursor: 'pointer',
+                '&:hover': { background: gw.tile },
+              })}
+            >
+              <Trans>Clear</Trans>
+            </button>
+          }
+        >
+          <Line
+            label={t('Left over from last month')}
+            value={preview ? format(preview.leftover, 'financial') : '…'}
+          />
+          <Line
+            label={t('Assigned in {{month}}', { month: monthName })}
+            value={preview ? format(preview.assigned, 'financial') : '…'}
+          />
+          <Line
+            label={t('Activity')}
+            value={preview ? format(preview.activity, 'financial') : '…'}
+          />
+          <Divider />
+          <Line
+            label={t('Available')}
+            value={preview ? format(preview.available, 'financial') : '…'}
+            isBold
+          />
+        </Card>
+      ) : (
+        <Card title={t("{{month}}'s summary", { month: monthName })}>
+          <Line
+            label={t('Left over from last month')}
+            value={format(fromLastMonth, 'financial')}
+          />
+          <Line
+            label={t('Assigned in {{month}}', { month: monthName })}
+            value={format(-totalBudgeted, 'financial')}
+          />
+          <Line label={t('Activity')} value={format(totalSpent, 'financial')} />
+          <Divider />
+          <Line
+            label={t('Available')}
+            value={format(totalBalance, 'financial')}
+            isBold
+          />
+        </Card>
+      )}
 
       <Card title={t('Cost to be me')}>
         <Line
@@ -68,8 +125,11 @@ export function SideCards({ month }: { month: string }) {
         )}
       </Card>
 
-      <Card title={t('Auto-Assign')} icon={<BoltIcon />}>
-        <AutoAssignList month={month} preview={preview} />
+      <Card
+        title={hasSelection ? t('Auto-Assign selected') : t('Auto-Assign')}
+        icon={<BoltIcon />}
+      >
+        <AutoAssignList month={month} preview={preview} selected={selected} />
       </Card>
     </aside>
   );
@@ -78,10 +138,11 @@ export function SideCards({ month }: { month: string }) {
 type CardProps = {
   title: string;
   icon?: ReactNode;
+  action?: ReactNode;
   children: ReactNode;
 };
 
-function Card({ title, icon, children }: CardProps) {
+function Card({ title, icon, action, children }: CardProps) {
   return (
     <section
       style={{
@@ -109,6 +170,7 @@ function Card({ title, icon, children }: CardProps) {
           <span style={{ color: gw.gold, display: 'flex' }}>{icon}</span>
         )}
         {title}
+        {action && <span style={{ marginLeft: 'auto' }}>{action}</span>}
       </h2>
       {children}
     </section>
