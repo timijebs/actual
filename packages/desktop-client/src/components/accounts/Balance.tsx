@@ -1,9 +1,6 @@
-import React, { useRef } from 'react';
-import type { RefObject } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '@actual-app/components/button';
-import { SvgArrowButtonRight1 } from '@actual-app/components/icons/v2';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
@@ -12,16 +9,13 @@ import type { Query } from '@actual-app/core/shared/query';
 import { getScheduledAmount } from '@actual-app/core/shared/schedules';
 import { isPreviewId } from '@actual-app/core/shared/transactions';
 import type { AccountEntity } from '@actual-app/core/types/models';
-import { useHover } from 'usehooks-ts';
 
 import { FinancialText } from '#components/FinancialText';
 import { PrivacyFilter } from '#components/PrivacyFilter';
-import { CellValue, CellValueText } from '#components/spreadsheet/CellValue';
 import { useCachedSchedules } from '#hooks/useCachedSchedules';
 import { useFormat } from '#hooks/useFormat';
 import { useSelectedItems } from '#hooks/useSelected';
 import { useSheetValue } from '#hooks/useSheetValue';
-import type { Binding } from '#spreadsheet';
 
 type DetailedBalanceProps = {
   name: string;
@@ -147,13 +141,62 @@ function FilteredBalance({ filteredAmount }: FilteredBalanceProps) {
   );
 }
 
-type MoreBalancesProps = {
+type BalanceTileProps = {
+  label: string;
+  amount: number;
+  isMain?: boolean;
+};
+
+/** One amount in the Cleared + Uncleared = Working strip. */
+function BalanceTile({ label, amount, isMain = false }: BalanceTileProps) {
+  const format = useFormat();
+  return (
+    <View
+      style={{
+        padding: '8px 14px',
+      }}
+    >
+      <PrivacyFilter>
+        <FinancialText
+          style={{
+            fontSize: isMain ? 20 : 17,
+            fontWeight: 800,
+            color:
+              amount < 0
+                ? theme.numberNegative
+                : amount > 0
+                  ? theme.numberPositive
+                  : theme.pageTextSubdued,
+          }}
+        >
+          {format(amount, 'financial')}
+        </FinancialText>
+      </PrivacyFilter>
+      <Text
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          color: theme.pageTextSubdued,
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+type BalanceStripProps = {
   balanceQuery: { name: `balance-query-${string}`; query: Query };
 };
 
-function MoreBalances({ balanceQuery }: MoreBalancesProps) {
+/** GuapWise: YNAB-style Cleared + Uncleared = Working balance. */
+function BalanceStrip({ balanceQuery }: BalanceStripProps) {
   const { t } = useTranslation();
 
+  const working = useSheetValue<'balance', `balance-query-${string}`>({
+    name: balanceQuery.name,
+    query: balanceQuery.query,
+  });
   const cleared = useSheetValue<'balance', `balance-query-${string}-cleared`>({
     name: (balanceQuery.name + '-cleared') as `balance-query-${string}-cleared`,
     query: balanceQuery.query.filter({ cleared: true }),
@@ -167,11 +210,26 @@ function MoreBalances({ balanceQuery }: MoreBalancesProps) {
     query: balanceQuery.query.filter({ cleared: false }),
   });
 
+  const operator = (sign: string) => (
+    <Text
+      aria-hidden="true"
+      style={{ fontSize: 18, fontWeight: 700, color: theme.pageTextSubdued }}
+    >
+      {sign}
+    </Text>
+  );
+
   return (
-    <>
-      <DetailedBalance name={t('Cleared total:')} balance={cleared ?? 0} />
-      <DetailedBalance name={t('Uncleared total:')} balance={uncleared ?? 0} />
-    </>
+    <View
+      data-testid="account-balance"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
+    >
+      <BalanceTile label={t('Cleared balance')} amount={cleared ?? 0} />
+      {operator('+')}
+      <BalanceTile label={t('Uncleared balance')} amount={uncleared ?? 0} />
+      {operator('=')}
+      <BalanceTile label={t('Working balance')} amount={working ?? 0} isMain />
+    </View>
   );
 }
 
@@ -186,15 +244,11 @@ type BalancesProps = {
 
 export function Balances({
   balanceQuery,
-  showExtraBalances,
-  onToggleExtraBalances,
   account,
   isFiltered,
   filteredAmount,
 }: BalancesProps) {
   const selectedItems = useSelectedItems();
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const isButtonHovered = useHover(buttonRef as RefObject<HTMLButtonElement>);
 
   return (
     <View
@@ -203,62 +257,11 @@ export function Balances({
         flexWrap: 'wrap',
         alignItems: 'center',
         marginTop: -5,
-        marginLeft: -5,
+        marginLeft: -14,
         gap: 10,
       }}
     >
-      <Button
-        ref={buttonRef}
-        data-testid="account-balance"
-        variant="bare"
-        onPress={onToggleExtraBalances}
-        style={{
-          paddingTop: 1,
-          paddingBottom: 1,
-        }}
-      >
-        <CellValue
-          binding={
-            { ...balanceQuery, value: 0 } as Binding<
-              'balance',
-              `balance-query-${string}`
-            >
-          }
-          type="financial"
-        >
-          {props => (
-            <CellValueText
-              {...props}
-              style={{
-                fontSize: 22,
-                fontWeight: 400,
-                color:
-                  props.value < 0
-                    ? theme.numberNegative
-                    : props.value > 0
-                      ? theme.numberPositive
-                      : theme.pageTextSubdued,
-              }}
-            />
-          )}
-        </CellValue>
-
-        <SvgArrowButtonRight1
-          style={{
-            width: 10,
-            height: 10,
-            marginLeft: 10,
-            color: theme.pillText,
-            transform: showExtraBalances ? 'rotateZ(180deg)' : 'rotateZ(0)',
-            opacity:
-              isButtonHovered || selectedItems.size > 0 || showExtraBalances
-                ? 1
-                : 0,
-          }}
-        />
-      </Button>
-
-      {showExtraBalances && <MoreBalances balanceQuery={balanceQuery} />}
+      <BalanceStrip balanceQuery={balanceQuery} />
 
       {selectedItems.size > 0 && (
         <SelectedBalance selectedItems={selectedItems} account={account} />

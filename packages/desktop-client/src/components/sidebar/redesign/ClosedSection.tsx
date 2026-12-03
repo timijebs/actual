@@ -48,7 +48,7 @@ export function ClosedSection({
           alignItems: 'center',
           justifyContent: 'flex-start',
           gap: spacing.xs + spacing.xxs,
-          paddingBlock: spacing.xs,
+          paddingBlock: spacing.sm,
           paddingLeft: spacing.xs + spacing.xxs,
           paddingRight: spacing.sm,
           borderRadius: radius.sm,

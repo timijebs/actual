@@ -153,21 +153,13 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: spacing.xs,
-                paddingBlock: spacing.xs,
+                // GuapWise: roomier rows, like YNAB's sidebar.
+                paddingBlock: 9,
                 paddingRight: spacing.sm,
-                paddingLeft: spacing.xs + spacing.sm * level,
-                fontSize: 13,
+                paddingLeft: spacing.sm + spacing.sm * level,
+                fontSize: 14,
               }}
             >
-              <View
-                style={{
-                  width: spacing.lg,
-                  flexShrink: 0,
-                  alignItems: 'center',
-                }}
-              >
-                {status != null && <SyncDot status={status} />}
-              </View>
               {isEditing ? (
                 <InitialFocus>
                   <Input
@@ -198,7 +190,7 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
               <SidebarBalance
                 binding={bindings.accountBalance(account.id)}
                 style={{
-                  fontSize: 12,
+                  fontSize: 13,
                   color:
                     isClosed ||
                     isUpdated ||
@@ -210,6 +202,15 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
                   marginLeft: spacing.xs,
                 }}
               />
+              <View
+                style={{
+                  width: 16,
+                  flexShrink: 0,
+                  alignItems: 'center',
+                }}
+              >
+                {status != null && <SyncDot status={status} />}
+              </View>
               <DragHandle />
             </View>
           </AccountHoverCard>

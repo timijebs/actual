@@ -60,6 +60,8 @@ export function AccountsSection() {
           minHeight: MIN_ACCOUNTS_HEIGHT,
           overflowY: 'auto',
           paddingInline: spacing.sm,
+          // GuapWise: breathing room under the divider.
+          paddingTop: spacing.md,
         }}
       >
         <View style={{ flexShrink: 0 }}>
@@ -79,7 +81,7 @@ export function AccountsSection() {
           )}
           {tree.onBudget.buckets.length > 0 && (
             <SideGroup
-              label={t('On budget')}
+              label={t('Budget')}
               side="on"
               isDragDisabled={isSearching}
               sideData={visibleTree.onBudget}
@@ -95,7 +97,7 @@ export function AccountsSection() {
           )}
           {tree.offBudget.buckets.length > 0 && (
             <SideGroup
-              label={t('Off budget')}
+              label={t('Tracking')}
               side="off"
               isDragDisabled={isSearching}
               sideData={visibleTree.offBudget}

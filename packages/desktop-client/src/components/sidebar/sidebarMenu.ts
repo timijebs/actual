@@ -40,7 +40,9 @@ export function isSettingsSectionOnMobile(id: SettingsSectionId): boolean {
 }
 
 function isHiddenByDefault(id: SidebarMenuItemId): boolean {
-  return isSettingsSection(id) && id !== 'schedules';
+  // GuapWise keeps the sidebar to Plan and Reflect, like YNAB; the rest
+  // lives in Settings.
+  return isSettingsSection(id);
 }
 
 function isKnownItemId(id: unknown): id is SidebarMenuItemId {

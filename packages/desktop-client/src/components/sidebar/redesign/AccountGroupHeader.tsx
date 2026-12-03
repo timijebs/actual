@@ -117,7 +117,7 @@ export function AccountGroupHeader({
               flexDirection: 'row',
               alignItems: 'center',
               gap: spacing.xs,
-              paddingBlock: spacing.xs,
+              paddingBlock: spacing.sm,
               paddingLeft: spacing.xs + spacing.sm,
               paddingRight: spacing.sm,
               borderRadius: radius.sm,
@@ -181,7 +181,7 @@ export function AccountGroupHeader({
                     side === 'off',
                   )}
                   style={{
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: groupLabelStyle.fontWeight,
                     color: groupLabelStyle.color,
                   }}

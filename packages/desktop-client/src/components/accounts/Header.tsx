@@ -352,6 +352,12 @@ export function AccountHeader({
             </Button>
           )}
 
+          {!showEmptyMessage && (
+            <Button variant="primary" onPress={onAddTransaction}>
+              <SvgAdd width={10} height={10} style={{ marginRight: 5 }} />
+              <Trans>Add transaction</Trans>
+            </Button>
+          )}
           {account && !account.closed && (
             <Button variant="bare" onPress={onImport}>
               <SvgDownloadThickBottom
@@ -360,13 +366,6 @@ export function AccountHeader({
                 style={{ marginRight: 4 }}
               />{' '}
               <Trans>Import</Trans>
-            </Button>
-          )}
-
-          {!showEmptyMessage && (
-            <Button variant="bare" onPress={onAddTransaction}>
-              <SvgAdd width={10} height={10} style={{ marginRight: 3 }} />
-              <Trans>Add New</Trans>
             </Button>
           )}
           <View style={{ flexShrink: 0 }}>
@@ -445,8 +444,9 @@ export function AccountHeader({
                     setReconcileOpen(true);
                   }}
                 >
-                  <View>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
                     <SvgLockClosed width={14} height={14} />
+                    <Trans>Reconcile</Trans>
                   </View>
                 </Button>
                 <Popover

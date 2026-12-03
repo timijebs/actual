@@ -12,7 +12,7 @@ describe('parseSidebarMenuItems', () => {
     expect(parseSidebarMenuItems(undefined)).toEqual([
       { id: 'budget', hidden: false },
       { id: 'reports', hidden: false },
-      { id: 'schedules', hidden: false },
+      { id: 'schedules', hidden: true },
       { id: 'payees', hidden: true },
       { id: 'tags', hidden: true },
       { id: 'rules', hidden: true },

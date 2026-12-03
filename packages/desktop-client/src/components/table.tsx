@@ -58,7 +58,8 @@ import {
   mergeConditionalPrivacyFilterProps,
 } from './PrivacyFilter';
 
-export const ROW_HEIGHT = 32;
+// GuapWise: taller rows for easier reading, like YNAB's register.
+export const ROW_HEIGHT = 38;
 
 function fireBlur(onBlur, e) {
   if (document.hasFocus()) {
@@ -647,7 +648,7 @@ export function SelectCell({
   style,
   onSelect,
   onEdit,
-  icon = <SvgCheckmark width={6} height={6} />,
+  icon = <SvgCheckmark width={8} height={8} />,
   buttonProps = {},
   ...props
 }: SelectCellProps) {
@@ -667,8 +668,8 @@ export function SelectCell({
       {() => (
         <CellButton
           style={{
-            width: 12,
-            height: 12,
+            width: 15,
+            height: 15,
             justifyContent: 'center',
             alignItems: 'center',
             borderRadius: 3,

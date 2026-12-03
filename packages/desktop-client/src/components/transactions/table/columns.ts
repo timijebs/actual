@@ -1,13 +1,14 @@
 import { useTranslation } from 'react-i18next';
 
 // The set of columns in the transaction table, in their default order.
+// GuapWise: YNAB's order, with the memo after the category.
 export const TRANSACTION_TABLE_COLUMN_IDS = [
   'date',
   'account',
   'payee',
-  'notes',
   'group',
   'category',
+  'notes',
   'payment',
   'deposit',
   'balance',
@@ -59,11 +60,11 @@ export function useTransactionTableColumnLabels(): Record<
     date: t('Date'),
     account: t('Account'),
     payee: t('Payee'),
-    notes: t('Notes'),
+    notes: t('Memo'),
     group: t('Category group'),
     category: t('Category'),
-    payment: t('Payment'),
-    deposit: t('Deposit'),
+    payment: t('Outflow'),
+    deposit: t('Inflow'),
     balance: t('Running balance'),
     cleared: t('Cleared'),
   };
