@@ -1,0 +1,142 @@
+import type { ReactNode } from 'react';
+
+import { css } from '@emotion/css';
+
+import { ChevronDownIcon } from '#components/guapwise/PlanTable';
+import { gw } from '#components/guapwise/tokens';
+
+export type TableLine = {
+  key: string;
+  /**
+   * section: a big coloured heading ("Income"), group: a category group
+   * heading, row: an indented line under a group, flat: a line in a table
+   * without groups, total: a sum line, grand: the final line.
+   */
+  kind: 'section' | 'group' | 'row' | 'flat' | 'total' | 'grand';
+  label: ReactNode;
+  cells?: ReactNode[];
+  color?: string;
+  isOpen?: boolean;
+  onToggle?: () => void;
+};
+
+const tableClass = css({
+  width: '100%',
+  borderCollapse: 'collapse',
+  fontSize: 14,
+  color: gw.text,
+  '& th': {
+    padding: '10px 14px',
+    fontSize: 12,
+    fontWeight: 700,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: gw.muted,
+    textAlign: 'right',
+    borderBottom: `1px solid ${gw.line}`,
+    whiteSpace: 'nowrap',
+  },
+  '& th:first-of-type': { textAlign: 'left' },
+  '& td': {
+    padding: '9px 14px',
+    textAlign: 'right',
+    whiteSpace: 'nowrap',
+    fontVariantNumeric: 'tabular-nums',
+    borderBottom: `1px solid ${gw.line}`,
+  },
+  '& td:first-of-type': {
+    textAlign: 'left',
+    maxWidth: 360,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  '& tr.row:hover td': { background: gw.rowHover },
+  '& tr.group td, & tr.total td': {
+    fontWeight: 700,
+    background: gw.surfaceRaised,
+  },
+  '& tr.grand td': { fontWeight: 800, fontSize: 15 },
+  '& tr.section td': {
+    paddingTop: 20,
+    fontSize: 17,
+    fontWeight: 800,
+    borderBottom: 0,
+  },
+});
+
+/** A YNAB-style money table: months across, rows grouped in sections. */
+export function ReflectTable({
+  headers,
+  lines,
+}: {
+  headers: ReactNode[];
+  lines: TableLine[];
+}) {
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table className={tableClass}>
+        <thead>
+          <tr>
+            {headers.map((header, index) => (
+              <th key={index} scope="col">
+                {header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map(line => (
+            <tr
+              key={line.key}
+              className={line.kind === 'flat' ? 'row' : line.kind}
+            >
+              <td
+                style={{
+                  color: line.color,
+                  paddingLeft:
+                    line.kind === 'row' || line.kind === 'total' ? 30 : 14,
+                }}
+                colSpan={line.cells ? 1 : headers.length}
+              >
+                {line.onToggle ? (
+                  <button
+                    type="button"
+                    aria-expanded={line.isOpen}
+                    onClick={line.onToggle}
+                    className={css({
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: 0,
+                      border: 0,
+                      background: 'transparent',
+                      color: 'inherit',
+                      font: 'inherit',
+                      cursor: 'pointer',
+                    })}
+                  >
+                    <span
+                      style={{
+                        display: 'grid',
+                        transform: line.isOpen ? undefined : 'rotate(-90deg)',
+                        transition: 'transform 120ms',
+                      }}
+                    >
+                      <ChevronDownIcon />
+                    </span>
+                    {line.label}
+                  </button>
+                ) : (
+                  line.label
+                )}
+              </td>
+              {line.cells?.map((cell, index) => (
+                <td key={index}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -33,8 +33,26 @@ export const gw = {
   zero: '#3E3348',
   onZero: '#E9DFF0',
   white: '#FFFFFF',
+  shadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
   font: "'Inter Variable', system-ui, sans-serif",
 } as const;
+
+/**
+ * Calm, distinct colours for chart slices and series, readable on the dark
+ * aubergine page. Gold leads, as the brand colour.
+ */
+export const gwChart = [
+  '#DDB02E', // gold
+  '#77BA21', // green
+  '#C79BFF', // lilac
+  '#FF8A80', // coral
+  '#4FC3C7', // teal
+  '#F3A35C', // peach
+  '#7FA7FF', // blue
+  '#E58FC8', // pink
+  '#B5C96A', // olive
+  '#9C8FB0', // grey-lilac, for "everything else"
+] as const;
 
 /**
  * Maps Actual's own theme tokens onto the GuapWise palette, so the screens
