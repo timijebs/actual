@@ -153,10 +153,7 @@ function BalanceTile({ label, amount, isMain = false }: BalanceTileProps) {
   return (
     <View
       style={{
-        padding: isMain ? '8px 16px' : '8px 14px',
-        borderRadius: 12,
-        backgroundColor: isMain ? theme.cardBackground : 'transparent',
-        border: isMain ? `1px solid ${theme.cardBorder}` : undefined,
+        padding: '8px 14px',
       }}
     >
       <PrivacyFilter>

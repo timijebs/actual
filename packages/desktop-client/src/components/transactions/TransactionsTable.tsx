@@ -1633,7 +1633,8 @@ const Transaction = memo(function Transaction({
             width={110}
             style={{
               width: 110,
-              backgroundColor: theme.tableRowBackgroundHover,
+              // GuapWise: blend in, so split lines read as one block.
+              backgroundColor: 'inherit',
               border: 0, // known z-order issue, bottom border for parent transaction hidden
             }}
           />
@@ -1694,7 +1695,7 @@ const Transaction = memo(function Transaction({
             /* Account blank placeholder for Child transaction */
             style={{
               flex: 1,
-              backgroundColor: theme.tableRowBackgroundHover,
+              backgroundColor: 'inherit',
               border: 0,
             }}
           />
