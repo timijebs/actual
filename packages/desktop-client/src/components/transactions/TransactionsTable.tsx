@@ -579,7 +579,11 @@ function HeaderCell({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     color: theme.tableHeaderText,
-    fontWeight: 300,
+    // GuapWise: uppercase column headings, like YNAB.
+    fontWeight: 600,
+    fontSize: 12,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase' as CSSProperties['textTransform'],
     marginLeft,
     marginRight,
   };
@@ -994,6 +998,8 @@ type TransactionProps = {
   allTransactions?: TransactionEntity[];
   transaction: TransactionEntity;
   subtransactions: TransactionEntity[] | null;
+  // GuapWise: a split line hides its payee when it matches the parent's.
+  parentPayee?: TransactionEntity['payee'];
   transferAccountsByTransaction: {
     [id: TransactionEntity['id']]: AccountEntity | null;
   };
@@ -1066,6 +1072,7 @@ const Transaction = memo(function Transaction({
   allTransactions,
   transaction: originalTransaction,
   subtransactions,
+  parentPayee,
   transferAccountsByTransaction,
   editing,
   columns,
@@ -1585,15 +1592,13 @@ const Transaction = memo(function Transaction({
       <DeleteCell
         onDelete={() => onDelete && onDelete(transaction.id)}
         exposed={editing}
-        style={{
-          ...(isChild && { borderLeftWidth: 1 }),
-          lineHeight: 0,
-        }}
+        style={{ lineHeight: 0 }}
       />
     ) : (
       <Cell width={20} />
     )
-  ) : (isPreview && isChild) || !showSelection ? (
+  ) : isChild || !showSelection ? (
+    // GuapWise: split lines have no checkbox, like YNAB.
     <Cell width={20} />
   ) : (
     <SelectCell
@@ -1609,7 +1614,6 @@ const Transaction = memo(function Transaction({
       }}
       onEdit={() => onEdit(id, 'select')}
       selected={selected}
-      style={{ ...(isChild && { borderLeftWidth: 1 }) }}
       value={
         matched
           ? // TODO: this will require changes in table.tsx
@@ -1635,7 +1639,6 @@ const Transaction = memo(function Transaction({
               width: 110,
               // GuapWise: blend in, so split lines read as one block.
               backgroundColor: 'inherit',
-              border: 0, // known z-order issue, bottom border for parent transaction hidden
             }}
           />
         ) : (
@@ -1696,7 +1699,6 @@ const Transaction = memo(function Transaction({
             style={{
               flex: 1,
               backgroundColor: 'inherit',
-              border: 0,
             }}
           />
         ) : (
@@ -1759,7 +1761,14 @@ const Transaction = memo(function Transaction({
               payee =>
                 !payee.transfer_acct || payee.transfer_acct !== accountId,
             )}
-            valueStyle={valueStyle}
+            valueStyle={
+              isChild &&
+              parentPayee != null &&
+              transaction.payee === parentPayee &&
+              focusedField !== 'payee'
+                ? { ...valueStyle, visibility: 'hidden' }
+                : valueStyle
+            }
             transaction={transaction}
             transferAccountsByTransaction={transferAccountsByTransaction}
             importedPayee={importedPayee}
@@ -1950,16 +1959,18 @@ const Transaction = memo(function Transaction({
             }
             exposed={focusedField === 'category'}
             onExpose={name => !isPreview && onEdit(id, name)}
-            valueStyle={
-              !categoryId
+            valueStyle={{
+              ...(!categoryId
                 ? {
                     // uncategorized transaction
                     fontStyle: 'italic',
                     fontWeight: 300,
                     color: theme.formInputTextHighlight,
                   }
-                : valueStyle
-            }
+                : valueStyle),
+              // GuapWise: indent split lines under their parent.
+              ...(isChild && { paddingLeft: 14 }),
+            }}
             onUpdate={async value => {
               if (value === 'split') {
                 onSplit(transaction.id);
@@ -2883,6 +2894,7 @@ function TransactionTableInner({
         transaction={trans}
         transferAccountsByTransaction={props.transferAccountsByTransaction}
         subtransactions={childTransactions}
+        parentPayee={parent ? parent.payee : undefined}
         columns={columns}
         selected={selected}
         highlighted={false}
