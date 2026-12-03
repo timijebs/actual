@@ -10,6 +10,7 @@ import { useFormat } from '#hooks/useFormat';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { gw } from './tokens';
+import { useSnoozed } from './useSnoozed';
 
 export type AutoAssignOption =
   | 'underfunded'
@@ -22,38 +23,59 @@ export type AutoAssignOption =
 
 export type AutoAssignPreview = Record<AutoAssignOption, number> & {
   targets: number;
+  assigned: number;
+  activity: number;
+  available: number;
+  leftover: number;
 };
 
 /**
- * Totals behind each Auto-Assign option for a month. Refreshes whenever the
- * month's assigned, spent or ready-to-assign totals change.
+ * Totals behind each Auto-Assign option for a month, for the selected
+ * categories or all of them. Refreshes whenever the month's assigned, spent
+ * or ready-to-assign totals change.
  */
-export function useAutoAssignPreview(month: string) {
+export function useAutoAssignPreview(month: string, categoryIds: string[]) {
   const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget);
   const totalBudgeted = useEnvelopeSheetValue(envelopeBudget.totalBudgeted);
   const totalSpent = useEnvelopeSheetValue(envelopeBudget.totalSpent);
+  const { ids: snoozedIds } = useSnoozed(month);
+  const snoozedKey = snoozedIds.join(',');
   const [preview, setPreview] = useState<AutoAssignPreview | null>(null);
+  const selectionKey = categoryIds.join(',');
 
   useEffect(() => {
     let isCurrent = true;
-    void send('guapwise/auto-assign-preview', { month }).then(result => {
+    const ids = selectionKey ? selectionKey.split(',') : undefined;
+    void send('guapwise/auto-assign-preview', {
+      month,
+      categoryIds: ids,
+    }).then(result => {
       if (isCurrent) setPreview(result);
     });
     return () => {
       isCurrent = false;
     };
-  }, [month, toBudget, totalBudgeted, totalSpent]);
+  }, [month, selectionKey, snoozedKey, toBudget, totalBudgeted, totalSpent]);
 
   return preview;
 }
 
-export function runAutoAssign(month: string, option: AutoAssignOption) {
-  return send('guapwise/auto-assign', { month, option });
+export function runAutoAssign(
+  month: string,
+  option: AutoAssignOption,
+  categoryIds: string[],
+) {
+  return send('guapwise/auto-assign', {
+    month,
+    option,
+    categoryIds: categoryIds.length > 0 ? categoryIds : undefined,
+  });
 }
 
 type AutoAssignListProps = {
   month: string;
   preview: AutoAssignPreview | null;
+  selected: string[];
   onDone?: () => void;
 };
 
@@ -61,6 +83,7 @@ type AutoAssignListProps = {
 export function AutoAssignList({
   month,
   preview,
+  selected,
   onDone,
 }: AutoAssignListProps) {
   const { t } = useTranslation();
@@ -91,7 +114,7 @@ export function AutoAssignList({
               label={label}
               amount={preview?.[option] ?? null}
               onPress={async () => {
-                await runAutoAssign(month, option);
+                await runAutoAssign(month, option, selected);
                 onDone?.();
               }}
             />

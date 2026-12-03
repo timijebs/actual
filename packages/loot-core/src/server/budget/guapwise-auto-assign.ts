@@ -25,6 +25,11 @@ export type AutoAssignOption = (typeof AUTO_ASSIGN_OPTIONS)[number];
 export type AutoAssignPreview = Record<AutoAssignOption, number> & {
   /** Sum of every category's target for the month ("Cost to be me"). */
   targets: number;
+  /** Month totals for the same categories, for the selection summary. */
+  assigned: number;
+  activity: number;
+  available: number;
+  leftover: number;
 };
 
 const AVERAGE_MONTHS = 3;
@@ -42,7 +47,10 @@ function num(sheetName: string, cell: string): number {
   return cellNumber(sheetName, cell) ?? 0;
 }
 
-async function getExpenseCategoryIds(): Promise<string[]> {
+/**
+ * Visible expense categories, narrowed to `onlyIds` when a selection is given.
+ */
+async function getExpenseCategoryIds(onlyIds?: string[]): Promise<string[]> {
   const rows = await db.all<{ id: string }>(
     `
     SELECT c.id
@@ -52,14 +60,29 @@ async function getExpenseCategoryIds(): Promise<string[]> {
       AND (g.hidden IS NULL OR g.hidden = 0)
     `,
   );
-  return rows.map(row => row.id);
+  const ids = rows.map(row => row.id);
+  if (onlyIds && onlyIds.length > 0) {
+    const wanted = new Set(onlyIds);
+    return ids.filter(id => wanted.has(id));
+  }
+  return ids;
+}
+
+/** Categories whose target is snoozed for the month (synced preference). */
+async function getSnoozedIds(month: string): Promise<Set<string>> {
+  const row = await db.first<Pick<db.DbPreference, 'value'>>(
+    `SELECT value FROM preferences WHERE id = ?`,
+    [`guapwise-snoozed-${month}`],
+  );
+  return new Set((row?.value ?? '').split(',').filter(Boolean));
 }
 
 /** What each option would assign to one category, in integer cents. */
-function targetsForCategory(month: string, id: string) {
+function targetsForCategory(month: string, id: string, isSnoozed: boolean) {
   const sheetName = monthUtils.sheetForMonth(month);
   const budgeted = num(sheetName, `budget-${id}`);
   const leftover = num(sheetName, `leftover-${id}`);
+  const spent = num(sheetName, `sum-amount-${id}`);
   const goal = cellNumber(sheetName, `goal-${id}`);
   const isLongGoal = num(sheetName, `long-goal-${id}`) === 1;
 
@@ -75,10 +98,15 @@ function targetsForCategory(month: string, id: string) {
     Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
   const have = isLongGoal ? leftover : budgeted;
-  const need = goal == null ? 0 : Math.max(0, goal - have);
+  // A snoozed target asks for nothing this month, as in YNAB.
+  const need = goal == null || isSnoozed ? 0 : Math.max(0, goal - have);
 
   return {
     budgeted,
+    spent,
+    balance: leftover,
+    // What rolled in from last month: available = carried + assigned + spent.
+    carried: leftover - budgeted - spent,
     goal: goal ?? 0,
     values: {
       underfunded: budgeted + need,
@@ -94,10 +122,13 @@ function targetsForCategory(month: string, id: string) {
 
 export async function previewAutoAssign({
   month,
+  categoryIds,
 }: {
   month: string;
+  categoryIds?: string[];
 }): Promise<AutoAssignPreview> {
-  const ids = await getExpenseCategoryIds();
+  const ids = await getExpenseCategoryIds(categoryIds);
+  const snoozed = await getSnoozedIds(month);
   const totals: AutoAssignPreview = {
     underfunded: 0,
     'assigned-last-month': 0,
@@ -107,10 +138,19 @@ export async function previewAutoAssign({
     'reset-available': 0,
     'reset-assigned': 0,
     targets: 0,
+    assigned: 0,
+    activity: 0,
+    available: 0,
+    leftover: 0,
   };
   for (const id of ids) {
-    const { budgeted, goal, values } = targetsForCategory(month, id);
+    const { budgeted, spent, balance, carried, goal, values } =
+      targetsForCategory(month, id, snoozed.has(id));
     totals.targets += goal;
+    totals.assigned += budgeted;
+    totals.activity += spent;
+    totals.available += balance;
+    totals.leftover += carried;
     // Underfunded and the resets show how much money moves; the others show
     // the total they would assign, as YNAB does.
     totals.underfunded += values.underfunded - budgeted;
@@ -127,17 +167,24 @@ export async function previewAutoAssign({
 export async function applyAutoAssign({
   month,
   option,
+  categoryIds,
 }: {
   month: string;
   option: AutoAssignOption;
+  categoryIds?: string[];
 }): Promise<void> {
   if (!AUTO_ASSIGN_OPTIONS.includes(option)) {
     throw new Error(`Unknown auto-assign option: ${option}`);
   }
-  const ids = await getExpenseCategoryIds();
+  const ids = await getExpenseCategoryIds(categoryIds);
+  const snoozed = await getSnoozedIds(month);
   await batchMessages(async () => {
     for (const id of ids) {
-      const { budgeted, values } = targetsForCategory(month, id);
+      const { budgeted, values } = targetsForCategory(
+        month,
+        id,
+        snoozed.has(id),
+      );
       const amount = values[option];
       if (amount !== budgeted) {
         void setBudget({ category: id, month, amount });

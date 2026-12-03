@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -18,6 +18,7 @@ import { envelopeBudget } from '#spreadsheet/bindings';
 import { describeCategory, matchesFilter, splitEmoji } from './planUtils';
 import type { CategoryNumbers, CategoryStatus, PlanFilter } from './planUtils';
 import { gw } from './tokens';
+import { useSnoozed } from './useSnoozed';
 
 type PlanTableProps = {
   months: string[];
@@ -30,6 +31,8 @@ type PlanTableProps = {
   onAddGroup: () => void;
   onUndo: () => void;
   onRedo: () => void;
+  selected: string[];
+  onSelect: (categoryIds: string[], isSelected: boolean) => void;
 };
 
 export function gridColumns(monthCount: number) {
@@ -38,9 +41,27 @@ export function gridColumns(monthCount: number) {
 }
 
 /**
- * One month's three columns. With several months shown, each month gets a
- * divider and its own tint so the months read as separate cards.
+ * With several months shown, every other month gets a soft tint so the
+ * months read as separate panels without any vertical lines. The cell stretches over the row's
+ * padding, and over its right edge on the last month, so the shading runs
+ * end to end.
  */
+function monthEdgeStyle(
+  index: number,
+  monthCount: number,
+  padY: number,
+): CSSProperties {
+  if (monthCount < 2) return {};
+  const isLast = index === monthCount - 1;
+  return {
+    alignSelf: 'stretch',
+    margin: isLast ? `-${padY}px -20px -${padY}px 0` : `-${padY}px 0`,
+    padding: isLast ? `${padY}px 32px ${padY}px 12px` : `${padY}px 12px`,
+    background: index % 2 === 1 ? gw.monthTint : undefined,
+  };
+}
+
+/** One month's three columns. */
 function MonthBlock({
   index,
   monthCount,
@@ -50,7 +71,6 @@ function MonthBlock({
   monthCount: number;
   children: ReactNode;
 }) {
-  const isMulti = monthCount > 1;
   return (
     <div
       style={{
@@ -59,15 +79,7 @@ function MonthBlock({
         columnGap: 12,
         alignItems: 'center',
         alignSelf: 'stretch',
-        ...(isMulti && {
-          // Stretch to the row's full height, and to its right edge on the
-          // last month, so each month's shading runs end to end.
-          margin: index === monthCount - 1 ? '-10px -20px -10px 0' : '-10px 0',
-          padding:
-            index === monthCount - 1 ? '10px 32px 10px 12px' : '10px 12px',
-          borderLeft: `2px solid ${gw.tile}`,
-          background: index % 2 === 1 ? gw.monthTint : undefined,
-        }),
+        ...monthEdgeStyle(index, monthCount, 10),
       }}
     >
       {children}
@@ -100,9 +112,17 @@ export function PlanTable({
   onAddGroup,
   onUndo,
   onRedo,
+  selected,
+  onSelect,
 }: PlanTableProps) {
   const { t } = useTranslation();
   const columns = gridColumns(months.length);
+  const visibleIds = groups.flatMap(group =>
+    (group.categories ?? [])
+      .filter(category => !category.hidden)
+      .map(category => category.id),
+  );
+  const selectedCount = visibleIds.filter(id => selected.includes(id)).length;
 
   return (
     <div
@@ -117,73 +137,61 @@ export function PlanTable({
       }}
     >
       <div
-        role="toolbar"
-        aria-label={t('Plan actions')}
         style={{
-          display: 'flex',
-          gap: 6,
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          padding: '8px 12px',
+          ...rowBase,
+          gridTemplateColumns: columns,
+          padding: '8px 20px',
           background: gw.surfaceRaised,
           borderBottom: `1px solid ${gw.line}`,
         }}
       >
-        <ToolbarButton primary onPress={onAddGroup}>
-          <PlusIcon />
-          <Trans>Category group</Trans>
-        </ToolbarButton>
-        <ToolbarButton onPress={onUndo}>
-          <UndoIcon />
-          <Trans>Undo</Trans>
-        </ToolbarButton>
-        <ToolbarButton onPress={onRedo}>
-          <span style={{ display: 'flex', transform: 'scaleX(-1)' }}>
-            <UndoIcon />
-          </span>
-          <Trans>Redo</Trans>
-        </ToolbarButton>
-      </div>
-
-      {months.length > 1 && (
         <div
+          role="toolbar"
+          aria-label={t('Plan actions')}
           style={{
-            ...rowBase,
-            gridTemplateColumns: columns,
-            paddingBottom: 0,
-            color: gw.text,
-            fontWeight: 800,
-            fontSize: 14,
+            display: 'flex',
+            gap: 6,
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            // Buttons have their own padding; pull them back to the edge.
+            marginLeft: -8,
           }}
         >
-          <div />
-          {months.map(month => (
+          <ToolbarButton primary onPress={onAddGroup}>
+            <PlusIcon />
+            <Trans>Category group</Trans>
+          </ToolbarButton>
+          <ToolbarButton onPress={onUndo}>
+            <UndoIcon />
+            <Trans>Undo</Trans>
+          </ToolbarButton>
+          <ToolbarButton onPress={onRedo}>
+            <span style={{ display: 'flex', transform: 'scaleX(-1)' }}>
+              <UndoIcon />
+            </span>
+            <Trans>Redo</Trans>
+          </ToolbarButton>
+        </div>
+        {months.length > 1 &&
+          months.map(month => (
             <div
               key={month}
               style={{
-                alignSelf: 'stretch',
-                margin:
-                  months.indexOf(month) === months.length - 1
-                    ? '-10px -20px 0 0'
-                    : '-10px 0 0',
-                padding:
-                  months.indexOf(month) === months.length - 1
-                    ? '10px 32px 4px 12px'
-                    : '10px 12px 4px',
-                borderLeft: `2px solid ${gw.tile}`,
-                background:
-                  months.indexOf(month) % 2 === 1 ? gw.monthTint : undefined,
+                display: 'flex',
+                alignItems: 'center',
+                ...monthEdgeStyle(months.indexOf(month), months.length, 8),
               }}
             >
               <div
                 style={{
+                  flex: 1,
                   textAlign: 'center',
-                  padding: '4px 0',
+                  padding: '6px 0',
                   borderRadius: 8,
+                  fontSize: 14,
+                  fontWeight: 800,
                   background:
-                    month === monthUtils.currentMonth()
-                      ? gw.goldSoft
-                      : gw.surfaceRaised,
+                    month === monthUtils.currentMonth() ? gw.goldSoft : gw.tile,
                   color:
                     month === monthUtils.currentMonth() ? gw.gold : gw.text,
                 }}
@@ -192,8 +200,7 @@ export function PlanTable({
               </div>
             </div>
           ))}
-        </div>
-      )}
+      </div>
 
       <div
         role="row"
@@ -208,7 +215,20 @@ export function PlanTable({
           borderBottom: `1px solid ${gw.line}`,
         }}
       >
-        <div role="columnheader">
+        <div
+          role="columnheader"
+          style={{ display: 'flex', alignItems: 'center', gap: 12 }}
+        >
+          <SelectBox
+            label={t('Select all categories')}
+            isChecked={
+              visibleIds.length > 0 && selectedCount === visibleIds.length
+            }
+            isIndeterminate={
+              selectedCount > 0 && selectedCount < visibleIds.length
+            }
+            onChange={isSelected => onSelect(visibleIds, isSelected)}
+          />
           <Trans>Category</Trans>
         </div>
         {months.map(month => (
@@ -236,6 +256,9 @@ export function PlanTable({
               isCollapsed={isCollapsed}
               hasCategories={categories.length > 0}
               onToggle={() => onToggleGroup(group.id)}
+              categoryIds={categories.map(category => category.id)}
+              selected={selected}
+              onSelect={onSelect}
             />
             {!isCollapsed &&
               categories.map(category => (
@@ -250,6 +273,8 @@ export function PlanTable({
                     filter={filter}
                     onSetBudget={onSetBudget}
                     onShowActivity={onShowActivity}
+                    isSelected={selected.includes(category.id)}
+                    onSelect={isSelected => onSelect([category.id], isSelected)}
                   />
                 </SheetNameProvider>
               ))}
@@ -283,6 +308,9 @@ type GroupRowProps = {
   isCollapsed: boolean;
   hasCategories: boolean;
   onToggle: () => void;
+  categoryIds: string[];
+  selected: string[];
+  onSelect: (categoryIds: string[], isSelected: boolean) => void;
 };
 
 function GroupRow({
@@ -292,8 +320,12 @@ function GroupRow({
   isCollapsed,
   hasCategories,
   onToggle,
+  categoryIds,
+  selected,
+  onSelect,
 }: GroupRowProps) {
   const { t } = useTranslation();
+  const selectedCount = categoryIds.filter(id => selected.includes(id)).length;
   return (
     <div
       role="row"
@@ -305,42 +337,71 @@ function GroupRow({
         borderBottom: `1px solid ${gw.line}`,
       }}
     >
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={!isCollapsed}
-        aria-label={
-          isCollapsed
-            ? t('Expand {{name}}', { name: group.name })
-            : t('Collapse {{name}}', { name: group.name })
-        }
-        className={css({
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          minHeight: 32,
-          padding: 0,
-          border: 0,
-          background: 'transparent',
-          color: gw.text,
-          font: 'inherit',
-          fontSize: 16,
-          cursor: 'pointer',
-          textAlign: 'left',
-        })}
-      >
-        <span
-          style={{
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={!isCollapsed}
+          aria-label={
+            isCollapsed
+              ? t('Expand {{name}}', { name: group.name })
+              : t('Collapse {{name}}', { name: group.name })
+          }
+          className={css({
             display: 'flex',
-            transform:
-              isCollapsed || !hasCategories ? 'rotate(-90deg)' : undefined,
-            color: gw.muted,
-          }}
+            alignItems: 'center',
+            gap: 10,
+            minHeight: 32,
+            padding: 0,
+            border: 0,
+            background: 'transparent',
+            color: gw.text,
+            font: 'inherit',
+            fontSize: 16,
+            cursor: 'pointer',
+            textAlign: 'left',
+          })}
         >
-          <ChevronDownIcon />
-        </span>
-        {group.name}
-      </button>
+          <span
+            style={{
+              display: 'flex',
+              transform:
+                isCollapsed || !hasCategories ? 'rotate(-90deg)' : undefined,
+              color: gw.muted,
+            }}
+          >
+            <ChevronDownIcon />
+          </span>
+        </button>
+        <SelectBox
+          label={t('Select {{name}}', { name: group.name })}
+          isChecked={
+            categoryIds.length > 0 && selectedCount === categoryIds.length
+          }
+          isIndeterminate={
+            selectedCount > 0 && selectedCount < categoryIds.length
+          }
+          isDisabled={categoryIds.length === 0}
+          onChange={isSelected => onSelect(categoryIds, isSelected)}
+        />
+        <button
+          type="button"
+          onClick={onToggle}
+          tabIndex={-1}
+          className={css({
+            padding: 0,
+            border: 0,
+            background: 'transparent',
+            color: gw.text,
+            font: 'inherit',
+            fontSize: 16,
+            cursor: 'pointer',
+            textAlign: 'left',
+          })}
+        >
+          {group.name}
+        </button>
+      </div>
       {months.map(month => (
         <SheetNameProvider key={month} name={monthUtils.sheetForMonth(month)}>
           <MonthBlock index={months.indexOf(month)} monthCount={months.length}>
@@ -375,9 +436,15 @@ type CategoryRowProps = {
   filter: PlanFilter;
   onSetBudget: (month: string, categoryId: string, amount: number) => void;
   onShowActivity: (categoryId: string, month: string) => void;
+  isSelected: boolean;
+  onSelect: (isSelected: boolean) => void;
 };
 
-function useCategoryNumbers(categoryId: string): CategoryNumbers {
+function useCategoryNumbers(
+  categoryId: string,
+  month: string,
+): CategoryNumbers {
+  const snoozed = useSnoozed(month);
   const budgeted = useEnvelopeSheetValue(
     envelopeBudget.catBudgeted(categoryId),
   );
@@ -393,6 +460,7 @@ function useCategoryNumbers(categoryId: string): CategoryNumbers {
     balance: balance ?? 0,
     goal: typeof goal === 'number' ? goal : null,
     isLongGoal: longGoal === 1,
+    isSnoozed: snoozed.ids.includes(categoryId),
   };
 }
 
@@ -410,11 +478,14 @@ function CategoryRow({
   filter,
   onSetBudget,
   onShowActivity,
+  isSelected,
+  onSelect,
 }: CategoryRowProps) {
   const { t } = useTranslation();
   const format = useFormat();
-  const numbers = useCategoryNumbers(category.id);
-  const { status, progress, need, outflow } = describeCategory(
+  const numbers = useCategoryNumbers(category.id, months[0]);
+  const snooze = useSnoozed(months[0]);
+  const { status, progress, need, outflow, snoozed } = describeCategory(
     numbers,
     format.currency.decimalPlaces,
   );
@@ -437,6 +508,9 @@ function CategoryRow({
       amount: format(-numbers.balance, 'financial'),
     });
     hintColour = gw.red;
+  } else if (snoozed) {
+    hint = t('Snoozed');
+    hintColour = gw.lilac;
   } else if (status === 'funded' && outflow > 0) {
     hint = t('Spent {{spent}} of {{assigned}}', {
       spent: format(outflow, 'financial'),
@@ -453,87 +527,141 @@ function CategoryRow({
         ...rowBase,
         gridTemplateColumns: columns,
         borderBottom: `1px solid ${gw.line}`,
-        '&:hover': { background: gw.rowHover },
+        background: isSelected ? gw.rowSelected : undefined,
+        '&:hover': { background: isSelected ? gw.rowSelected : gw.rowHover },
+        '&:hover .gw-snooze, & .gw-snooze:focus-visible': { opacity: 1 },
       })}
     >
       <div
         role="rowheader"
         style={{
           display: 'flex',
-          flexDirection: 'column',
-          gap: 7,
-          paddingLeft: 24,
+          alignItems: 'center',
+          gap: 12,
+          paddingLeft: 22,
           minWidth: 0,
         }}
       >
+        <SelectBox
+          label={t('Select {{name}}', { name: label })}
+          isChecked={isSelected}
+          onChange={onSelect}
+        />
         <div
           style={{
+            flex: 1,
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-          }}
-        >
-          <span
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              fontWeight: 600,
-              minWidth: 0,
-            }}
-          >
-            {emoji && (
-              <span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>
-                {emoji}
-              </span>
-            )}
-            <span
-              style={{
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {label}
-            </span>
-          </span>
-          {hint && months.length === 1 && (
-            <PrivacyFilter>
-              <span
-                style={{
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: hintColour,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {hint}
-              </span>
-            </PrivacyFilter>
-          )}
-        </div>
-        <div
-          role="progressbar"
-          aria-label={t('{{name}} progress', { name: label })}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress}
-          style={{
-            height: 6,
-            borderRadius: 999,
-            background: gw.line,
-            overflow: 'hidden',
+            flexDirection: 'column',
+            gap: 7,
+            minWidth: 0,
           }}
         >
           <div
             style={{
-              width: `${progress}%`,
-              height: '100%',
-              borderRadius: 999,
-              background: barColour[status],
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
             }}
-          />
+          >
+            <span
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                fontWeight: 600,
+                minWidth: 0,
+              }}
+            >
+              {emoji && (
+                <span
+                  aria-hidden="true"
+                  style={{ fontSize: 18, lineHeight: 1 }}
+                >
+                  {emoji}
+                </span>
+              )}
+              <span
+                style={{
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {label}
+              </span>
+              {numbers.goal != null && numbers.goal > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={snoozed}
+                  aria-label={
+                    snoozed
+                      ? t('Unsnooze target for {{name}}', { name: label })
+                      : t('Snooze target for {{name}} this month', {
+                          name: label,
+                        })
+                  }
+                  title={
+                    snoozed ? t('Unsnooze target') : t('Snooze this month')
+                  }
+                  onClick={() => snooze.toggle(category.id)}
+                  className={`gw-snooze ${css({
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                    width: 26,
+                    height: 26,
+                    padding: 0,
+                    borderRadius: 8,
+                    border: 0,
+                    background: snoozed ? gw.tile : 'transparent',
+                    color: snoozed ? gw.lilac : gw.muted,
+                    cursor: 'pointer',
+                    opacity: snoozed ? 1 : 0,
+                    '&:hover': { background: gw.tile, color: gw.lilac },
+                  })}`}
+                >
+                  <SnoozeIcon />
+                </button>
+              )}
+            </span>
+            {hint && months.length === 1 && (
+              <PrivacyFilter>
+                <span
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: hintColour,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {hint}
+                </span>
+              </PrivacyFilter>
+            )}
+          </div>
+          <div
+            role="progressbar"
+            aria-label={t('{{name}} progress', { name: label })}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+            style={{
+              height: 6,
+              borderRadius: 999,
+              background: gw.line,
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                width: `${progress}%`,
+                height: '100%',
+                borderRadius: 999,
+                background: barColour[status],
+              }}
+            />
+          </div>
         </div>
       </div>
       {months.map(month => (
@@ -573,8 +701,11 @@ function CategoryMonthCells({
   onShowActivity,
 }: CategoryMonthCellsProps) {
   const format = useFormat();
-  const numbers = useCategoryNumbers(category.id);
-  const { status } = describeCategory(numbers, format.currency.decimalPlaces);
+  const numbers = useCategoryNumbers(category.id, month);
+  const { status, progress, snoozed } = describeCategory(
+    numbers,
+    format.currency.decimalPlaces,
+  );
   const [background, foreground] = pillColours[status];
 
   return (
@@ -614,8 +745,12 @@ function CategoryMonthCells({
             fontSize: 14,
           }}
         >
-          {status === 'funded' && numbers.goal != null && <CheckIcon />}
-          {status === 'underfunded' && <ClockIcon />}
+          {snoozed && status !== 'overspent' && <SnoozeIcon />}
+          {!snoozed && status === 'funded' && numbers.goal != null && (
+            <CircleCheckIcon />
+          )}
+          {status === 'underfunded' && <ProgressIcon progress={progress} />}
+          {status === 'overspent' && <AlertIcon />}
           <PrivacyFilter>{format(numbers.balance, 'financial')}</PrivacyFilter>
         </span>
       </div>
@@ -819,21 +954,159 @@ export function CheckIcon() {
   );
 }
 
-function ClockIcon() {
+/** "zz": the target is snoozed for this month. */
+function SnoozeIcon() {
   return (
     <svg
-      width="14"
-      height="14"
+      width="15"
+      height="15"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.6"
+      strokeWidth="2.4"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
+      <path d="M3 11h7l-7 9h7" />
+      <path d="M14 4h7l-7 8h7" />
     </svg>
+  );
+}
+
+/** A check inside a ring: the target for this month is met. */
+function CircleCheckIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M7.5 12.5l3 3 6-6.5" />
+    </svg>
+  );
+}
+
+/** A ring that fills up like a pie as the target gets funded. */
+function ProgressIcon({ progress }: { progress: number }) {
+  const angle = (Math.min(99.9, Math.max(0, progress)) / 100) * 2 * Math.PI;
+  const x = 12 + 6 * Math.sin(angle);
+  const y = 12 - 6 * Math.cos(angle);
+  const largeArc = progress > 50 ? 1 : 0;
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+      <circle
+        cx="12"
+        cy="12"
+        r="9.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+      />
+      {progress > 0 && (
+        <path
+          d={`M12 12 L12 6 A6 6 0 ${largeArc} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z`}
+          fill="currentColor"
+        />
+      )}
+    </svg>
+  );
+}
+
+/** Overspent: money needs to be moved in to cover it. */
+function AlertIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M12 7v6" />
+      <path d="M12 16.5v.5" />
+    </svg>
+  );
+}
+
+type SelectBoxProps = {
+  label: string;
+  isChecked: boolean;
+  isIndeterminate?: boolean;
+  isDisabled?: boolean;
+  onChange: (isChecked: boolean) => void;
+};
+
+function SelectBox({
+  label,
+  isChecked,
+  isIndeterminate = false,
+  isDisabled = false,
+  onChange,
+}: SelectBoxProps) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = isIndeterminate;
+  }, [isIndeterminate]);
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      aria-label={label}
+      checked={isChecked}
+      disabled={isDisabled}
+      onChange={event => onChange(event.target.checked)}
+      className={css({
+        appearance: 'none',
+        flexShrink: 0,
+        display: 'grid',
+        placeItems: 'center',
+        width: 18,
+        height: 18,
+        margin: 0,
+        borderRadius: 5,
+        border: `2px solid ${gw.muted}`,
+        background: 'transparent',
+        cursor: 'pointer',
+        '&:hover:not(:disabled)': { borderColor: gw.gold },
+        '&:focus-visible': {
+          outline: `2px solid ${gw.lilac}`,
+          outlineOffset: 2,
+        },
+        '&:checked, &:indeterminate': {
+          borderColor: gw.gold,
+          background: gw.gold,
+        },
+        // The tick (or dash) is drawn with a rotated border on a pseudo-element.
+        '&:checked::after': {
+          content: '""',
+          width: 4,
+          height: 9,
+          marginTop: -2,
+          border: `solid ${gw.onGold}`,
+          borderWidth: '0 2.5px 2.5px 0',
+          transform: 'rotate(45deg)',
+        },
+        '&:indeterminate::after': {
+          content: '""',
+          width: 9,
+          height: 2.5,
+          borderRadius: 2,
+          background: gw.onGold,
+        },
+        '&:disabled': { opacity: 0.35, cursor: 'default' },
+      })}
+    />
   );
 }

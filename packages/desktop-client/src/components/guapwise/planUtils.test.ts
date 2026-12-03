@@ -29,6 +29,20 @@ describe('describeCategory', () => {
     ).toBe('overspent');
   });
 
+  it('asks nothing of a snoozed target', () => {
+    const result = describeCategory({
+      ...base,
+      budgeted: 2500,
+      balance: 2500,
+      goal: 10000,
+      isSnoozed: true,
+    });
+    expect(result.status).toBe('funded');
+    expect(result.need).toBe(0);
+    expect(result.snoozed).toBe(true);
+    expect(matchesFilter('underfunded', result.status, base)).toBe(false);
+  });
+
   it('reports what an underfunded target still needs', () => {
     const result = describeCategory({
       ...base,

@@ -51,6 +51,7 @@ function EnvelopePlan() {
   const [maxMonthsPref, setMaxMonthsPref] = useGlobalPref('maxMonths');
   const [collapsedPref, setCollapsedPref] = useLocalPref('budget.collapsed');
   const [filter, setFilter] = useState<PlanFilter>('all');
+  const [selected, setSelected] = useState<string[]>([]);
   const [isWarm, setIsWarm] = useState(false);
   const { data: bounds } = useQuery(budgetBoundsQueries.bounds());
   const { data: categories } = useCategories();
@@ -226,8 +227,22 @@ function EnvelopePlan() {
               onAddGroup={onAddGroup}
               onUndo={undo}
               onRedo={redo}
+              selected={selected}
+              onSelect={(ids, isSelected) =>
+                setSelected(current =>
+                  isSelected
+                    ? [...new Set([...current, ...ids])]
+                    : current.filter(id => !ids.includes(id)),
+                )
+              }
             />
-            {monthCount === 1 && <SideCards month={month} />}
+            {monthCount === 1 && (
+              <SideCards
+                month={month}
+                selected={selected}
+                onClearSelection={() => setSelected([])}
+              />
+            )}
           </div>
         </main>
       </div>

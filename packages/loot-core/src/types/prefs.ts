@@ -70,7 +70,10 @@ export type SyncedPrefs = Partial<
     | `flip-amount-${string}-${'csv' | 'qif'}`
     | `flags.${FeatureFlag}`
     | `learn-categories`
-    | `show-hidden-tags`,
+    | `show-hidden-tags`
+    // GuapWise: comma-separated ids of categories whose target is snoozed
+    // for that month (key suffix is the month, e.g. 2026-12).
+    | `guapwise-snoozed-${string}`,
     string
   >
 >;
