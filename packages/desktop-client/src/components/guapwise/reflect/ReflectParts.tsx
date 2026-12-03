@@ -49,24 +49,24 @@ export function useAxisMoney() {
 
 export const axisTick = { fill: gw.muted, fontSize: 12 };
 
-/** The big chart area on the left. */
-export function ChartCard({
-  title,
-  subtitle,
-  action,
+/** A rounded panel. Panels stack in a column, or sit side by side in a Row. */
+export function Card({
   children,
+  padding = 24,
+  grow,
 }: {
-  title: ReactNode;
-  subtitle?: ReactNode;
-  action?: ReactNode;
   children: ReactNode;
+  padding?: number;
+  /** Width share inside a Row, e.g. 2 for twice as wide as a 1. */
+  grow?: number;
 }) {
   return (
     <section
       style={{
-        flex: '1 1 520px',
+        boxSizing: 'border-box',
+        flex: grow ? `${grow} 1 300px` : undefined,
         minWidth: 0,
-        padding: 24,
+        padding,
         borderRadius: 18,
         background: gw.surface,
         border: `1px solid ${gw.line}`,
@@ -75,48 +75,24 @@ export function ChartCard({
         gap: 16,
       }}
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: 12,
-        }}
-      >
-        <div>
-          <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>{title}</h2>
-          {subtitle && (
-            <div style={{ marginTop: 4, color: gw.muted, fontSize: 13 }}>
-              {subtitle}
-            </div>
-          )}
-        </div>
-        {action}
-      </div>
       {children}
     </section>
   );
 }
 
-/** The summary card on the right. */
-export function SummaryCard({ children }: { children: ReactNode }) {
+/** Cards side by side, wrapping on narrow screens. */
+export function Row({ children }: { children: ReactNode }) {
   return (
-    <aside
+    <div
       style={{
-        flex: '0 1 320px',
-        minWidth: 260,
-        padding: 20,
-        borderRadius: 18,
-        background: gw.surface,
-        border: `1px solid ${gw.line}`,
         display: 'flex',
-        flexDirection: 'column',
-        gap: 18,
-        alignSelf: 'flex-start',
+        gap: 20,
+        flexWrap: 'wrap',
+        alignItems: 'stretch',
       }}
     >
       {children}
-    </aside>
+    </div>
   );
 }
 
@@ -130,7 +106,7 @@ export function Stat({
   label: ReactNode;
   value: ReactNode;
   tone?: 'plain' | 'good' | 'bad' | 'gold';
-  size?: 'normal' | 'big';
+  size?: 'normal' | 'big' | 'small';
   note?: ReactNode;
 }) {
   const color =
@@ -142,24 +118,19 @@ export function Stat({
           ? gw.gold
           : gw.text;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <div
+      style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}
+    >
+      <span style={{ fontSize: 13, color: gw.muted }}>{label}</span>
       <span
         style={{
-          fontSize: 12,
-          fontWeight: 700,
-          letterSpacing: 0.6,
-          textTransform: 'uppercase',
-          color: gw.muted,
-        }}
-      >
-        {label}
-      </span>
-      <span
-        style={{
-          fontSize: size === 'big' ? 28 : 20,
+          fontSize: size === 'big' ? 30 : size === 'small' ? 16 : 20,
           fontWeight: 800,
           letterSpacing: '-0.01em',
           color,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
         }}
       >
         {value}
@@ -169,91 +140,121 @@ export function Stat({
   );
 }
 
-/** One line of a legend list: colour dot, name, amount and share. */
-export function LegendRow({
-  color,
-  name,
-  value,
-  share,
-  onPress,
-  isActive,
+/** Stats laid out in a grid of equal columns. */
+export function StatGrid({
+  columns = 2,
+  children,
 }: {
-  color: string;
-  name: ReactNode;
-  value: number;
-  share?: number;
-  onPress?: () => void;
-  isActive?: boolean;
+  columns?: number;
+  children: ReactNode;
 }) {
-  const content = (
-    <>
-      <span
-        style={{
-          width: 10,
-          height: 10,
-          borderRadius: 999,
-          background: color,
-          flexShrink: 0,
-        }}
-      />
-      <span
-        style={{
-          flex: 1,
-          minWidth: 0,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          textAlign: 'left',
-        }}
-      >
-        {name}
-      </span>
-      {share != null && (
-        <span
-          style={{
-            color: gw.muted,
-            fontSize: 12,
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
-          {Math.round(share * 100)}%
-        </span>
-      )}
-      <span style={{ minWidth: 84, textAlign: 'right', fontWeight: 700 }}>
-        <Money value={value} />
-      </span>
-    </>
-  );
-  const rowStyle = {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 10,
-    width: '100%',
-    padding: '8px 10px',
-    borderRadius: 10,
-    fontSize: 14,
-    color: gw.text,
-  } as const;
-
-  if (!onPress) {
-    return <div style={rowStyle}>{content}</div>;
-  }
   return (
-    <button
-      type="button"
-      onClick={onPress}
-      aria-pressed={isActive}
-      className={css({
-        ...rowStyle,
-        border: 0,
-        background: isActive ? gw.tile : 'transparent',
-        font: 'inherit',
-        cursor: 'pointer',
-        '&:hover': { background: gw.surfaceRaised },
-      })}
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: `repeat(auto-fit, minmax(${columns > 2 ? 160 : 220}px, 1fr))`,
+        gap: '22px 28px',
+      }}
     >
-      {content}
-    </button>
+      {children}
+    </div>
+  );
+}
+
+/** Two or more options in one pill, like "Categories | Groups". */
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: Array<[T, string]>;
+  onChange: (value: T) => void;
+  label: string;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      style={{
+        display: 'flex',
+        padding: 3,
+        borderRadius: 10,
+        background: gw.page,
+        border: `1px solid ${gw.line}`,
+      }}
+    >
+      {options.map(([option, text]) => (
+        <button
+          key={option}
+          type="button"
+          role="radio"
+          aria-checked={option === value}
+          onClick={() => onChange(option)}
+          className={css({
+            minHeight: 30,
+            padding: '4px 18px',
+            borderRadius: 8,
+            border: 0,
+            background: option === value ? gw.tile : 'transparent',
+            color: option === value ? gw.text : gw.muted,
+            font: 'inherit',
+            fontSize: 13,
+            fontWeight: 700,
+            cursor: 'pointer',
+            '&:hover': { color: gw.text },
+          })}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A small coloured square or line, for chart legends. */
+export function LegendChips({
+  items,
+}: {
+  items: Array<{ label: string; color: string; kind?: 'box' | 'line' }>;
+}) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: '8px 18px',
+        color: gw.muted,
+        fontSize: 13,
+      }}
+    >
+      {items.map(item => (
+        <span
+          key={item.label}
+          style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+        >
+          <span
+            style={
+              item.kind === 'line'
+                ? {
+                    width: 18,
+                    height: 3,
+                    borderRadius: 2,
+                    background: item.color,
+                  }
+                : {
+                    width: 12,
+                    height: 12,
+                    borderRadius: 3,
+                    background: item.color,
+                  }
+            }
+          />
+          {item.label}
+        </span>
+      ))}
+    </div>
   );
 }
 

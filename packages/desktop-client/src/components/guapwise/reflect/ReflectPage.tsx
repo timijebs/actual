@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import * as monthUtils from '@actual-app/core/shared/months';
@@ -8,17 +8,13 @@ import { css } from '@emotion/css';
 import { gw } from '#components/guapwise/tokens';
 import { useAccounts } from '#hooks/useAccounts';
 
-import {
-  isReflectTab,
-  rangeMonths,
-  REFLECT_RANGES,
-  REFLECT_TABS,
-} from './reflectData';
-import type { ReflectRange, ReflectTab } from './reflectData';
+import { isReflectTab, rangeMonths, REFLECT_TABS } from './reflectData';
+import type { ReflectTab } from './reflectData';
 import {
   AccountsFilter,
   CategoriesFilter,
-  RangeFilter,
+  DateStepper,
+  rangeText,
 } from './ReflectFilters';
 import { AgeOfMoney, IncomeExpense, NetWorth } from './ReflectMoney';
 import { SpendingBreakdown, SpendingTrends } from './ReflectSpending';
@@ -43,31 +39,28 @@ export function ReflectPage() {
 
   const tabParam = params.get('tab');
   const tab: ReflectTab = isReflectTab(tabParam) ? tabParam : 'breakdown';
-  const rangeParam = params.get('range');
-  const range: ReflectRange = (REFLECT_RANGES as string[]).includes(
-    rangeParam ?? '',
-  )
-    ? (rangeParam as ReflectRange)
-    : tab === 'breakdown'
-      ? 'this-month'
-      : 'latest-6';
+  const currentMonth = monthUtils.currentMonth();
 
-  const setParam = (key: string, value: string) => {
+  const setTab = (id: ReflectTab) => {
     const next = new URLSearchParams(params);
-    next.set(key, value);
+    next.set('tab', id);
     setParams(next, { replace: true });
   };
 
-  const { start, end } = rangeMonths(
-    range,
-    monthUtils.currentMonth(),
-    earliestMonth,
-  );
+  // Each tab keeps its own dates, like YNAB: a single month for the
+  // breakdown, the latest six months for the charts over time.
+  const [ranges, setRanges] = useState<
+    Partial<Record<ReflectTab, { start: string; end: string }>>
+  >({});
+  const { start, end } =
+    ranges[tab] ??
+    rangeMonths(
+      tab === 'breakdown' ? 'this-month' : 'latest-6',
+      currentMonth,
+      earliestMonth,
+    );
   const months = monthUtils.rangeInclusive(start, end);
-  const rangeLabel =
-    start === end
-      ? monthUtils.format(start, 'MMMM yyyy')
-      : `${monthUtils.format(start, 'MMM yyyy')} – ${monthUtils.format(end, 'MMM yyyy')}`;
+  const rangeLabel = rangeText(start, end);
 
   const incomeIds = grouped
     .filter(group => group.is_income)
@@ -103,24 +96,13 @@ export function ReflectPage() {
       <main
         style={{
           boxSizing: 'border-box',
-          padding: '40px 28px 40px',
+          padding: '28px 28px 40px',
           display: 'flex',
           flexDirection: 'column',
           gap: 18,
           minWidth: 0,
         }}
       >
-        <h1
-          style={{
-            margin: 0,
-            fontSize: 26,
-            fontWeight: 800,
-            letterSpacing: '-0.02em',
-          }}
-        >
-          <Trans>Reflect</Trans>
-        </h1>
-
         <div
           role="tablist"
           aria-label={t('Reports')}
@@ -139,7 +121,7 @@ export function ReflectPage() {
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
-                onClick={() => setParam('tab', id)}
+                onClick={() => setTab(id)}
                 className={css({
                   position: 'relative',
                   padding: '10px 14px 12px',
@@ -170,14 +152,33 @@ export function ReflectPage() {
           })}
         </div>
 
+        <h1
+          style={{
+            margin: '6px 0 0',
+            fontSize: 26,
+            fontWeight: 800,
+            letterSpacing: '-0.02em',
+          }}
+        >
+          {tabLabels[tab]}
+        </h1>
+
         <div
           role="group"
           aria-label={t('Filters')}
           style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
         >
-          <RangeFilter
-            value={range}
-            onChange={value => setParam('range', value)}
+          <DateStepper
+            start={start}
+            end={end}
+            currentMonth={currentMonth}
+            earliestMonth={earliestMonth}
+            onChange={(from, to) =>
+              setRanges(current => ({
+                ...current,
+                [tab]: { start: from, end: to },
+              }))
+            }
           />
           {USES_CATEGORIES.includes(tab) && (
             <CategoriesFilter
@@ -196,17 +197,12 @@ export function ReflectPage() {
         <div
           role="tabpanel"
           aria-label={tabLabels[tab]}
-          style={{
-            display: 'flex',
-            gap: 20,
-            alignItems: 'flex-start',
-            flexWrap: 'wrap',
-          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
         >
           {tab === 'breakdown' && (
             <SpendingBreakdown
-              key={`${start}-${end}`}
               filters={filters}
+              months={months}
               rangeLabel={rangeLabel}
             />
           )}
@@ -229,6 +225,7 @@ export function ReflectPage() {
               filters={filters}
               months={months}
               rangeLabel={rangeLabel}
+              incomeCategoryIds={incomeIds}
             />
           )}
           {tab === 'age-of-money' && (

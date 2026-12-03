@@ -252,3 +252,215 @@ export function average(values: number[]): number {
   if (values.length === 0) return 0;
   return Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
 }
+
+/** Moves a date range back or forward by its own length. */
+export function shiftRange(
+  start: string,
+  end: string,
+  direction: 1 | -1,
+): { start: string; end: string } {
+  const length = monthUtils.rangeInclusive(start, end).length;
+  return {
+    start: monthUtils.addMonths(start, length * direction),
+    end: monthUtils.addMonths(end, length * direction),
+  };
+}
+
+/** The preset that gives exactly this range, if any. */
+export function matchRange(
+  start: string,
+  end: string,
+  currentMonth: string,
+  earliestMonth: string,
+): ReflectRange | null {
+  for (const range of REFLECT_RANGES) {
+    const months = rangeMonths(range, currentMonth, earliestMonth);
+    if (months.start === start && months.end === end) return range;
+  }
+  return null;
+}
+
+/**
+ * Categories that took in more than they spent (refunds, reimbursements),
+ * which the spending charts leave out.
+ */
+export function buildInflowCategories(
+  rows: MonthCategoryRow[],
+  categories: Map<string, CategoryMeta>,
+): {
+  total: number;
+  items: Array<{ id: string; name: string; total: number }>;
+} {
+  const byCategory = new Map<string, number>();
+  for (const row of rows) {
+    const meta = row.category ? categories.get(row.category) : undefined;
+    if (!meta || meta.isIncome) continue;
+    byCategory.set(meta.id, (byCategory.get(meta.id) ?? 0) + row.amount);
+  }
+  const items = [...byCategory]
+    .filter(([, total]) => total > 0)
+    .map(([id, total]) => ({
+      id,
+      name: categories.get(id)?.name ?? '',
+      total,
+    }))
+    .sort((a, b) => b.total - a.total);
+  return { total: items.reduce((sum, item) => sum + item.total, 0), items };
+}
+
+export type GroupMonth = {
+  month: string;
+  total: number;
+  [groupId: string]: number | string;
+};
+
+/**
+ * Spending per month, split by category group, for stacked bars. A group
+ * that took in more than it spent in a month counts as zero that month.
+ */
+export function buildGroupMonths(
+  rows: MonthCategoryRow[],
+  categories: Map<string, CategoryMeta>,
+  months: string[],
+): { data: GroupMonth[]; groupIds: string[] } {
+  const sums = new Map<string, Map<string, number>>();
+  const groupTotals = new Map<string, number>();
+  for (const row of rows) {
+    const meta = row.category ? categories.get(row.category) : undefined;
+    if (!meta || meta.isIncome) continue;
+    const byGroup = sums.get(row.month) ?? new Map<string, number>();
+    byGroup.set(meta.group, (byGroup.get(meta.group) ?? 0) - row.amount);
+    sums.set(row.month, byGroup);
+  }
+  const data = months.map(month => {
+    const entry: GroupMonth = { month, total: 0 };
+    for (const [groupId, spent] of sums.get(month) ?? []) {
+      const value = Math.max(0, spent);
+      entry[groupId] = value;
+      entry.total += value;
+      groupTotals.set(groupId, (groupTotals.get(groupId) ?? 0) + value);
+    }
+    return entry;
+  });
+  const groupIds = [...groupTotals]
+    .filter(([, total]) => total > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([id]) => id);
+  return { data, groupIds };
+}
+
+export type TableRow = {
+  id: string;
+  name: string;
+  values: number[];
+  average: number;
+  total: number;
+};
+
+function makeRow(id: string, name: string, values: number[]): TableRow {
+  const total = values.reduce((sum, value) => sum + value, 0);
+  return { id, name, values, average: average(values), total };
+}
+
+function sumRows(id: string, name: string, rows: TableRow[], size: number) {
+  const values = Array.from({ length: size }, (_, index) =>
+    rows.reduce((sum, row) => sum + row.values[index], 0),
+  );
+  return makeRow(id, name, values);
+}
+
+export type IncomeExpenseTable = {
+  income: { rows: TableRow[]; total: TableRow };
+  expense: {
+    groups: Array<{
+      id: string;
+      name: string;
+      rows: TableRow[];
+      total: TableRow;
+    }>;
+    total: TableRow;
+  };
+  net: TableRow;
+};
+
+/**
+ * YNAB-style income and expense table: income by payee, spending by
+ * category inside each group, with a column per month plus average and
+ * total. Amounts keep their sign, so spending shows as negative.
+ */
+export function buildIncomeExpenseTable({
+  payeeRows,
+  categoryRows,
+  categories,
+  groupOrder,
+  months,
+  payeeName,
+}: {
+  payeeRows: Array<{ month: string; payee: string | null; amount: number }>;
+  categoryRows: MonthCategoryRow[];
+  categories: Map<string, CategoryMeta>;
+  /** Expense groups in display order, each with its categories in order. */
+  groupOrder: Array<{ id: string; name: string; categoryIds: string[] }>;
+  months: string[];
+  payeeName: (id: string | null) => string;
+}): IncomeExpenseTable {
+  const index = new Map(months.map((month, i) => [month, i]));
+  const size = months.length;
+
+  const byPayee = new Map<string, number[]>();
+  for (const row of payeeRows) {
+    const i = index.get(row.month);
+    if (i == null) continue;
+    const key = row.payee ?? '';
+    const values = byPayee.get(key) ?? new Array<number>(size).fill(0);
+    values[i] += row.amount;
+    byPayee.set(key, values);
+  }
+  const incomeRows = [...byPayee]
+    .map(([payee, values]) => makeRow(payee, payeeName(payee || null), values))
+    .filter(row => row.values.some(value => value !== 0))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const incomeTotal = sumRows('income', '', incomeRows, size);
+
+  const byCategory = new Map<string, number[]>();
+  for (const row of categoryRows) {
+    const i = index.get(row.month);
+    const meta = row.category ? categories.get(row.category) : undefined;
+    if (i == null || !meta || meta.isIncome) continue;
+    const values = byCategory.get(meta.id) ?? new Array<number>(size).fill(0);
+    values[i] += row.amount;
+    byCategory.set(meta.id, values);
+  }
+  const groups = groupOrder
+    .map(group => {
+      const rows = group.categoryIds
+        .filter(id => byCategory.has(id))
+        .map(id =>
+          makeRow(
+            id,
+            categories.get(id)?.name ?? '',
+            byCategory.get(id) as number[],
+          ),
+        )
+        .filter(row => row.values.some(value => value !== 0));
+      return {
+        id: group.id,
+        name: group.name,
+        rows,
+        total: sumRows(group.id, group.name, rows, size),
+      };
+    })
+    .filter(group => group.rows.length > 0);
+  const expenseTotal = sumRows(
+    'expense',
+    '',
+    groups.map(group => group.total),
+    size,
+  );
+
+  return {
+    income: { rows: incomeRows, total: incomeTotal },
+    expense: { groups, total: expenseTotal },
+    net: sumRows('net', '', [incomeTotal, expenseTotal], size),
+  };
+}

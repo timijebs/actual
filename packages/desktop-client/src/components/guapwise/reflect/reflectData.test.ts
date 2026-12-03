@@ -3,9 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   average,
   buildBreakdown,
+  buildGroupMonths,
+  buildIncomeExpenseTable,
+  buildInflowCategories,
   buildMonthTotals,
   buildNetWorth,
+  matchRange,
   rangeMonths,
+  shiftRange,
 } from './reflectData';
 import type { CategoryMeta, GroupMeta } from './reflectData';
 
@@ -119,5 +124,94 @@ describe('average', () => {
   it('rounds and handles empty lists', () => {
     expect(average([])).toBe(0);
     expect(average([1, 2])).toBe(2);
+  });
+});
+
+describe('shiftRange and matchRange', () => {
+  it('moves by the range length and recognises presets', () => {
+    expect(shiftRange('2026-10', '2026-12', -1)).toEqual({
+      start: '2026-07',
+      end: '2026-09',
+    });
+    expect(shiftRange('2026-11', '2026-11', 1)).toEqual({
+      start: '2026-12',
+      end: '2026-12',
+    });
+    expect(matchRange('2026-10', '2026-12', '2026-12', '2024-01')).toBe(
+      'latest-3',
+    );
+    expect(matchRange('2026-07', '2026-09', '2026-12', '2024-01')).toBe(null);
+  });
+});
+
+describe('buildInflowCategories', () => {
+  it('lists categories that took in more than they spent', () => {
+    expect(
+      buildInflowCategories(
+        [
+          { month: '2026-12', category: 'fun', amount: 3600 },
+          { month: '2026-12', category: 'food', amount: -100 },
+          { month: '2026-12', category: 'pay', amount: 9000 },
+        ],
+        categories,
+      ),
+    ).toEqual({
+      total: 3600,
+      items: [{ id: 'fun', name: 'Fun', total: 3600 }],
+    });
+  });
+});
+
+describe('buildGroupMonths', () => {
+  it('splits monthly spending by group, biggest group first', () => {
+    const result = buildGroupMonths(
+      [
+        { month: '2026-11', category: 'food', amount: -1000 },
+        { month: '2026-11', category: 'fun', amount: -3000 },
+        { month: '2026-12', category: 'rent', amount: -500 },
+        { month: '2026-12', category: 'fun', amount: 200 },
+      ],
+      categories,
+      ['2026-11', '2026-12'],
+    );
+    expect(result.groupIds).toEqual(['g2', 'g1']);
+    expect(result.data).toEqual([
+      { month: '2026-11', total: 4000, g1: 1000, g2: 3000 },
+      { month: '2026-12', total: 500, g1: 500, g2: 0 },
+    ]);
+  });
+});
+
+describe('buildIncomeExpenseTable', () => {
+  it('builds income by payee and spending by group', () => {
+    const table = buildIncomeExpenseTable({
+      payeeRows: [
+        { month: '2026-11', payee: 'boss', amount: 50000 },
+        { month: '2026-12', payee: 'boss', amount: 40000 },
+      ],
+      categoryRows: [
+        { month: '2026-11', category: 'rent', amount: -8000 },
+        { month: '2026-12', category: 'food', amount: -2000 },
+        { month: '2026-12', category: 'pay', amount: 90000 },
+      ],
+      categories,
+      groupOrder: [
+        { id: 'g1', name: 'Bills', categoryIds: ['food', 'rent'] },
+        { id: 'g2', name: 'Wants', categoryIds: ['fun'] },
+      ],
+      months: ['2026-11', '2026-12'],
+      payeeName: id => (id === 'boss' ? 'Employer' : ''),
+    });
+    expect(table.income.rows.map(r => [r.name, r.values, r.total])).toEqual([
+      ['Employer', [50000, 40000], 90000],
+    ]);
+    expect(table.expense.groups).toHaveLength(1);
+    expect(table.expense.groups[0].rows.map(r => r.name)).toEqual([
+      'Food',
+      'Rent',
+    ]);
+    expect(table.expense.total.values).toEqual([-8000, -2000]);
+    expect(table.net.values).toEqual([42000, 38000]);
+    expect(table.net.average).toBe(40000);
   });
 });

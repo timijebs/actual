@@ -1,229 +1,446 @@
 import { useState } from 'react';
-import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { css } from '@emotion/css';
+import * as monthUtils from '@actual-app/core/shared/months';
+import * as d from 'date-fns';
 import {
   Bar,
-  BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
+  Line,
   Pie,
   PieChart,
-  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
+import type { PieLabelRenderProps } from 'recharts';
 
 import { splitEmoji } from '#components/guapwise/planUtils';
 import { gw, gwChart } from '#components/guapwise/tokens';
 import { useRechartsAnimation } from '#components/reports/chart-theme';
+import { useFormat } from '#hooks/useFormat';
+import { usePrivacyMode } from '#hooks/usePrivacyMode';
 
-import { average, buildBreakdown, buildMonthTotals } from './reflectData';
+import {
+  average,
+  buildBreakdown,
+  buildGroupMonths,
+  buildInflowCategories,
+} from './reflectData';
 import type { BreakdownItem } from './reflectData';
 import {
   axisTick,
-  ChartCard,
+  Card,
   ChartMessage,
-  LegendRow,
+  LegendChips,
   longMonth,
   Money,
+  Row,
+  Segmented,
   shortMonth,
   Stat,
-  SummaryCard,
+  StatGrid,
   TooltipBox,
   useAxisMoney,
 } from './ReflectParts';
-import { useCategoryMeta, useCategoryRows } from './useReflectData';
+import { ReflectTable } from './ReflectTable';
+import {
+  useCategoryCounts,
+  useCategoryMeta,
+  useCategoryRows,
+  useLargestOutflows,
+} from './useReflectData';
 import type { ReflectFilters } from './useReflectData';
 
-const MAX_SLICES = 8;
+/** Slices smaller than this get no label beside the donut. */
+const LABEL_MIN_SHARE = 0.05;
 
 function displayName(name: string) {
   const { emoji, label } = splitEmoji(name);
   return emoji ? `${emoji} ${label}` : label;
 }
 
-/** Keeps the biggest slices and folds the rest into one "Other" slice. */
-function topSlices(items: BreakdownItem[], otherLabel: string) {
-  if (items.length <= MAX_SLICES) return items;
-  const head = items.slice(0, MAX_SLICES - 1);
-  const rest = items.slice(MAX_SLICES - 1);
-  const total = rest.reduce((sum, item) => sum + item.total, 0);
-  const share = rest.reduce((sum, item) => sum + item.share, 0);
-  return [...head, { id: 'other', name: otherLabel, total, share }];
+/** Colour for the nth item; the last palette colour is kept for "other". */
+export function seriesColor(index: number) {
+  return gwChart[index % (gwChart.length - 1)];
+}
+
+function percentText(share: number) {
+  const percent = share * 100;
+  return percent > 0 && percent < 1 ? '<1%' : `${Math.round(percent)}%`;
+}
+
+/** Days from the start of the range to its end, or to today if sooner. */
+function daysInRange(start: string, end: string) {
+  const first = monthUtils.firstDayOfMonth(start);
+  const lastOfRange = monthUtils.lastDayOfMonth(end);
+  const today = monthUtils.currentDay();
+  const last = lastOfRange < today ? lastOfRange : today;
+  return Math.max(
+    1,
+    d.differenceInCalendarDays(d.parseISO(last), d.parseISO(first)) + 1,
+  );
+}
+
+function Loading({ title }: { title: string }) {
+  return (
+    <Card>
+      <ChartMessage>
+        <span aria-label={title}>
+          <Trans>Loading…</Trans>
+        </span>
+      </ChartMessage>
+    </Card>
+  );
 }
 
 export function SpendingBreakdown({
   filters,
-  rangeLabel,
+  months,
 }: {
   filters: ReflectFilters;
+  months: string[];
   rangeLabel: string;
 }) {
   const { t } = useTranslation();
-  const animation = useRechartsAnimation();
+  const format = useFormat();
+  const isPrivate = usePrivacyMode();
   const rows = useCategoryRows(filters);
+  const counts = useCategoryCounts(filters);
+  const outflows = useLargestOutflows(filters);
   const { categories, groups } = useCategoryMeta();
-  const [groupId, setGroupId] = useState<string | null>(null);
+  const [mode, setMode] = useState<'categories' | 'groups'>('categories');
+  const [hovered, setHovered] = useState<number | null>(null);
 
-  if (!rows) {
-    return (
-      <ChartCard title={t('Spending breakdown')} subtitle={rangeLabel}>
-        <ChartMessage>
-          <Trans>Loading…</Trans>
-        </ChartMessage>
-      </ChartCard>
-    );
-  }
+  if (!rows) return <Loading title={t('Spending breakdown')} />;
 
   const breakdown = buildBreakdown(rows, categories, groups);
-  // With a single group, its categories are the interesting part.
-  const isSingleGroup = breakdown.groups.length === 1;
-  const openGroup = isSingleGroup
-    ? breakdown.groups[0]
-    : breakdown.groups.find(group => group.id === groupId);
-  const items = openGroup ? openGroup.categories : breakdown.groups;
-  const slices = topSlices(items, t('Everything else'));
-  const shownTotal = openGroup ? openGroup.total : breakdown.total;
-  const colorOf = (index: number, id: string) =>
-    id === 'other' ? gwChart[gwChart.length - 1] : gwChart[index % 9];
+  const total = breakdown.total;
+  const items: BreakdownItem[] =
+    mode === 'groups'
+      ? breakdown.groups
+      : breakdown.groups
+          .flatMap(group => group.categories)
+          .map(item => ({ ...item, share: total ? item.total / total : 0 }))
+          .sort((a, b) => b.total - a.total);
+  const active = hovered != null ? items[hovered] : undefined;
+  const moneyText = (value: number) =>
+    isPrivate ? '•••' : format(value, 'financial');
+
+  const renderLabel = (props: PieLabelRenderProps) => {
+    const index = Number(props.index);
+    const item = items[index];
+    if (!item || item.share < LABEL_MIN_SHARE) return null;
+    const cx = Number(props.cx);
+    const cy = Number(props.cy);
+    const radius = Number(props.outerRadius) + 26;
+    const angle = (-Number(props.midAngle ?? 0) * Math.PI) / 180;
+    const x = cx + radius * Math.cos(angle);
+    const y = cy + radius * Math.sin(angle);
+    const anchor = Math.abs(x - cx) < 8 ? 'middle' : x > cx ? 'start' : 'end';
+    return (
+      <text x={x} y={y - 6} textAnchor={anchor} style={{ fontSize: 13 }}>
+        <tspan x={x} fill={gw.text} fontWeight={700}>
+          {displayName(item.name)}
+        </tspan>
+        <tspan x={x} dy="1.35em" fill={gw.muted}>
+          {moneyText(item.total)} ({percentText(item.share)})
+        </tspan>
+      </text>
+    );
+  };
+
+  // Stats under the chart.
+  const monthlyAverage = Math.round(total / Math.max(1, months.length));
+  const dailyAverage = Math.round(
+    total / daysInRange(months[0], months[months.length - 1]),
+  );
+  const frequent = (counts ?? [])
+    .filter(row => {
+      const meta = categories.get(row.category);
+      return meta && !meta.isIncome;
+    })
+    .sort((a, b) => b.count - a.count)[0];
+  const largest = (outflows ?? []).find(row => {
+    const meta = row.category ? categories.get(row.category) : undefined;
+    return meta && !meta.isIncome;
+  });
+  const inflow = buildInflowCategories(rows, categories);
 
   return (
     <>
-      <ChartCard
-        title={
-          openGroup ? displayName(openGroup.name) : t('Spending breakdown')
-        }
-        subtitle={rangeLabel}
-        action={
-          openGroup &&
-          !isSingleGroup && (
-            <BackButton onPress={() => setGroupId(null)}>
-              <Trans>All groups</Trans>
-            </BackButton>
-          )
-        }
-      >
-        {slices.length === 0 ? (
-          <ChartMessage>
-            <Trans>No spending in these dates.</Trans>
-          </ChartMessage>
-        ) : (
-          <div style={{ position: 'relative', height: 360 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={slices}
-                  dataKey="total"
-                  nameKey="name"
-                  innerRadius="62%"
-                  outerRadius="92%"
-                  startAngle={90}
-                  endAngle={-270}
-                  paddingAngle={slices.length > 1 ? 1.5 : 0}
-                  stroke={gw.surface}
-                  strokeWidth={2}
-                  {...animation}
-                  onClick={(_, index) => {
-                    const slice = slices[index];
-                    if (!openGroup && slice && slice.id !== 'other') {
-                      setGroupId(slice.id);
-                    }
-                  }}
-                  style={{ cursor: openGroup ? 'default' : 'pointer' }}
-                >
-                  {slices.map((slice, index) => (
-                    <Cell key={slice.id} fill={colorOf(index, slice.id)} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  content={({ active, payload }) => {
-                    const item = payload?.[0]?.payload as
-                      | BreakdownItem
-                      | undefined;
-                    if (!active || !item) return null;
-                    return (
-                      <TooltipBox
-                        title={displayName(item.name)}
-                        rows={[
-                          {
-                            label: t('{{percent}}% of spending', {
-                              percent: Math.round(item.share * 100),
-                            }),
-                            value: item.total,
-                          },
-                        ]}
-                      />
-                    );
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                display: 'grid',
-                placeItems: 'center',
-                pointerEvents: 'none',
+      <Row>
+        <Card grow={2}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <Stat
+              label={t('Total spending')}
+              value={<Money value={total} />}
+              size="big"
+            />
+            <Segmented
+              label={t('Show by')}
+              value={mode}
+              options={[
+                ['categories', t('Categories')],
+                ['groups', t('Groups')],
+              ]}
+              onChange={value => {
+                setHovered(null);
+                setMode(value);
               }}
-            >
-              <div style={{ textAlign: 'center' }}>
-                <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 700,
-                    letterSpacing: 0.6,
-                    textTransform: 'uppercase',
-                    color: gw.muted,
-                  }}
+            />
+          </div>
+          {items.length === 0 ? (
+            <ChartMessage>
+              <Trans>No spending in these dates.</Trans>
+            </ChartMessage>
+          ) : (
+            <div style={{ position: 'relative', height: 520 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart
+                  margin={{ top: 50, right: 150, bottom: 50, left: 150 }}
                 >
-                  <Trans>Total spending</Trans>
-                </div>
-                <div style={{ fontSize: 24, fontWeight: 800 }}>
-                  <Money value={shownTotal} />
+                  <Pie
+                    data={items}
+                    dataKey="total"
+                    nameKey="name"
+                    innerRadius="60%"
+                    outerRadius="100%"
+                    startAngle={90}
+                    endAngle={-270}
+                    paddingAngle={items.length > 1 ? 1.2 : 0}
+                    stroke={gw.surface}
+                    strokeWidth={2}
+                    label={renderLabel}
+                    labelLine={false}
+                    // Animating would hide the labels on every hover.
+                    isAnimationActive={false}
+                    onMouseEnter={(_, index) => setHovered(index)}
+                    onMouseLeave={() => setHovered(null)}
+                  >
+                    {items.map((item, index) => (
+                      <Cell
+                        key={item.id}
+                        fill={seriesColor(index)}
+                        fillOpacity={
+                          hovered == null || hovered === index ? 1 : 0.35
+                        }
+                      />
+                    ))}
+                  </Pie>
+                </PieChart>
+              </ResponsiveContainer>
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'grid',
+                  placeItems: 'center',
+                  pointerEvents: 'none',
+                }}
+              >
+                <div style={{ textAlign: 'center', maxWidth: 200 }}>
+                  <div style={{ fontSize: 13, color: gw.muted }}>
+                    {active ? displayName(active.name) : t('Total spending')}
+                  </div>
+                  <div style={{ fontSize: 26, fontWeight: 800 }}>
+                    <Money value={active ? active.total : total} />
+                  </div>
+                  {active && (
+                    <div style={{ fontSize: 13, color: gw.muted }}>
+                      {percentText(active.share)}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
-          </div>
-        )}
-      </ChartCard>
+          )}
+        </Card>
 
-      <SummaryCard>
-        <Stat
-          label={openGroup ? displayName(openGroup.name) : t('Total spending')}
-          value={<Money value={shownTotal} />}
-          size="big"
-          note={
-            isSingleGroup
-              ? undefined
-              : openGroup
-                ? t('{{percent}}% of all spending', {
-                    percent: Math.round(openGroup.share * 100),
-                  })
-                : t('Click a group to see its categories.')
-          }
-        />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {slices.map((item, index) => (
-            <LegendRow
-              key={item.id}
-              color={colorOf(index, item.id)}
-              name={displayName(item.name)}
-              value={item.total}
-              share={item.share}
-              onPress={
-                openGroup || item.id === 'other'
-                  ? undefined
-                  : () => setGroupId(item.id)
+        <Card grow={1} padding={0}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              padding: '20px 24px 14px',
+              borderBottom: `1px solid ${gw.line}`,
+              fontSize: 13,
+              fontWeight: 700,
+              color: gw.muted,
+            }}
+          >
+            <span>{mode === 'groups' ? t('Groups') : t('Categories')}</span>
+            <span>
+              <Trans>Total spending</Trans>
+            </span>
+          </div>
+          <div
+            style={{
+              padding: '4px 12px 16px',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+            onMouseLeave={() => setHovered(null)}
+          >
+            {items.map((item, index) => (
+              <div
+                key={item.id}
+                onMouseEnter={() => setHovered(index)}
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: 10,
+                  background: hovered === index ? gw.surfaceRaised : undefined,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    fontSize: 14,
+                    fontWeight: 700,
+                  }}
+                >
+                  <span
+                    style={{
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {displayName(item.name)}
+                  </span>
+                  <Money value={item.total} />
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginTop: 5,
+                  }}
+                >
+                  <span
+                    style={{
+                      height: 12,
+                      width: `${Math.max(item.share * 75, 0.6)}%`,
+                      borderRadius: 3,
+                      background: seriesColor(index),
+                    }}
+                  />
+                  <span style={{ fontSize: 12, color: gw.muted }}>
+                    {percentText(item.share)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </Row>
+
+      <Row>
+        <Card grow={2}>
+          <StatGrid>
+            <Stat
+              label={t('Average monthly spending')}
+              value={<Money value={monthlyAverage} />}
+              size="small"
+            />
+            <Stat
+              label={t('Average daily spending')}
+              value={<Money value={dailyAverage} />}
+              size="small"
+            />
+            <Stat
+              label={t('Most frequent category')}
+              value={
+                frequent
+                  ? displayName(categories.get(frequent.category)?.name ?? '')
+                  : '—'
+              }
+              size="small"
+              note={
+                frequent
+                  ? t('{{count}} transactions', { count: frequent.count })
+                  : undefined
               }
             />
-          ))}
-        </div>
-      </SummaryCard>
+            <Stat
+              label={t('Largest outflow')}
+              value={
+                largest
+                  ? largest.payeeName ||
+                    largest.importedPayee ||
+                    largest.notes ||
+                    t('No payee')
+                  : '—'
+              }
+              size="small"
+              note={largest ? <Money value={-largest.amount} /> : undefined}
+            />
+          </StatGrid>
+        </Card>
+        <Card grow={1} padding={0}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              padding: '20px 24px 14px',
+              borderBottom: `1px solid ${gw.line}`,
+              fontSize: 13,
+              fontWeight: 700,
+            }}
+          >
+            <span
+              style={{ color: gw.muted }}
+              title={t(
+                'Categories where refunds or money in were bigger than spending. They are left out of the chart.',
+              )}
+            >
+              <Trans>Positive inflow categories</Trans>
+            </span>
+            <span style={{ color: gw.green }}>
+              +<Money value={inflow.total} />
+            </span>
+          </div>
+          <div style={{ padding: '6px 24px 18px' }}>
+            {inflow.items.length === 0 ? (
+              <div style={{ padding: '8px 0', color: gw.muted, fontSize: 13 }}>
+                <Trans>None in these dates.</Trans>
+              </div>
+            ) : (
+              inflow.items.map(item => (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    padding: '8px 0',
+                    fontSize: 14,
+                    fontWeight: 700,
+                  }}
+                >
+                  <span>{displayName(item.name)}</span>
+                  <span style={{ color: gw.green }}>
+                    +<Money value={item.total} />
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </Card>
+      </Row>
     </>
   );
 }
@@ -231,7 +448,6 @@ export function SpendingBreakdown({
 export function SpendingTrends({
   filters,
   months,
-  rangeLabel,
 }: {
   filters: ReflectFilters;
   months: string[];
@@ -242,43 +458,38 @@ export function SpendingTrends({
   const axisMoney = useAxisMoney();
   const rows = useCategoryRows(filters);
   const { categories, groups } = useCategoryMeta();
+  const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
 
-  if (!rows) {
-    return (
-      <ChartCard title={t('Spending trends')} subtitle={rangeLabel}>
-        <ChartMessage>
-          <Trans>Loading…</Trans>
-        </ChartMessage>
-      </ChartCard>
-    );
-  }
+  if (!rows) return <Loading title={t('Spending trends')} />;
 
-  const totals = buildMonthTotals(rows, categories, months);
-  const data = totals.map(entry => ({
-    month: entry.month,
-    spending: Math.max(0, entry.expense),
-  }));
-  const total = data.reduce((sum, entry) => sum + entry.spending, 0);
-  const monthlyAverage = average(data.map(entry => entry.spending));
-  const top = buildBreakdown(rows, categories, groups).groups.slice(0, 5);
-  const highest = data.reduce<(typeof data)[number] | null>(
-    (best, entry) => (!best || entry.spending > best.spending ? entry : best),
-    null,
-  );
+  const { data, groupIds } = buildGroupMonths(rows, categories, months);
+  const total = data.reduce((sum, entry) => sum + entry.total, 0);
+  const monthlyAverage = average(data.map(entry => entry.total));
+  const groupName = (id: string) => displayName(groups.get(id)?.name ?? '');
+  const colorOf = (id: string) => seriesColor(groupIds.indexOf(id));
 
   return (
     <>
-      <ChartCard title={t('Spending trends')} subtitle={rangeLabel}>
+      <Card>
+        <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap' }}>
+          <Stat
+            label={t('Average monthly spending')}
+            value={<Money value={monthlyAverage} />}
+            size="big"
+          />
+          <Stat label={t('Total spending')} value={<Money value={total} />} />
+        </div>
         {total === 0 ? (
           <ChartMessage>
             <Trans>No spending in these dates.</Trans>
           </ChartMessage>
         ) : (
-          <div style={{ height: 360 }}>
+          <div style={{ height: 420 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart
+              <ComposedChart
                 data={data}
-                margin={{ top: 10, right: 8, left: 8, bottom: 0 }}
+                margin={{ top: 14, right: 8, left: 8, bottom: 0 }}
+                onMouseLeave={() => setHoveredGroup(null)}
               >
                 <CartesianGrid vertical={false} stroke={gw.line} />
                 <XAxis
@@ -296,143 +507,105 @@ export function SpendingTrends({
                   width={80}
                 />
                 <Tooltip
-                  cursor={{ fill: gw.surfaceRaised }}
+                  cursor={{ fill: gw.surfaceRaised, fillOpacity: 0.5 }}
                   content={({ active, payload }) => {
                     const entry = payload?.[0]?.payload as
                       | (typeof data)[number]
                       | undefined;
                     if (!active || !entry) return null;
+                    const monthTotal = entry.total;
+                    const shown = hoveredGroup
+                      ? [hoveredGroup]
+                      : groupIds.filter(id => Number(entry[id] ?? 0) > 0);
                     return (
                       <TooltipBox
                         title={longMonth(entry.month)}
                         rows={[
-                          {
-                            label: t('Spending'),
-                            value: entry.spending,
-                            color: gw.gold,
-                          },
-                          {
-                            label: t('Monthly average'),
-                            value: monthlyAverage,
-                          },
+                          ...shown.map(id => {
+                            const value = Number(entry[id] ?? 0);
+                            return {
+                              label: `${groupName(id)} · ${percentText(monthTotal ? value / monthTotal : 0)}`,
+                              value,
+                              color: colorOf(id),
+                            };
+                          }),
+                          { label: t('Month total'), value: monthTotal },
                         ]}
                       />
                     );
                   }}
                 />
-                <Bar
-                  dataKey="spending"
-                  fill={gw.gold}
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={56}
+                {groupIds.map(id => (
+                  <Bar
+                    key={id}
+                    dataKey={id}
+                    stackId="spending"
+                    fill={colorOf(id)}
+                    fillOpacity={
+                      hoveredGroup == null || hoveredGroup === id ? 1 : 0.4
+                    }
+                    maxBarSize={110}
+                    onMouseEnter={() => setHoveredGroup(id)}
+                    onMouseLeave={() => setHoveredGroup(null)}
+                    {...animation}
+                  />
+                ))}
+                <Line
+                  type="linear"
+                  dataKey="total"
+                  stroke={gw.text}
+                  strokeOpacity={0.7}
+                  strokeWidth={1.5}
+                  dot={{
+                    r: 4,
+                    fill: gw.surface,
+                    stroke: gw.text,
+                    strokeWidth: 2,
+                  }}
+                  activeDot={false}
                   {...animation}
                 />
-                {data.length > 1 && (
-                  <ReferenceLine
-                    y={monthlyAverage}
-                    stroke={gw.lilac}
-                    strokeDasharray="6 4"
-                    strokeWidth={1.5}
-                  />
-                )}
-              </BarChart>
+              </ComposedChart>
             </ResponsiveContainer>
           </div>
         )}
-        {data.length > 1 && total > 0 && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              color: gw.muted,
-              fontSize: 13,
-            }}
-          >
-            <span
-              style={{
-                width: 18,
-                borderTop: `2px dashed ${gw.lilac}`,
-              }}
-            />
-            <Trans>Monthly average</Trans>
-          </div>
-        )}
-      </ChartCard>
+        <LegendChips
+          items={[
+            ...groupIds.map(id => ({
+              label: groupName(id),
+              color: colorOf(id),
+            })),
+            { label: t('Month total'), color: gw.text, kind: 'line' as const },
+          ]}
+        />
+      </Card>
 
-      <SummaryCard>
-        <Stat
-          label={t('Total spending')}
-          value={<Money value={total} />}
-          size="big"
+      <Card padding={8}>
+        <ReflectTable
+          headers={[t('Month'), t('Total spending'), t('Compared to average')]}
+          lines={[...data].reverse().map(entry => {
+            const diff = entry.total - monthlyAverage;
+            const share = monthlyAverage ? Math.abs(diff) / monthlyAverage : 0;
+            return {
+              key: entry.month,
+              kind: 'flat' as const,
+              label: <strong>{longMonth(entry.month)}</strong>,
+              cells: [
+                <Money key="total" value={entry.total} />,
+                <span
+                  key="diff"
+                  style={{
+                    color: diff > 0 ? gw.red : diff < 0 ? gw.green : gw.muted,
+                  }}
+                >
+                  {diff > 0 ? '↑ +' : diff < 0 ? '↓ ' : ''}
+                  <Money value={diff} /> ({(share * 100).toFixed(1)}%)
+                </span>,
+              ],
+            };
+          })}
         />
-        <Stat
-          label={t('Monthly average')}
-          value={<Money value={monthlyAverage} />}
-        />
-        {highest && highest.spending > 0 && data.length > 1 && (
-          <Stat
-            label={t('Highest month')}
-            value={<Money value={highest.spending} />}
-            note={longMonth(highest.month)}
-          />
-        )}
-        {top.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                letterSpacing: 0.6,
-                textTransform: 'uppercase',
-                color: gw.muted,
-                marginBottom: 4,
-              }}
-            >
-              <Trans>Biggest groups</Trans>
-            </span>
-            {top.map((group, index) => (
-              <LegendRow
-                key={group.id}
-                color={gwChart[index]}
-                name={displayName(group.name)}
-                value={group.total}
-                share={group.share}
-              />
-            ))}
-          </div>
-        )}
-      </SummaryCard>
+      </Card>
     </>
-  );
-}
-
-function BackButton({
-  onPress,
-  children,
-}: {
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onPress}
-      className={css({
-        minHeight: 32,
-        padding: '4px 12px',
-        borderRadius: 999,
-        border: `1px solid ${gw.line}`,
-        background: gw.surfaceRaised,
-        color: gw.text,
-        font: 'inherit',
-        fontSize: 13,
-        fontWeight: 700,
-        cursor: 'pointer',
-        '&:hover': { borderColor: gw.gold },
-      })}
-    >
-      ← {children}
-    </button>
   );
 }

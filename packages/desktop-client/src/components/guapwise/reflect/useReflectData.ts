@@ -84,16 +84,7 @@ export function useCategoryRows(filters: ReflectFilters) {
     gcTime: 0,
     queryFn: async () => {
       const query = q('transactions')
-        .filter({
-          $and: [
-            { date: { $gte: monthUtils.firstDayOfMonth(start) } },
-            { date: { $lte: monthUtils.lastDayOfMonth(end) } },
-            { 'account.offbudget': false },
-            { category: { $ne: null } },
-            ...accountFilter(accountIds),
-            ...(categoryIds ? [{ category: { $oneof: categoryIds } }] : []),
-          ],
-        })
+        .filter({ $and: rangeFilters(filters) })
         .groupBy([{ $month: '$date' }, 'category'])
         .select([
           { month: { $month: '$date' } },
@@ -150,4 +141,128 @@ export function useAgeOfMoney(filters: ReflectFilters) {
     [start, end, accountIds],
   );
   return useReport<AgeOfMoneyData>('guapwise_age_of_money', getData);
+}
+
+function rangeFilters(filters: ReflectFilters) {
+  const { start, end, accountIds, categoryIds } = filters;
+  return [
+    { date: { $gte: monthUtils.firstDayOfMonth(start) } },
+    { date: { $lte: monthUtils.lastDayOfMonth(end) } },
+    { 'account.offbudget': false },
+    { category: { $ne: null } },
+    ...accountFilter(accountIds),
+    ...(categoryIds ? [{ category: { $oneof: categoryIds } }] : []),
+  ];
+}
+
+export type CategoryCount = { category: string; count: number };
+
+/** How many transactions each category had in the date range. */
+export function useCategoryCounts(filters: ReflectFilters) {
+  const { start, end, accountIds, categoryIds } = filters;
+  const { data } = useQuery({
+    queryKey: [
+      'guapwise-reflect',
+      'counts',
+      start,
+      end,
+      accountIds,
+      categoryIds,
+    ],
+    gcTime: 0,
+    queryFn: async () => {
+      const query = q('transactions')
+        .filter({ $and: rangeFilters(filters) })
+        .groupBy(['category'])
+        .select(['category', { count: { $count: '$id' } }]);
+      const { data } = await aqlQuery(query);
+      return data as CategoryCount[];
+    },
+  });
+  return data ?? null;
+}
+
+export type Outflow = {
+  amount: number;
+  category: string | null;
+  payeeName: string | null;
+  importedPayee: string | null;
+  notes: string | null;
+};
+
+/** The biggest single payments in the date range, biggest first. */
+export function useLargestOutflows(filters: ReflectFilters) {
+  const { start, end, accountIds, categoryIds } = filters;
+  const { data } = useQuery({
+    queryKey: [
+      'guapwise-reflect',
+      'largest',
+      start,
+      end,
+      accountIds,
+      categoryIds,
+    ],
+    gcTime: 0,
+    queryFn: async () => {
+      const query = q('transactions')
+        .filter({ $and: [...rangeFilters(filters), { amount: { $lt: 0 } }] })
+        .orderBy({ amount: 'asc' })
+        .limit(25)
+        .select([
+          'amount',
+          'category',
+          { payeeName: 'payee.name' },
+          { importedPayee: 'imported_payee' },
+          'notes',
+        ]);
+      const { data } = await aqlQuery(query);
+      return data as Outflow[];
+    },
+  });
+  return data ?? null;
+}
+
+export type MonthPayeeRow = {
+  month: string;
+  payee: string | null;
+  amount: number;
+};
+
+/** Money per month and payee, for the given (income) categories only. */
+export function useIncomePayeeRows(
+  filters: ReflectFilters,
+  incomeCategoryIds: string[],
+) {
+  const { start, end, accountIds } = filters;
+  const { data } = useQuery({
+    queryKey: [
+      'guapwise-reflect',
+      'income-payees',
+      start,
+      end,
+      accountIds,
+      incomeCategoryIds,
+    ],
+    gcTime: 0,
+    enabled: incomeCategoryIds.length > 0,
+    queryFn: async () => {
+      const query = q('transactions')
+        .filter({
+          $and: [
+            ...rangeFilters({ ...filters, categoryIds: null }),
+            { category: { $oneof: incomeCategoryIds } },
+          ],
+        })
+        .groupBy([{ $month: '$date' }, 'payee'])
+        .select([
+          { month: { $month: '$date' } },
+          'payee',
+          { amount: { $sum: '$amount' } },
+        ]);
+      const { data } = await aqlQuery(query);
+      return data as MonthPayeeRow[];
+    },
+  });
+  if (incomeCategoryIds.length === 0) return [];
+  return data ?? null;
 }

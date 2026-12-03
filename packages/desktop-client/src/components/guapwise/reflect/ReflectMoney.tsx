@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import {
@@ -14,79 +15,66 @@ import {
   YAxis,
 } from 'recharts';
 
+import { splitEmoji } from '#components/guapwise/planUtils';
 import { gw } from '#components/guapwise/tokens';
 import { useRechartsAnimation } from '#components/reports/chart-theme';
+import { usePayeesById } from '#hooks/usePayees';
 
-import { average, buildMonthTotals, buildNetWorth } from './reflectData';
-import type { MonthTotals, NetWorthPoint } from './reflectData';
+import {
+  average,
+  buildIncomeExpenseTable,
+  buildMonthTotals,
+  buildNetWorth,
+} from './reflectData';
+import type { MonthTotals, NetWorthPoint, TableRow } from './reflectData';
 import {
   axisTick,
-  ChartCard,
+  Card,
   ChartMessage,
+  LegendChips,
   longMonth,
   Money,
   shortMonth,
   Stat,
-  SummaryCard,
+  StatGrid,
   TooltipBox,
   useAxisMoney,
 } from './ReflectParts';
+import { ReflectTable } from './ReflectTable';
+import type { TableLine } from './ReflectTable';
 import {
   useAccountRows,
   useAgeOfMoney,
   useCategoryMeta,
   useCategoryRows,
+  useIncomePayeeRows,
 } from './useReflectData';
 import type { ReflectFilters } from './useReflectData';
 
-function Legend({
-  items,
-}: {
-  items: Array<{ label: string; color: string; kind: 'box' | 'line' }>;
-}) {
+function Loading() {
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: 18,
-        color: gw.muted,
-        fontSize: 13,
-      }}
-    >
-      {items.map(item => (
-        <span
-          key={item.label}
-          style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-        >
-          <span
-            style={
-              item.kind === 'box'
-                ? {
-                    width: 12,
-                    height: 12,
-                    borderRadius: 3,
-                    background: item.color,
-                  }
-                : {
-                    width: 18,
-                    height: 3,
-                    borderRadius: 2,
-                    background: item.color,
-                  }
-            }
-          />
-          {item.label}
-        </span>
-      ))}
-    </div>
+    <Card>
+      <ChartMessage>
+        <Trans>Loading…</Trans>
+      </ChartMessage>
+    </Card>
   );
 }
+
+function Signed({ value }: { value: number }) {
+  return (
+    <>
+      {value > 0 ? '+' : ''}
+      <Money value={value} />
+    </>
+  );
+}
+
+const CHART_HEIGHT = 400;
 
 export function NetWorth({
   filters,
   months,
-  rangeLabel,
 }: {
   filters: ReflectFilters;
   months: string[];
@@ -97,15 +85,7 @@ export function NetWorth({
   const axisMoney = useAxisMoney();
   const rows = useAccountRows(filters);
 
-  if (!rows) {
-    return (
-      <ChartCard title={t('Net worth')} subtitle={rangeLabel}>
-        <ChartMessage>
-          <Trans>Loading…</Trans>
-        </ChartMessage>
-      </ChartCard>
-    );
-  }
+  if (!rows) return <Loading />;
 
   const points = buildNetWorth(rows, months);
   const first = points[0];
@@ -114,8 +94,35 @@ export function NetWorth({
 
   return (
     <>
-      <ChartCard title={t('Net worth')} subtitle={rangeLabel}>
-        <div style={{ height: 360 }}>
+      <Card>
+        <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap' }}>
+          <Stat
+            label={t('Net worth')}
+            value={<Money value={last?.netWorth ?? 0} />}
+            size="big"
+            tone={(last?.netWorth ?? 0) < 0 ? 'bad' : 'plain'}
+            note={last ? longMonth(last.month) : undefined}
+          />
+          {points.length > 1 && (
+            <Stat
+              label={t('Change')}
+              value={<Signed value={change} />}
+              tone={change > 0 ? 'good' : change < 0 ? 'bad' : 'plain'}
+              note={t('Since {{month}}', { month: longMonth(first.month) })}
+            />
+          )}
+          <Stat
+            label={t('Assets')}
+            value={<Money value={last?.assets ?? 0} />}
+            tone="good"
+          />
+          <Stat
+            label={t('Debts')}
+            value={<Money value={last?.debts ?? 0} />}
+            tone={(last?.debts ?? 0) < 0 ? 'bad' : 'plain'}
+          />
+        </div>
+        <div style={{ height: CHART_HEIGHT }}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart
               data={points}
@@ -139,7 +146,7 @@ export function NetWorth({
               />
               <ReferenceLine y={0} stroke={gw.tileHover} />
               <Tooltip
-                cursor={{ fill: gw.surfaceRaised }}
+                cursor={{ fill: gw.surfaceRaised, fillOpacity: 0.5 }}
                 content={({ active, payload }) => {
                   const point = payload?.[0]?.payload as
                     | NetWorthPoint
@@ -174,7 +181,7 @@ export function NetWorth({
                 stackId="nw"
                 fill={gw.green}
                 fillOpacity={0.85}
-                maxBarSize={48}
+                maxBarSize={64}
                 {...animation}
               />
               <Bar
@@ -182,7 +189,7 @@ export function NetWorth({
                 stackId="nw"
                 fill={gw.red}
                 fillOpacity={0.85}
-                maxBarSize={48}
+                maxBarSize={64}
                 {...animation}
               />
               <Line
@@ -196,75 +203,94 @@ export function NetWorth({
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-        <Legend
+        <LegendChips
           items={[
-            { label: t('Assets'), color: gw.green, kind: 'box' },
-            { label: t('Debts'), color: gw.red, kind: 'box' },
+            { label: t('Assets'), color: gw.green },
+            { label: t('Debts'), color: gw.red },
             { label: t('Net worth'), color: gw.gold, kind: 'line' },
           ]}
         />
-      </ChartCard>
+      </Card>
 
-      <SummaryCard>
-        <Stat
-          label={t('Net worth')}
-          value={<Money value={last?.netWorth ?? 0} />}
-          size="big"
-          tone={(last?.netWorth ?? 0) < 0 ? 'bad' : 'plain'}
-          note={last ? longMonth(last.month) : undefined}
+      <Card padding={8}>
+        <ReflectTable
+          headers={[
+            t('Month'),
+            t('Assets'),
+            t('Debts'),
+            t('Net worth'),
+            t('Change'),
+          ]}
+          lines={points
+            .map((point, index) => {
+              const previous = points[index - 1];
+              const monthChange = previous
+                ? point.netWorth - previous.netWorth
+                : null;
+              return {
+                key: point.month,
+                kind: 'flat' as const,
+                label: <strong>{longMonth(point.month)}</strong>,
+                cells: [
+                  <Money key="a" value={point.assets} />,
+                  <Money key="d" value={point.debts} />,
+                  <strong key="n">
+                    <Money value={point.netWorth} />
+                  </strong>,
+                  monthChange == null ? (
+                    <span key="c" style={{ color: gw.muted }}>
+                      —
+                    </span>
+                  ) : (
+                    <span
+                      key="c"
+                      style={{
+                        color:
+                          monthChange > 0
+                            ? gw.green
+                            : monthChange < 0
+                              ? gw.red
+                              : gw.muted,
+                      }}
+                    >
+                      <Signed value={monthChange} />
+                    </span>
+                  ),
+                ],
+              };
+            })
+            .reverse()}
         />
-        {points.length > 1 && (
-          <Stat
-            label={t('Change')}
-            value={
-              <>
-                {change > 0 ? '+' : ''}
-                <Money value={change} />
-              </>
-            }
-            tone={change > 0 ? 'good' : change < 0 ? 'bad' : 'plain'}
-            note={t('Since {{month}}', { month: longMonth(first.month) })}
-          />
-        )}
-        <Stat
-          label={t('Assets')}
-          value={<Money value={last?.assets ?? 0} />}
-          tone="good"
-        />
-        <Stat
-          label={t('Debts')}
-          value={<Money value={last?.debts ?? 0} />}
-          tone={(last?.debts ?? 0) < 0 ? 'bad' : 'plain'}
-        />
-      </SummaryCard>
+      </Card>
     </>
   );
+}
+
+function displayName(name: string) {
+  const { emoji, label } = splitEmoji(name);
+  return emoji ? `${emoji} ${label}` : label;
 }
 
 export function IncomeExpense({
   filters,
   months,
-  rangeLabel,
+  incomeCategoryIds,
 }: {
   filters: ReflectFilters;
   months: string[];
   rangeLabel: string;
+  incomeCategoryIds: string[];
 }) {
   const { t } = useTranslation();
   const animation = useRechartsAnimation();
   const axisMoney = useAxisMoney();
   const rows = useCategoryRows(filters);
-  const { categories } = useCategoryMeta();
+  const payeeRows = useIncomePayeeRows(filters, incomeCategoryIds);
+  const { data: payeesById } = usePayeesById();
+  const { categories, grouped } = useCategoryMeta();
+  const [closed, setClosed] = useState<string[]>([]);
 
-  if (!rows) {
-    return (
-      <ChartCard title={t('Income vs expense')} subtitle={rangeLabel}>
-        <ChartMessage>
-          <Trans>Loading…</Trans>
-        </ChartMessage>
-      </ChartCard>
-    );
-  }
+  if (!rows || !payeeRows) return <Loading />;
 
   const totals = buildMonthTotals(rows, categories, months);
   const income = totals.reduce((sum, entry) => sum + entry.income, 0);
@@ -272,10 +298,150 @@ export function IncomeExpense({
   const net = income - expense;
   const savingsRate = income > 0 ? Math.round((net / income) * 100) : null;
 
+  const table = buildIncomeExpenseTable({
+    payeeRows,
+    categoryRows: rows,
+    categories,
+    groupOrder: grouped
+      .filter(group => !group.is_income)
+      .map(group => ({
+        id: group.id,
+        name: group.name,
+        categoryIds: (group.categories ?? []).map(category => category.id),
+      })),
+    months,
+    payeeName: id => (id && payeesById?.[id]?.name) || t('No payee'),
+  });
+
+  const isOpen = (key: string) => !closed.includes(key);
+  const toggle = (key: string) =>
+    setClosed(current =>
+      current.includes(key)
+        ? current.filter(other => other !== key)
+        : [...current, key],
+    );
+  const cells = (row: TableRow, isBold?: boolean) => {
+    const values = [...row.values, row.average, row.total];
+    return values.map((value, index) => (
+      <span
+        key={index}
+        style={{
+          color: value === 0 ? gw.muted : undefined,
+          fontWeight: isBold ? 700 : undefined,
+        }}
+      >
+        <Money value={value} />
+      </span>
+    ));
+  };
+
+  const lines: TableLine[] = [
+    {
+      key: 'income',
+      kind: 'section',
+      label: t('Income'),
+      color: gw.green,
+      isOpen: isOpen('income'),
+      onToggle: () => toggle('income'),
+    },
+  ];
+  if (isOpen('income')) {
+    for (const row of table.income.rows) {
+      lines.push({
+        key: `income-${row.id}`,
+        kind: 'row',
+        label: row.name,
+        cells: cells(row),
+      });
+    }
+  }
+  lines.push({
+    key: 'income-total',
+    kind: 'total',
+    label: t('Total income'),
+    cells: cells(table.income.total, true),
+  });
+  lines.push({
+    key: 'expense',
+    kind: 'section',
+    label: t('Expense'),
+    color: gw.red,
+    isOpen: isOpen('expense'),
+    onToggle: () => toggle('expense'),
+  });
+  if (isOpen('expense')) {
+    for (const group of table.expense.groups) {
+      const groupKey = `group-${group.id}`;
+      lines.push({
+        key: groupKey,
+        kind: 'group',
+        label: displayName(group.name),
+        cells: isOpen(groupKey) ? undefined : cells(group.total, true),
+        isOpen: isOpen(groupKey),
+        onToggle: () => toggle(groupKey),
+      });
+      if (isOpen(groupKey)) {
+        for (const row of group.rows) {
+          lines.push({
+            key: `cat-${row.id}`,
+            kind: 'row',
+            label: displayName(row.name),
+            cells: cells(row),
+          });
+        }
+        lines.push({
+          key: `${groupKey}-total`,
+          kind: 'total',
+          label: t('Total {{name}}', { name: group.name }),
+          cells: cells(group.total, true),
+        });
+      }
+    }
+  }
+  lines.push({
+    key: 'expense-total',
+    kind: 'total',
+    label: t('Total expenses'),
+    cells: cells(table.expense.total, true),
+  });
+  lines.push({
+    key: 'net',
+    kind: 'grand',
+    label: t('Net income'),
+    cells: cells(table.net, true),
+  });
+
   return (
     <>
-      <ChartCard title={t('Income vs expense')} subtitle={rangeLabel}>
-        <div style={{ height: 360 }}>
+      <Card>
+        <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap' }}>
+          <Stat
+            label={t('Net income')}
+            value={<Signed value={net} />}
+            size="big"
+            tone={net > 0 ? 'good' : net < 0 ? 'bad' : 'plain'}
+            note={
+              savingsRate != null
+                ? t('You kept {{percent}}% of your income.', {
+                    percent: savingsRate,
+                  })
+                : undefined
+            }
+          />
+          <Stat
+            label={t('Income')}
+            value={<Money value={income} />}
+            tone="good"
+          />
+          <Stat label={t('Expenses')} value={<Money value={expense} />} />
+          {months.length > 1 && (
+            <Stat
+              label={t('Average net per month')}
+              value={<Money value={average(totals.map(entry => entry.net))} />}
+            />
+          )}
+        </div>
+        <div style={{ height: CHART_HEIGHT }}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart
               data={totals}
@@ -299,7 +465,7 @@ export function IncomeExpense({
               />
               <ReferenceLine y={0} stroke={gw.tileHover} />
               <Tooltip
-                cursor={{ fill: gw.surfaceRaised }}
+                cursor={{ fill: gw.surfaceRaised, fillOpacity: 0.5 }}
                 content={({ active, payload }) => {
                   const entry = payload?.[0]?.payload as
                     | MonthTotals
@@ -319,11 +485,7 @@ export function IncomeExpense({
                           value: entry.expense,
                           color: gw.red,
                         },
-                        {
-                          label: t('Net'),
-                          value: entry.net,
-                          color: gw.gold,
-                        },
+                        { label: t('Net'), value: entry.net, color: gw.gold },
                       ]}
                     />
                   );
@@ -333,14 +495,14 @@ export function IncomeExpense({
                 dataKey="income"
                 fill={gw.green}
                 radius={[6, 6, 0, 0]}
-                maxBarSize={36}
+                maxBarSize={48}
                 {...animation}
               />
               <Bar
                 dataKey="expense"
                 fill={gw.red}
                 radius={[6, 6, 0, 0]}
-                maxBarSize={36}
+                maxBarSize={48}
                 {...animation}
               />
               <Line
@@ -354,54 +516,32 @@ export function IncomeExpense({
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-        <Legend
+        <LegendChips
           items={[
-            { label: t('Income'), color: gw.green, kind: 'box' },
-            { label: t('Expenses'), color: gw.red, kind: 'box' },
+            { label: t('Income'), color: gw.green },
+            { label: t('Expenses'), color: gw.red },
             { label: t('Net'), color: gw.gold, kind: 'line' },
           ]}
         />
-      </ChartCard>
+      </Card>
 
-      <SummaryCard>
-        <Stat
-          label={t('Net income')}
-          value={
-            <>
-              {net > 0 ? '+' : ''}
-              <Money value={net} />
-            </>
-          }
-          size="big"
-          tone={net > 0 ? 'good' : net < 0 ? 'bad' : 'plain'}
-          note={
-            savingsRate != null
-              ? t('You kept {{percent}}% of your income.', {
-                  percent: savingsRate,
-                })
-              : undefined
-          }
+      <Card padding={8}>
+        <ReflectTable
+          headers={[
+            '',
+            ...months.map(month => shortMonth(month)),
+            t('Average'),
+            t('Total'),
+          ]}
+          lines={lines}
         />
-        <Stat
-          label={t('Income')}
-          value={<Money value={income} />}
-          tone="good"
-        />
-        <Stat label={t('Expenses')} value={<Money value={expense} />} />
-        {months.length > 1 && (
-          <Stat
-            label={t('Average net per month')}
-            value={<Money value={average(totals.map(entry => entry.net))} />}
-          />
-        )}
-      </SummaryCard>
+      </Card>
     </>
   );
 }
 
 export function AgeOfMoney({
   filters,
-  rangeLabel,
 }: {
   filters: ReflectFilters;
   rangeLabel: string;
@@ -410,15 +550,7 @@ export function AgeOfMoney({
   const animation = useRechartsAnimation();
   const data = useAgeOfMoney(filters);
 
-  if (!data) {
-    return (
-      <ChartCard title={t('Age of money')} subtitle={rangeLabel}>
-        <ChartMessage>
-          <Trans>Loading…</Trans>
-        </ChartMessage>
-      </ChartCard>
-    );
-  }
+  if (!data) return <Loading />;
 
   const age = data.currentAge;
   const trendText =
@@ -427,20 +559,29 @@ export function AgeOfMoney({
       : data.trend === 'down'
         ? t('Going down: money is spent sooner after it arrives.')
         : t('Holding steady.');
+  const days = (value: number) =>
+    t('{{count}} days', { count: Math.round(value) });
 
   return (
     <>
-      <ChartCard title={t('Age of money')} subtitle={rangeLabel}>
+      <Card>
+        <Stat
+          label={t('Age of money')}
+          value={age == null ? '—' : days(age)}
+          size="big"
+          tone="gold"
+          note={age == null ? undefined : trendText}
+        />
         {data.graphData.length === 0 ? (
           <ChartMessage>
             <Trans>Not enough history yet.</Trans>
           </ChartMessage>
         ) : (
-          <div style={{ height: 360 }}>
+          <div style={{ height: CHART_HEIGHT }}>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={data.graphData}
-                margin={{ top: 10, right: 8, left: 8, bottom: 0 }}
+                margin={{ top: 10, right: 16, left: 8, bottom: 0 }}
               >
                 <defs>
                   <linearGradient id="gw-aom" x1="0" y1="0" x2="0" y2="1">
@@ -483,9 +624,7 @@ export function AgeOfMoney({
                       >
                         <div style={{ fontWeight: 800 }}>{point.date}</div>
                         <div style={{ color: gw.muted }}>
-                          {t('{{count}} days', {
-                            count: Math.round(point.ageOfMoney),
-                          })}
+                          {days(point.ageOfMoney)}
                         </div>
                       </div>
                     );
@@ -504,27 +643,46 @@ export function AgeOfMoney({
             </ResponsiveContainer>
           </div>
         )}
-      </ChartCard>
+      </Card>
 
-      <SummaryCard>
-        <Stat
-          label={t('Age of money')}
-          value={
-            age == null ? '—' : t('{{count}} days', { count: Math.round(age) })
-          }
-          size="big"
-          tone="gold"
-          note={age == null ? undefined : trendText}
-        />
-        <p
-          style={{ margin: 0, color: gw.muted, fontSize: 13, lineHeight: 1.5 }}
-        >
-          <Trans>
-            How many days pass, on average, between money arriving and being
-            spent. Higher means you are living on older money, which gives you
-            more breathing room.
-          </Trans>
-        </p>
+      <Card>
+        <StatGrid>
+          <p
+            style={{
+              margin: 0,
+              color: gw.muted,
+              fontSize: 14,
+              lineHeight: 1.6,
+            }}
+          >
+            <Trans>
+              Age of money is how many days pass, on average, between money
+              arriving and being spent. Higher means you are living on older
+              money, which gives you more breathing room. Around 30 days means
+              this month is paid for with last month's income.
+            </Trans>
+          </p>
+          {data.graphData.length > 1 && (
+            <Stat
+              label={t('Change over these dates')}
+              value={
+                <>
+                  {data.graphData[data.graphData.length - 1].ageOfMoney -
+                    data.graphData[0].ageOfMoney >
+                  0
+                    ? '+'
+                    : ''}
+                  {days(
+                    data.graphData[data.graphData.length - 1].ageOfMoney -
+                      data.graphData[0].ageOfMoney,
+                  )}
+                </>
+              }
+              size="small"
+              note={t('Since {{month}}', { month: data.graphData[0].date })}
+            />
+          )}
+        </StatGrid>
         {data.insufficientData && (
           <p style={{ margin: 0, color: gw.muted, fontSize: 13 }}>
             <Trans>
@@ -533,7 +691,7 @@ export function AgeOfMoney({
             </Trans>
           </p>
         )}
-      </SummaryCard>
+      </Card>
     </>
   );
 }
