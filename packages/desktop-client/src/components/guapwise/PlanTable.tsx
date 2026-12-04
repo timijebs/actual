@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
+import type {
+  CSSProperties,
+  KeyboardEvent,
+  MouseEvent,
+  ReactNode,
+} from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import * as monthUtils from '@actual-app/core/shared/months';
@@ -15,6 +20,7 @@ import { useFormat } from '#hooks/useFormat';
 import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
+import { ActivityPopover } from './ActivityPopover';
 import { describeCategory, matchesFilter, splitEmoji } from './planUtils';
 import type { CategoryNumbers, CategoryStatus, PlanFilter } from './planUtils';
 import { gw } from './tokens';
@@ -33,6 +39,11 @@ type PlanTableProps = {
   onRedo: () => void;
   selected: string[];
   onSelect: (categoryIds: string[], isSelected: boolean) => void;
+  /** A click on the row itself: select just this one (or add it, with Ctrl). */
+  onPickCategory: (categoryId: string, isAdditive: boolean) => void;
+  /** The month Assign and the side cards work on. */
+  activeMonth: string;
+  onActivateMonth: (month: string) => void;
 };
 
 export function gridColumns(monthCount: number) {
@@ -65,14 +76,18 @@ function monthEdgeStyle(
 function MonthBlock({
   index,
   monthCount,
+  onActivate,
   children,
 }: {
   index: number;
   monthCount: number;
+  /** With two months shown, working in a month makes it the active one. */
+  onActivate?: () => void;
   children: ReactNode;
 }) {
   return (
     <div
+      onClickCapture={monthCount > 1 ? onActivate : undefined}
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
@@ -114,6 +129,9 @@ export function PlanTable({
   onRedo,
   selected,
   onSelect,
+  onPickCategory,
+  activeMonth,
+  onActivateMonth,
 }: PlanTableProps) {
   const { t } = useTranslation();
   const columns = gridColumns(months.length);
@@ -182,22 +200,32 @@ export function PlanTable({
                 ...monthEdgeStyle(months.indexOf(month), months.length, 8),
               }}
             >
-              <div
-                style={{
+              <button
+                type="button"
+                aria-pressed={month === activeMonth}
+                title={t('Make {{month}} the month Assign works on', {
+                  month: monthUtils.format(month, 'MMMM'),
+                })}
+                onClick={() => onActivateMonth(month)}
+                className={css({
                   flex: 1,
                   textAlign: 'center',
                   padding: '6px 0',
                   borderRadius: 8,
+                  border: `2px solid ${month === activeMonth ? gw.gold : 'transparent'}`,
+                  font: 'inherit',
                   fontSize: 14,
                   fontWeight: 800,
-                  background:
-                    month === monthUtils.currentMonth() ? gw.goldSoft : gw.tile,
-                  color:
-                    month === monthUtils.currentMonth() ? gw.gold : gw.text,
-                }}
+                  cursor: 'pointer',
+                  background: month === activeMonth ? gw.goldSoft : gw.tile,
+                  color: month === activeMonth ? gw.gold : gw.muted,
+                  '&:hover': {
+                    color: month === activeMonth ? gw.gold : gw.text,
+                  },
+                })}
               >
                 {monthUtils.format(month, 'MMMM yyyy')}
-              </div>
+              </button>
             </div>
           ))}
       </div>
@@ -259,6 +287,7 @@ export function PlanTable({
               categoryIds={categories.map(category => category.id)}
               selected={selected}
               onSelect={onSelect}
+              onActivateMonth={onActivateMonth}
             />
             {!isCollapsed &&
               categories.map(category => (
@@ -275,6 +304,10 @@ export function PlanTable({
                     onShowActivity={onShowActivity}
                     isSelected={selected.includes(category.id)}
                     onSelect={isSelected => onSelect([category.id], isSelected)}
+                    onPick={isAdditive =>
+                      onPickCategory(category.id, isAdditive)
+                    }
+                    onActivateMonth={onActivateMonth}
                   />
                 </SheetNameProvider>
               ))}
@@ -311,6 +344,7 @@ type GroupRowProps = {
   categoryIds: string[];
   selected: string[];
   onSelect: (categoryIds: string[], isSelected: boolean) => void;
+  onActivateMonth: (month: string) => void;
 };
 
 function GroupRow({
@@ -323,6 +357,7 @@ function GroupRow({
   categoryIds,
   selected,
   onSelect,
+  onActivateMonth,
 }: GroupRowProps) {
   const { t } = useTranslation();
   const selectedCount = categoryIds.filter(id => selected.includes(id)).length;
@@ -404,7 +439,11 @@ function GroupRow({
       </div>
       {months.map(month => (
         <SheetNameProvider key={month} name={monthUtils.sheetForMonth(month)}>
-          <MonthBlock index={months.indexOf(month)} monthCount={months.length}>
+          <MonthBlock
+            index={months.indexOf(month)}
+            monthCount={months.length}
+            onActivate={() => onActivateMonth(month)}
+          >
             <GroupMonthCells groupId={group.id} />
           </MonthBlock>
         </SheetNameProvider>
@@ -438,7 +477,20 @@ type CategoryRowProps = {
   onShowActivity: (categoryId: string, month: string) => void;
   isSelected: boolean;
   onSelect: (isSelected: boolean) => void;
+  onPick: (isAdditive: boolean) => void;
+  onActivateMonth: (month: string) => void;
 };
+
+/**
+ * Clicks on the row's empty space pick the category, as in YNAB. Clicks on
+ * its buttons and inputs, or inside pop-ups opened from it, do not.
+ */
+function isRowBackgroundClick(event: MouseEvent<HTMLElement>) {
+  const target = event.target;
+  if (!(target instanceof Element)) return false;
+  if (!event.currentTarget.contains(target)) return false;
+  return !target.closest('button, input, a, label');
+}
 
 function useCategoryNumbers(
   categoryId: string,
@@ -480,6 +532,8 @@ function CategoryRow({
   onShowActivity,
   isSelected,
   onSelect,
+  onPick,
+  onActivateMonth,
 }: CategoryRowProps) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -521,12 +575,20 @@ function CategoryRow({
   }
 
   return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a mouse shortcut; the row's checkbox does the same from the keyboard
     <div
       role="row"
+      aria-selected={isSelected}
+      onClick={event => {
+        if (isRowBackgroundClick(event)) {
+          onPick(event.metaKey || event.ctrlKey || event.shiftKey);
+        }
+      }}
       className={css({
         ...rowBase,
         gridTemplateColumns: columns,
         borderBottom: `1px solid ${gw.line}`,
+        cursor: 'pointer',
         background: isSelected ? gw.rowSelected : undefined,
         '&:hover': { background: isSelected ? gw.rowSelected : gw.rowHover },
         '&:hover .gw-snooze, & .gw-snooze:focus-visible': { opacity: 1 },
@@ -666,7 +728,11 @@ function CategoryRow({
       </div>
       {months.map(month => (
         <SheetNameProvider key={month} name={monthUtils.sheetForMonth(month)}>
-          <MonthBlock index={months.indexOf(month)} monthCount={months.length}>
+          <MonthBlock
+            index={months.indexOf(month)}
+            monthCount={months.length}
+            onActivate={() => onActivateMonth(month)}
+          >
             <CategoryMonthCells
               category={category}
               month={month}
@@ -707,6 +773,8 @@ function CategoryMonthCells({
     format.currency.decimalPlaces,
   );
   const [background, foreground] = pillColours[status];
+  const activityRef = useRef<HTMLButtonElement>(null);
+  const [isActivityOpen, setIsActivityOpen] = useState(false);
 
   return (
     <>
@@ -715,9 +783,24 @@ function CategoryMonthCells({
         label={category.name}
         onSave={amount => onSetBudget(month, category.id, amount)}
       />
+      <ActivityPopover
+        triggerRef={activityRef}
+        isOpen={isActivityOpen}
+        onClose={() => setIsActivityOpen(false)}
+        categoryId={category.id}
+        categoryName={category.name}
+        month={month}
+        onViewAll={() => {
+          setIsActivityOpen(false);
+          onShowActivity(category.id, month);
+        }}
+      />
       <button
+        ref={activityRef}
         type="button"
-        onClick={() => onShowActivity(category.id, month)}
+        aria-haspopup="dialog"
+        aria-expanded={isActivityOpen}
+        onClick={() => setIsActivityOpen(true)}
         className={css({
           ...numberStyle,
           border: 0,

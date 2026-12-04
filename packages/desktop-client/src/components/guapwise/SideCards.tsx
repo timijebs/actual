@@ -142,7 +142,7 @@ type CardProps = {
   children: ReactNode;
 };
 
-function Card({ title, icon, action, children }: CardProps) {
+export function Card({ title, icon, action, children }: CardProps) {
   return (
     <section
       style={{
@@ -177,7 +177,7 @@ function Card({ title, icon, action, children }: CardProps) {
   );
 }
 
-function Line({
+export function Line({
   label,
   value,
   isBold,
@@ -204,11 +204,11 @@ function Line({
   );
 }
 
-function Divider() {
+export function Divider() {
   return <div style={{ height: 1, background: gw.line }} />;
 }
 
-function BoltIcon() {
+export function BoltIcon() {
   return (
     <svg
       width="18"

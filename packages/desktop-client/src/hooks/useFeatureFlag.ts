@@ -5,8 +5,9 @@ import { useSyncedPref } from './useSyncedPref';
 const DEFAULT_FEATURE_FLAG_STATE: Record<FeatureFlag, boolean> = {
   // GuapWise: the grouped-accounts sidebar is the default.
   newSidebarUI: true,
-  goalTemplatesEnabled: false,
-  goalTemplatesUIEnabled: false,
+  // GuapWise: targets (Actual's goal templates and their editor) are on.
+  goalTemplatesEnabled: true,
+  goalTemplatesUIEnabled: true,
   actionTemplating: false,
   formulaMode: false,
   currency: false,

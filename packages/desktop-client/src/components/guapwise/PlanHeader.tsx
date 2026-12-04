@@ -9,6 +9,7 @@ import { css } from '@emotion/css';
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
+import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
@@ -17,6 +18,8 @@ import { gw } from './tokens';
 
 type PlanHeaderProps = {
   month: string;
+  /** The month the Ready to Assign box and its Assign menu work on. */
+  activeMonth: string;
   monthCount: number;
   canGoBack: boolean;
   canGoForward: boolean;
@@ -26,6 +29,7 @@ type PlanHeaderProps = {
 
 export function PlanHeader({
   month,
+  activeMonth,
   monthCount,
   canGoBack,
   canGoForward,
@@ -95,7 +99,9 @@ export function PlanHeader({
         )}
       </div>
 
-      <ReadyToAssign month={month} />
+      <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
+        <ReadyToAssign month={activeMonth} showMonth={monthCount > 1} />
+      </SheetNameProvider>
 
       <div
         style={{
@@ -146,7 +152,13 @@ export function PlanHeader({
   );
 }
 
-function ReadyToAssign({ month }: { month: string }) {
+function ReadyToAssign({
+  month,
+  showMonth,
+}: {
+  month: string;
+  showMonth: boolean;
+}) {
   const { t } = useTranslation();
   const format = useFormat();
   const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
@@ -156,11 +168,9 @@ function ReadyToAssign({ month }: { month: string }) {
 
   const isOver = toBudget < 0;
   const isZero = toBudget === 0;
-  const background = isOver
-    ? gw.overBg
-    : isZero
-      ? gw.surfaceRaised
-      : gw.readyBg;
+  // At zero the box goes quiet and grey, like YNAB: nothing left to do.
+  const background = isOver ? gw.overBg : isZero ? gw.tile : gw.readyBg;
+  const textColour = isZero ? gw.muted : gw.white;
   const buttonBackground = isOver ? gw.overButton : gw.readyButton;
 
   const label = isOver
@@ -174,33 +184,43 @@ function ReadyToAssign({ month }: { month: string }) {
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 18,
-        padding: isZero ? '8px 16px' : '8px 8px 8px 18px',
-        borderRadius: 14,
+        gap: 28,
+        minWidth: 260,
+        boxSizing: 'border-box',
+        justifyContent: 'space-between',
+        padding: isZero ? '12px 20px 12px 24px' : '12px 12px 12px 24px',
+        borderRadius: 16,
         background,
-        color: gw.white,
+        color: textColour,
       }}
     >
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <span
           style={{
-            fontSize: 20,
+            fontSize: 24,
             fontWeight: 800,
             fontVariantNumeric: 'tabular-nums',
           }}
         >
           <PrivacyFilter>{format(toBudget, 'financial')}</PrivacyFilter>
         </span>
-        <span style={{ fontSize: 12, fontWeight: 700 }}>{label}</span>
+        <span style={{ fontSize: 13, fontWeight: 700 }}>
+          {showMonth
+            ? t('{{label}} in {{month}}', {
+                label,
+                month: monthUtils.format(month, 'MMMM'),
+              })
+            : label}
+        </span>
       </div>
       {isZero ? (
         <span
           style={{
-            width: 28,
-            height: 28,
+            width: 32,
+            height: 32,
             borderRadius: 999,
-            background: gw.green,
-            color: gw.onGreen,
+            background: gw.muted,
+            color: gw.tile,
             display: 'grid',
             placeItems: 'center',
           }}
@@ -219,8 +239,8 @@ function ReadyToAssign({ month }: { month: string }) {
               display: 'flex',
               alignItems: 'center',
               gap: 6,
-              minHeight: 40,
-              padding: '0 16px',
+              minHeight: 44,
+              padding: '0 18px',
               borderRadius: 10,
               border: 0,
               background: buttonBackground,

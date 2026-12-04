@@ -23,6 +23,7 @@ import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 import { redo, undo } from '#undo';
 
+import { CategoryPane } from './CategoryPane';
 import { PlanHeader } from './PlanHeader';
 import { PlanTable } from './PlanTable';
 import type { PlanFilter } from './planUtils';
@@ -52,6 +53,9 @@ function EnvelopePlan() {
   const [collapsedPref, setCollapsedPref] = useLocalPref('budget.collapsed');
   const [filter, setFilter] = useState<PlanFilter>('all');
   const [selected, setSelected] = useState<string[]>([]);
+  const [activeMonthChoice, setActiveMonthChoice] = useState<string | null>(
+    null,
+  );
   const [isWarm, setIsWarm] = useState(false);
   const { data: bounds } = useQuery(budgetBoundsQueries.bounds());
   const { data: categories } = useCategories();
@@ -70,6 +74,15 @@ function EnvelopePlan() {
     month,
     monthUtils.addMonths(month, monthCount - 1),
   );
+
+  // The month Assign and the side cards work on. With two months shown,
+  // it's the one the user last clicked; otherwise today's month if visible.
+  const activeMonth =
+    activeMonthChoice && months.includes(activeMonthChoice)
+      ? activeMonthChoice
+      : months.includes(currentMonth)
+        ? currentMonth
+        : month;
 
   useEffect(() => {
     if (!bounds) return;
@@ -91,6 +104,10 @@ function EnvelopePlan() {
   const groups = categories.grouped.filter(
     group => !group.is_income && !group.hidden,
   );
+  const selectedCategory =
+    selected.length === 1
+      ? categories.list.find(category => category.id === selected[0])
+      : undefined;
 
   const onShowActivity = (categoryId: string, activityMonth: string) => {
     void navigate('/accounts', {
@@ -157,6 +174,7 @@ function EnvelopePlan() {
         >
           <PlanHeader
             month={month}
+            activeMonth={activeMonth}
             monthCount={monthCount}
             canGoBack={month > bounds.start}
             canGoForward={month < bounds.end}
@@ -235,13 +253,36 @@ function EnvelopePlan() {
                     : current.filter(id => !ids.includes(id)),
                 )
               }
+              onPickCategory={(id, isAdditive) =>
+                setSelected(current => {
+                  if (isAdditive) {
+                    return current.includes(id)
+                      ? current.filter(other => other !== id)
+                      : [...current, id];
+                  }
+                  // A second click on the only selected category clears it.
+                  return current.length === 1 && current[0] === id ? [] : [id];
+                })
+              }
+              activeMonth={activeMonth}
+              onActivateMonth={setActiveMonthChoice}
             />
             {monthCount === 1 && (
-              <SideCards
-                month={month}
-                selected={selected}
-                onClearSelection={() => setSelected([])}
-              />
+              <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
+                {selectedCategory ? (
+                  <CategoryPane
+                    key={selectedCategory.id}
+                    category={selectedCategory}
+                    month={activeMonth}
+                  />
+                ) : (
+                  <SideCards
+                    month={activeMonth}
+                    selected={selected}
+                    onClearSelection={() => setSelected([])}
+                  />
+                )}
+              </SheetNameProvider>
             )}
           </div>
         </main>

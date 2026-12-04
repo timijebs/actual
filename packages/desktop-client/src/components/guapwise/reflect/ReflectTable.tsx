@@ -50,6 +50,8 @@ const tableClass = css({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
   },
+  // The card's own border closes the table, so the last row needs none.
+  '& tbody tr:last-of-type td': { borderBottom: 0 },
   '& tr.row:hover td': { background: gw.rowHover },
   '& tr.group td, & tr.total td': {
     fontWeight: 700,

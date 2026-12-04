@@ -2005,7 +2005,8 @@ class AccountInternal extends PureComponent<
                 onMergeTransactions={this.onMergeTransactions}
               />
 
-              <View style={{ flex: 1 }}>
+              {/* GuapWise: a gutter so the register doesn't touch the sidebar. */}
+              <View style={{ flex: 1, paddingLeft: 16 }}>
                 <TransactionList
                   headerContent={undefined}
                   // @ts-expect-error - fix me
