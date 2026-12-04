@@ -300,8 +300,8 @@ function RoundButton({
       disabled={isDisabled}
       onClick={onPress}
       className={css({
-        width: 40,
-        height: 40,
+        width: 34,
+        height: 34,
         borderRadius: 999,
         border: `2px solid ${gw.lilac}`,
         background: 'transparent',

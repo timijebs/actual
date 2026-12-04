@@ -32,11 +32,12 @@ export function NavRow({ title, Icon, to, isExact = false }: NavRowProps) {
           display: 'flex',
           flexDirection: 'row',
           alignItems: 'center',
-          gap: spacing.sm,
-          padding: spacing.sm,
+          // GuapWise: roomier, YNAB-sized main links.
+          gap: spacing.md,
+          padding: `10px ${spacing.md}px`,
           borderRadius: radius.sm,
-          marginBottom: 1,
-          fontSize: 14,
+          marginBottom: 2,
+          fontSize: 16,
           fontWeight: 600,
           textDecoration: 'none',
           color: theme.sidebarItemText,
@@ -49,8 +50,8 @@ export function NavRow({ title, Icon, to, isExact = false }: NavRowProps) {
         }}
       >
         <Icon
-          width={15}
-          height={15}
+          width={20}
+          height={20}
           style={{
             flexShrink: 0,
             color: isActive ? 'inherit' : theme.sidebarItemTextSubdued,

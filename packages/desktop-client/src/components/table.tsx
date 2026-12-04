@@ -515,7 +515,7 @@ export function DeleteCell({ onDelete, style, ...props }: DeleteCellProps) {
     <Cell
       {...props}
       name="delete"
-      width={20}
+      width={props.width ?? 20}
       style={{ alignItems: 'center', userSelect: 'none', ...style }}
       onClick={e => {
         e.stopPropagation();
@@ -657,7 +657,7 @@ export function SelectCell({
       {...props}
       focused={focused}
       name="select"
-      width={20}
+      width={props.width ?? 20}
       style={{ alignItems: 'center', userSelect: 'none', ...style }}
       onClick={e => {
         e.stopPropagation();

@@ -23,6 +23,7 @@ import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
 import { CheckIcon } from './PlanTable';
 import { splitEmoji } from './planUtils';
 import { BoltIcon, Card, Divider, Line } from './SideCards';
+import { TargetEditor } from './TargetEditor';
 import { gw } from './tokens';
 import { useSnoozed } from './useSnoozed';
 
@@ -218,8 +219,9 @@ function TargetCard({
   const templates = parseTemplates(category.goal_def);
   const projected = useProjectedGoal(category.id, month, templates);
   const [isOpen, setIsOpen] = useState(true);
+  const [isEditing, setIsEditing] = useState(false);
 
-  const openEditor = () =>
+  const openAdvanced = () =>
     dispatch(
       pushModal({
         modal: {
@@ -229,8 +231,10 @@ function TargetCard({
       }),
     );
 
-  const goal = cells.goal ?? projected;
-  const hasTarget = templates.length > 0 && goal != null && goal > 0;
+  // A long-term goal with nothing left to do this month reports no goal,
+  // so fall back to 0 while the engine's answer is on its way.
+  const goal = cells.goal ?? projected ?? 0;
+  const hasTarget = templates.length > 0;
   const isSnoozed = snooze.ids.includes(category.id);
   const have = cells.isLongGoal ? cells.balance : cells.budgeted;
   const decimals = format.currency.decimalPlaces;
@@ -254,7 +258,19 @@ function TargetCard({
         />
       }
     >
-      {isOpen && !hasTarget && (
+      {isOpen && isEditing && (
+        <TargetEditor
+          categoryId={category.id}
+          month={month}
+          templates={templates}
+          onDone={() => setIsEditing(false)}
+          onOpenAdvanced={() => {
+            setIsEditing(false);
+            openAdvanced();
+          }}
+        />
+      )}
+      {isOpen && !isEditing && !hasTarget && (
         <>
           <p style={{ margin: 0, fontWeight: 800, fontSize: 15 }}>
             {t('How much do you need for {{name}}?', { name: label })}
@@ -265,12 +281,12 @@ function TargetCard({
               each month to stay on track.
             </Trans>
           </p>
-          <PaneButton onPress={openEditor} isPrimary>
+          <PaneButton onPress={() => setIsEditing(true)} isPrimary>
             <Trans>Create target</Trans>
           </PaneButton>
         </>
       )}
-      {isOpen && hasTarget && (
+      {isOpen && !isEditing && hasTarget && (
         <>
           <div
             style={{
@@ -338,7 +354,7 @@ function TargetCard({
           />
           <Divider />
           <Line label={t('To go')} value={format(need, 'financial')} isBold />
-          <PaneButton onPress={openEditor}>
+          <PaneButton onPress={() => setIsEditing(true)}>
             <Trans>Edit target</Trans>
           </PaneButton>
           <label

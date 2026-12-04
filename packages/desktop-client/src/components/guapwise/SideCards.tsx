@@ -43,7 +43,7 @@ export function SideCards({
         minWidth: 280,
         display: 'flex',
         flexDirection: 'column',
-        gap: 16,
+        gap: 12,
       }}
     >
       {hasSelection ? (
@@ -146,8 +146,8 @@ export function Card({ title, icon, action, children }: CardProps) {
   return (
     <section
       style={{
-        padding: 20,
-        borderRadius: 18,
+        padding: 16,
+        borderRadius: 16,
         background: gw.surface,
         border: `1px solid ${gw.line}`,
         display: 'flex',

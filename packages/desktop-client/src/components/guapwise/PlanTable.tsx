@@ -64,11 +64,16 @@ function monthEdgeStyle(
 ): CSSProperties {
   if (monthCount < 2) return {};
   const isLast = index === monthCount - 1;
+  // Every month sits on its own shaded panel, set apart from the category
+  // column by a gap, so the two never blur into each other.
+  const left = index === 0 ? 12 : 0;
   return {
     alignSelf: 'stretch',
-    margin: isLast ? `-${padY}px -20px -${padY}px 0` : `-${padY}px 0`,
+    margin: isLast
+      ? `-${padY}px -20px -${padY}px ${left}px`
+      : `-${padY}px 0 -${padY}px ${left}px`,
     padding: isLast ? `${padY}px 32px ${padY}px 12px` : `${padY}px 12px`,
-    background: index % 2 === 1 ? gw.monthTint : undefined,
+    background: index % 2 === 1 ? gw.monthTint : gw.monthTintSoft,
   };
 }
 
@@ -76,25 +81,21 @@ function monthEdgeStyle(
 function MonthBlock({
   index,
   monthCount,
-  onActivate,
   children,
 }: {
   index: number;
   monthCount: number;
-  /** With two months shown, working in a month makes it the active one. */
-  onActivate?: () => void;
   children: ReactNode;
 }) {
   return (
     <div
-      onClickCapture={monthCount > 1 ? onActivate : undefined}
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
         columnGap: 12,
         alignItems: 'center',
         alignSelf: 'stretch',
-        ...monthEdgeStyle(index, monthCount, 10),
+        ...monthEdgeStyle(index, monthCount, 6),
       }}
     >
       {children}
@@ -102,11 +103,12 @@ function MonthBlock({
   );
 }
 
+// Row sizes follow YNAB's, so a typical plan fits on one screen.
 const rowBase: CSSProperties = {
   display: 'grid',
   alignItems: 'center',
   columnGap: 16,
-  padding: '10px 20px',
+  padding: '6px 20px',
   fontSize: 15,
 };
 
@@ -158,7 +160,7 @@ export function PlanTable({
         style={{
           ...rowBase,
           gridTemplateColumns: columns,
-          padding: '8px 20px',
+          padding: '4px 20px',
           background: gw.surfaceRaised,
           borderBottom: `1px solid ${gw.line}`,
         }}
@@ -197,7 +199,7 @@ export function PlanTable({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                ...monthEdgeStyle(months.indexOf(month), months.length, 8),
+                ...monthEdgeStyle(months.indexOf(month), months.length, 4),
               }}
             >
               <button
@@ -209,6 +211,9 @@ export function PlanTable({
                 onClick={() => onActivateMonth(month)}
                 className={css({
                   flex: 1,
+                  // The numbers sit right-aligned in their columns, so start
+                  // the band where they start, to look centred over them.
+                  marginLeft: '14%',
                   textAlign: 'center',
                   padding: '6px 0',
                   borderRadius: 8,
@@ -287,7 +292,6 @@ export function PlanTable({
               categoryIds={categories.map(category => category.id)}
               selected={selected}
               onSelect={onSelect}
-              onActivateMonth={onActivateMonth}
             />
             {!isCollapsed &&
               categories.map(category => (
@@ -307,7 +311,6 @@ export function PlanTable({
                     onPick={isAdditive =>
                       onPickCategory(category.id, isAdditive)
                     }
-                    onActivateMonth={onActivateMonth}
                   />
                 </SheetNameProvider>
               ))}
@@ -344,7 +347,6 @@ type GroupRowProps = {
   categoryIds: string[];
   selected: string[];
   onSelect: (categoryIds: string[], isSelected: boolean) => void;
-  onActivateMonth: (month: string) => void;
 };
 
 function GroupRow({
@@ -357,7 +359,6 @@ function GroupRow({
   categoryIds,
   selected,
   onSelect,
-  onActivateMonth,
 }: GroupRowProps) {
   const { t } = useTranslation();
   const selectedCount = categoryIds.filter(id => selected.includes(id)).length;
@@ -386,7 +387,7 @@ function GroupRow({
             display: 'flex',
             alignItems: 'center',
             gap: 10,
-            minHeight: 32,
+            minHeight: 26,
             padding: 0,
             border: 0,
             background: 'transparent',
@@ -439,11 +440,7 @@ function GroupRow({
       </div>
       {months.map(month => (
         <SheetNameProvider key={month} name={monthUtils.sheetForMonth(month)}>
-          <MonthBlock
-            index={months.indexOf(month)}
-            monthCount={months.length}
-            onActivate={() => onActivateMonth(month)}
-          >
+          <MonthBlock index={months.indexOf(month)} monthCount={months.length}>
             <GroupMonthCells groupId={group.id} />
           </MonthBlock>
         </SheetNameProvider>
@@ -478,7 +475,6 @@ type CategoryRowProps = {
   isSelected: boolean;
   onSelect: (isSelected: boolean) => void;
   onPick: (isAdditive: boolean) => void;
-  onActivateMonth: (month: string) => void;
 };
 
 /**
@@ -533,7 +529,6 @@ function CategoryRow({
   isSelected,
   onSelect,
   onPick,
-  onActivateMonth,
 }: CategoryRowProps) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -614,7 +609,7 @@ function CategoryRow({
             flex: 1,
             display: 'flex',
             flexDirection: 'column',
-            gap: 7,
+            gap: 4,
             minWidth: 0,
           }}
         >
@@ -709,7 +704,7 @@ function CategoryRow({
             aria-valuemax={100}
             aria-valuenow={progress}
             style={{
-              height: 6,
+              height: 4,
               borderRadius: 999,
               background: gw.line,
               overflow: 'hidden',
@@ -728,11 +723,7 @@ function CategoryRow({
       </div>
       {months.map(month => (
         <SheetNameProvider key={month} name={monthUtils.sheetForMonth(month)}>
-          <MonthBlock
-            index={months.indexOf(month)}
-            monthCount={months.length}
-            onActivate={() => onActivateMonth(month)}
-          >
+          <MonthBlock index={months.indexOf(month)} monthCount={months.length}>
             <CategoryMonthCells
               category={category}
               month={month}
@@ -947,9 +938,9 @@ function ToolbarButton({ children, primary, onPress }: ToolbarButtonProps) {
         display: 'flex',
         alignItems: 'center',
         gap: 6,
-        minHeight: 36,
-        padding: '0 12px',
-        borderRadius: 10,
+        minHeight: 30,
+        padding: '0 10px',
+        borderRadius: 8,
         border: 0,
         background: primary ? gw.gold : 'transparent',
         color: primary ? gw.onGold : gw.text,

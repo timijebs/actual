@@ -165,10 +165,10 @@ function EnvelopePlan() {
         <main
           style={{
             boxSizing: 'border-box',
-            padding: '48px 28px 40px',
+            padding: '36px 24px 24px',
             display: 'flex',
             flexDirection: 'column',
-            gap: 16,
+            gap: 12,
             minWidth: 0,
           }}
         >
@@ -197,14 +197,14 @@ function EnvelopePlan() {
                 aria-pressed={filter === value}
                 onClick={() => setFilter(value)}
                 className={css({
-                  minHeight: 36,
-                  padding: '6px 14px',
+                  minHeight: 28,
+                  padding: '3px 12px',
                   borderRadius: 999,
                   border: `1px solid ${filter === value ? gw.gold : gw.line}`,
                   background: filter === value ? gw.gold : gw.surfaceRaised,
                   color: filter === value ? gw.onGold : gw.text,
                   font: 'inherit',
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
                 })}
@@ -217,7 +217,7 @@ function EnvelopePlan() {
           <div
             style={{
               display: 'flex',
-              gap: 24,
+              gap: 16,
               alignItems: 'flex-start',
               flexWrap: 'wrap',
             }}
@@ -234,13 +234,15 @@ function EnvelopePlan() {
                     : [...collapsed, id],
                 )
               }
-              onSetBudget={(budgetMonth, category, amount) =>
+              onSetBudget={(budgetMonth, category, amount) => {
+                // Assigning in a month makes it the one Assign works on.
+                setActiveMonthChoice(budgetMonth);
                 applyBudgetAction.mutate({
                   month: budgetMonth,
                   type: 'budget-amount',
                   args: { category, amount },
-                })
-              }
+                });
+              }}
               onShowActivity={onShowActivity}
               onAddGroup={onAddGroup}
               onUndo={undo}
