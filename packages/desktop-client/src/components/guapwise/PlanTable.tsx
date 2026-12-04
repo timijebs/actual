@@ -52,8 +52,8 @@ export function gridColumns(monthCount: number) {
 }
 
 /**
- * With several months shown, every other month gets a soft tint so the
- * months read as separate panels without any vertical lines. The cell stretches over the row's
+ * With several months shown, each month gets the same soft panel with a
+ * line on its left, so the months mirror each other. The cell stretches over the row's
  * padding, and over its right edge on the last month, so the shading runs
  * end to end.
  */
@@ -64,16 +64,14 @@ function monthEdgeStyle(
 ): CSSProperties {
   if (monthCount < 2) return {};
   const isLast = index === monthCount - 1;
-  // Every month sits on its own shaded panel, set apart from the category
-  // column by a gap, so the two never blur into each other.
-  const left = index === 0 ? 12 : 0;
+  // Every month is the same panel: a line on its left, the same shade and
+  // the same space on both sides, so the months mirror each other.
   return {
     alignSelf: 'stretch',
-    margin: isLast
-      ? `-${padY}px -20px -${padY}px ${left}px`
-      : `-${padY}px 0 -${padY}px ${left}px`,
-    padding: isLast ? `${padY}px 32px ${padY}px 12px` : `${padY}px 12px`,
-    background: index % 2 === 1 ? gw.monthTint : gw.monthTintSoft,
+    margin: isLast ? `-${padY}px -20px -${padY}px 0` : `-${padY}px 0`,
+    padding: isLast ? `${padY}px 32px ${padY}px 16px` : `${padY}px 16px`,
+    background: gw.monthTintSoft,
+    borderLeft: `1px solid ${gw.line}`,
   };
 }
 
@@ -211,9 +209,6 @@ export function PlanTable({
                 onClick={() => onActivateMonth(month)}
                 className={css({
                   flex: 1,
-                  // The numbers sit right-aligned in their columns, so start
-                  // the band where they start, to look centred over them.
-                  marginLeft: '14%',
                   textAlign: 'center',
                   padding: '6px 0',
                   borderRadius: 8,
