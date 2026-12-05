@@ -43,7 +43,7 @@ export function SideCards({
         minWidth: 280,
         display: 'flex',
         flexDirection: 'column',
-        gap: 16,
+        gap: 12,
       }}
     >
       {hasSelection ? (
@@ -142,12 +142,12 @@ type CardProps = {
   children: ReactNode;
 };
 
-function Card({ title, icon, action, children }: CardProps) {
+export function Card({ title, icon, action, children }: CardProps) {
   return (
     <section
       style={{
-        padding: 20,
-        borderRadius: 18,
+        padding: 16,
+        borderRadius: 16,
         background: gw.surface,
         border: `1px solid ${gw.line}`,
         display: 'flex',
@@ -177,7 +177,7 @@ function Card({ title, icon, action, children }: CardProps) {
   );
 }
 
-function Line({
+export function Line({
   label,
   value,
   isBold,
@@ -204,11 +204,11 @@ function Line({
   );
 }
 
-function Divider() {
+export function Divider() {
   return <div style={{ height: 1, background: gw.line }} />;
 }
 
-function BoltIcon() {
+export function BoltIcon() {
   return (
     <svg
       width="18"

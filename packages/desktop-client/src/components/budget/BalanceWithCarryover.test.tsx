@@ -103,9 +103,12 @@ function renderBalance({
 } = {}) {
   const client = createTestQueryClient();
   const store = configureTestAppStore({ queryClient: client });
-  if (isGoalTemplatesEnabled) {
-    store.dispatch(mergeSyncedPrefs({ 'flags.goalTemplatesEnabled': 'true' }));
-  }
+  // Set the flag both ways: GuapWise turns targets on by default.
+  store.dispatch(
+    mergeSyncedPrefs({
+      'flags.goalTemplatesEnabled': isGoalTemplatesEnabled ? 'true' : 'false',
+    }),
+  );
   store.dispatch(mergeSyncedPrefs({ budgetType }));
   if (hideFraction) {
     setNumberFormat({ format: 'comma-dot', hideFraction: true });

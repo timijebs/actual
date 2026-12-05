@@ -182,6 +182,11 @@ export const DEFAULT_AMOUNT_COLUMN_WIDTHS: AmountColumnWidths = {
 // Tabular numerals (styles.tnum) make every digit glyph the same width, so a
 // per-character estimate is a good enough proxy for the pixel width for a
 // formatted amount. This would need to be adjusted with the font size.
+// GuapWise: the checkbox column gets a gutter on its left, so the boxes
+// don't sit on the table's edge.
+const SELECT_WIDTH = 36;
+const selectCellStyle = { paddingLeft: 16 } as const;
+
 const AMOUNT_COLUMN_CHAR_WIDTH = 7;
 const AMOUNT_COLUMN_PADDING = 16;
 
@@ -354,8 +359,9 @@ const TransactionHeader = memo(
             exposed
             focused={false}
             selected={hasSelected}
-            width={20}
+            width={SELECT_WIDTH}
             style={{
+              ...selectCellStyle,
               borderTopWidth: 0,
               borderBottomWidth: 0,
             }}
@@ -371,7 +377,7 @@ const TransactionHeader = memo(
         {!showSelection && (
           <Field
             style={{
-              width: '20px',
+              width: SELECT_WIDTH,
               border: 0,
             }}
           />
@@ -1592,18 +1598,21 @@ const Transaction = memo(function Transaction({
       <DeleteCell
         onDelete={() => onDelete && onDelete(transaction.id)}
         exposed={editing}
-        style={{ lineHeight: 0 }}
+        width={SELECT_WIDTH}
+        style={{ lineHeight: 0, ...selectCellStyle }}
       />
     ) : (
-      <Cell width={20} />
+      <Cell width={SELECT_WIDTH} />
     )
   ) : isChild || !showSelection ? (
     // GuapWise: split lines have no checkbox, like YNAB.
-    <Cell width={20} />
+    <Cell width={SELECT_WIDTH} />
   ) : (
     <SelectCell
       /* Checkmark field for non-child transaction */
       exposed
+      width={SELECT_WIDTH}
+      style={selectCellStyle}
       focused={focusedField === 'select'}
       onSelect={(e: KeyboardEvent<HTMLDivElement>) => {
         dispatchSelected({

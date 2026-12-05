@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
+import type {
+  CSSProperties,
+  KeyboardEvent,
+  MouseEvent,
+  ReactNode,
+} from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import * as monthUtils from '@actual-app/core/shared/months';
@@ -15,6 +20,7 @@ import { useFormat } from '#hooks/useFormat';
 import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
+import { ActivityPopover } from './ActivityPopover';
 import { describeCategory, matchesFilter, splitEmoji } from './planUtils';
 import type { CategoryNumbers, CategoryStatus, PlanFilter } from './planUtils';
 import { gw } from './tokens';
@@ -33,6 +39,11 @@ type PlanTableProps = {
   onRedo: () => void;
   selected: string[];
   onSelect: (categoryIds: string[], isSelected: boolean) => void;
+  /** A click on the row itself: select just this one (or add it, with Ctrl). */
+  onPickCategory: (categoryId: string, isAdditive: boolean) => void;
+  /** The month Assign and the side cards work on. */
+  activeMonth: string;
+  onActivateMonth: (month: string) => void;
 };
 
 export function gridColumns(monthCount: number) {
@@ -41,8 +52,8 @@ export function gridColumns(monthCount: number) {
 }
 
 /**
- * With several months shown, every other month gets a soft tint so the
- * months read as separate panels without any vertical lines. The cell stretches over the row's
+ * With several months shown, each month gets the same soft panel with a
+ * line on its left, so the months mirror each other. The cell stretches over the row's
  * padding, and over its right edge on the last month, so the shading runs
  * end to end.
  */
@@ -52,13 +63,20 @@ function monthEdgeStyle(
   padY: number,
 ): CSSProperties {
   if (monthCount < 2) return {};
-  const isLast = index === monthCount - 1;
+  // Each month is an identical panel: it reaches halfway into the gap on
+  // both sides, so panels meet with no seam, and has the same space inside
+  // on the left and right. Alternating shades tell the months apart.
   return {
     alignSelf: 'stretch',
-    margin: isLast ? `-${padY}px -20px -${padY}px 0` : `-${padY}px 0`,
-    padding: isLast ? `${padY}px 32px ${padY}px 12px` : `${padY}px 12px`,
-    background: index % 2 === 1 ? gw.monthTint : undefined,
+    margin: `-${padY}px -${MONTH_GAP / 2}px`,
+    padding: `${padY}px ${MONTH_GAP / 2 + 12}px`,
+    background: index % 2 === 0 ? gw.monthTintSoft : gw.monthTint,
   };
+}
+
+/** With several months, rows end where the last month's panel ends. */
+function rowPaddingRight(monthCount: number) {
+  return monthCount > 1 ? MONTH_GAP / 2 : 20;
 }
 
 /** One month's three columns. */
@@ -79,7 +97,10 @@ function MonthBlock({
         columnGap: 12,
         alignItems: 'center',
         alignSelf: 'stretch',
-        ...monthEdgeStyle(index, monthCount, 10),
+        // With several months, centre each column's content so every month
+        // panel looks balanced from edge to edge.
+        justifyItems: monthCount > 1 ? 'center' : undefined,
+        ...monthEdgeStyle(index, monthCount, 6),
       }}
     >
       {children}
@@ -87,11 +108,14 @@ function MonthBlock({
   );
 }
 
+// Row sizes follow YNAB's, so a typical plan fits on one screen.
+const MONTH_GAP = 16;
+
 const rowBase: CSSProperties = {
   display: 'grid',
   alignItems: 'center',
-  columnGap: 16,
-  padding: '10px 20px',
+  columnGap: MONTH_GAP,
+  padding: '6px 20px',
   fontSize: 15,
 };
 
@@ -114,6 +138,9 @@ export function PlanTable({
   onRedo,
   selected,
   onSelect,
+  onPickCategory,
+  activeMonth,
+  onActivateMonth,
 }: PlanTableProps) {
   const { t } = useTranslation();
   const columns = gridColumns(months.length);
@@ -140,7 +167,8 @@ export function PlanTable({
         style={{
           ...rowBase,
           gridTemplateColumns: columns,
-          padding: '8px 20px',
+          padding: '4px 20px',
+          paddingRight: rowPaddingRight(months.length),
           background: gw.surfaceRaised,
           borderBottom: `1px solid ${gw.line}`,
         }}
@@ -179,25 +207,35 @@ export function PlanTable({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                ...monthEdgeStyle(months.indexOf(month), months.length, 8),
+                ...monthEdgeStyle(months.indexOf(month), months.length, 4),
               }}
             >
-              <div
-                style={{
+              <button
+                type="button"
+                aria-pressed={month === activeMonth}
+                title={t('Make {{month}} the month Assign works on', {
+                  month: monthUtils.format(month, 'MMMM'),
+                })}
+                onClick={() => onActivateMonth(month)}
+                className={css({
                   flex: 1,
                   textAlign: 'center',
                   padding: '6px 0',
                   borderRadius: 8,
+                  border: `2px solid ${month === activeMonth ? gw.gold : 'transparent'}`,
+                  font: 'inherit',
                   fontSize: 14,
                   fontWeight: 800,
-                  background:
-                    month === monthUtils.currentMonth() ? gw.goldSoft : gw.tile,
-                  color:
-                    month === monthUtils.currentMonth() ? gw.gold : gw.text,
-                }}
+                  cursor: 'pointer',
+                  background: month === activeMonth ? gw.goldSoft : gw.tile,
+                  color: month === activeMonth ? gw.gold : gw.muted,
+                  '&:hover': {
+                    color: month === activeMonth ? gw.gold : gw.text,
+                  },
+                })}
               >
                 {monthUtils.format(month, 'MMMM yyyy')}
-              </div>
+              </button>
             </div>
           ))}
       </div>
@@ -207,6 +245,7 @@ export function PlanTable({
         style={{
           ...rowBase,
           gridTemplateColumns: columns,
+          paddingRight: rowPaddingRight(months.length),
           fontSize: 12,
           fontWeight: 800,
           letterSpacing: '0.07em',
@@ -275,6 +314,9 @@ export function PlanTable({
                     onShowActivity={onShowActivity}
                     isSelected={selected.includes(category.id)}
                     onSelect={isSelected => onSelect([category.id], isSelected)}
+                    onPick={isAdditive =>
+                      onPickCategory(category.id, isAdditive)
+                    }
                   />
                 </SheetNameProvider>
               ))}
@@ -332,6 +374,7 @@ function GroupRow({
       style={{
         ...rowBase,
         gridTemplateColumns: columns,
+        paddingRight: rowPaddingRight(months.length),
         background: gw.surfaceRaised,
         fontWeight: 800,
         borderBottom: `1px solid ${gw.line}`,
@@ -351,7 +394,7 @@ function GroupRow({
             display: 'flex',
             alignItems: 'center',
             gap: 10,
-            minHeight: 32,
+            minHeight: 26,
             padding: 0,
             border: 0,
             background: 'transparent',
@@ -438,7 +481,19 @@ type CategoryRowProps = {
   onShowActivity: (categoryId: string, month: string) => void;
   isSelected: boolean;
   onSelect: (isSelected: boolean) => void;
+  onPick: (isAdditive: boolean) => void;
 };
+
+/**
+ * Clicks on the row's empty space pick the category, as in YNAB. Clicks on
+ * its buttons and inputs, or inside pop-ups opened from it, do not.
+ */
+function isRowBackgroundClick(event: MouseEvent<HTMLElement>) {
+  const target = event.target;
+  if (!(target instanceof Element)) return false;
+  if (!event.currentTarget.contains(target)) return false;
+  return !target.closest('button, input, a, label');
+}
 
 function useCategoryNumbers(
   categoryId: string,
@@ -480,6 +535,7 @@ function CategoryRow({
   onShowActivity,
   isSelected,
   onSelect,
+  onPick,
 }: CategoryRowProps) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -521,12 +577,21 @@ function CategoryRow({
   }
 
   return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a mouse shortcut; the row's checkbox does the same from the keyboard
     <div
       role="row"
+      aria-selected={isSelected}
+      onClick={event => {
+        if (isRowBackgroundClick(event)) {
+          onPick(event.metaKey || event.ctrlKey || event.shiftKey);
+        }
+      }}
       className={css({
         ...rowBase,
         gridTemplateColumns: columns,
+        paddingRight: rowPaddingRight(months.length),
         borderBottom: `1px solid ${gw.line}`,
+        cursor: 'pointer',
         background: isSelected ? gw.rowSelected : undefined,
         '&:hover': { background: isSelected ? gw.rowSelected : gw.rowHover },
         '&:hover .gw-snooze, & .gw-snooze:focus-visible': { opacity: 1 },
@@ -552,7 +617,7 @@ function CategoryRow({
             flex: 1,
             display: 'flex',
             flexDirection: 'column',
-            gap: 7,
+            gap: 4,
             minWidth: 0,
           }}
         >
@@ -647,7 +712,7 @@ function CategoryRow({
             aria-valuemax={100}
             aria-valuenow={progress}
             style={{
-              height: 6,
+              height: 4,
               borderRadius: 999,
               background: gw.line,
               overflow: 'hidden',
@@ -707,6 +772,8 @@ function CategoryMonthCells({
     format.currency.decimalPlaces,
   );
   const [background, foreground] = pillColours[status];
+  const activityRef = useRef<HTMLButtonElement>(null);
+  const [isActivityOpen, setIsActivityOpen] = useState(false);
 
   return (
     <>
@@ -715,9 +782,24 @@ function CategoryMonthCells({
         label={category.name}
         onSave={amount => onSetBudget(month, category.id, amount)}
       />
+      <ActivityPopover
+        triggerRef={activityRef}
+        isOpen={isActivityOpen}
+        onClose={() => setIsActivityOpen(false)}
+        categoryId={category.id}
+        categoryName={category.name}
+        month={month}
+        onViewAll={() => {
+          setIsActivityOpen(false);
+          onShowActivity(category.id, month);
+        }}
+      />
       <button
+        ref={activityRef}
         type="button"
-        onClick={() => onShowActivity(category.id, month)}
+        aria-haspopup="dialog"
+        aria-expanded={isActivityOpen}
+        onClick={() => setIsActivityOpen(true)}
         className={css({
           ...numberStyle,
           border: 0,
@@ -864,9 +946,9 @@ function ToolbarButton({ children, primary, onPress }: ToolbarButtonProps) {
         display: 'flex',
         alignItems: 'center',
         gap: 6,
-        minHeight: 36,
-        padding: '0 12px',
-        borderRadius: 10,
+        minHeight: 30,
+        padding: '0 10px',
+        borderRadius: 8,
         border: 0,
         background: primary ? gw.gold : 'transparent',
         color: primary ? gw.onGold : gw.text,
