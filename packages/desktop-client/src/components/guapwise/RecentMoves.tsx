@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { Popover } from '@actual-app/components/popover';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 
 import { useNotes } from '#hooks/useNotes';
 
+import { GwPopover } from './GwPopover';
 import { gw } from './tokens';
 
 /**
@@ -50,23 +50,16 @@ export function RecentMoves({ month }: { month: string }) {
         })}
       >
         <ClockIcon />
-        <Trans>Recent moves</Trans>
+        <Trans>Money moves</Trans>
       </button>
-      <Popover
+      <GwPopover
         triggerRef={triggerRef}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         placement="bottom start"
-        style={{
-          padding: 14,
-          width: 360,
-          maxHeight: 400,
-          overflowY: 'auto',
-          background: gw.surface,
-          border: `1px solid ${gw.line}`,
-          borderRadius: 14,
-          color: gw.text,
-        }}
+        width={360}
+        maxHeight={400}
+        style={{ padding: 14 }}
       >
         <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>
           {t('Moves in {{month}}', {
@@ -106,7 +99,7 @@ export function RecentMoves({ month }: { month: string }) {
             ))}
           </ul>
         )}
-      </Popover>
+      </GwPopover>
     </>
   );
 }

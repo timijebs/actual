@@ -78,7 +78,9 @@ function ReadyToAssignOption() {
   const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
   return (
     <option value={READY_TO_ASSIGN}>
-      {`${t('Ready to Assign')}   ${format(toBudget, 'financial')}`}
+      {t('Unassigned   {{amount}}', {
+        amount: format(toBudget, 'financial'),
+      })}
     </option>
   );
 }

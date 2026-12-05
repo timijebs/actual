@@ -41,6 +41,8 @@ import { Search } from '#components/common/Search';
 import { FilterButton } from '#components/filters/FiltersMenu';
 import { FiltersStack } from '#components/filters/FiltersStack';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
+import { ViewOptions } from '#components/guapwise/ViewOptions';
+import type { ViewRange, ViewSettings } from '#components/guapwise/ViewOptions';
 import { NotesButton } from '#components/NotesButton';
 import { SelectedTransactionsButton } from '#components/transactions/SelectedTransactionsButton';
 import { useDateFormat } from '#hooks/useDateFormat';
@@ -111,6 +113,11 @@ type AccountHeaderProps = {
     typeof SelectedTransactionsButton
   >['onUnlinkSchedule'];
   onApplyFilter: (filter: RuleConditionEntity) => void;
+  /** GuapWise: the View pop-up's settings and how to apply them. */
+  viewRange: ViewRange | null;
+  showRunningBalance: boolean;
+  canShowRunningBalance: boolean;
+  onApplyView: (settings: ViewSettings) => void;
 } & Pick<
   ComponentProps<typeof SelectedTransactionsButton>,
   | 'onCreateRule'
@@ -173,6 +180,10 @@ export function AccountHeader({
   onCreateRule,
   onApplyFilter,
   onUpdateFilter,
+  viewRange,
+  showRunningBalance,
+  canShowRunningBalance,
+  onApplyView,
   onClearFilters,
   onReloadSavedFilter,
   onConditionsOpChange,
@@ -373,6 +384,16 @@ export function AccountHeader({
             <FilterButton onApply={onApplyFilter} />
           </View>
           <View style={{ flex: 1 }} />
+
+          {account && (
+            <ViewOptions
+              range={viewRange}
+              showReconciled={showReconciled}
+              showRunningBalance={showRunningBalance}
+              canShowRunningBalance={canShowRunningBalance}
+              onApply={onApplyView}
+            />
+          )}
 
           <Search
             placeholder={t('Search')}

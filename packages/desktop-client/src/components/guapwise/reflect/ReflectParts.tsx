@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { Popover } from '@actual-app/components/popover';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 
+import { GwPopover } from '#components/guapwise/GwPopover';
 import { CheckIcon, ChevronDownIcon } from '#components/guapwise/PlanTable';
 import { gw } from '#components/guapwise/tokens';
 import { PrivacyFilter } from '#components/PrivacyFilter';
@@ -370,23 +370,17 @@ export function FilterButton({
         {label}
         <ChevronDownIcon />
       </button>
-      <Popover
+      <GwPopover
         triggerRef={triggerRef}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         placement="bottom start"
-        style={{
-          padding: 8,
-          width,
-          maxHeight: 420,
-          overflow: 'auto',
-          background: gw.surface,
-          border: `1px solid ${gw.line}`,
-          borderRadius: 14,
-        }}
+        width={width}
+        maxHeight={420}
+        style={{ padding: 8 }}
       >
         {children(() => setIsOpen(false))}
-      </Popover>
+      </GwPopover>
     </>
   );
 }

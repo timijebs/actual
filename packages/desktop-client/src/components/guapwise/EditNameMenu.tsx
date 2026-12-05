@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { Popover } from '@actual-app/components/popover';
 import type {
   CategoryEntity,
   CategoryGroupEntity,
@@ -17,16 +16,9 @@ import {
   useSaveCategoryMutation,
 } from '#budget';
 
+import { GwPopover } from './GwPopover';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw } from './tokens';
-
-const popoverStyle = {
-  padding: 14,
-  width: 280,
-  background: gw.surface,
-  border: `1px solid ${gw.line}`,
-  borderRadius: 14,
-};
 
 type EditNameMenuProps =
   | { kind: 'category'; category: CategoryEntity; children: ReactNode }
@@ -110,12 +102,12 @@ export function EditNameMenu(props: EditNameMenuProps) {
       >
         {props.children}
       </button>
-      <Popover
+      <GwPopover
         triggerRef={triggerRef}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         placement="bottom start"
-        style={popoverStyle}
+        width={280}
       >
         <form
           onSubmit={onSubmit}
@@ -158,7 +150,7 @@ export function EditNameMenu(props: EditNameMenuProps) {
             </MenuLink>
           </div>
         </form>
-      </Popover>
+      </GwPopover>
     </>
   );
 }
@@ -216,12 +208,12 @@ export function AddCategoryButton({ group }: { group: CategoryGroupEntity }) {
       >
         +
       </button>
-      <Popover
+      <GwPopover
         triggerRef={triggerRef}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         placement="bottom start"
-        style={popoverStyle}
+        width={280}
       >
         <form
           onSubmit={onSubmit}
@@ -246,7 +238,7 @@ export function AddCategoryButton({ group }: { group: CategoryGroupEntity }) {
             </EditorButton>
           </div>
         </form>
-      </Popover>
+      </GwPopover>
     </>
   );
 }

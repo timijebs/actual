@@ -21,6 +21,7 @@ import type {
   ScheduledTransaction,
   Subtransaction,
   Transaction,
+  Account as YnabAccount,
 } from './ynab5-types';
 
 const MAX_RETRY = 20;
@@ -288,10 +289,66 @@ function importAccounts(
           },
         });
         entityIdMap.set(account.id, id);
+        await importAccountType(account, id);
         tick();
       }
     }),
   );
+}
+
+/** GuapWise: YNAB's account types, as GuapWise's own type names. */
+const ACCOUNT_TYPE_NAMES: Record<string, string> = {
+  checking: 'checking',
+  savings: 'savings',
+  cash: 'cash',
+  creditCard: 'credit-card',
+  lineOfCredit: 'line-of-credit',
+  mortgage: 'mortgage',
+  autoLoan: 'car-loan',
+  studentLoan: 'student-loan',
+  personalLoan: 'personal-loan',
+  medicalDebt: 'medical-debt',
+  otherDebt: 'other-debt',
+  otherAsset: 'asset',
+  otherLiability: 'liability',
+};
+
+/** The newest value YNAB keeps for a loan (rates and payments by date). */
+function latestLoanValue(values: Record<string, number> | null | undefined) {
+  if (!values) return null;
+  const dates = Object.keys(values).sort();
+  return dates.length > 0 ? values[dates[dates.length - 1]] : null;
+}
+
+/**
+ * GuapWise: keeps each account's YNAB type, and a loan's rate and minimum
+ * payment for the Loan planner.
+ */
+async function importAccountType(account: YnabAccount, id: string) {
+  const type = ACCOUNT_TYPE_NAMES[account.type];
+  if (!type) return;
+  try {
+    await send('preferences/save', {
+      id: `guapwise-account-type-${id}`,
+      value: type,
+    });
+    // YNAB keeps rates in thousandths of a percent and money in
+    // thousandths of a unit.
+    const rate = latestLoanValue(account.debt_interest_rates);
+    const payment = latestLoanValue(account.debt_minimum_payments);
+    if (rate != null || payment != null) {
+      await send('preferences/save', {
+        id: `guapwise-loan-${id}`,
+        value: JSON.stringify({
+          rate: (rate ?? 0) / 1000,
+          payment: Math.round((payment ?? 0) / 10),
+          extra: 0,
+        }),
+      });
+    }
+  } catch (error) {
+    logger.warn('Could not keep the YNAB account type', error);
+  }
 }
 
 async function importCategories(
