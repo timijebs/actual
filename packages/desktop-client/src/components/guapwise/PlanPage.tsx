@@ -147,6 +147,7 @@ function EnvelopePlan() {
 
   const filters: Array<[PlanFilter, string]> = [
     ['all', t('All')],
+    ['overspent', t('Overspent')],
     ['underfunded', t('Underfunded')],
     ['overfunded', t('Overfunded')],
     ['available', t('Money available')],
@@ -208,8 +209,8 @@ function EnvelopePlan() {
                   background: filter === value ? gw.gold : gw.surfaceRaised,
                   color: filter === value ? gw.onGold : gw.text,
                   font: 'inherit',
-                  fontSize: 12,
-                  fontWeight: 700,
+                  fontSize: 13,
+                  fontWeight: 500,
                   cursor: 'pointer',
                 })}
               >
@@ -278,23 +279,22 @@ function EnvelopePlan() {
               activeMonth={activeMonth}
               onActivateMonth={setActiveMonthChoice}
             />
-            {monthCount === 1 && (
-              <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
-                {selectedCategory ? (
-                  <CategoryPane
-                    key={selectedCategory.id}
-                    category={selectedCategory}
-                    month={activeMonth}
-                  />
-                ) : (
-                  <SideCards
-                    month={activeMonth}
-                    selected={selected}
-                    onClearSelection={() => setSelected([])}
-                  />
-                )}
-              </SheetNameProvider>
-            )}
+            {/* The pane follows the active month, in one- or two-month view. */}
+            <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
+              {selectedCategory ? (
+                <CategoryPane
+                  key={selectedCategory.id}
+                  category={selectedCategory}
+                  month={activeMonth}
+                />
+              ) : (
+                <SideCards
+                  month={activeMonth}
+                  selected={selected}
+                  onClearSelection={() => setSelected([])}
+                />
+              )}
+            </SheetNameProvider>
           </div>
         </main>
       </div>

@@ -3,9 +3,11 @@ import type { FormEvent } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { useBudgetActions } from '#budget';
+import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { useFormat } from '#hooks/useFormat';
+import { envelopeBudget } from '#spreadsheet/bindings';
 
-import { CategorySelect } from './CategorySelect';
+import { CategorySelect, READY_TO_ASSIGN } from './CategorySelect';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 
 type MoveMoneyProps = {
@@ -35,6 +37,8 @@ export function MoveMoney({
     format.forEdit(Math.abs(balance)),
   );
   const [otherId, setOtherId] = useState('');
+  const budgeted =
+    useEnvelopeSheetValue(envelopeBudget.catBudgeted(categoryId)) ?? 0;
 
   const amount = format.fromEdit(amountText, 0) ?? 0;
   const canSubmit = amount > 0 && otherId !== '';
@@ -42,16 +46,26 @@ export function MoveMoney({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!canSubmit) return;
-    applyBudgetAction.mutate({
-      month,
-      type: 'transfer-category',
-      args: {
-        amount,
-        from: isOverspent ? otherId : categoryId,
-        to: isOverspent ? categoryId : otherId,
-        currencyCode: format.currency.code,
-      },
-    });
+    if (isOverspent && otherId === READY_TO_ASSIGN) {
+      // Covering from Ready to Assign is assigning more to this category.
+      // Like YNAB, this may push Ready to Assign below zero.
+      applyBudgetAction.mutate({
+        month,
+        type: 'budget-amount',
+        args: { category: categoryId, amount: budgeted + amount },
+      });
+    } else {
+      applyBudgetAction.mutate({
+        month,
+        type: 'transfer-category',
+        args: {
+          amount,
+          from: isOverspent ? otherId : categoryId,
+          to: isOverspent ? categoryId : otherId,
+          currencyCode: format.currency.code,
+        },
+      });
+    }
     onDone();
   };
 
@@ -76,7 +90,7 @@ export function MoveMoney({
           value={otherId}
           onChange={setOtherId}
           excludeId={categoryId}
-          hasReadyToAssign={!isOverspent}
+          hasReadyToAssign
         />
       </Field>
       <div style={{ display: 'flex', gap: 8 }}>

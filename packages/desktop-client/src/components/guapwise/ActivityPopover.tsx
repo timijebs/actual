@@ -129,7 +129,7 @@ function ActivityBody({
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       <div style={{ padding: '16px 18px 10px' }}>
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
           <Trans>Activity</Trans>
         </h2>
         <span style={{ fontSize: 13, color: gw.muted }}>
@@ -156,7 +156,7 @@ function ActivityBody({
                   background: gw.surfaceRaised,
                   color: gw.muted,
                   fontSize: 11,
-                  fontWeight: 800,
+                  fontWeight: 700,
                   letterSpacing: '0.07em',
                   textTransform: 'uppercase',
                   textAlign: 'left',
@@ -197,7 +197,7 @@ function ActivityBody({
                   className={cell}
                   style={{
                     textAlign: 'right',
-                    fontWeight: 700,
+                    fontWeight: 600,
                     fontVariantNumeric: 'tabular-nums',
                     color: row.amount > 0 ? gw.green : gw.text,
                   }}
@@ -258,7 +258,7 @@ function FooterButton({
         color: isPrimary ? gw.onGold : gw.text,
         font: 'inherit',
         fontSize: 14,
-        fontWeight: 800,
+        fontWeight: 700,
         cursor: 'pointer',
         '&:hover': { background: isPrimary ? gw.goldHover : gw.tileHover },
       })}

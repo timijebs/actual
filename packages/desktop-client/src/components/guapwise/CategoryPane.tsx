@@ -53,20 +53,23 @@ export function CategoryPane({ category, month }: CategoryPaneProps) {
         gap: 16,
       }}
     >
-      <h2
-        style={{
-          margin: '4px 0 0',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          fontSize: 22,
-          fontWeight: 800,
-          color: gw.text,
-        }}
-      >
-        {emoji && <span aria-hidden="true">{emoji}</span>}
-        {label}
-      </h2>
+      <header style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <h2
+          style={{
+            margin: '4px 0 0',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            fontSize: 22,
+            fontWeight: 600,
+            color: gw.text,
+          }}
+        >
+          {emoji && <span aria-hidden="true">{emoji}</span>}
+          {label}
+        </h2>
+        <Description category={category} />
+      </header>
       <BalanceCard categoryId={category.id} />
       <TargetCard category={category} month={month} label={label} />
       <Card title={t('Auto-Assign')} icon={<BoltIcon />}>
@@ -82,16 +85,11 @@ export function CategoryPane({ category, month }: CategoryPaneProps) {
           name: category.name,
           month: monthUtils.format(month, 'MMMM yyyy'),
         })}
-        title={t('Note for {{month}}', {
+        title={t('{{name}} · {{month}} note', {
+          name: label,
           month: monthUtils.format(month, 'MMMM'),
         })}
         emptyText={t('Nothing noted for this month.')}
-      />
-      <NotesCard
-        id={category.id}
-        modalName={category.name}
-        title={t('Description')}
-        emptyText={t('What is this category for?')}
       />
     </aside>
   );
@@ -142,7 +140,7 @@ function BalanceCard({ categoryId }: { categoryId: string }) {
               background: pillColours[0],
               color: pillColours[1],
               fontSize: 14,
-              fontWeight: 800,
+              fontWeight: 700,
               fontVariantNumeric: 'tabular-nums',
             }}
           >
@@ -289,7 +287,7 @@ function TargetCard({
       )}
       {isOpen && !isEditing && !hasTarget && (
         <>
-          <p style={{ margin: 0, fontWeight: 800, fontSize: 15 }}>
+          <p style={{ margin: 0, fontWeight: 700, fontSize: 15 }}>
             {t('How much do you need for {{name}}?', { name: label })}
           </p>
           <p style={{ margin: 0, color: gw.muted, fontSize: 14 }}>
@@ -310,7 +308,7 @@ function TargetCard({
               display: 'flex',
               flexDirection: 'column',
               gap: 4,
-              fontWeight: 700,
+              fontWeight: 600,
               fontSize: 14,
             }}
           >
@@ -426,6 +424,54 @@ function TargetCard({
 }
 
 /**
+ * The category's lasting description (its YNAB note), shown quietly under
+ * its name. A click edits it.
+ */
+function Description({ category }: { category: CategoryEntity }) {
+  const { t } = useTranslation();
+  const dispatch = useDispatch();
+  const description = useNotes(category.id);
+
+  return (
+    <button
+      type="button"
+      title={t('Edit description')}
+      onClick={() =>
+        dispatch(
+          pushModal({
+            modal: {
+              name: 'notes',
+              options: {
+                id: category.id,
+                name: t('{{name}}: description', { name: category.name }),
+                onSave: (noteId, note) =>
+                  void send('notes-save', { id: noteId, note }),
+              },
+            },
+          }),
+        )
+      }
+      className={css({
+        padding: 0,
+        border: 0,
+        background: 'transparent',
+        color: gw.muted,
+        font: 'inherit',
+        fontSize: 13,
+        fontStyle: description ? 'normal' : 'italic',
+        textAlign: 'left',
+        whiteSpace: 'pre-wrap',
+        cursor: 'pointer',
+        opacity: description ? 1 : 0.7,
+        '&:hover': { color: gw.text, opacity: 1 },
+      })}
+    >
+      {description || t('Add a description')}
+    </button>
+  );
+}
+
+/**
  * A category's note for one month. YNAB keeps one note per category; here
  * that note is the category's description, and each month gets its own.
  */
@@ -476,7 +522,7 @@ function NotesCard({
             color: gw.lilac,
             font: 'inherit',
             fontSize: 13,
-            fontWeight: 700,
+            fontWeight: 600,
             cursor: 'pointer',
             '&:hover': { background: gw.tile },
           })}
@@ -572,7 +618,7 @@ function PaneButton({
         color: isPrimary ? gw.onGold : gw.text,
         font: 'inherit',
         fontSize: 15,
-        fontWeight: 800,
+        fontWeight: 700,
         cursor: 'pointer',
         '&:hover': { background: isPrimary ? gw.goldHover : gw.tileHover },
       })}
@@ -605,7 +651,7 @@ function Banner({
         borderRadius: 12,
         background: colours[0],
         color: colours[1],
-        fontWeight: 700,
+        fontWeight: 600,
         fontSize: 14,
         textAlign: 'center',
       }}
@@ -650,7 +696,7 @@ function ProgressRing({ progress }: { progress: number }) {
           display: 'grid',
           placeItems: 'center',
           fontSize: 18,
-          fontWeight: 800,
+          fontWeight: 700,
           color: isDone ? gw.green : gw.text,
         }}
       >

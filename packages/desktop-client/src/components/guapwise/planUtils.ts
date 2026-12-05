@@ -4,6 +4,7 @@ export type CategoryStatus = 'funded' | 'underfunded' | 'overspent' | 'empty';
 
 export type PlanFilter =
   | 'all'
+  | 'overspent'
   | 'underfunded'
   | 'overfunded'
   | 'available'
@@ -98,6 +99,8 @@ export function matchesFilter(
   numbers: CategoryNumbers,
 ) {
   switch (filter) {
+    case 'overspent':
+      return status === 'overspent';
     case 'underfunded':
       return status === 'underfunded' || status === 'overspent';
     case 'overfunded':

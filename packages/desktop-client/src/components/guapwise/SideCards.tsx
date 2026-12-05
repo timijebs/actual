@@ -61,7 +61,7 @@ export function SideCards({
                 color: gw.lilac,
                 font: 'inherit',
                 fontSize: 13,
-                fontWeight: 700,
+                fontWeight: 600,
                 cursor: 'pointer',
                 '&:hover': { background: gw.tile },
               })}
@@ -159,7 +159,7 @@ export function Card({ title, icon, action, children }: CardProps) {
         style={{
           margin: '0 0 4px',
           fontSize: 16,
-          fontWeight: 800,
+          fontWeight: 700,
           color: gw.text,
           display: 'flex',
           alignItems: 'center',

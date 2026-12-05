@@ -279,7 +279,7 @@ export function TargetEditor({
               color: draft.cadence === value ? gw.text : gw.muted,
               font: 'inherit',
               fontSize: 13,
-              fontWeight: 700,
+              fontWeight: 600,
               cursor: 'pointer',
             })}
           >
@@ -459,7 +459,7 @@ export function Field({
         flexDirection: 'column',
         gap: 6,
         fontSize: 13,
-        fontWeight: 700,
+        fontWeight: 600,
         color: gw.muted,
       }}
     >
@@ -497,7 +497,7 @@ export function EditorButton({
         color: isPrimary ? gw.onGold : gw.text,
         font: 'inherit',
         fontSize: 14,
-        fontWeight: 800,
+        fontWeight: 700,
         cursor: 'pointer',
         '&:hover:not(:disabled)': {
           background: isPrimary ? gw.goldHover : gw.tileHover,
@@ -529,7 +529,7 @@ function LinkButton({
         background: 'transparent',
         color: tone === 'danger' ? gw.red : gw.lilac,
         font: 'inherit',
-        fontWeight: 700,
+        fontWeight: 600,
         cursor: 'pointer',
         '&:hover': { textDecoration: 'underline' },
       })}

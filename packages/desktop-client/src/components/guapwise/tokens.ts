@@ -18,7 +18,7 @@ export const gw = {
   onGold: '#2A1C00',
   goldSoft: '#3D2E1F',
   goldHover: '#E8C04F',
-  rowHover: '#261B2E',
+  rowHover: '#2A1E33',
   rowSelected: '#2C1F36',
   monthTint: 'rgba(0, 0, 0, 0.22)',
   monthTintSoft: 'rgba(255, 255, 255, 0.035)',
@@ -31,8 +31,11 @@ export const gw = {
   overButton: '#9E2B3B',
   red: '#FF6B7A',
   onRed: '#2E0509',
+  // YNAB's overspent red: white text sits on it.
+  overspent: '#BF2E3B',
   zero: '#3E3348',
-  onZero: '#E9DFF0',
+  // Empty pills are quiet: grey on grey, like YNAB.
+  onZero: '#9C8EA8',
   white: '#FFFFFF',
   shadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
   font: "'Inter Variable', system-ui, sans-serif",

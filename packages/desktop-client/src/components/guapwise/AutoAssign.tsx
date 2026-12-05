@@ -160,7 +160,7 @@ function AutoAssignButton({ label, amount, onPress }: AutoAssignButtonProps) {
       <span>{label}</span>
       <span
         style={{
-          fontWeight: 800,
+          fontWeight: 700,
           fontVariantNumeric: 'tabular-nums',
           color: gw.lilac,
         }}

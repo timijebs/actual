@@ -48,7 +48,7 @@ export function HiddenCategories() {
     color: gw.lilac,
     font: 'inherit',
     fontSize: 13,
-    fontWeight: 700,
+    fontWeight: 600,
     cursor: 'pointer',
     '&:hover': { background: gw.tile },
   });
@@ -67,7 +67,7 @@ export function HiddenCategories() {
           color: gw.muted,
           font: 'inherit',
           fontSize: 13,
-          fontWeight: 700,
+          fontWeight: 600,
           textAlign: 'left',
           cursor: 'pointer',
           '&:hover': { color: gw.text },
@@ -81,7 +81,7 @@ export function HiddenCategories() {
         <>
           {hiddenGroups.map(group => (
             <div key={group.id} className={rowClass}>
-              <span style={{ fontWeight: 800 }}>{group.name}</span>
+              <span style={{ fontWeight: 700 }}>{group.name}</span>
               <button
                 type="button"
                 className={showClass}

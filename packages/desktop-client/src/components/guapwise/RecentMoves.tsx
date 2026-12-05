@@ -44,7 +44,7 @@ export function RecentMoves({ month }: { month: string }) {
           color: gw.text,
           font: 'inherit',
           fontSize: 14,
-          fontWeight: 700,
+          fontWeight: 500,
           cursor: 'pointer',
           '&:hover': { background: gw.tile },
         })}
@@ -68,7 +68,7 @@ export function RecentMoves({ month }: { month: string }) {
           color: gw.text,
         }}
       >
-        <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 800 }}>
+        <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>
           {t('Moves in {{month}}', {
             month: monthUtils.format(month, 'MMMM yyyy'),
           })}

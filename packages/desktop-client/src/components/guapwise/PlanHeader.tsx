@@ -70,10 +70,11 @@ export function PlanHeader({
         <div style={{ padding: '0 6px' }}>
           <MonthPicker
             month={month}
+            monthCount={monthCount}
             bounds={bounds}
             onChangeMonth={onChangeMonth}
           />
-          <MonthNote month={month} />
+          <MonthNote month={activeMonth} showMonth={monthCount > 1} />
         </div>
         <RoundButton
           label={t('Next month')}
@@ -96,7 +97,7 @@ export function PlanHeader({
               color: gw.lilac,
               font: 'inherit',
               fontSize: 13,
-              fontWeight: 700,
+              fontWeight: 600,
               cursor: 'pointer',
             })}
           >
@@ -149,7 +150,7 @@ export function PlanHeader({
                 color: monthCount === count ? gw.text : gw.muted,
                 font: 'inherit',
                 fontSize: 13,
-                fontWeight: 800,
+                fontWeight: 700,
                 cursor: 'pointer',
               })}
             >
@@ -211,13 +212,13 @@ function ReadyToAssign({
         <span
           style={{
             fontSize: 24,
-            fontWeight: 800,
+            fontWeight: 700,
             fontVariantNumeric: 'tabular-nums',
           }}
         >
           <PrivacyFilter>{format(toBudget, 'financial')}</PrivacyFilter>
         </span>
-        <span style={{ fontSize: 13, fontWeight: 700 }}>
+        <span style={{ fontSize: 13, fontWeight: 600 }}>
           {showMonth
             ? t('{{label}} in {{month}}', {
                 label,
@@ -264,7 +265,7 @@ function ReadyToAssign({
               color: gw.white,
               font: 'inherit',
               fontSize: 15,
-              fontWeight: 800,
+              fontWeight: 700,
               cursor: 'pointer',
             })}
           >
@@ -357,7 +358,7 @@ function AssignTab({
         color: isActive ? gw.gold : gw.muted,
         font: 'inherit',
         fontSize: 14,
-        fontWeight: 700,
+        fontWeight: 600,
         cursor: 'pointer',
         '&:hover': { color: isActive ? gw.gold : gw.text },
       })}
@@ -370,10 +371,13 @@ function AssignTab({
 /** The month title opens a year of months to jump to, like YNAB. */
 function MonthPicker({
   month,
+  monthCount,
   bounds,
   onChangeMonth,
 }: {
   month: string;
+  /** With two months shown, the title names both. */
+  monthCount: number;
   bounds: { start: string; end: string };
   onChangeMonth: (month: string) => void;
 }) {
@@ -417,13 +421,13 @@ function MonthPicker({
           style={{
             margin: 0,
             fontSize: 22,
-            fontWeight: 800,
+            fontWeight: 700,
             letterSpacing: '-0.02em',
             color: 'inherit',
             whiteSpace: 'nowrap',
           }}
         >
-          {monthUtils.format(month, 'MMM yyyy')}
+          {monthTitle(month, monthCount)}
         </h1>
         <ChevronDownIcon />
       </button>
@@ -455,7 +459,7 @@ function MonthPicker({
           >
             <ArrowIcon direction="left" />
           </RoundButton>
-          <span style={{ fontWeight: 800, color: gw.text }}>{year}</span>
+          <span style={{ fontWeight: 700, color: gw.text }}>{year}</span>
           <RoundButton
             label={t('Next year')}
             isDisabled={year >= lastYear}
@@ -492,7 +496,7 @@ function MonthPicker({
                   color: isCurrent ? gw.onGold : gw.text,
                   font: 'inherit',
                   fontSize: 13,
-                  fontWeight: 700,
+                  fontWeight: 600,
                   cursor: 'pointer',
                   '&:hover:not(:disabled)': {
                     background: isCurrent ? gw.goldHover : gw.tileHover,
@@ -511,7 +515,21 @@ function MonthPicker({
 }
 
 /** A note for the whole month, under its name, like YNAB's. */
-function MonthNote({ month }: { month: string }) {
+/** "Dec 2026", or "Dec 2026 – Jan 2027" / "Nov – Dec 2026" with two months. */
+function monthTitle(month: string, monthCount: number) {
+  if (monthCount < 2) return monthUtils.format(month, 'MMM yyyy');
+  const last = monthUtils.addMonths(month, monthCount - 1);
+  const isSameYear = month.slice(0, 4) === last.slice(0, 4);
+  return `${monthUtils.format(month, isSameYear ? 'MMM' : 'MMM yyyy')} – ${monthUtils.format(last, 'MMM yyyy')}`;
+}
+
+function MonthNote({
+  month,
+  showMonth,
+}: {
+  month: string;
+  showMonth: boolean;
+}) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const id = `budget-${month}`;
@@ -554,7 +572,12 @@ function MonthNote({ month }: { month: string }) {
         '&:hover': { color: gw.gold },
       })}
     >
-      {firstLine || t('Enter a note…')}
+      {firstLine ||
+        (showMonth
+          ? t('Enter a note for {{month}}…', {
+              month: monthUtils.format(month, 'MMMM'),
+            })
+          : t('Enter a note…'))}
     </button>
   );
 }

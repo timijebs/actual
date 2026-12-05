@@ -270,7 +270,7 @@ function MenuLink({
         background: 'transparent',
         color: tone === 'danger' ? gw.red : gw.lilac,
         font: 'inherit',
-        fontWeight: 700,
+        fontWeight: 600,
         cursor: 'pointer',
         '&:hover': { textDecoration: 'underline' },
       })}

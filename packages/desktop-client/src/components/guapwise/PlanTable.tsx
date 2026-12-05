@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type {
   CSSProperties,
+  DragEvent,
   KeyboardEvent,
   MouseEvent,
   ReactNode,
@@ -15,6 +16,10 @@ import type {
 } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
 
+import {
+  useReorderCategoryGroupMutation,
+  useReorderCategoryMutation,
+} from '#budget';
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
@@ -55,60 +60,55 @@ type PlanTableProps = {
 };
 
 export function gridColumns(monthCount: number) {
-  const name = monthCount === 1 ? 'minmax(240px, 3fr)' : 'minmax(200px, 1.6fr)';
-  return `${name} repeat(${monthCount}, minmax(${monthCount === 1 ? 252 : 228}px, 1fr))`;
+  // Like YNAB, the category column gives the numbers room: names don't need
+  // more than about a third of the width.
+  return monthCount === 1
+    ? 'minmax(240px, 1.15fr) minmax(330px, 1fr)'
+    : 'minmax(200px, 0.85fr) repeat(2, minmax(280px, 1fr))';
 }
+
+/** Space between the category card and each month's card. */
+const CARD_GAP = 12;
+const CARD_RADIUS = 16;
 
 /**
- * With several months shown, each month gets the same soft panel with a
- * line on its left, so the months mirror each other. The cell stretches over the row's
- * padding, and over its right edge on the last month, so the shading runs
- * end to end.
+ * Every row is split into cards: the categories on the left, then one card
+ * per month. Each cell paints its own card background, so the gaps between
+ * columns show the page and the cards read as separate panels.
  */
-function monthEdgeStyle(
-  index: number,
-  monthCount: number,
-  padY: number,
-): CSSProperties {
-  if (monthCount < 2) return {};
-  // Each month is an identical panel: it reaches halfway into the gap on
-  // both sides, so panels meet with no seam, and has the same space inside
-  // on the left and right. Alternating shades tell the months apart.
-  return {
-    alignSelf: 'stretch',
-    margin: `-${padY}px -${MONTH_GAP / 2}px`,
-    padding: `${padY}px ${MONTH_GAP / 2 + 12}px`,
-    background: index % 2 === 0 ? gw.monthTintSoft : gw.monthTint,
-  };
-}
+const cellBase: CSSProperties = {
+  boxSizing: 'border-box',
+  alignSelf: 'stretch',
+  display: 'flex',
+  alignItems: 'center',
+  minWidth: 0,
+  background: 'var(--gw-row-bg)',
+  borderBottom: `1px solid ${gw.line}`,
+  boxShadow: 'var(--gw-drop, none)',
+};
 
-/** With several months, rows end where the last month's panel ends. */
-function rowPaddingRight(monthCount: number) {
-  return monthCount > 1 ? MONTH_GAP / 2 : 20;
-}
-
-/** One month's three columns. */
+/** One month's three columns, as that month's card. */
 function MonthBlock({
-  index,
   monthCount,
   children,
+  style,
 }: {
-  index: number;
   monthCount: number;
   children: ReactNode;
+  style?: CSSProperties;
 }) {
   return (
     <div
       style={{
+        ...cellBase,
         display: 'grid',
         gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
         columnGap: 12,
-        alignItems: 'center',
-        alignSelf: 'stretch',
-        // With several months, centre each column's content so every month
-        // panel looks balanced from edge to edge.
+        padding: '6px 18px',
+        // With two months, centre each column so both cards look the same
+        // from edge to edge; one month keeps YNAB's right-aligned numbers.
         justifyItems: monthCount > 1 ? 'center' : undefined,
-        ...monthEdgeStyle(index, monthCount, 6),
+        ...style,
       }}
     >
       {children}
@@ -116,22 +116,72 @@ function MonthBlock({
   );
 }
 
-// Row sizes follow YNAB's, so a typical plan fits on one screen.
-const MONTH_GAP = 16;
+/** The category card's cell in a row. */
+function CategoryCell({
+  children,
+  style,
+  role,
+}: {
+  children: ReactNode;
+  style?: CSSProperties;
+  role?: 'rowheader' | 'columnheader';
+}) {
+  return (
+    <div role={role} style={{ ...cellBase, padding: '6px 20px', ...style }}>
+      {children}
+    </div>
+  );
+}
 
-const rowBase: CSSProperties = {
-  display: 'grid',
-  alignItems: 'center',
-  columnGap: MONTH_GAP,
-  padding: '6px 20px',
-  fontSize: 15,
-};
+// Row sizes follow YNAB's, so a typical plan fits on one screen.
+function rowStyle(columns: string, background: string): CSSProperties {
+  return {
+    display: 'grid',
+    gridTemplateColumns: columns,
+    columnGap: CARD_GAP,
+    fontSize: 15,
+    // Cells read their background from here, so a row can change colour
+    // (hover, selected) across all its cards at once.
+    ['--gw-row-bg' as string]: background,
+  };
+}
 
 const numberStyle: CSSProperties = {
   textAlign: 'right',
   fontVariantNumeric: 'tabular-nums',
   whiteSpace: 'nowrap',
 };
+
+/** What is being dragged, and where it would land. */
+type DragItem = { kind: 'category' | 'group'; id: string };
+type DropSpot = {
+  kind: 'category' | 'group';
+  id: string;
+  position: 'before' | 'after' | 'into';
+};
+
+type DragProps = {
+  dragging: DragItem | null;
+  drop: DropSpot | null;
+  onDragStart: (item: DragItem) => void;
+  onDragOver: (spot: DropSpot) => void;
+  onDrop: () => void;
+  onDragEnd: () => void;
+};
+
+function dropShadow(drop: DropSpot | null, kind: DropSpot['kind'], id: string) {
+  if (!drop || drop.kind !== kind || drop.id !== id) return undefined;
+  if (drop.position === 'into') return `inset 0 0 0 2px ${gw.gold}`;
+  return drop.position === 'before'
+    ? `inset 0 3px 0 0 ${gw.gold}`
+    : `inset 0 -3px 0 0 ${gw.gold}`;
+}
+
+/** Top or bottom half of the row the pointer is over. */
+function halfOf(event: DragEvent<HTMLElement>): 'before' | 'after' {
+  const rect = event.currentTarget.getBoundingClientRect();
+  return event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+}
 
 export function PlanTable({
   months,
@@ -160,77 +210,149 @@ export function PlanTable({
       .map(category => category.id),
   );
   const selectedCount = visibleIds.filter(id => selected.includes(id)).length;
+  const reorderCategory = useReorderCategoryMutation();
+  const reorderGroup = useReorderCategoryGroupMutation();
+  const [dragging, setDragging] = useState<DragItem | null>(null);
+  const [drop, setDrop] = useState<DropSpot | null>(null);
+
+  const onDrop = () => {
+    if (!dragging || !drop) return;
+    if (dragging.kind === 'group' && drop.kind === 'group') {
+      const others = groups.filter(group => group.id !== dragging.id);
+      const index = others.findIndex(group => group.id === drop.id);
+      const target =
+        drop.position === 'before' ? others[index] : others[index + 1];
+      reorderGroup.mutate({ id: dragging.id, targetId: target?.id ?? null });
+    }
+    if (dragging.kind === 'category') {
+      const group =
+        drop.kind === 'group'
+          ? groups.find(each => each.id === drop.id)
+          : groups.find(each =>
+              (each.categories ?? []).some(category => category.id === drop.id),
+            );
+      if (group) {
+        const others = (group.categories ?? []).filter(
+          category => category.id !== dragging.id,
+        );
+        let target: CategoryEntity | undefined;
+        if (drop.kind === 'group') {
+          target = others[0];
+        } else {
+          const index = others.findIndex(category => category.id === drop.id);
+          target =
+            drop.position === 'before' ? others[index] : others[index + 1];
+        }
+        reorderCategory.mutate({
+          id: dragging.id,
+          groupId: group.id,
+          targetId: target?.id ?? null,
+        });
+      }
+    }
+    setDragging(null);
+    setDrop(null);
+  };
+
+  const drag: DragProps = {
+    dragging,
+    drop,
+    onDragStart: setDragging,
+    onDragOver: spot => {
+      if (
+        drop?.id !== spot.id ||
+        drop.kind !== spot.kind ||
+        drop.position !== spot.position
+      ) {
+        setDrop(spot);
+      }
+    },
+    onDrop,
+    onDragEnd: () => {
+      setDragging(null);
+      setDrop(null);
+    },
+  };
+
+  const topRadius = `${CARD_RADIUS}px ${CARD_RADIUS}px 0 0`;
+  const bottomRadius = `0 0 ${CARD_RADIUS}px ${CARD_RADIUS}px`;
+
+  const isFiltered = filter !== 'all';
 
   return (
     <div
       style={{
         flex: '1 1 640px',
         minWidth: 0,
-        borderRadius: 18,
         overflowX: 'auto',
-        background: gw.surface,
-        border: `1px solid ${gw.line}`,
         alignSelf: 'flex-start',
+        color: gw.text,
       }}
+      // While a filter is on, a group with no matching category disappears,
+      // and a short note shows when nothing at all matches.
+      className={
+        isFiltered
+          ? css({
+              [`& [role="rowgroup"]:not(:has(> [role="row"] ~ [role="row"]))`]:
+                { display: 'none' },
+              [`&:has([role="rowgroup"] > [role="row"] ~ [role="row"]) .gw-no-matches`]:
+                // The row's grid display is inline, so this must win.
+                { display: 'none !important' },
+            })
+          : undefined
+      }
     >
-      <div
-        style={{
-          ...rowBase,
-          gridTemplateColumns: columns,
-          padding: '4px 20px',
-          paddingRight: rowPaddingRight(months.length),
-          background: gw.surfaceRaised,
-          borderBottom: `1px solid ${gw.line}`,
-        }}
-      >
-        <div
-          role="toolbar"
-          aria-label={t('Plan actions')}
-          style={{
-            display: 'flex',
-            gap: 6,
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            // Buttons have their own padding; pull them back to the edge.
-            marginLeft: -8,
-          }}
-        >
-          <ToolbarButton primary onPress={onAddGroup}>
-            <PlusIcon />
-            <Trans>Category group</Trans>
-          </ToolbarButton>
-          <ToolbarButton onPress={onUndo}>
-            <UndoIcon />
-            <Trans>Undo</Trans>
-          </ToolbarButton>
-          <ToolbarButton onPress={onRedo}>
-            <span style={{ display: 'flex', transform: 'scaleX(-1)' }}>
+      <div style={rowStyle(columns, gw.surfaceRaised)}>
+        <CategoryCell style={{ padding: '4px 20px', borderRadius: topRadius }}>
+          <div
+            role="toolbar"
+            aria-label={t('Plan actions')}
+            style={{
+              display: 'flex',
+              gap: 4,
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              // Buttons have their own padding; pull them back to the edge.
+              marginLeft: -10,
+            }}
+          >
+            <ToolbarButton primary onPress={onAddGroup}>
+              <PlusIcon />
+              <Trans>Category group</Trans>
+            </ToolbarButton>
+            <ToolbarButton onPress={onUndo}>
               <UndoIcon />
-            </span>
-            <Trans>Redo</Trans>
-          </ToolbarButton>
-          <RecentMoves month={activeMonth} />
-          <ToolbarButton onPress={onToggleCompact}>
-            <span aria-hidden="true" style={{ display: 'flex' }}>
-              {isCompact ? <ExpandIcon /> : <CompactIcon />}
-            </span>
-            {isCompact ? (
-              <Trans>Expanded view</Trans>
-            ) : (
-              <Trans>Compact view</Trans>
-            )}
-          </ToolbarButton>
-        </div>
-        {months.length > 1 &&
-          months.map(month => (
-            <div
-              key={month}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                ...monthEdgeStyle(months.indexOf(month), months.length, 4),
-              }}
-            >
+              <Trans>Undo</Trans>
+            </ToolbarButton>
+            <ToolbarButton onPress={onRedo}>
+              <span style={{ display: 'flex', transform: 'scaleX(-1)' }}>
+                <UndoIcon />
+              </span>
+              <Trans>Redo</Trans>
+            </ToolbarButton>
+            <RecentMoves month={activeMonth} />
+            <ToolbarButton onPress={onToggleCompact}>
+              <span aria-hidden="true" style={{ display: 'flex' }}>
+                {isCompact ? <ExpandIcon /> : <CompactIcon />}
+              </span>
+              {isCompact ? (
+                <Trans>Expanded view</Trans>
+              ) : (
+                <Trans>Compact view</Trans>
+              )}
+            </ToolbarButton>
+          </div>
+        </CategoryCell>
+        {months.map(month => (
+          <div
+            key={month}
+            style={{
+              ...cellBase,
+              padding: '6px 12px',
+              borderRadius: topRadius,
+            }}
+          >
+            {months.length > 1 ? (
               <button
                 type="button"
                 aria-pressed={month === activeMonth}
@@ -241,12 +363,12 @@ export function PlanTable({
                 className={css({
                   flex: 1,
                   textAlign: 'center',
-                  padding: '6px 0',
+                  padding: '5px 0',
                   borderRadius: 8,
                   border: `2px solid ${month === activeMonth ? gw.gold : 'transparent'}`,
                   font: 'inherit',
                   fontSize: 14,
-                  fontWeight: 800,
+                  fontWeight: 600,
                   cursor: 'pointer',
                   background: month === activeMonth ? gw.goldSoft : gw.tile,
                   color: month === activeMonth ? gw.gold : gw.muted,
@@ -257,28 +379,36 @@ export function PlanTable({
               >
                 {monthUtils.format(month, 'MMMM yyyy')}
               </button>
-            </div>
-          ))}
+            ) : (
+              <span
+                style={{
+                  flex: 1,
+                  textAlign: 'center',
+                  fontSize: 14,
+                  fontWeight: 600,
+                  color: gw.muted,
+                }}
+              >
+                {monthUtils.format(month, 'MMMM yyyy')}
+              </span>
+            )}
+          </div>
+        ))}
       </div>
 
       <div
         role="row"
         style={{
-          ...rowBase,
-          gridTemplateColumns: columns,
-          paddingRight: rowPaddingRight(months.length),
+          ...rowStyle(columns, gw.surface),
           fontSize: 12,
-          fontWeight: 800,
+          fontWeight: 600,
           letterSpacing: '0.07em',
           textTransform: 'uppercase',
           color: gw.muted,
-          borderBottom: `1px solid ${gw.line}`,
         }}
       >
-        <div
-          role="columnheader"
-          style={{ display: 'flex', alignItems: 'center', gap: 12 }}
-        >
+        <CategoryCell role="columnheader" style={{ gap: 12 }}>
+          <span style={{ width: 16, flexShrink: 0 }} />
           <SelectBox
             label={t('Select all categories')}
             isChecked={
@@ -290,20 +420,17 @@ export function PlanTable({
             onChange={isSelected => onSelect(visibleIds, isSelected)}
           />
           <Trans>Category</Trans>
-        </div>
+        </CategoryCell>
         {months.map(month => (
-          <MonthBlock
-            key={month}
-            index={months.indexOf(month)}
-            monthCount={months.length}
-          >
+          <MonthBlock key={month} monthCount={months.length}>
             <MonthHeaders />
           </MonthBlock>
         ))}
       </div>
 
       {groups.map(group => {
-        const isCollapsed = collapsed.includes(group.id);
+        // A filter looks through every group, collapsed or not.
+        const isCollapsed = !isFiltered && collapsed.includes(group.id);
         const categories = (group.categories ?? []).filter(
           category => !category.hidden,
         );
@@ -319,16 +446,18 @@ export function PlanTable({
               categoryIds={categories.map(category => category.id)}
               selected={selected}
               onSelect={onSelect}
+              drag={drag}
             />
             {!isCollapsed &&
               categories.map(category => (
                 <SheetNameProvider
                   key={category.id}
-                  name={monthUtils.sheetForMonth(months[0])}
+                  name={monthUtils.sheetForMonth(activeMonth)}
                 >
                   <CategoryRow
                     category={category}
                     months={months}
+                    activeMonth={activeMonth}
                     columns={columns}
                     filter={filter}
                     onSetBudget={onSetBudget}
@@ -339,13 +468,49 @@ export function PlanTable({
                     onPick={isAdditive =>
                       onPickCategory(category.id, isAdditive)
                     }
+                    drag={drag}
                   />
                 </SheetNameProvider>
               ))}
           </div>
         );
       })}
-      <HiddenCategories />
+
+      {isFiltered && (
+        <div className="gw-no-matches" style={rowStyle(columns, gw.surface)}>
+          <CategoryCell style={{ color: gw.muted, padding: '14px 20px' }}>
+            <Trans>No categories match this filter in this month.</Trans>
+          </CategoryCell>
+          {months.map(month => (
+            <div key={month} style={cellBase} />
+          ))}
+        </div>
+      )}
+
+      <div style={rowStyle(columns, gw.surface)}>
+        <CategoryCell
+          style={{
+            display: 'block',
+            padding: 0,
+            borderBottom: 0,
+            borderRadius: bottomRadius,
+            minHeight: 14,
+          }}
+        >
+          <HiddenCategories />
+        </CategoryCell>
+        {months.map(month => (
+          <div
+            key={month}
+            style={{
+              ...cellBase,
+              borderBottom: 0,
+              borderRadius: bottomRadius,
+              minHeight: 14,
+            }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -376,6 +541,7 @@ type GroupRowProps = {
   categoryIds: string[];
   selected: string[];
   onSelect: (categoryIds: string[], isSelected: boolean) => void;
+  drag: DragProps;
 };
 
 function GroupRow({
@@ -388,6 +554,7 @@ function GroupRow({
   categoryIds,
   selected,
   onSelect,
+  drag,
 }: GroupRowProps) {
   const { t } = useTranslation();
   const selectedCount = categoryIds.filter(id => selected.includes(id)).length;
@@ -395,16 +562,33 @@ function GroupRow({
     <div
       role="row"
       style={{
-        ...rowBase,
-        gridTemplateColumns: columns,
-        paddingRight: rowPaddingRight(months.length),
-        background: gw.surfaceRaised,
-        fontWeight: 800,
-        borderBottom: `1px solid ${gw.line}`,
+        ...rowStyle(columns, gw.surfaceRaised),
+        fontWeight: 600,
+        ['--gw-drop' as string]: dropShadow(drag.drop, 'group', group.id),
       }}
-      className={css({ '&:hover .gw-add-category': { opacity: 1 } })}
+      className={css({
+        '&:hover .gw-add-category, &:hover .gw-grip': { opacity: 1 },
+      })}
+      onDragOver={event => {
+        if (!drag.dragging) return;
+        event.preventDefault();
+        drag.onDragOver({
+          kind: 'group',
+          id: group.id,
+          position: drag.dragging.kind === 'group' ? halfOf(event) : 'into',
+        });
+      }}
+      onDrop={event => {
+        event.preventDefault();
+        drag.onDrop();
+      }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <CategoryCell style={{ gap: 8, paddingLeft: 4 }}>
+        <DragHandle
+          label={t('Drag {{name}} to reorder', { name: group.name })}
+          onStart={() => drag.onDragStart({ kind: 'group', id: group.id })}
+          onEnd={drag.onDragEnd}
+        />
         <button
           type="button"
           onClick={onToggle}
@@ -417,16 +601,13 @@ function GroupRow({
           className={css({
             display: 'flex',
             alignItems: 'center',
-            gap: 10,
             minHeight: 26,
             padding: 0,
             border: 0,
             background: 'transparent',
-            color: gw.text,
+            color: gw.muted,
             font: 'inherit',
-            fontSize: 16,
             cursor: 'pointer',
-            textAlign: 'left',
           })}
         >
           <span
@@ -434,7 +615,6 @@ function GroupRow({
               display: 'flex',
               transform:
                 isCollapsed || !hasCategories ? 'rotate(-90deg)' : undefined,
-              color: gw.muted,
             }}
           >
             <ChevronDownIcon />
@@ -455,10 +635,10 @@ function GroupRow({
           <span style={{ fontSize: 16 }}>{group.name}</span>
         </EditNameMenu>
         <AddCategoryButton group={group} />
-      </div>
+      </CategoryCell>
       {months.map(month => (
         <SheetNameProvider key={month} name={monthUtils.sheetForMonth(month)}>
-          <MonthBlock index={months.indexOf(month)} monthCount={months.length}>
+          <MonthBlock monthCount={months.length}>
             <GroupMonthCells groupId={group.id} />
           </MonthBlock>
         </SheetNameProvider>
@@ -487,6 +667,9 @@ type CategoryRowProps = {
   isCompact: boolean;
   category: CategoryEntity;
   months: string[];
+  /** Bars, hints and filters follow this month, like Assign does. */
+  activeMonth: string;
+  drag: DragProps;
   columns: string;
   filter: PlanFilter;
   onSetBudget: (month: string, categoryId: string, amount: number) => void;
@@ -534,7 +717,7 @@ function useCategoryNumbers(
 const barColour: Record<CategoryStatus, string> = {
   funded: gw.green,
   underfunded: gw.gold,
-  overspent: gw.red,
+  overspent: gw.overspent,
   empty: gw.zero,
 };
 
@@ -545,15 +728,17 @@ function CategoryRow({
   filter,
   onSetBudget,
   onShowActivity,
+  activeMonth,
   isCompact,
   isSelected,
   onSelect,
   onPick,
+  drag,
 }: CategoryRowProps) {
   const { t } = useTranslation();
   const format = useFormat();
-  const numbers = useCategoryNumbers(category.id, months[0]);
-  const snooze = useSnoozed(months[0]);
+  const numbers = useCategoryNumbers(category.id, activeMonth);
+  const snooze = useSnoozed(activeMonth);
   const { status, progress, need, outflow, snoozed } = describeCategory(
     numbers,
     format.currency.decimalPlaces,
@@ -599,15 +784,32 @@ function CategoryRow({
           onPick(event.metaKey || event.ctrlKey || event.shiftKey);
         }
       }}
+      onDragOver={event => {
+        if (drag.dragging?.kind !== 'category') return;
+        event.preventDefault();
+        drag.onDragOver({
+          kind: 'category',
+          id: category.id,
+          position: halfOf(event),
+        });
+      }}
+      onDrop={event => {
+        event.preventDefault();
+        drag.onDrop();
+      }}
+      style={{
+        ...rowStyle(columns, isSelected ? gw.rowSelected : gw.surface),
+        ['--gw-drop' as string]: dropShadow(drag.drop, 'category', category.id),
+      }}
       className={css({
-        ...rowBase,
-        gridTemplateColumns: columns,
-        paddingRight: rowPaddingRight(months.length),
-        borderBottom: `1px solid ${gw.line}`,
         cursor: 'pointer',
-        background: isSelected ? gw.rowSelected : undefined,
-        '&:hover': { background: isSelected ? gw.rowSelected : gw.rowHover },
-        '&:hover .gw-snooze, & .gw-snooze:focus-visible': { opacity: 1 },
+        // The row's colour is an inline variable, so hover must override it.
+        '&:hover': {
+          '--gw-row-bg': `${isSelected ? gw.rowSelected : gw.rowHover} !important`,
+        },
+        '&:hover .gw-snooze, & .gw-snooze:focus-visible, &:hover .gw-grip': {
+          opacity: 1,
+        },
         // Like YNAB, the Assigned amount shows as a field you can type in
         // when you point at or pick the row.
         '&:hover .gw-assigned, &[aria-selected="true"] .gw-assigned': {
@@ -616,16 +818,14 @@ function CategoryRow({
         },
       })}
     >
-      <div
-        role="rowheader"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          paddingLeft: 22,
-          minWidth: 0,
-        }}
-      >
+      <CategoryCell role="rowheader" style={{ gap: 12, paddingLeft: 4 }}>
+        <DragHandle
+          label={t('Drag {{name}} to reorder', { name: label })}
+          onStart={() =>
+            drag.onDragStart({ kind: 'category', id: category.id })
+          }
+          onEnd={drag.onDragEnd}
+        />
         <SelectBox
           label={t('Select {{name}}', { name: label })}
           isChecked={isSelected}
@@ -653,7 +853,7 @@ function CategoryRow({
                 display: 'flex',
                 alignItems: 'center',
                 gap: 10,
-                fontWeight: 600,
+                fontWeight: 500,
                 minWidth: 0,
               }}
             >
@@ -671,7 +871,7 @@ function CategoryRow({
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
-                    fontWeight: 600,
+                    fontWeight: 500,
                   }}
                 >
                   {label}
@@ -717,7 +917,7 @@ function CategoryRow({
                 <span
                   style={{
                     fontSize: 13,
-                    fontWeight: 600,
+                    fontWeight: 500,
                     color: hintColour,
                     whiteSpace: 'nowrap',
                   }}
@@ -752,10 +952,10 @@ function CategoryRow({
             </div>
           )}
         </div>
-      </div>
+      </CategoryCell>
       {months.map(month => (
         <SheetNameProvider key={month} name={monthUtils.sheetForMonth(month)}>
-          <MonthBlock index={months.indexOf(month)} monthCount={months.length}>
+          <MonthBlock monthCount={months.length}>
             <CategoryMonthCells
               category={category}
               month={month}
@@ -772,7 +972,7 @@ function CategoryRow({
 const pillColours: Record<CategoryStatus, [string, string]> = {
   funded: [gw.green, gw.onGreen],
   underfunded: [gw.gold, gw.onGold],
-  overspent: [gw.red, gw.onRed],
+  overspent: [gw.overspent, gw.white],
   empty: [gw.zero, gw.onZero],
 };
 
@@ -860,7 +1060,7 @@ function CategoryMonthCells({
             borderRadius: 999,
             background,
             color: foreground,
-            fontWeight: 800,
+            fontWeight: 600,
             fontSize: 14,
           })}
         >
@@ -869,7 +1069,7 @@ function CategoryMonthCells({
             <CircleCheckIcon />
           )}
           {status === 'underfunded' && <ProgressIcon progress={progress} />}
-          {status === 'overspent' && <AlertIcon />}
+          {status === 'overspent' && <AlertIcon cutout={background} />}
           <PrivacyFilter>{format(numbers.balance, 'financial')}</PrivacyFilter>
         </button>
         <Popover
@@ -1011,7 +1211,7 @@ function ToolbarButton({ children, primary, onPress }: ToolbarButtonProps) {
         color: primary ? gw.gold : gw.text,
         font: 'inherit',
         fontSize: 14,
-        fontWeight: 700,
+        fontWeight: 500,
         cursor: 'pointer',
         '&:hover': { background: gw.tile },
       })}
@@ -1159,23 +1359,67 @@ function ProgressIcon({ progress }: { progress: number }) {
   );
 }
 
-/** Overspent: money needs to be moved in to cover it. */
-function AlertIcon() {
+/**
+ * Overspent: a solid disc with the "!" cut out of it, so it stays clear at
+ * pill size instead of a thin, cramped outline.
+ */
+function AlertIcon({ cutout }: { cutout: string }) {
   return (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9.5" />
-      <path d="M12 7v6" />
-      <path d="M12 16.5v.5" />
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="8" fill="currentColor" />
+      <rect x="7" y="3.5" width="2" height="5.5" rx="1" fill={cutout} />
+      <circle cx="8" cy="11.6" r="1.15" fill={cutout} />
     </svg>
+  );
+}
+
+/** Six dots: grab here to drag a row somewhere else, like YNAB. */
+function DragHandle({
+  label,
+  onStart,
+  onEnd,
+}: {
+  label: string;
+  onStart: () => void;
+  onEnd: () => void;
+}) {
+  return (
+    <span
+      draggable
+      role="img"
+      aria-label={label}
+      title={label}
+      onDragStart={event => {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', label);
+        const row = event.currentTarget.closest('[role="row"]');
+        if (row instanceof HTMLElement) {
+          event.dataTransfer.setDragImage(row, 24, 18);
+        }
+        onStart();
+      }}
+      onDragEnd={onEnd}
+      className={`gw-grip ${css({
+        display: 'grid',
+        placeItems: 'center',
+        flexShrink: 0,
+        width: 16,
+        height: 24,
+        color: gw.muted,
+        cursor: 'grab',
+        opacity: 0,
+        '&:active': { cursor: 'grabbing' },
+      })}`}
+    >
+      <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true">
+        {[2, 7, 12].map(y => (
+          <g key={y} fill="currentColor">
+            <circle cx="2" cy={y} r="1.3" />
+            <circle cx="6" cy={y} r="1.3" />
+          </g>
+        ))}
+      </svg>
+    </span>
   );
 }
 

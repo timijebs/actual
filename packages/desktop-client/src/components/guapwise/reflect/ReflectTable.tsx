@@ -28,7 +28,7 @@ const tableClass = css({
   '& th': {
     padding: '10px 14px',
     fontSize: 12,
-    fontWeight: 700,
+    fontWeight: 600,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: gw.muted,
@@ -54,14 +54,14 @@ const tableClass = css({
   '& tbody tr:last-of-type td': { borderBottom: 0 },
   '& tr.row:hover td': { background: gw.rowHover },
   '& tr.group td, & tr.total td': {
-    fontWeight: 700,
+    fontWeight: 600,
     background: gw.surfaceRaised,
   },
-  '& tr.grand td': { fontWeight: 800, fontSize: 15 },
+  '& tr.grand td': { fontWeight: 700, fontSize: 15 },
   '& tr.section td': {
     paddingTop: 20,
     fontSize: 17,
-    fontWeight: 800,
+    fontWeight: 700,
     borderBottom: 0,
   },
 });
