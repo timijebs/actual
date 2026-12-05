@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Popover } from '@actual-app/components/popover';
-import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 
@@ -12,12 +11,11 @@ import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
 import { useNotes } from '#hooks/useNotes';
 import { SheetNameProvider } from '#hooks/useSheetName';
-import { pushModal } from '#modals/modalsSlice';
-import { useDispatch } from '#redux';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
 import { ManualAssign } from './ManualAssign';
+import { NoteEditor } from './NoteEditor';
 import { CheckIcon, ChevronDownIcon } from './PlanTable';
 import { BoltIcon } from './SideCards';
 import { gw } from './tokens';
@@ -542,54 +540,53 @@ function MonthNote({
   showMonth: boolean;
 }) {
   const { t } = useTranslation();
-  const dispatch = useDispatch();
   const id = `budget-${month}`;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isEditing, setIsEditing] = useState(false);
   const note = useNotes(id);
   const firstLine = note?.split('\n')[0] ?? '';
 
   return (
-    <button
-      type="button"
-      title={note ?? undefined}
-      onClick={() =>
-        dispatch(
-          pushModal({
-            modal: {
-              name: 'notes',
-              options: {
-                id,
-                name: monthUtils.format(month, 'MMMM yyyy'),
-                onSave: (noteId, text) =>
-                  void send('notes-save', { id: noteId, note: text }),
-              },
-            },
-          }),
-        )
-      }
-      className={css({
-        display: 'block',
-        maxWidth: 220,
-        padding: 0,
-        border: 0,
-        background: 'transparent',
-        color: note ? gw.text : gw.muted,
-        font: 'inherit',
-        fontSize: 13,
-        textAlign: 'left',
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        cursor: 'pointer',
-        '&:hover': { color: gw.gold },
-      })}
-    >
-      {firstLine ||
-        (showMonth
-          ? t('Enter a note for {{month}}…', {
-              month: monthUtils.format(month, 'MMMM'),
-            })
-          : t('Enter a note…'))}
-    </button>
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        title={note ?? undefined}
+        onClick={() => setIsEditing(true)}
+        className={css({
+          display: 'block',
+          maxWidth: 220,
+          padding: 0,
+          border: 0,
+          background: 'transparent',
+          color: note ? gw.text : gw.muted,
+          font: 'inherit',
+          fontSize: 13,
+          textAlign: 'left',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          cursor: 'pointer',
+          '&:hover': { color: gw.gold },
+        })}
+      >
+        {firstLine ||
+          (showMonth
+            ? t('Enter a note for {{month}}…', {
+                month: monthUtils.format(month, 'MMMM'),
+              })
+            : t('Enter a note…'))}
+      </button>
+      <NoteEditor
+        triggerRef={triggerRef}
+        isOpen={isEditing}
+        onOpenChange={setIsEditing}
+        id={id}
+        title={t('Note for {{month}}', {
+          month: monthUtils.format(month, 'MMMM yyyy'),
+        })}
+      />
+    </>
   );
 }
 

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
+import { amountToInteger } from '@actual-app/core/shared/util';
 import type { CategoryEntity } from '@actual-app/core/types/models';
 import type { Template } from '@actual-app/core/types/models/templates';
 import { css } from '@emotion/css';
@@ -16,17 +17,20 @@ import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useCategories } from '#hooks/useCategories';
 import { useFormat } from '#hooks/useFormat';
 import { useNotes } from '#hooks/useNotes';
+import { usePayeesById } from '#hooks/usePayees';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
+import { NoteEditor } from './NoteEditor';
 import { CheckIcon } from './PlanTable';
 import { splitEmoji } from './planUtils';
 import { BoltIcon, Card, Divider, Line } from './SideCards';
 import { TargetEditor } from './TargetEditor';
 import { gw, scrollAreaStyle } from './tokens';
 import { useSnoozed } from './useSnoozed';
+import { useUpcoming } from './useUpcoming';
 
 type CategoryPaneProps = {
   category: CategoryEntity;
@@ -76,6 +80,7 @@ export function CategoryPane({ category, month }: CategoryPaneProps) {
         <Description category={category} />
       </header>
       <BalanceCard categoryId={category.id} />
+      <UpcomingCard categoryId={category.id} month={month} />
       <TargetCard category={category} month={month} label={label} />
       <Card title={t('Auto-Assign')} icon={<BoltIcon />}>
         <AutoAssignList
@@ -292,7 +297,7 @@ function TargetCard({
       )}
       {isOpen && !isEditing && !hasTarget && (
         <>
-          <p style={{ margin: 0, fontWeight: 700, fontSize: 15 }}>
+          <p style={{ margin: 0, fontWeight: 600, fontSize: 15 }}>
             {t('How much do you need for {{name}}?', { name: label })}
           </p>
           <p style={{ margin: 0, color: gw.muted, fontSize: 14 }}>
@@ -319,10 +324,21 @@ function TargetCard({
           >
             {templates.map((template, index) => (
               <span key={index}>
-                <TemplateSentence
-                  template={template}
-                  categoryNameMap={categoryNames}
-                />
+                {template.type === 'simple' ? (
+                  // Actual's sentence doesn't cover its plain monthly
+                  // template, which YNAB's monthly targets import as.
+                  t('Set aside {{amount}} each month', {
+                    amount: format(
+                      amountToInteger(template.monthly ?? 0),
+                      'financial',
+                    ),
+                  })
+                ) : (
+                  <TemplateSentence
+                    template={template}
+                    categoryNameMap={categoryNames}
+                  />
+                )}
               </span>
             ))}
           </div>
@@ -434,45 +450,84 @@ function TargetCard({
  */
 function Description({ category }: { category: CategoryEntity }) {
   const { t } = useTranslation();
-  const dispatch = useDispatch();
   const description = useNotes(category.id);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isEditing, setIsEditing] = useState(false);
 
   return (
-    <button
-      type="button"
-      title={t('Edit description')}
-      onClick={() =>
-        dispatch(
-          pushModal({
-            modal: {
-              name: 'notes',
-              options: {
-                id: category.id,
-                name: t('{{name}}: description', { name: category.name }),
-                onSave: (noteId, note) =>
-                  void send('notes-save', { id: noteId, note }),
-              },
-            },
-          }),
-        )
-      }
-      className={css({
-        padding: 0,
-        border: 0,
-        background: 'transparent',
-        color: gw.muted,
-        font: 'inherit',
-        fontSize: 13,
-        fontStyle: description ? 'normal' : 'italic',
-        textAlign: 'left',
-        whiteSpace: 'pre-wrap',
-        cursor: 'pointer',
-        opacity: description ? 1 : 0.7,
-        '&:hover': { color: gw.text, opacity: 1 },
-      })}
-    >
-      {description || t('Add a description')}
-    </button>
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        title={t('Edit description')}
+        onClick={() => setIsEditing(true)}
+        className={css({
+          padding: 0,
+          border: 0,
+          background: 'transparent',
+          color: gw.muted,
+          font: 'inherit',
+          fontSize: 13,
+          fontStyle: description ? 'normal' : 'italic',
+          textAlign: 'left',
+          whiteSpace: 'pre-wrap',
+          cursor: 'pointer',
+          opacity: description ? 1 : 0.7,
+          '&:hover': { color: gw.text, opacity: 1 },
+        })}
+      >
+        {description || t('Add a description')}
+      </button>
+      <NoteEditor
+        triggerRef={triggerRef}
+        isOpen={isEditing}
+        onOpenChange={setIsEditing}
+        id={category.id}
+        title={t('{{name}}: description', { name: category.name })}
+        placeholder={t('What is this category for?')}
+      />
+    </>
+  );
+}
+
+/**
+ * YNAB's upcoming transactions: scheduled bills that will land in this
+ * category later in the month.
+ */
+function UpcomingCard({
+  categoryId,
+  month,
+}: {
+  categoryId: string;
+  month: string;
+}) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const { data: payees } = usePayeesById();
+  const items = useUpcoming(month).get(categoryId) ?? [];
+  if (items.length === 0) return null;
+  const total = items.reduce((sum, item) => sum + item.amount, 0);
+
+  return (
+    <Card title={t('Upcoming transactions')}>
+      {items.map(item => (
+        <Line
+          key={item.id}
+          label={`${monthUtils.format(item.date, 'MMM d')} · ${
+            (item.payee && payees?.[item.payee]?.name) ||
+            item.scheduleName ||
+            t('Scheduled')
+          }`}
+          value={format(item.amount, 'financial')}
+        />
+      ))}
+      {items.length > 1 && (
+        <>
+          <Divider />
+          <Line label={t('Total')} value={format(total, 'financial')} isBold />
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -491,12 +546,14 @@ function NotesCard({
   emptyText,
 }: {
   id: string;
+  /** The editor's heading. */
   modalName: string;
   title: string;
   emptyText: string;
 }) {
-  const dispatch = useDispatch();
   const notes = useNotes(id);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isEditing, setIsEditing] = useState(false);
 
   return (
     <Card
@@ -504,21 +561,8 @@ function NotesCard({
       action={
         <button
           type="button"
-          onClick={() =>
-            dispatch(
-              pushModal({
-                modal: {
-                  name: 'notes',
-                  options: {
-                    id,
-                    name: modalName,
-                    onSave: (noteId, note) =>
-                      void send('notes-save', { id: noteId, note }),
-                  },
-                },
-              }),
-            )
-          }
+          ref={triggerRef}
+          onClick={() => setIsEditing(true)}
           className={css({
             border: 0,
             padding: '4px 8px',
@@ -546,6 +590,13 @@ function NotesCard({
       >
         {notes || emptyText}
       </p>
+      <NoteEditor
+        triggerRef={triggerRef}
+        isOpen={isEditing}
+        onOpenChange={setIsEditing}
+        id={id}
+        title={modalName}
+      />
     </Card>
   );
 }

@@ -35,6 +35,8 @@ import type { CategoryNumbers, CategoryStatus, PlanFilter } from './planUtils';
 import { RecentMoves } from './RecentMoves';
 import { gw, scrollAreaStyle } from './tokens';
 import { useSnoozed } from './useSnoozed';
+import { useUpcoming } from './useUpcoming';
+import type { Upcoming } from './useUpcoming';
 
 type PlanTableProps = {
   months: string[];
@@ -60,7 +62,7 @@ export function gridColumns(monthCount: number) {
   // more than about a third of the width.
   return monthCount === 1
     ? 'minmax(240px, 1.15fr) minmax(330px, 1fr)'
-    : 'minmax(220px, 1.15fr) repeat(2, minmax(260px, 1fr))';
+    : 'minmax(220px, 1.5fr) repeat(2, minmax(240px, 1fr))';
 }
 
 /** Space between the category card and each month's card. */
@@ -138,7 +140,7 @@ function rowStyle(columns: string, background: string): CSSProperties {
     gridTemplateColumns: columns,
     // Two months sit in separate cards; one month joins the category card.
     columnGap: 'var(--gw-card-gap)',
-    fontSize: 15,
+    fontSize: 14,
     // Cells read their background from here, so a row can change colour
     // (hover, selected) across all its cards at once.
     ['--gw-row-bg' as string]: background,
@@ -205,6 +207,7 @@ export function PlanTable({
       .map(category => category.id),
   );
   const selectedCount = visibleIds.filter(id => selected.includes(id)).length;
+  const upcoming = useUpcoming(activeMonth);
   const reorderCategory = useReorderCategoryMutation();
   const reorderGroup = useReorderCategoryGroupMutation();
   const [dragging, setDragging] = useState<DragItem | null>(null);
@@ -446,6 +449,7 @@ export function PlanTable({
                       onPickCategory(category.id, isAdditive)
                     }
                     drag={drag}
+                    upcoming={upcoming.get(category.id)}
                   />
                 </SheetNameProvider>
               ))}
@@ -609,7 +613,7 @@ function GroupRow({
           onChange={isSelected => onSelect(categoryIds, isSelected)}
         />
         <EditNameMenu kind="group" group={group}>
-          <span style={{ fontSize: 16 }}>{group.name}</span>
+          <span style={{ fontSize: 15 }}>{group.name}</span>
         </EditNameMenu>
         <AddCategoryButton group={group} />
       </CategoryCell>
@@ -654,6 +658,8 @@ type CategoryRowProps = {
   isSelected: boolean;
   onSelect: (isSelected: boolean) => void;
   onPick: (isAdditive: boolean) => void;
+  /** Scheduled transactions still to come this month in the category. */
+  upcoming?: Upcoming[];
 };
 
 /**
@@ -711,6 +717,7 @@ function CategoryRow({
   onSelect,
   onPick,
   drag,
+  upcoming,
 }: CategoryRowProps) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -739,6 +746,15 @@ function CategoryRow({
       amount: format(-numbers.balance, 'financial'),
     });
     hintColour = gw.red;
+  } else if (upcoming && upcoming.length > 0) {
+    // Like YNAB: bills scheduled for later this month, so they don't surprise.
+    hint = t('{{amount}} upcoming', {
+      amount: format(
+        -upcoming.reduce((sum, item) => sum + item.amount, 0),
+        'financial',
+      ),
+    });
+    hintColour = gw.lilac;
   } else if (snoozed) {
     hint = t('Snoozed');
     hintColour = gw.lilac;
@@ -838,7 +854,7 @@ function CategoryRow({
                 {emoji && (
                   <span
                     aria-hidden="true"
-                    style={{ fontSize: 18, lineHeight: 1 }}
+                    style={{ fontSize: 16, lineHeight: 1 }}
                   >
                     {emoji}
                   </span>

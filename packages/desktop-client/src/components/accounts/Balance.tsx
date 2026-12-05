@@ -11,6 +11,7 @@ import { isPreviewId } from '@actual-app/core/shared/transactions';
 import type { AccountEntity } from '@actual-app/core/types/models';
 
 import { FinancialText } from '#components/FinancialText';
+import { LoanPlannerButton } from '#components/guapwise/LoanPlanner';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useCachedSchedules } from '#hooks/useCachedSchedules';
 import { useFormat } from '#hooks/useFormat';
@@ -262,6 +263,8 @@ export function Balances({
       }}
     >
       <BalanceStrip balanceQuery={balanceQuery} />
+      {/* GuapWise: YNAB's Loan Planner for accounts that are owed. */}
+      {account && <LoanPlannerButton account={account} />}
 
       {selectedItems.size > 0 && (
         <SelectedBalance selectedItems={selectedItems} account={account} />

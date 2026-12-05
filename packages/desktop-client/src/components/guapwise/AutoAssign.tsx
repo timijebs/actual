@@ -151,7 +151,7 @@ function AutoAssignButton({ label, amount, onPress }: AutoAssignButtonProps) {
         color: gw.text,
         font: 'inherit',
         fontSize: 14,
-        fontWeight: 600,
+        fontWeight: 400,
         cursor: 'pointer',
         textAlign: 'left',
         '&:hover': { background: gw.tileHover },
@@ -160,7 +160,7 @@ function AutoAssignButton({ label, amount, onPress }: AutoAssignButtonProps) {
       <span>{label}</span>
       <span
         style={{
-          fontWeight: 700,
+          fontWeight: 500,
           fontVariantNumeric: 'tabular-nums',
           color: gw.lilac,
         }}
