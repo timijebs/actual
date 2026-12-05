@@ -76,8 +76,11 @@ export function HiddenCategories() {
         aria-expanded={isOpen}
         onClick={() => setIsOpen(true)}
         className={css({
-          width: '100%',
-          padding: '10px 20px',
+          // As wide as its words, so the pop-up's arrow points at them.
+          alignSelf: 'flex-start',
+          width: 'fit-content',
+          margin: '0 8px',
+          padding: '10px 12px',
           border: 0,
           background: 'transparent',
           color: gw.muted,

@@ -71,7 +71,13 @@ export const gwChart = [
  * Maps Actual's own theme tokens onto the GuapWise palette, so the screens
  * GuapWise has not redesigned yet (accounts, reports, settings) match.
  */
-export const guapwiseThemeCss = `:root {
+export const guapwiseThemeCss = `* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+:root {
   --color-accent: ${gw.gold};
   --color-accentContrast: ${gw.onGold};
   --color-accentHover: #FFE14D;
@@ -232,14 +238,21 @@ export const guapwiseThemeCss = `:root {
  * nothing shifts when one appears.
  */
 export const scrollAreaClass = css({
-  scrollbarGutter: 'stable',
-  // Browsers without the styling below get their own thin bar.
-  '@supports not selector(::-webkit-scrollbar)': {
-    scrollbarWidth: 'thin',
-    scrollbarColor: `${gw.line} transparent`,
-  },
-  '&::-webkit-scrollbar': { width: 4, height: 4 },
-  '&::-webkit-scrollbar-track': { background: 'transparent' },
-  '&::-webkit-scrollbar-thumb': { background: gw.line, borderRadius: 4 },
-  '&::-webkit-scrollbar-thumb:hover': { background: gw.tileHover },
+  // Areas still scroll with the wheel, trackpad or touch; the bars
+  // themselves are hidden everywhere in GuapWise.
+  scrollbarWidth: 'none',
+  '&::-webkit-scrollbar': { display: 'none' },
 });
+
+/** The Plan's right-hand pane keeps one width, whatever it shows. */
+export const SIDE_PANE_WIDTH = 380;
+
+/**
+ * Privacy mode's blurred copy sits on the right edge like the amount or hint
+ * it hides, instead of starting from the left and spilling over.
+ */
+export const rightAlignedPrivacy = {
+  justifyContent: 'flex-end',
+  ' > div:first-child': { justifyContent: 'flex-end' },
+  ' > div:nth-child(2)': { alignItems: 'flex-end', whiteSpace: 'nowrap' },
+} satisfies Record<string, unknown>;

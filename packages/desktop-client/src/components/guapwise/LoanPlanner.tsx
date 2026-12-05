@@ -383,6 +383,8 @@ function LoanPlanner({
               <>
                 <MonthPicker
                   month={settings.startMonth}
+                  fromYear={Number(thisMonth.slice(0, 4))}
+                  toYear={Number(thisMonth.slice(0, 4)) + 40}
                   onChange={month => update({ startMonth: month })}
                 />
                 <label style={checkLabel}>
@@ -435,6 +437,8 @@ function LoanPlanner({
                   settings.startMonth ??
                   monthUtils.addMonths(thisMonth, 1)
                 }
+                fromYear={Number(thisMonth.slice(0, 4))}
+                toYear={Number(thisMonth.slice(0, 4)) + 40}
                 onChange={month => update({ oneTimeMonth: month })}
               />
             )}

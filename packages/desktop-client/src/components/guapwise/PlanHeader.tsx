@@ -7,6 +7,7 @@ import { css } from '@emotion/css';
 
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { PrivacyFilter } from '#components/PrivacyFilter';
+import { SidebarMenuButton, TitlebarActions } from '#components/Titlebar';
 import { useFormat } from '#hooks/useFormat';
 import { useNotes } from '#hooks/useNotes';
 import { SheetNameProvider } from '#hooks/useSheetName';
@@ -58,6 +59,7 @@ export function PlanHeader({
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <SidebarMenuButton />
         <RoundButton
           label={t('Previous month')}
           isDisabled={!canGoBack}
@@ -165,6 +167,7 @@ export function PlanHeader({
             </button>
           ))}
         </div>
+        <TitlebarActions />
       </div>
     </header>
   );

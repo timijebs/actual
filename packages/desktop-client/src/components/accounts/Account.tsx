@@ -216,6 +216,14 @@ function getFocusTransactionId(
   return typeof id === 'string' ? id : null;
 }
 
+// GuapWise: a link from the Plan's pop-ups also selects the transaction it
+// brings into view, as in YNAB.
+function shouldSelectFocusTransaction(
+  location: ReturnType<typeof useLocation>,
+): boolean {
+  return location.state?.selectFocusedTransaction === true;
+}
+
 type AccountInternalProps = {
   accountId?:
     | AccountEntity['id']
@@ -321,6 +329,7 @@ class AccountInternal extends PureComponent<
   _isOptimisticUpdate: boolean = false;
   // A transaction to bring into view once the account is loaded
   pendingFocusId: TransactionEntity['id'] | null = null;
+  pendingFocusSelect = false;
 
   constructor(props: AccountInternalProps) {
     super(props);
@@ -407,6 +416,7 @@ class AccountInternal extends PureComponent<
     // Important that any async work happens last so that the
     // listeners are set up synchronously
     this.pendingFocusId = getFocusTransactionId(this.props.location);
+    this.pendingFocusSelect = shouldSelectFocusTransaction(this.props.location);
     this.fetchTransactions(this.state.filterConditions);
 
     // If there is a pending undo, apply it immediately (this happens
@@ -582,6 +592,9 @@ class AccountInternal extends PureComponent<
   UNSAFE_componentWillReceiveProps(nextProps: AccountInternalProps) {
     if (this.props.accountId !== nextProps.accountId) {
       this.pendingFocusId = getFocusTransactionId(nextProps.location);
+      this.pendingFocusSelect = shouldSelectFocusTransaction(
+        nextProps.location,
+      );
       this.setState(
         {
           loading: true,
@@ -606,9 +619,22 @@ class AccountInternal extends PureComponent<
   // e.g. while reconciled transactions are hidden.
   showPendingFocus = async (paged: PagedQuery<TransactionEntity>) => {
     const id = this.pendingFocusId;
+    const shouldSelect = this.pendingFocusSelect;
     this.pendingFocusId = null;
+    this.pendingFocusSelect = false;
     // Only in the default date order; the lookup relies on it
     if (id == null || this.state.sort != null) {
+      return;
+    }
+    // An upcoming scheduled transaction is a preview row above the others,
+    // not part of the query, so it's pointed out as soon as it's listed.
+    if (id.startsWith('preview/')) {
+      this.setState({ focusedTransactionId: id });
+      if (shouldSelect) {
+        // Previews aren't among the items "select all" picks from.
+        this.dispatchSelected?.({ type: 'select-none' });
+        this.dispatchSelected?.({ type: 'select', id });
+      }
       return;
     }
     if (!this.state.transactions.some(t => t.id === id)) {
@@ -631,6 +657,9 @@ class AccountInternal extends PureComponent<
       });
     }
     this.setState({ focusedTransactionId: id });
+    if (shouldSelect) {
+      this.dispatchSelected?.({ type: 'select-all', ids: [id] });
+    }
   };
 
   onFocusedTransactionShown = () => {

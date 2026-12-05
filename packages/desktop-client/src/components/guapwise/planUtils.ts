@@ -1,4 +1,4 @@
-import { getGoalDifference, getGoalProgress } from '#components/budget/util';
+import type { TargetResult } from '@actual-app/core/shared/guapwise-targets';
 
 export type CategoryStatus = 'funded' | 'underfunded' | 'overspent' | 'empty';
 
@@ -29,20 +29,22 @@ export type CategoryNumbers = {
   budgeted: number;
   spent: number;
   balance: number;
-  goal: number | null;
-  isLongGoal: boolean;
+  /** What the category's target asks for this month; null with none. */
+  target: TargetResult | null;
   /** The target is snoozed this month: it asks for nothing. */
   isSnoozed?: boolean;
 };
 
 /** Status, bar fill and hint for one category in one month, YNAB style. */
-export function describeCategory(
-  { budgeted, spent, balance, goal, isLongGoal, isSnoozed }: CategoryNumbers,
-  decimalPlaces = 2,
-) {
-  const hasTarget = goal != null && goal > 0;
-  const snoozed = hasTarget && isSnoozed === true;
-  const have = isLongGoal ? balance : budgeted;
+export function describeCategory({
+  budgeted,
+  spent,
+  balance,
+  target,
+  isSnoozed,
+}: CategoryNumbers) {
+  const hasTarget = target != null && target.amount > 0;
+  const snoozed = target != null && isSnoozed === true;
   const outflow = Math.max(0, -spent);
 
   if (balance < 0) {
@@ -55,33 +57,31 @@ export function describeCategory(
     };
   }
 
-  if (goal != null && goal > 0 && !snoozed) {
-    const difference = getGoalDifference(have, goal, decimalPlaces);
-    if (difference < 0) {
-      return {
-        status: 'underfunded' as CategoryStatus,
-        progress: getGoalProgress(have, goal, decimalPlaces),
-        need: -difference,
-        outflow,
-        snoozed,
-      };
-    }
+  if (target && hasTarget && !snoozed && target.need > 0) {
+    return {
+      status: 'underfunded' as CategoryStatus,
+      progress: target.progress,
+      need: target.need,
+      outflow,
+      snoozed,
+    };
   }
 
   if (budgeted === 0 && balance === 0) {
     return {
       status: 'empty' as CategoryStatus,
-      progress: 0,
+      progress: target?.isBalance ? target.progress : 0,
       need: 0,
       outflow,
       snoozed,
     };
   }
 
-  // Funded: the bar shows how much of what was assigned has been spent,
-  // or full when nothing has been spent yet.
-  const progress =
-    outflow > 0 && budgeted > 0
+  // Funded: a balance target shows the whole way to its amount; others show
+  // how much of what was assigned is left, full while nothing is spent.
+  const progress = target?.isBalance
+    ? target.progress
+    : outflow > 0 && budgeted > 0
       ? Math.min(100, Math.round(((budgeted - outflow) / budgeted) * 100))
       : 100;
   return {
@@ -105,9 +105,9 @@ export function matchesFilter(
       return status === 'underfunded' || status === 'overspent';
     case 'overfunded':
       return (
-        numbers.goal != null &&
-        numbers.goal > 0 &&
-        (numbers.isLongGoal ? numbers.balance : numbers.budgeted) > numbers.goal
+        numbers.target != null &&
+        numbers.target.amount > 0 &&
+        numbers.target.funded > numbers.target.amount
       );
     case 'available':
       return numbers.balance > 0;

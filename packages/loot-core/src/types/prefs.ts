@@ -75,7 +75,8 @@ export type SyncedPrefs = Partial<
     // for that month (key suffix is the month, e.g. 2026-12).
     | `guapwise-snoozed-${string}`
     | `guapwise-loan-${string}`
-    | `guapwise-account-type-${string}`,
+    | `guapwise-account-type-${string}`
+    | `guapwise-target-${string}`,
     string
   >
 >;

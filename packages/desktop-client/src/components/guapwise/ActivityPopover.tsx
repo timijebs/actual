@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
-import { Trans } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 
 import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
@@ -9,11 +9,12 @@ import { useQuery } from '@tanstack/react-query';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useFormat } from '#hooks/useFormat';
+import { useNavigate } from '#hooks/useNavigate';
 import { aqlQuery } from '#queries/aqlQuery';
 
 import { GwPopover } from './GwPopover';
 import { splitEmoji } from './planUtils';
-import { gw } from './tokens';
+import { gw, rightAlignedPrivacy, scrollAreaClass } from './tokens';
 
 type ActivityRow = {
   id: string;
@@ -81,9 +82,7 @@ function ActivityBody({
   onClose,
   onViewAll,
 }: Omit<ActivityPopoverProps, 'triggerRef' | 'isOpen'>) {
-  const format = useFormat();
-  const dateFormat = useDateFormat() || 'MM/dd/yyyy';
-  const { emoji, label } = splitEmoji(categoryName);
+  const { t } = useTranslation();
   const { data: rows } = useQuery({
     queryKey: ['guapwise-plan', 'activity', categoryId, month],
     gcTime: 0,
@@ -112,6 +111,82 @@ function ActivityBody({
     },
   });
 
+  return (
+    <TransactionsSheet
+      title={t('Activity')}
+      categoryName={categoryName}
+      subtitle={monthUtils.format(month, 'MMMM yyyy')}
+      rows={(rows ?? []).map(row => ({
+        id: row.id,
+        date: row.date,
+        amount: row.amount,
+        account: row.accountName,
+        payee: row.payeeName || row.importedPayee || '',
+        memo: row.notes,
+      }))}
+      isLoading={rows == null}
+      emptyText={t('No activity this month.')}
+      footer={
+        <>
+          <FooterButton onPress={onViewAll}>
+            <Trans>View in All Accounts</Trans>
+          </FooterButton>
+          <FooterButton isPrimary onPress={onClose}>
+            <Trans>Close</Trans>
+          </FooterButton>
+        </>
+      }
+    />
+  );
+}
+
+export type SheetRow = {
+  /** The transaction's id, or `preview/...` for an upcoming one. */
+  id: string;
+  date: string;
+  amount: number;
+  account: string | null;
+  payee: string;
+  memo: string | null;
+};
+
+/**
+ * The table inside the Activity and Upcoming pop-ups, so both look alike.
+ * Picking a row opens All Accounts with that transaction selected.
+ */
+export function TransactionsSheet({
+  title,
+  categoryName,
+  subtitle,
+  rows,
+  isLoading = false,
+  emptyText,
+  footer,
+}: {
+  title: string;
+  categoryName: string;
+  subtitle?: string;
+  rows: SheetRow[];
+  isLoading?: boolean;
+  emptyText: string;
+  footer: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const navigate = useNavigate();
+  const dateFormat = useDateFormat() || 'MM/dd/yyyy';
+  const { emoji, label } = splitEmoji(categoryName);
+
+  const openTransaction = (id: string) => {
+    void navigate('/accounts', {
+      state: {
+        goBack: true,
+        focusTransactionId: id,
+        selectFocusedTransaction: true,
+      },
+    });
+  };
+
   const cell = css({
     padding: '9px 12px',
     borderBottom: `1px solid ${gw.line}`,
@@ -124,15 +199,17 @@ function ActivityBody({
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       <div style={{ padding: '16px 18px 10px' }}>
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
-          <Trans>Activity</Trans>
-        </h2>
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{title}</h2>
         <span style={{ fontSize: 13, color: gw.muted }}>
           {emoji && <span aria-hidden="true">{emoji} </span>}
-          {label} · {monthUtils.format(month, 'MMMM yyyy')}
+          {label}
+          {subtitle ? ` · ${subtitle}` : ''}
         </span>
       </div>
-      <div style={{ maxHeight: 320, overflowY: 'auto' }}>
+      <div
+        className={scrollAreaClass}
+        style={{ maxHeight: 320, overflowY: 'auto' }}
+      >
         <table
           style={{
             width: '100%',
@@ -176,17 +253,31 @@ function ActivityBody({
             </tr>
           </thead>
           <tbody>
-            {rows?.map(row => (
-              <tr key={row.id}>
-                <td className={cell}>{row.accountName}</td>
+            {rows.map(row => (
+              <tr
+                key={row.id}
+                tabIndex={0}
+                title={t('Open in All Accounts')}
+                onClick={() => openTransaction(row.id)}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openTransaction(row.id);
+                  }
+                }}
+                className={css({
+                  cursor: 'pointer',
+                  outline: 'none',
+                  '&:hover, &:focus-visible': { background: gw.tile },
+                })}
+              >
+                <td className={cell}>{row.account || '–'}</td>
                 <td className={cell}>
                   {monthUtils.format(row.date, dateFormat)}
                 </td>
-                <td className={cell}>
-                  {row.payeeName || row.importedPayee || ''}
-                </td>
+                <td className={cell}>{row.payee}</td>
                 <td className={cell} style={{ color: gw.muted }}>
-                  {row.notes}
+                  {row.memo}
                 </td>
                 <td
                   className={cell}
@@ -197,7 +288,7 @@ function ActivityBody({
                     color: row.amount > 0 ? gw.green : gw.text,
                   }}
                 >
-                  <PrivacyFilter>
+                  <PrivacyFilter style={rightAlignedPrivacy}>
                     {format(row.amount, 'financial-with-sign')}
                   </PrivacyFilter>
                 </td>
@@ -205,9 +296,9 @@ function ActivityBody({
             ))}
           </tbody>
         </table>
-        {rows && rows.length === 0 && (
+        {!isLoading && rows.length === 0 && (
           <p style={{ margin: 0, padding: '14px 18px', color: gw.muted }}>
-            <Trans>No activity this month.</Trans>
+            {emptyText}
           </p>
         )}
       </div>
@@ -220,18 +311,13 @@ function ActivityBody({
           borderTop: `1px solid ${gw.line}`,
         }}
       >
-        <FooterButton onPress={onViewAll}>
-          <Trans>View in All Accounts</Trans>
-        </FooterButton>
-        <FooterButton isPrimary onPress={onClose}>
-          <Trans>Close</Trans>
-        </FooterButton>
+        {footer}
       </div>
     </div>
   );
 }
 
-function FooterButton({
+export function FooterButton({
   children,
   isPrimary,
   onPress,

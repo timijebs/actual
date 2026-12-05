@@ -385,15 +385,14 @@ export function AccountHeader({
           </View>
           <View style={{ flex: 1 }} />
 
-          {account && (
-            <ViewOptions
-              range={viewRange}
-              showReconciled={showReconciled}
-              showRunningBalance={showRunningBalance}
-              canShowRunningBalance={canShowRunningBalance}
-              onApply={onApplyView}
-            />
-          )}
+          {/* GuapWise: every register has View, All accounts included. */}
+          <ViewOptions
+            range={viewRange}
+            showReconciled={showReconciled}
+            showRunningBalance={showRunningBalance}
+            canShowRunningBalance={canShowRunningBalance}
+            onApply={onApplyView}
+          />
 
           <Search
             placeholder={t('Search')}

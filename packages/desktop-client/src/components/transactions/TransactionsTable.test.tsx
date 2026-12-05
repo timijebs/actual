@@ -1507,7 +1507,7 @@ describe('Transactions', () => {
 
       const dateInput = queryNewField(container, 'date', 'input');
       await userEvent.clear(dateInput);
-      await userEvent.type(dateInput, '02/01/2017[Tab]');
+      await userEvent.type(dateInput, '04/01/2017[Tab]');
 
       const scheduleButton = container.querySelector(scheduleButtonSelector)!;
       await userEvent.click(scheduleButton);
@@ -1533,7 +1533,7 @@ describe('Transactions', () => {
 
       const dateInput = queryNewField(container, 'date', 'input');
       await userEvent.clear(dateInput);
-      await userEvent.type(dateInput, '02/01/2017[Tab]');
+      await userEvent.type(dateInput, '04/01/2017[Tab]');
 
       const scheduleButton = container.querySelector(scheduleButtonSelector)!;
       await userEvent.click(scheduleButton);
@@ -1562,7 +1562,7 @@ describe('Transactions', () => {
 
       const dateInput = queryNewField(container, 'date', 'input');
       await userEvent.clear(dateInput);
-      await userEvent.type(dateInput, '02/01/2017[Tab]');
+      await userEvent.type(dateInput, '04/01/2017[Tab]');
 
       const scheduleButton = container.querySelector(scheduleButtonSelector)!;
       await userEvent.click(scheduleButton);
@@ -1605,7 +1605,7 @@ describe('Transactions', () => {
 
       const dateInput = queryNewField(container, 'date', 'input');
       await userEvent.clear(dateInput);
-      await userEvent.type(dateInput, '02/01/2017[Tab]');
+      await userEvent.type(dateInput, '04/01/2017[Tab]');
 
       await userEvent.keyboard('{Control>}{Shift>}{Enter}{/Shift}{/Control}');
 

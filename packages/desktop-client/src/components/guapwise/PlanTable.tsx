@@ -14,6 +14,7 @@ import type {
   CategoryGroupEntity,
 } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
+import type { TFunction } from 'i18next';
 
 import {
   useReorderCategoryGroupMutation,
@@ -33,10 +34,9 @@ import { MoveMoney } from './MoveMoney';
 import { describeCategory, matchesFilter, splitEmoji } from './planUtils';
 import type { CategoryNumbers, CategoryStatus, PlanFilter } from './planUtils';
 import { RecentMoves } from './RecentMoves';
-import { gw, scrollAreaClass } from './tokens';
-import { useMonthGoals } from './useMonthGoals';
-import type { MonthGoal } from './useMonthGoals';
+import { gw, rightAlignedPrivacy, scrollAreaClass } from './tokens';
 import { useSnoozed } from './useSnoozed';
+import { evaluateFor, useTarget } from './useTarget';
 import { useUpcoming } from './useUpcoming';
 import type { Upcoming } from './useUpcoming';
 
@@ -81,8 +81,7 @@ export function gridColumns(monthCount: number) {
 const ROW_HEIGHT = 44;
 const COMPACT_ROW_HEIGHT = 34;
 const GROUP_ROW_HEIGHT = 38;
-const HEADER_ROW_HEIGHT = 34;
-const MONTH_ROW_HEIGHT = 46;
+const HEADER_ROW_HEIGHT = 56;
 
 /**
  * Like the tables in Reflect, row lines and row colours stop a little short
@@ -201,9 +200,9 @@ function MonthBlock({
         columnGap: isTight ? 6 : 12,
         padding: isTight ? '0 16px' : `0 ${INSET + 18}px 0 18px`,
         fontSize: isTight ? 14 : undefined,
-        // Each column is centred in its card, so the block sits evenly
-        // from edge to edge in one- and two-month view.
-        justifyItems: 'center',
+        // Numbers line up on their right edge in every column, like a
+        // ledger, from the header down.
+        justifyItems: 'end',
         ...style,
       }}
     >
@@ -317,15 +316,9 @@ export function PlanTable({
   const selectedCount = visibleIds.filter(id => selected.includes(id)).length;
   // Hooks can't run in a loop, so the (at most two) months each get a call.
   const lastMonth = months[months.length - 1];
-  const firstGoals = useMonthGoals(months[0]);
-  const lastGoals = useMonthGoals(lastMonth);
   const firstUpcoming = useUpcoming(months[0]);
   const lastUpcoming = useUpcoming(lastMonth);
   const plan: MonthPlan = {
-    goals: new Map([
-      [months[0], firstGoals],
-      [lastMonth, lastGoals],
-    ]),
     upcoming: new Map([
       [months[0], firstUpcoming],
       [lastMonth, lastUpcoming],
@@ -424,6 +417,16 @@ export function PlanTable({
       }}
       className={css([
         scrollAreaClass,
+        {
+          // Group rows are tinted tiles with rounded ends, so no straight
+          // lines run along them: none on the group row, none on the row
+          // just above it, none under the headings.
+          [`& [role="rowgroup"] > [role="row"]:first-child > *,
+            & [role="rowgroup"] > [role="row"]:last-child > *,
+            & .gw-heading-row > *`]: {
+            '--gw-row-line': 'transparent',
+          },
+        },
         // While a filter is on, a group with no matching category disappears,
         // and a short note shows when nothing at all matches.
         isFiltered && {
@@ -446,76 +449,12 @@ export function PlanTable({
           background: gw.page,
         }}
       >
-        {/* Each month card carries a heading. With two months, a click on
-          one makes it the month Assign, the filters and the side pane work
-          on. One-month view keeps it too, so the table doesn't move when
-          switching views. */}
-        <div style={{ ...rowStyle(columns, gw.surface, MONTH_ROW_HEIGHT) }}>
-          <div
-            className={cellClass}
-            style={{
-              ...edgeStyle(CATEGORY_EDGE),
-              ...NO_LINE,
-              borderRadius: cornerRadius('top', CATEGORY_EDGE),
-            }}
-          />
-          <MonthCells months={months}>
-            {(month, edge) => (
-              <div
-                className={cellClass}
-                style={{
-                  ...edgeStyle(edge),
-                  ...NO_LINE,
-                  padding: `10px ${INSET + 4}px 4px ${edge.isStart ? INSET + 4 : 4}px`,
-                  borderRadius: cornerRadius('top', edge),
-                }}
-              >
-                <button
-                  type="button"
-                  aria-pressed={month === activeMonth}
-                  title={
-                    months.length > 1
-                      ? t('Make {{month}} the month Assign works on', {
-                          month: monthUtils.format(month, 'MMMM'),
-                        })
-                      : undefined
-                  }
-                  onClick={() => onActivateMonth(month)}
-                  className={css({
-                    flex: 1,
-                    textAlign: 'center',
-                    padding: '5px 0',
-                    borderRadius: 8,
-                    border: `2px solid ${month === activeMonth && months.length > 1 ? gw.gold : 'transparent'}`,
-                    font: 'inherit',
-                    fontSize: 14,
-                    fontWeight: 600,
-                    cursor: months.length > 1 ? 'pointer' : 'default',
-                    background:
-                      month === activeMonth && months.length > 1
-                        ? gw.goldSoft
-                        : gw.tile,
-                    color:
-                      month === activeMonth && months.length > 1
-                        ? gw.gold
-                        : gw.muted,
-                    '&:hover': {
-                      color:
-                        month === activeMonth && months.length > 1
-                          ? gw.gold
-                          : gw.text,
-                    },
-                  })}
-                >
-                  {monthUtils.format(month, 'MMMM yyyy')}
-                </button>
-              </div>
-            )}
-          </MonthCells>
-        </div>
-
+        {/* One heading row: the month's name sits over its columns. With
+          two months, a click on a name makes it the month Assign, the
+          filters and the side pane work on. */}
         <div
           role="row"
+          className="gw-heading-row"
           style={{
             ...rowStyle(columns, gw.surface, HEADER_ROW_HEIGHT),
             fontSize: 12,
@@ -525,7 +464,14 @@ export function PlanTable({
             color: gw.muted,
           }}
         >
-          <CategoryCell role="columnheader">
+          <CategoryCell
+            role="columnheader"
+            style={{
+              alignItems: 'flex-end',
+              paddingBottom: 8,
+              borderRadius: cornerRadius('top', CATEGORY_EDGE),
+            }}
+          >
             <span style={{ width: 14, flexShrink: 0 }} />
             <CollapseToggle
               isCollapsed={allCollapsed}
@@ -549,19 +495,65 @@ export function PlanTable({
             </span>
           </CategoryCell>
           <MonthCells months={months}>
-            {(month, edge) => (
-              <MonthBlock
-                isTight={isTight}
-                edge={edge}
-                style={
-                  isTight
-                    ? { fontSize: 11, letterSpacing: '0.04em' }
-                    : { fontSize: 12 }
-                }
-              >
-                <MonthHeaders />
-              </MonthBlock>
-            )}
+            {(month, edge) => {
+              const isActive = month === activeMonth && months.length > 1;
+              return (
+                <MonthBlock
+                  isTight={isTight}
+                  edge={edge}
+                  style={{
+                    borderRadius: cornerRadius('top', edge),
+                    gridTemplateRows: '22px auto',
+                    alignContent: 'end',
+                    rowGap: 4,
+                    paddingBottom: 8,
+                    ...(isTight
+                      ? { fontSize: 11, letterSpacing: '0.04em' }
+                      : { fontSize: 12 }),
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={month === activeMonth}
+                    title={
+                      months.length > 1
+                        ? t('Make {{month}} the month Assign works on', {
+                            month: monthUtils.format(month, 'MMMM'),
+                          })
+                        : undefined
+                    }
+                    onClick={() => onActivateMonth(month)}
+                    className={css({
+                      gridColumn: '1 / -1',
+                      justifySelf: 'stretch',
+                      height: 22,
+                      padding: 0,
+                      borderRadius: 6,
+                      border: 0,
+                      font: 'inherit',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      letterSpacing: 0,
+                      textTransform: 'none',
+                      cursor: months.length > 1 ? 'pointer' : 'default',
+                      background: isActive ? gw.goldSoft : 'transparent',
+                      color: isActive ? gw.gold : gw.text,
+                      '&:hover': {
+                        background:
+                          months.length > 1
+                            ? isActive
+                              ? gw.goldSoft
+                              : gw.tile
+                            : 'transparent',
+                      },
+                    })}
+                  >
+                    {monthUtils.format(month, 'MMMM yyyy')}
+                  </button>
+                  <MonthHeaders />
+                </MonthBlock>
+              );
+            }}
           </MonthCells>
         </div>
       </div>
@@ -674,9 +666,8 @@ export function PlanTable({
   );
 }
 
-/** Targets and scheduled transactions, for each month on screen. */
+/** Scheduled transactions, for each month on screen. */
 type MonthPlan = {
-  goals: Map<string, Map<string, MonthGoal>>;
   upcoming: Map<string, Map<string, Upcoming[]>>;
 };
 
@@ -946,33 +937,54 @@ function isRowBackgroundClick(event: MouseEvent<HTMLElement>) {
 function useCategoryNumbers(
   categoryId: string,
   month: string,
-  plan: MonthPlan,
 ): CategoryNumbers {
   const snoozed = useSnoozed(month);
-  const budgeted = useEnvelopeSheetValue(
-    envelopeBudget.catBudgeted(categoryId),
-  );
-  const spent = useEnvelopeSheetValue(envelopeBudget.catSumAmount(categoryId));
-  const balance = useEnvelopeSheetValue(envelopeBudget.catBalance(categoryId));
-  const storedGoal = useEnvelopeSheetValue(envelopeBudget.catGoal(categoryId));
-  const storedLongGoal = useEnvelopeSheetValue(
-    envelopeBudget.catLongGoal(categoryId),
-  );
-  // The target engine's answer for this month wins over the stored one,
-  // which is missing in months the targets never ran in, and goes stale.
-  const projected = plan.goals.get(month)?.get(categoryId);
+  const target = useTarget(categoryId);
+  const budgeted =
+    useEnvelopeSheetValue(envelopeBudget.catBudgeted(categoryId)) ?? 0;
+  const spent =
+    useEnvelopeSheetValue(envelopeBudget.catSumAmount(categoryId)) ?? 0;
+  const balance =
+    useEnvelopeSheetValue(envelopeBudget.catBalance(categoryId)) ?? 0;
+  const isSnoozed = snoozed.ids.includes(categoryId);
   return {
-    budgeted: budgeted ?? 0,
-    spent: spent ?? 0,
-    balance: balance ?? 0,
-    goal: projected
-      ? projected.goal
-      : typeof storedGoal === 'number'
-        ? storedGoal
-        : null,
-    isLongGoal: projected ? projected.isLongGoal : storedLongGoal === 1,
-    isSnoozed: snoozed.ids.includes(categoryId),
+    budgeted,
+    spent,
+    balance,
+    target: evaluateFor(target, month, {
+      budgeted,
+      spent,
+      balance,
+      isSnoozed,
+    }),
+    isSnoozed,
   };
+}
+
+/**
+ * What an underfunded row says: how much, and by when. One wording while
+ * nothing is in yet, another once it has started.
+ */
+function targetHint(
+  t: TFunction,
+  amount: string,
+  numbers: CategoryNumbers,
+  month: string,
+) {
+  const dueDay = numbers.target?.dueDay ?? null;
+  const hasStarted = (numbers.target?.funded ?? 0) > 0;
+  if (dueDay != null) {
+    const day = monthUtils.format(
+      `${month}-${String(dueDay).padStart(2, '0')}`,
+      'do',
+    );
+    return hasStarted
+      ? t('{{amount}} more by the {{day}}', { amount, day })
+      : t('Needs {{amount}} by the {{day}}', { amount, day });
+  }
+  return hasStarted
+    ? t('{{amount}} to go this month', { amount })
+    : t('Needs {{amount}} this month', { amount });
 }
 
 const barColour: Record<CategoryStatus, string> = {
@@ -1001,13 +1013,11 @@ function CategoryRow({
 }: CategoryRowProps) {
   const { t } = useTranslation();
   const format = useFormat();
-  const numbers = useCategoryNumbers(category.id, activeMonth, plan);
+  const numbers = useCategoryNumbers(category.id, activeMonth);
   const snooze = useSnoozed(activeMonth);
   const upcoming = plan.upcoming.get(activeMonth)?.get(category.id) ?? [];
-  const { status, progress, need, outflow, snoozed } = describeCategory(
-    numbers,
-    format.currency.decimalPlaces,
-  );
+  const { status, progress, need, outflow, snoozed } =
+    describeCategory(numbers);
 
   if (!matchesFilter(filter, status, numbers)) {
     return null;
@@ -1020,30 +1030,22 @@ function CategoryRow({
   let hint: string | null = null;
   let hintColour: string = gw.muted;
   if (status === 'underfunded') {
-    // One wording while nothing is in yet, another once it has started.
-    const have = numbers.isLongGoal ? numbers.balance : numbers.budgeted;
-    hint =
-      have > 0
-        ? t('{{amount}} to go this month', {
-            amount: format(need, 'financial'),
-          })
-        : t('Needs {{amount}} this month', {
-            amount: format(need, 'financial'),
-          });
+    hint = targetHint(t, format(need, 'financial'), numbers, activeMonth);
     hintColour = gw.gold;
   } else if (status === 'overspent') {
     hint = t('Overspent {{amount}}', {
       amount: format(-numbers.balance, 'financial'),
     });
     hintColour = gw.red;
-  } else if (upcoming.length > 0) {
-    // Like YNAB: bills scheduled for later this month, so they don't surprise.
+  } else if (snoozed) {
+    hint = t('Paused');
+    hintColour = gw.lilac;
+  } else if (upcoming.length > 0 && numbers.target == null) {
+    // Bills scheduled for later this month, so they don't surprise. With a
+    // target, its status says more.
     hint = t('{{amount}} upcoming', {
       amount: format(-sumAmounts(upcoming), 'financial'),
     });
-    hintColour = gw.lilac;
-  } else if (snoozed) {
-    hint = t('Paused');
     hintColour = gw.lilac;
   } else if (status === 'funded' && outflow > 0) {
     hint =
@@ -1053,7 +1055,7 @@ function CategoryRow({
             spent: format(outflow, 'financial'),
             assigned: format(numbers.budgeted, 'financial'),
           });
-  } else if (status === 'funded' && numbers.goal != null) {
+  } else if (status === 'funded' && numbers.target != null) {
     hint = t('Funded');
   }
 
@@ -1167,7 +1169,7 @@ function CategoryRow({
                   {label}
                 </span>
               </EditNameMenu>
-              {numbers.goal != null && numbers.goal > 0 && (
+              {numbers.target != null && (
                 <button
                   type="button"
                   aria-pressed={snoozed}
@@ -1204,7 +1206,7 @@ function CategoryRow({
             {hint && months.length === 1 && !isCompact && (
               <span style={{ display: 'flex', flexShrink: 0 }}>
                 {/* The blur keeps the hint's place on the right. */}
-                <PrivacyFilter style={{ flexGrow: 0 }}>
+                <PrivacyFilter style={{ ...rightAlignedPrivacy, flexGrow: 0 }}>
                   <span
                     style={{
                       fontSize: 13,
@@ -1283,14 +1285,14 @@ const pillColours: Record<CategoryStatus, [string, string]> = {
 export function availablePill({
   status,
   balance,
-  goal,
+  hasTarget,
   progress,
   snoozed,
   upcomingTotal,
 }: {
   status: CategoryStatus;
   balance: number;
-  goal: number | null;
+  hasTarget: boolean;
   progress: number;
   snoozed: boolean;
   /** Scheduled amounts still to come this month (spending is negative). */
@@ -1314,7 +1316,7 @@ export function availablePill({
       icon: <ProgressIcon progress={progress} />,
     };
   }
-  if (status === 'funded' && goal != null) {
+  if (status === 'funded' && hasTarget) {
     return { colours: pillColours.funded, icon: <CircleCheckIcon /> };
   }
   return { colours: pillColours[status], icon: null };
@@ -1337,16 +1339,13 @@ function CategoryMonthCells({
 }: CategoryMonthCellsProps) {
   const { t } = useTranslation();
   const format = useFormat();
-  const numbers = useCategoryNumbers(category.id, month, plan);
-  const { status, progress, snoozed } = describeCategory(
-    numbers,
-    format.currency.decimalPlaces,
-  );
+  const numbers = useCategoryNumbers(category.id, month);
+  const { status, progress, snoozed } = describeCategory(numbers);
   const upcoming = plan.upcoming.get(month)?.get(category.id) ?? [];
   const pill = availablePill({
     status,
     balance: numbers.balance,
-    goal: numbers.goal,
+    hasTarget: numbers.target != null,
     progress,
     snoozed,
     upcomingTotal: sumAmounts(upcoming),
@@ -1393,7 +1392,9 @@ function CategoryMonthCells({
           '&:hover': { color: gw.text, textDecoration: 'underline' },
         })}
       >
-        <PrivacyFilter>{format(numbers.spent, 'financial')}</PrivacyFilter>
+        <PrivacyFilter style={rightAlignedPrivacy}>
+          {format(numbers.spent, 'financial')}
+        </PrivacyFilter>
       </button>
       <div style={{ ...numberStyle }}>
         <button
@@ -1422,7 +1423,9 @@ function CategoryMonthCells({
           })}
         >
           {pill.icon}
-          <PrivacyFilter>{format(numbers.balance, 'financial')}</PrivacyFilter>
+          <PrivacyFilter style={rightAlignedPrivacy}>
+            {format(numbers.balance, 'financial')}
+          </PrivacyFilter>
         </button>
         <GwPopover
           triggerRef={moveRef}
@@ -1452,7 +1455,10 @@ type AssignedInputProps = {
 /** Field and button share one size, so the row never moves while typing. */
 const assignedBox: CSSProperties = {
   ...numberStyle,
-  width: '100%',
+  // The box reaches past the column by its padding, so the amount itself
+  // lines up with the group totals and the heading above it.
+  width: 'calc(100% + 9px)',
+  marginRight: -9,
   height: 28,
   boxSizing: 'border-box',
   borderRadius: 8,
@@ -1511,7 +1517,11 @@ function AssignedInput({ value, label, onSave }: AssignedInputProps) {
     return (
       <div
         className={isCalculatorOpen ? 'gw-calc-open' : undefined}
-        style={{ position: 'relative', width: '100%' }}
+        style={{
+          position: 'relative',
+          width: 'calc(100% + 9px)',
+          marginRight: -9,
+        }}
       >
         <input
           ref={inputRef}
@@ -1525,6 +1535,8 @@ function AssignedInput({ value, label, onSave }: AssignedInputProps) {
           onFocus={event => event.target.select()}
           className={css({
             ...assignedBox,
+            width: '100%',
+            marginRight: 0,
             padding: '0 8px 0 26px',
             border: `1px solid ${gw.gold}`,
             boxShadow: `0 0 0 1px ${gw.gold}`,
@@ -1624,7 +1636,9 @@ function AssignedInput({ value, label, onSave }: AssignedInputProps) {
         '&:hover': { borderColor: gw.gold, background: gw.surfaceRaised },
       })}`}
     >
-      <PrivacyFilter>{format(value, 'financial')}</PrivacyFilter>
+      <PrivacyFilter style={rightAlignedPrivacy}>
+        {format(value, 'financial')}
+      </PrivacyFilter>
     </button>
   );
 }
@@ -1676,7 +1690,7 @@ function Amount({
 }) {
   return (
     <div style={style}>
-      <PrivacyFilter>{children}</PrivacyFilter>
+      <PrivacyFilter style={rightAlignedPrivacy}>{children}</PrivacyFilter>
     </div>
   );
 }

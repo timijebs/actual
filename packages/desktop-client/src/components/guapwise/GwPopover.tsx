@@ -30,15 +30,14 @@ const arrowClass = css({
 });
 
 /**
- * A GuapWise pop-up. Like YNAB's, it points at what opened it, here with a
- * small rounded nub instead of a sharp triangle.
+ * A GuapWise pop-up. It points at what opened it with a small triangle.
  */
 export function GwPopover({
   width,
   maxHeight,
   style,
   children,
-  offset = 12,
+  offset = 10,
   ...props
 }: GwPopoverProps) {
   return (
@@ -58,10 +57,10 @@ export function GwPopover({
       }}
     >
       <OverlayArrow className={arrowClass}>
-        <svg width="22" height="11" viewBox="0 0 22 11" aria-hidden="true">
-          <path d="M0 0C5 0 7.5 9.5 11 9.5S17 0 22 0Z" fill={gw.surface} />
+        <svg width="18" height="9" viewBox="0 0 18 9" aria-hidden="true">
+          <path d="M0 0L9 9L18 0Z" fill={gw.surface} />
           <path
-            d="M0 0C5 0 7.5 9.5 11 9.5S17 0 22 0"
+            d="M0 0L9 9L18 0"
             fill="none"
             stroke={gw.line}
             strokeWidth="1"

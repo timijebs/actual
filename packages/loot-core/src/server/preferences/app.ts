@@ -185,7 +185,8 @@ async function loadGlobalPrefs(): Promise<GlobalPrefs> {
     'showNewsFeed',
   ] as const);
   return {
-    floatingSidebar: floatingSidebar === 'true',
+    // GuapWise: the sidebar stays tucked away until it's pinned.
+    floatingSidebar: floatingSidebar !== 'false',
     categoryExpandedState: stringToInteger(categoryExpandedState || '') || 0,
     maxMonths: stringToInteger(maxMonths || '') || 1,
     documentDir: documentDir || getDefaultDocumentDir(),

@@ -316,6 +316,8 @@ type DateSelectProps = {
   onCalendarSelect?: () => void;
   transferDateSyncChecked?: boolean;
   onTransferDateSyncChange?: (checked: boolean) => void;
+  /** GuapWise: offers "Make repeating" under the calendar. */
+  onMakeRepeating?: () => void;
 };
 
 function DateSelectDesktop({
@@ -336,6 +338,7 @@ function DateSelectDesktop({
   onCalendarSelect,
   transferDateSyncChecked,
   onTransferDateSyncChange,
+  onMakeRepeating,
 }: DateSelectProps) {
   const parsedDefaultValue = useMemo(() => {
     if (defaultValue) {
@@ -530,7 +533,7 @@ function DateSelectDesktop({
       {maybeWrapTooltip(
         <View
           style={
-            onTransferDateSyncChange
+            onTransferDateSyncChange || onMakeRepeating
               ? { borderRadius: 4, boxShadow: calendarShadow }
               : undefined
           }
@@ -541,7 +544,7 @@ function DateSelectDesktop({
             dateFormat={dateFormat}
             locale={locale}
             firstDayOfWeek={firstDayOfWeek}
-            attached={!!onTransferDateSyncChange}
+            attached={!!onTransferDateSyncChange || !!onMakeRepeating}
             embedded={embedded}
             onUpdate={date => {
               if (embedded) setValue(format(date, dateFormat));
@@ -571,6 +574,33 @@ function DateSelectDesktop({
             >
               <Trans>Sync both transfer dates</Trans>
             </LabeledCheckbox>
+          )}
+          {onMakeRepeating && (
+            <button
+              type="button"
+              // Keeps the date field open until the button is clicked.
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => {
+                setOpen(false);
+                onMakeRepeating();
+              }}
+              className={css({
+                padding: '8px 10px',
+                border: 0,
+                borderTop: `1px solid ${theme.tableBorder}`,
+                borderBottomLeftRadius: 4,
+                borderBottomRightRadius: 4,
+                backgroundColor: theme.calendarBackground,
+                color: theme.calendarText,
+                font: 'inherit',
+                fontWeight: 600,
+                textAlign: 'left',
+                cursor: 'pointer',
+                '&:hover': { color: theme.pageTextLink },
+              })}
+            >
+              <Trans>Make repeating…</Trans>
+            </button>
           )}
         </View>,
       )}

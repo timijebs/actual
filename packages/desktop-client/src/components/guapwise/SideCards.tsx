@@ -15,7 +15,7 @@ import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
 import { ChevronDownIcon } from './PlanTable';
-import { gw, scrollAreaClass } from './tokens';
+import { gw, scrollAreaClass, SIDE_PANE_WIDTH } from './tokens';
 
 type SideCardsProps = {
   month: string;
@@ -32,8 +32,6 @@ export function SideCards({
   const format = useFormat();
   const preview = useAutoAssignPreview(month, selected);
   const hasSelection = selected.length > 0;
-  const fromLastMonth =
-    useEnvelopeSheetValue(envelopeBudget.fromLastMonth) ?? 0;
   const totalBudgeted =
     useEnvelopeSheetValue(envelopeBudget.totalBudgeted) ?? 0;
   const totalSpent = useEnvelopeSheetValue(envelopeBudget.totalSpent) ?? 0;
@@ -46,10 +44,11 @@ export function SideCards({
       aria-label={t('Month summary and quick fill')}
       style={{
         // On smaller screens the pane gives up width before the table does.
-        flex: '0 4 320px',
-        minWidth: 260,
+        flex: `0 1 ${SIDE_PANE_WIDTH}px`,
+        width: SIDE_PANE_WIDTH,
+        minWidth: 300,
         // The pane scrolls on its own, like YNAB's.
-        overflowY: 'scroll',
+        overflowY: 'auto',
         paddingBottom: 24,
         display: 'flex',
         flexDirection: 'column',
@@ -105,7 +104,12 @@ export function SideCards({
         <Card title={t('{{month}} at a glance', { month: monthName })}>
           <Line
             label={t('Carried over')}
-            value={format(fromLastMonth, 'financial')}
+            // What the categories brought in from last month, so the four
+            // lines add up: carried + assigned + activity = available.
+            value={format(
+              totalBalance + totalBudgeted - totalSpent,
+              'financial',
+            )}
           />
           <Line
             label={t('Assigned in {{month}}', { month: monthName })}
@@ -162,6 +166,9 @@ function CostToBeMe({
         })}
         value={preview ? format(preview.targets, 'financial') : '…'}
       />
+      {month === monthUtils.currentMonth() && (
+        <NextMonthTargets month={monthUtils.addMonths(month, 1)} />
+      )}
       {preview && preview.underfunded > 0 && (
         <span style={{ fontSize: 13, color: gw.gold, fontWeight: 500 }}>
           <PrivacyFilter>
@@ -172,6 +179,24 @@ function CostToBeMe({
         </span>
       )}
     </>
+  );
+}
+
+/** Next month's targets, so a bigger month ahead doesn't surprise. */
+function NextMonthTargets({ month }: { month: string }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const preview = useAutoAssignPreview(month, []);
+  return (
+    <SheetNameProvider name={monthUtils.sheetForMonth(month)}>
+      <Line
+        label={t("{{month}}'s targets", {
+          month: monthUtils.format(month, 'MMMM'),
+        })}
+        value={preview ? format(preview.targets, 'financial') : '…'}
+        isMuted
+      />
+    </SheetNameProvider>
   );
 }
 
@@ -391,10 +416,13 @@ export function Line({
   label,
   value,
   isBold,
+  isMuted,
 }: {
   label: string;
   value: string;
   isBold?: boolean;
+  /** For a side note, like next month's figure. */
+  isMuted?: boolean;
 }) {
   return (
     <div
@@ -407,7 +435,12 @@ export function Line({
       }}
     >
       <span style={{ color: isBold ? gw.text : gw.muted }}>{label}</span>
-      <span style={{ color: gw.text, fontVariantNumeric: 'tabular-nums' }}>
+      <span
+        style={{
+          color: isMuted ? gw.muted : gw.text,
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
         <PrivacyFilter>{value}</PrivacyFilter>
       </span>
     </div>

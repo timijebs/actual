@@ -175,7 +175,8 @@ function EnvelopePlan() {
             boxSizing: 'border-box',
             flex: 1,
             minHeight: 0,
-            padding: '36px 24px 0',
+            // One top row holds the menu, months, Unassigned and the app buttons.
+            padding: '12px 24px 0',
             display: 'flex',
             flexDirection: 'column',
             gap: 12,

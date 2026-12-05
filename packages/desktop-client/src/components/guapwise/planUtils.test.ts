@@ -18,9 +18,17 @@ describe('describeCategory', () => {
     budgeted: 0,
     spent: 0,
     balance: 0,
-    goal: null,
-    isLongGoal: false,
+    target: null,
   };
+  const target = (amount: number, funded: number) => ({
+    amount,
+    funded,
+    need: Math.max(0, amount - funded),
+    progress: Math.round((funded / amount) * 100),
+    isBalance: false,
+    dueDay: null,
+    dueMonth: null,
+  });
 
   it('flags overspending', () => {
     expect(
@@ -34,7 +42,7 @@ describe('describeCategory', () => {
       ...base,
       budgeted: 2500,
       balance: 2500,
-      goal: 10000,
+      target: { ...target(10000, 2500), need: 0 },
       isSnoozed: true,
     });
     expect(result.status).toBe('funded');
@@ -48,7 +56,7 @@ describe('describeCategory', () => {
       ...base,
       budgeted: 2500,
       balance: 2500,
-      goal: 10000,
+      target: target(10000, 2500),
     });
     expect(result.status).toBe('underfunded');
     expect(result.need).toBe(7500);
@@ -77,8 +85,7 @@ describe('matchesFilter', () => {
       budgeted: 0,
       spent: 0,
       balance: 100,
-      goal: null,
-      isLongGoal: false,
+      target: null,
     };
     expect(matchesFilter('available', 'funded', numbers)).toBe(true);
     expect(

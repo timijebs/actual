@@ -270,19 +270,29 @@ export function MonthPicker({
   label,
   month,
   onChange,
+  fromYear,
+  toYear,
 }: {
   label?: string;
   month: string;
   onChange: (month: string) => void;
+  /** The years offered; by default the last ten and next year. */
+  fromYear?: number;
+  toYear?: number;
 }) {
   const { t } = useTranslation();
   const year = Number(month.slice(0, 4));
   const monthNumber = month.slice(5, 7);
   const thisYear = Number(monthUtils.currentMonth().slice(0, 4));
+  const first = Math.min(year, fromYear ?? thisYear - 10);
+  const last = Math.max(year, toYear ?? thisYear + 1);
   const years: number[] = [];
-  for (let each = thisYear + 1; each >= Math.min(year, thisYear - 10); each--) {
+  // Future-facing pickers (due dates, loans) list years forwards.
+  const isForward = toYear != null && toYear > thisYear + 1;
+  for (let each = first; each <= last; each++) {
     years.push(each);
   }
+  if (!isForward) years.reverse();
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       {label && <span style={{ fontWeight: 600 }}>{label}</span>}

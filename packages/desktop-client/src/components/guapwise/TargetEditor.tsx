@@ -2,31 +2,132 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { send } from '@actual-app/core/platform/client/connection';
+import type {
+  GwTarget,
+  TargetMode,
+} from '@actual-app/core/shared/guapwise-targets';
 import * as monthUtils from '@actual-app/core/shared/months';
-import type { Template } from '@actual-app/core/types/models/templates';
 import { css } from '@emotion/css';
+import type { TFunction } from 'i18next';
 
 import { useFormat } from '#hooks/useFormat';
 
 import { gw } from './tokens';
+import { useSaveTarget } from './useTarget';
+import { MonthPicker } from './ViewOptions';
 
-export type TargetDraft = {
-  cadence: 'weekly' | 'monthly' | 'yearly' | 'custom';
+type Cadence = GwTarget['cadence'];
+
+type Draft = {
+  cadence: Cadence;
   amount: string;
-  /** Monthly: add the amount every month, or top the category up to it. */
-  monthlyMode: 'set-aside' | 'refill';
+  mode: TargetMode;
   /** Weekly: 0 = Sunday … 6 = Saturday. */
   weekday: number;
-  /** Yearly and custom: the month it's due, as YYYY-MM. */
-  due: string;
-  /** Custom: with no date it's simply a balance to reach. */
+  /** Monthly: the day it's due; null means the last day. */
+  day: number | null;
+  /** Yearly and custom: the month and day it's due. */
+  dueMonth: string;
+  dueDay: number | null;
   hasDate: boolean;
-  repeatEvery: number;
   repeats: boolean;
+  repeatEvery: number;
+  repeatUnit: 'month' | 'year';
 };
 
-const WEEKDAY_NAMES = [
+const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
+
+function emptyDraft(month: string): Draft {
+  return {
+    cadence: 'monthly',
+    amount: '',
+    mode: 'set-aside',
+    weekday: 5,
+    day: null,
+    dueMonth: monthUtils.addMonths(month, 11),
+    dueDay: null,
+    hasDate: true,
+    repeats: false,
+    repeatEvery: 1,
+    repeatUnit: 'month',
+  };
+}
+
+function draftFromTarget(
+  target: GwTarget | null,
+  month: string,
+  toText: (cents: number) => string,
+): Draft {
+  const draft = emptyDraft(month);
+  if (!target) return draft;
+  return {
+    ...draft,
+    cadence: target.cadence,
+    amount: toText(target.amount),
+    mode: target.mode,
+    weekday: target.weekday ?? draft.weekday,
+    day: target.day ?? null,
+    dueMonth: target.due
+      ? monthUtils.monthFromDate(target.due)
+      : draft.dueMonth,
+    dueDay: target.due ? monthUtils.getDay(target.due) : null,
+    hasDate: target.cadence !== 'custom' || target.due != null,
+    repeats: target.repeat != null,
+    repeatEvery: target.repeat?.every ?? 1,
+    repeatUnit: target.repeat?.unit ?? 'month',
+  };
+}
+
+/** A due date from a month and a day (null: the month's last day). */
+function dueDate(month: string, day: number | null) {
+  const last = monthUtils.lastDayOfMonth(month);
+  if (day == null) return last;
+  const clamped = Math.min(day, monthUtils.getDay(last));
+  return `${month}-${String(clamped).padStart(2, '0')}`;
+}
+
+function targetFromDraft(draft: Draft, amount: number): GwTarget {
+  switch (draft.cadence) {
+    case 'weekly':
+      return {
+        cadence: 'weekly',
+        amount,
+        mode: draft.mode === 'refill' ? 'refill' : 'set-aside',
+        weekday: draft.weekday,
+      };
+    case 'monthly':
+      return {
+        cadence: 'monthly',
+        amount,
+        mode: draft.mode === 'refill' ? 'refill' : 'set-aside',
+        day: draft.day,
+      };
+    case 'yearly':
+      return {
+        cadence: 'yearly',
+        amount,
+        mode: 'set-aside',
+        due: dueDate(draft.dueMonth, draft.dueDay),
+      };
+    default:
+      return {
+        cadence: 'custom',
+        amount,
+        mode: draft.mode,
+        due: draft.hasDate ? dueDate(draft.dueMonth, draft.dueDay) : null,
+        repeat:
+          draft.hasDate && draft.repeats
+            ? { every: Math.max(1, draft.repeatEvery), unit: draft.repeatUnit }
+            : null,
+      };
+  }
+}
+
+function ordinal(day: number) {
+  return monthUtils.format(`2026-01-${String(day).padStart(2, '0')}`, 'do');
+}
+
+const WEEKDAYS = [
   'Sunday',
   'Monday',
   'Tuesday',
@@ -36,221 +137,145 @@ const WEEKDAY_NAMES = [
   'Saturday',
 ];
 
-function emptyDraft(month: string): TargetDraft {
-  return {
-    cadence: 'monthly',
-    amount: '',
-    monthlyMode: 'set-aside',
-    weekday: 5,
-    due: monthUtils.addMonths(month, 11),
-    hasDate: true,
-    repeatEvery: 1,
-    repeats: false,
-  };
-}
-
-/**
- * Reads back one of the shapes this editor writes. Anything else was made in
- * the advanced editor, and is left to it.
- */
-export function draftFromTemplates(
-  templates: Template[],
-  month: string,
-  formatAmount: (units: number) => string,
-): TargetDraft | null {
-  const draft = emptyDraft(month);
-  if (templates.length === 0) return draft;
-  if (templates.length > 1) return null;
-  const [template] = templates;
-  switch (template.type) {
-    case 'simple':
-      if (template.monthly != null) {
-        return {
-          ...draft,
-          amount: formatAmount(template.monthly),
-          monthlyMode: 'set-aside',
-        };
-      }
-      if (template.limit?.period === 'monthly') {
-        return {
-          ...draft,
-          amount: formatAmount(template.limit.amount),
-          monthlyMode: 'refill',
-        };
-      }
-      return null;
-    case 'periodic':
-      if (template.period.period !== 'week' || template.period.amount !== 1) {
-        return null;
-      }
-      return {
-        ...draft,
-        cadence: 'weekly',
-        amount: formatAmount(template.amount),
-        weekday: template.starting
-          ? monthUtils.parseDate(template.starting).getDay()
-          : draft.weekday,
-      };
-    case 'by':
-      if (template.annual && (template.repeat ?? 1) === 1) {
-        return {
-          ...draft,
-          cadence: 'yearly',
-          amount: formatAmount(template.amount),
-          due: template.month,
-        };
-      }
-      return {
-        ...draft,
-        cadence: 'custom',
-        amount: formatAmount(template.amount),
-        due: template.month,
-        hasDate: true,
-        repeats: template.repeat != null && !template.annual,
-        repeatEvery: template.repeat ?? 1,
-      };
-    case 'goal':
-      return {
-        ...draft,
-        cadence: 'custom',
-        amount: formatAmount(template.amount),
-        hasDate: false,
-      };
-    default:
-      return null;
-  }
-}
-
-/** The first `weekday` on or after the start of `month`, as YYYY-MM-DD. */
-function firstWeekday(month: string, weekday: number) {
-  let date = monthUtils.firstDayOfMonth(month);
-  for (let i = 0; i < 7; i++) {
-    if (monthUtils.parseDate(date).getDay() === weekday) return date;
-    date = monthUtils.addDays(date, 1);
-  }
-  return date;
-}
-
-export function templatesFromDraft(
-  draft: TargetDraft,
-  amount: number,
-  month: string,
-): Template[] {
-  const base = { directive: 'template', priority: 0 } as const;
-  switch (draft.cadence) {
+/** One line saying what a target asks for, in GuapWise's words. */
+export function describeTarget(
+  t: TFunction,
+  format: ReturnType<typeof useFormat>,
+  target: GwTarget,
+) {
+  const amount = format(target.amount, 'financial');
+  switch (target.cadence) {
     case 'weekly':
-      return [
-        {
-          ...base,
-          type: 'periodic',
-          amount,
-          period: { period: 'week', amount: 1 },
-          starting: firstWeekday(month, draft.weekday),
-        },
-      ];
+      return t('{{amount}} every {{weekday}}', {
+        amount,
+        weekday: t(WEEKDAYS[target.weekday ?? 0]),
+      });
     case 'monthly':
-      return draft.monthlyMode === 'set-aside'
-        ? [{ ...base, type: 'simple', monthly: amount }]
-        : [
-            {
-              ...base,
-              type: 'simple',
-              limit: { amount, hold: false, period: 'monthly' },
-            },
-          ];
+      return target.day
+        ? t('{{amount}} each month, by the {{day}}', {
+            amount,
+            day: ordinal(target.day),
+          })
+        : t('{{amount}} each month', { amount });
     case 'yearly':
-      return [
-        {
-          ...base,
-          type: 'by',
-          amount,
-          month: draft.due,
-          annual: true,
-          repeat: 1,
-        },
-      ];
-    case 'custom':
-      if (!draft.hasDate) {
-        return [{ type: 'goal', directive: 'goal', amount }];
+      return t('{{amount}} every year, by {{date}}', {
+        amount,
+        date: target.due ? monthUtils.format(target.due, 'd MMMM') : '',
+      });
+    default: {
+      if (!target.due) {
+        return target.mode === 'balance'
+          ? t('A balance of {{amount}}', { amount })
+          : t('{{amount}} each month', { amount });
       }
-      return [
-        {
-          ...base,
-          type: 'by',
-          amount,
-          month: draft.due,
-          ...(draft.repeats ? { repeat: Math.max(1, draft.repeatEvery) } : {}),
-        },
-      ];
+      const date = monthUtils.format(target.due, 'd MMM yyyy');
+      if (target.mode === 'balance') {
+        return t('A balance of {{amount}} by {{date}}', { amount, date });
+      }
+      if (target.repeat) {
+        return target.repeat.unit === 'year'
+          ? t('{{amount}} by {{date}}, then every {{count}} year', {
+              amount,
+              date,
+              count: target.repeat.every,
+            })
+          : t('{{amount}} by {{date}}, then every {{count}} month', {
+              amount,
+              date,
+              count: target.repeat.every,
+            });
+      }
+      return t('{{amount}} by {{date}}', { amount, date });
+    }
+  }
+}
+
+/** How a target treats money already in the category. */
+export function describeTargetMode(t: TFunction, target: GwTarget) {
+  switch (target.mode) {
+    case 'refill':
+      return t('Tops up to the amount, counting what is already there');
+    case 'balance':
+      return t('Builds up a balance and keeps it');
     default:
-      return [];
+      return t('Adds the full amount each time');
   }
 }
 
 type TargetEditorProps = {
   categoryId: string;
   month: string;
-  templates: Template[];
+  target: GwTarget | null;
   onDone: () => void;
-  onOpenAdvanced: () => void;
 };
 
-/** YNAB-style target form: pick how often, how much, and when. */
+/** The target form: how often, how much, by when, and how to count. */
 export function TargetEditor({
   categoryId,
   month,
-  templates,
+  target,
   onDone,
-  onOpenAdvanced,
 }: TargetEditorProps) {
   const { t } = useTranslation();
   const format = useFormat();
-  const toText = (units: number) =>
-    format.forEdit(Math.round(units * 10 ** format.currency.decimalPlaces));
-  const initial = draftFromTemplates(templates, month, toText);
-  const [draft, setDraft] = useState<TargetDraft>(initial ?? emptyDraft(month));
+  const saveTarget = useSaveTarget();
+  const [draft, setDraft] = useState<Draft>(() =>
+    draftFromTarget(target, month, cents => format.forEdit(cents)),
+  );
   const [isSaving, setIsSaving] = useState(false);
-  const update = (change: Partial<TargetDraft>) =>
+  const update = (change: Partial<Draft>) =>
     setDraft(current => ({ ...current, ...change }));
 
   const cents = format.fromEdit(draft.amount, 0) ?? 0;
-  const amount = cents / 10 ** format.currency.decimalPlaces;
-  const canSave = amount > 0 && !isSaving;
+  const canSave = cents > 0 && !isSaving;
+  const thisYear = Number(monthUtils.currentMonth().slice(0, 4));
 
-  const save = async (next: Template[]) => {
+  const save = async (next: GwTarget | null) => {
     setIsSaving(true);
-    await send('budget/set-category-automations', {
-      categoriesWithTemplates: [{ id: categoryId, templates: next }],
-      source: 'ui',
-      month,
-    });
+    await saveTarget(categoryId, next);
     setIsSaving(false);
     onDone();
   };
 
-  const cadences: Array<[TargetDraft['cadence'], string]> = [
+  const cadences: Array<[Cadence, string]> = [
     ['weekly', t('Weekly')],
     ['monthly', t('Monthly')],
     ['yearly', t('Yearly')],
     ['custom', t('Custom')],
   ];
 
+  const daySelect = (
+    value: number | null,
+    onChange: (day: number | null) => void,
+  ) => (
+    <select
+      value={value ?? 'last'}
+      onChange={event =>
+        onChange(
+          event.target.value === 'last' ? null : Number(event.target.value),
+        )
+      }
+      className={inputClass}
+    >
+      {DAYS.map(day => (
+        <option key={day} value={day}>
+          {t('The {{day}}', { day: ordinal(day) })}
+        </option>
+      ))}
+      <option value="last">
+        <Trans>The last day</Trans>
+      </option>
+    </select>
+  );
+
   return (
     <form
       onSubmit={event => {
         event.preventDefault();
-        if (canSave) void save(templatesFromDraft(draft, amount, month));
+        if (canSave) void save(targetFromDraft(draft, cents));
       }}
       style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
     >
-      {initial == null && (
-        <p style={{ margin: 0, fontSize: 13, color: gw.gold }}>
-          <Trans>
-            This target was set up in the advanced editor. Saving here replaces
-            it.
-          </Trans>
-        </p>
-      )}
       <div
         role="radiogroup"
         aria-label={t('How often')}
@@ -269,7 +294,19 @@ export function TargetEditor({
             type="button"
             role="radio"
             aria-checked={draft.cadence === value}
-            onClick={() => update({ cadence: value })}
+            onClick={() =>
+              update({
+                cadence: value,
+                // Yearly always adds the full amount by its date.
+                mode:
+                  value === 'yearly'
+                    ? 'set-aside'
+                    : value !== 'custom' && draft.mode === 'balance'
+                      ? 'set-aside'
+                      : draft.mode,
+                hasDate: value === 'custom' ? draft.hasDate : true,
+              })
+            }
             className={css({
               minHeight: 32,
               border: 0,
@@ -288,13 +325,7 @@ export function TargetEditor({
         ))}
       </div>
 
-      <Field
-        label={
-          draft.cadence === 'custom' && !draft.hasDate
-            ? t('Have a balance of')
-            : t('I need')
-        }
-      >
+      <Field label={t('I need')}>
         <input
           inputMode="decimal"
           value={draft.amount}
@@ -311,7 +342,7 @@ export function TargetEditor({
             onChange={event => update({ weekday: Number(event.target.value) })}
             className={inputClass}
           >
-            {WEEKDAY_NAMES.map((name, index) => (
+            {WEEKDAYS.map((name, index) => (
               <option key={name} value={index}>
                 {t(name)}
               </option>
@@ -321,74 +352,144 @@ export function TargetEditor({
       )}
 
       {draft.cadence === 'monthly' && (
-        <Field label={t('Next month I want to')}>
+        <Field label={t('Due on')}>
+          {daySelect(draft.day, day => update({ day }))}
+        </Field>
+      )}
+
+      {draft.cadence === 'yearly' && (
+        <Field label={t('Due on')}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <select
+              aria-label={t('Month')}
+              value={draft.dueMonth.slice(5, 7)}
+              onChange={event =>
+                update({ dueMonth: `${thisYear}-${event.target.value}` })
+              }
+              className={inputClass}
+            >
+              {Array.from({ length: 12 }, (_, index) => {
+                const value = String(index + 1).padStart(2, '0');
+                return (
+                  <option key={value} value={value}>
+                    {monthUtils.format(`${thisYear}-${value}`, 'MMMM')}
+                  </option>
+                );
+              })}
+            </select>
+            {daySelect(draft.dueDay, dueDay => update({ dueDay }))}
+          </div>
+        </Field>
+      )}
+
+      {(draft.cadence === 'weekly' || draft.cadence === 'monthly') && (
+        <Field label={t('When a new month starts')}>
           <select
-            value={draft.monthlyMode}
+            value={draft.mode}
             onChange={event =>
               update({
-                monthlyMode:
-                  event.target.value === 'refill' ? 'refill' : 'set-aside',
+                mode: event.target.value === 'refill' ? 'refill' : 'set-aside',
               })
             }
             className={inputClass}
           >
             <option value="set-aside">
-              <Trans>Set aside another</Trans>
+              <Trans>Add the full amount again</Trans>
             </option>
             <option value="refill">
-              <Trans>Refill up to</Trans>
+              <Trans>Top it back up to the amount</Trans>
             </option>
           </select>
         </Field>
       )}
 
       {draft.cadence === 'custom' && (
-        <label style={checkRow}>
-          <input
-            type="checkbox"
-            checked={draft.hasDate}
-            onChange={event => update({ hasDate: event.target.checked })}
-          />
-          <Trans>By a date</Trans>
-        </label>
-      )}
-
-      {(draft.cadence === 'yearly' ||
-        (draft.cadence === 'custom' && draft.hasDate)) && (
-        <Field label={t('By')}>
-          <input
-            type="month"
-            value={draft.due}
-            min={month}
-            onChange={event =>
-              event.target.value && update({ due: event.target.value })
-            }
-            className={inputClass}
-          />
-        </Field>
-      )}
-
-      {draft.cadence === 'custom' && draft.hasDate && (
-        <label style={checkRow}>
-          <input
-            type="checkbox"
-            checked={draft.repeats}
-            onChange={event => update({ repeats: event.target.checked })}
-          />
-          <Trans>Repeat every</Trans>
-          <input
-            type="number"
-            min={1}
-            value={draft.repeatEvery}
-            disabled={!draft.repeats}
-            onChange={event =>
-              update({ repeatEvery: Number(event.target.value) || 1 })
-            }
-            className={inputClass}
-            style={{ width: 64 }}
-          />
-          <Trans>months</Trans>
-        </label>
+        <>
+          <Field label={t('I want to')}>
+            <select
+              value={draft.mode}
+              onChange={event =>
+                update({
+                  mode:
+                    event.target.value === 'refill'
+                      ? 'refill'
+                      : event.target.value === 'balance'
+                        ? 'balance'
+                        : 'set-aside',
+                })
+              }
+              className={inputClass}
+            >
+              <option value="set-aside">
+                <Trans>Put the full amount aside</Trans>
+              </option>
+              <option value="refill">
+                <Trans>Top up to the amount</Trans>
+              </option>
+              <option value="balance">
+                <Trans>Build up the amount and keep it</Trans>
+              </option>
+            </select>
+          </Field>
+          <label style={checkRow}>
+            <input
+              type="checkbox"
+              checked={draft.hasDate}
+              onChange={event => update({ hasDate: event.target.checked })}
+            />
+            <Trans>By a date</Trans>
+          </label>
+          {draft.hasDate && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <MonthPicker
+                month={draft.dueMonth}
+                fromYear={thisYear - 1}
+                toYear={thisYear + 40}
+                onChange={dueMonth => update({ dueMonth })}
+              />
+              <span style={{ width: 130 }}>
+                {daySelect(draft.dueDay, dueDay => update({ dueDay }))}
+              </span>
+            </div>
+          )}
+          {draft.hasDate && (
+            <label style={checkRow}>
+              <input
+                type="checkbox"
+                checked={draft.repeats}
+                onChange={event => update({ repeats: event.target.checked })}
+              />
+              <Trans>Repeat every</Trans>
+              <input
+                type="number"
+                min={1}
+                value={draft.repeatEvery}
+                disabled={!draft.repeats}
+                onChange={event =>
+                  update({ repeatEvery: Number(event.target.value) || 1 })
+                }
+                className={inputClass}
+                style={{ width: 56 }}
+              />
+              <select
+                aria-label={t('Months or years')}
+                value={draft.repeatUnit}
+                disabled={!draft.repeats}
+                onChange={event =>
+                  update({
+                    repeatUnit:
+                      event.target.value === 'year' ? 'year' : 'month',
+                  })
+                }
+                className={inputClass}
+                style={{ width: 100 }}
+              >
+                <option value="month">{t('months')}</option>
+                <option value="year">{t('years')}</option>
+              </select>
+            </label>
+          )}
+        </>
       )}
 
       <div style={{ display: 'flex', gap: 8 }}>
@@ -399,24 +500,13 @@ export function TargetEditor({
           <Trans>Cancel</Trans>
         </EditorButton>
       </div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: 13,
-        }}
-      >
-        {templates.length > 0 ? (
-          <LinkButton tone="danger" onPress={() => void save([])}>
+      {target && (
+        <div style={{ fontSize: 13 }}>
+          <LinkButton tone="danger" onPress={() => void save(null)}>
             <Trans>Delete target</Trans>
           </LinkButton>
-        ) : (
-          <span />
-        )}
-        <LinkButton onPress={onOpenAdvanced}>
-          <Trans>Advanced editor</Trans>
-        </LinkButton>
-      </div>
+        </div>
+      )}
     </form>
   );
 }

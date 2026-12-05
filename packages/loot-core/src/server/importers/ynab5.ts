@@ -9,11 +9,10 @@ import * as monthUtils from '#shared/months';
 import { q } from '#shared/query';
 import { groupBy, sortByKey } from '#shared/util';
 import type { RecurConfig, RecurPattern, RuleEntity } from '#types/models';
-import type { Template } from '#types/models/templates';
 
 import { runImportSteps } from './progress';
 import type { ImportTick } from './progress';
-import { ynabGoalToTemplates } from './ynab5-targets';
+import { ynabGoalToTarget } from './ynab5-targets';
 import type {
   Budget,
   Payee,
@@ -1344,36 +1343,31 @@ async function importCurrency(data: Budget) {
 }
 
 /**
- * GuapWise: brings each category's YNAB target over as Actual target
- * templates, and carries this month's snoozes across.
+ * GuapWise: brings each category's YNAB target over as a GuapWise target,
+ * and carries the snoozes across.
  */
 async function importTargets(data: Budget, entityIdMap: Map<string, string>) {
   const month = monthUtils.currentMonth();
-  const categoriesWithTemplates: { id: string; templates: Template[] }[] = [];
   const snoozedByMonth = new Map<string, string[]>();
 
-  for (const category of data.categories) {
-    const id = entityIdMap.get(category.id);
-    if (!id || category.deleted) continue;
-    const templates = ynabGoalToTemplates(category, month);
-    if (templates.length === 0) continue;
-    categoriesWithTemplates.push({ id, templates });
-    if (category.goal_snoozed_at) {
-      const snoozedMonth = monthUtils.monthFromDate(category.goal_snoozed_at);
-      snoozedByMonth.set(snoozedMonth, [
-        ...(snoozedByMonth.get(snoozedMonth) ?? []),
-        id,
-      ]);
-    }
-  }
-
-  if (categoriesWithTemplates.length === 0) return;
   try {
-    await send('budget/set-category-automations', {
-      categoriesWithTemplates,
-      source: 'ui',
-      month,
-    });
+    for (const category of data.categories) {
+      const id = entityIdMap.get(category.id);
+      if (!id || category.deleted) continue;
+      const target = ynabGoalToTarget(category, month);
+      if (!target) continue;
+      await send('preferences/save', {
+        id: `guapwise-target-${id}`,
+        value: JSON.stringify(target),
+      });
+      if (category.goal_snoozed_at) {
+        const snoozedMonth = monthUtils.monthFromDate(category.goal_snoozed_at);
+        snoozedByMonth.set(snoozedMonth, [
+          ...(snoozedByMonth.get(snoozedMonth) ?? []),
+          id,
+        ]);
+      }
+    }
     for (const [snoozedMonth, ids] of snoozedByMonth) {
       await send('preferences/save', {
         id: `guapwise-snoozed-${snoozedMonth}`,

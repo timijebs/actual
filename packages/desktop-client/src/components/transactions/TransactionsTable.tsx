@@ -1696,6 +1696,24 @@ const Transaction = memo(function Transaction({
                     ? setSyncTransferDate
                     : undefined
                 }
+                // GuapWise: turn a saved transaction into a schedule from
+                // its date, like YNAB's repeat option.
+                onMakeRepeating={
+                  !isChild &&
+                  !isPreview &&
+                  !isTemporaryId(transaction.id) &&
+                  !transaction.schedule
+                    ? () =>
+                        dispatch(
+                          pushModal({
+                            modal: {
+                              name: 'schedule-edit',
+                              options: { transaction },
+                            },
+                          }),
+                        )
+                    : undefined
+                }
               />
             )}
           </CustomCell>
