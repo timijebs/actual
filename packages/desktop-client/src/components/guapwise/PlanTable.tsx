@@ -595,6 +595,12 @@ function CategoryRow({
         background: isSelected ? gw.rowSelected : undefined,
         '&:hover': { background: isSelected ? gw.rowSelected : gw.rowHover },
         '&:hover .gw-snooze, & .gw-snooze:focus-visible': { opacity: 1 },
+        // Like YNAB, the Assigned amount shows as a field you can type in
+        // when you point at or pick the row.
+        '&:hover .gw-assigned, &[aria-selected="true"] .gw-assigned': {
+          borderColor: gw.line,
+          background: gw.surfaceRaised,
+        },
       })}
     >
       <div
@@ -900,7 +906,7 @@ function AssignedInput({ value, label, onSave }: AssignedInputProps) {
       type="button"
       aria-label={t('Edit assigned for {{name}}', { name: label })}
       onClick={() => setDraft(format.forEdit(value))}
-      className={css({
+      className={`gw-assigned ${css({
         ...numberStyle,
         border: '1px solid transparent',
         borderRadius: 8,
@@ -909,8 +915,8 @@ function AssignedInput({ value, label, onSave }: AssignedInputProps) {
         color: value === 0 ? gw.muted : gw.text,
         font: 'inherit',
         cursor: 'text',
-        '&:hover': { borderColor: gw.line, background: gw.surfaceRaised },
-      })}
+        '&:hover': { borderColor: gw.gold, background: gw.surfaceRaised },
+      })}`}
     >
       <PrivacyFilter>{format(value, 'financial')}</PrivacyFilter>
     </button>
