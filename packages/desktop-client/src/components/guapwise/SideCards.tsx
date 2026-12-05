@@ -13,7 +13,7 @@ import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
-import { gw } from './tokens';
+import { gw, scrollAreaStyle } from './tokens';
 
 type SideCardsProps = {
   month: string;
@@ -45,6 +45,10 @@ export function SideCards({
         // On smaller screens the pane gives up width before the table does.
         flex: '0 4 320px',
         minWidth: 260,
+        // The pane scrolls on its own, like YNAB's.
+        overflowY: 'auto',
+        paddingBottom: 24,
+        ...scrollAreaStyle,
         display: 'flex',
         flexDirection: 'column',
         gap: 12,

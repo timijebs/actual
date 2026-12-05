@@ -33,7 +33,7 @@ import { MoveMoney } from './MoveMoney';
 import { describeCategory, matchesFilter, splitEmoji } from './planUtils';
 import type { CategoryNumbers, CategoryStatus, PlanFilter } from './planUtils';
 import { RecentMoves } from './RecentMoves';
-import { gw } from './tokens';
+import { gw, scrollAreaStyle } from './tokens';
 import { useSnoozed } from './useSnoozed';
 
 type PlanTableProps = {
@@ -136,7 +136,8 @@ function rowStyle(columns: string, background: string): CSSProperties {
   return {
     display: 'grid',
     gridTemplateColumns: columns,
-    columnGap: CARD_GAP,
+    // Two months sit in separate cards; one month joins the category card.
+    columnGap: 'var(--gw-card-gap)',
     fontSize: 15,
     // Cells read their background from here, so a row can change colour
     // (hover, selected) across all its cards at once.
@@ -268,8 +269,16 @@ export function PlanTable({
     },
   };
 
+  // With one month, categories and numbers form a single card, like YNAB;
+  // with two, each month gets its own card so the months are easy to tell
+  // apart.
+  const isJoined = months.length === 1;
   const topRadius = `${CARD_RADIUS}px ${CARD_RADIUS}px 0 0`;
   const bottomRadius = `0 0 ${CARD_RADIUS}px ${CARD_RADIUS}px`;
+  const categoryTop = isJoined ? `${CARD_RADIUS}px 0 0 0` : topRadius;
+  const categoryBottom = isJoined ? `0 0 0 ${CARD_RADIUS}px` : bottomRadius;
+  const monthTop = isJoined ? `0 ${CARD_RADIUS}px 0 0` : topRadius;
+  const monthBottom = isJoined ? `0 0 ${CARD_RADIUS}px 0` : bottomRadius;
 
   const isFiltered = filter !== 'all';
 
@@ -278,9 +287,11 @@ export function PlanTable({
       style={{
         flex: '1 1 640px',
         minWidth: 0,
-        overflowX: 'auto',
-        alignSelf: 'flex-start',
+        overflow: 'auto',
+        paddingBottom: 24,
         color: gw.text,
+        ...scrollAreaStyle,
+        ['--gw-card-gap' as string]: isJoined ? '0px' : `${CARD_GAP}px`,
       }}
       // While a filter is on, a group with no matching category disappears,
       // and a short note shows when nothing at all matches.
@@ -296,92 +307,102 @@ export function PlanTable({
           : undefined
       }
     >
-      {/* With two months, each month card carries a heading you click to
-          make it the month Assign, the filters and the side pane work on. */}
-      {months.length > 1 && (
-        <div style={rowStyle(columns, gw.surface)}>
-          <div />
-          {months.map(month => (
-            <div
-              key={month}
-              style={{
-                ...cellBase,
-                padding: '8px 12px 6px',
-                borderRadius: topRadius,
-              }}
-            >
-              <button
-                type="button"
-                aria-pressed={month === activeMonth}
-                title={t('Make {{month}} the month Assign works on', {
-                  month: monthUtils.format(month, 'MMMM'),
-                })}
-                onClick={() => onActivateMonth(month)}
-                className={css({
-                  flex: 1,
-                  textAlign: 'center',
-                  padding: '5px 0',
-                  borderRadius: 8,
-                  border: `2px solid ${month === activeMonth ? gw.gold : 'transparent'}`,
-                  font: 'inherit',
-                  fontSize: 14,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  background: month === activeMonth ? gw.goldSoft : gw.tile,
-                  color: month === activeMonth ? gw.gold : gw.muted,
-                  '&:hover': {
-                    color: month === activeMonth ? gw.gold : gw.text,
-                  },
-                })}
-              >
-                {monthUtils.format(month, 'MMMM yyyy')}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
+      {/* The column headings stay in view while the categories scroll. */}
       <div
-        role="row"
         style={{
-          ...rowStyle(columns, gw.surface),
-          fontSize: 12,
-          fontWeight: 600,
-          letterSpacing: '0.07em',
-          textTransform: 'uppercase',
-          color: gw.muted,
+          position: 'sticky',
+          top: 0,
+          zIndex: 2,
+          background: gw.page,
         }}
       >
-        <CategoryCell
-          role="columnheader"
-          style={{ gap: 12, borderRadius: topRadius, minHeight: 40 }}
+        {/* With two months, each month card carries a heading you click to
+          make it the month Assign, the filters and the side pane work on. */}
+        {months.length > 1 && (
+          <div style={rowStyle(columns, gw.surface)}>
+            <div />
+            {months.map(month => (
+              <div
+                key={month}
+                style={{
+                  ...cellBase,
+                  padding: '8px 12px 6px',
+                  borderRadius: topRadius,
+                }}
+              >
+                <button
+                  type="button"
+                  aria-pressed={month === activeMonth}
+                  title={t('Make {{month}} the month Assign works on', {
+                    month: monthUtils.format(month, 'MMMM'),
+                  })}
+                  onClick={() => onActivateMonth(month)}
+                  className={css({
+                    flex: 1,
+                    textAlign: 'center',
+                    padding: '5px 0',
+                    borderRadius: 8,
+                    border: `2px solid ${month === activeMonth ? gw.gold : 'transparent'}`,
+                    font: 'inherit',
+                    fontSize: 14,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    background: month === activeMonth ? gw.goldSoft : gw.tile,
+                    color: month === activeMonth ? gw.gold : gw.muted,
+                    '&:hover': {
+                      color: month === activeMonth ? gw.gold : gw.text,
+                    },
+                  })}
+                >
+                  {monthUtils.format(month, 'MMMM yyyy')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div
+          role="row"
+          style={{
+            ...rowStyle(columns, gw.surface),
+            fontSize: 12,
+            fontWeight: 600,
+            letterSpacing: '0.07em',
+            textTransform: 'uppercase',
+            color: gw.muted,
+          }}
         >
-          <span style={{ width: 16, flexShrink: 0 }} />
-          <SelectBox
-            label={t('Select all categories')}
-            isChecked={
-              visibleIds.length > 0 && selectedCount === visibleIds.length
-            }
-            isIndeterminate={
-              selectedCount > 0 && selectedCount < visibleIds.length
-            }
-            onChange={isSelected => onSelect(visibleIds, isSelected)}
-          />
-          <Trans>Category</Trans>
-        </CategoryCell>
-        {months.map(month => (
-          <MonthBlock
-            key={month}
-            isTight={months.length > 1}
-            style={
-              months.length === 1
-                ? { borderRadius: topRadius, fontSize: 12 }
-                : { fontSize: 11, letterSpacing: '0.04em' }
-            }
+          <CategoryCell
+            role="columnheader"
+            style={{ gap: 12, borderRadius: categoryTop, minHeight: 40 }}
           >
-            <MonthHeaders />
-          </MonthBlock>
-        ))}
+            <span style={{ width: 16, flexShrink: 0 }} />
+            <SelectBox
+              label={t('Select all categories')}
+              isChecked={
+                visibleIds.length > 0 && selectedCount === visibleIds.length
+              }
+              isIndeterminate={
+                selectedCount > 0 && selectedCount < visibleIds.length
+              }
+              onChange={isSelected => onSelect(visibleIds, isSelected)}
+            />
+            <Trans>Category</Trans>
+          </CategoryCell>
+          {months.map(month => (
+            <MonthBlock
+              key={month}
+              isTight={months.length > 1}
+              style={
+                months.length === 1
+                  ? { borderRadius: monthTop, fontSize: 12 }
+                  : { fontSize: 11, letterSpacing: '0.04em' }
+              }
+            >
+              <MonthHeaders />
+            </MonthBlock>
+          ))}
+        </div>
       </div>
 
       {groups.map(group => {
@@ -449,7 +470,7 @@ export function PlanTable({
             display: 'block',
             padding: 0,
             borderBottom: 0,
-            borderRadius: bottomRadius,
+            borderRadius: categoryBottom,
             minHeight: 14,
           }}
         >
@@ -461,7 +482,7 @@ export function PlanTable({
             style={{
               ...cellBase,
               borderBottom: 0,
-              borderRadius: bottomRadius,
+              borderRadius: monthBottom,
               minHeight: 14,
             }}
           />

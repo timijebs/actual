@@ -25,7 +25,7 @@ import { CheckIcon } from './PlanTable';
 import { splitEmoji } from './planUtils';
 import { BoltIcon, Card, Divider, Line } from './SideCards';
 import { TargetEditor } from './TargetEditor';
-import { gw } from './tokens';
+import { gw, scrollAreaStyle } from './tokens';
 import { useSnoozed } from './useSnoozed';
 
 type CategoryPaneProps = {
@@ -49,6 +49,10 @@ export function CategoryPane({ category, month }: CategoryPaneProps) {
         // On smaller screens the pane gives up width before the table does.
         flex: '0 4 340px',
         minWidth: 260,
+        // The pane scrolls on its own, like YNAB's.
+        overflowY: 'auto',
+        paddingBottom: 24,
+        ...scrollAreaStyle,
         display: 'flex',
         flexDirection: 'column',
         gap: 16,

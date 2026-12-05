@@ -156,10 +156,15 @@ function EnvelopePlan() {
 
   return (
     <SheetNameProvider name={monthUtils.sheetForMonth(month)}>
+      {/* Like YNAB, the header and filters stay put while the budget and
+          the side pane each scroll on their own. */}
       <div
         style={{
           flex: 1,
-          overflow: 'auto',
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
           background: gw.page,
           color: gw.text,
           fontFamily: gw.font,
@@ -168,7 +173,9 @@ function EnvelopePlan() {
         <main
           style={{
             boxSizing: 'border-box',
-            padding: '36px 24px 24px',
+            flex: 1,
+            minHeight: 0,
+            padding: '36px 24px 0',
             display: 'flex',
             flexDirection: 'column',
             gap: 12,
@@ -242,10 +249,11 @@ function EnvelopePlan() {
 
           <div
             style={{
+              flex: 1,
+              minHeight: 0,
               display: 'flex',
               gap: 16,
-              alignItems: 'flex-start',
-              flexWrap: 'wrap',
+              alignItems: 'stretch',
             }}
           >
             <PlanTable

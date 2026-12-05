@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 /* oxlint-disable actual/no-color-literals, actual/no-raw-color-variables, actual/theme-token-roles -- GuapWise defines its own fixed dark palette here, in one place. */
 
 /**
@@ -216,3 +218,9 @@ export const guapwiseThemeCss = `:root {
   --color-checkboxToggleDisabled: ${gw.zero};
 }
 `;
+
+/** Thin, quiet scrollbars for the Plan table and the side pane. */
+export const scrollAreaStyle = {
+  scrollbarWidth: 'thin',
+  scrollbarColor: `${gw.line} transparent`,
+} satisfies CSSProperties;
