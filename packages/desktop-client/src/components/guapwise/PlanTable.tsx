@@ -44,12 +44,8 @@ type PlanTableProps = {
   onToggleGroup: (id: string) => void;
   onSetBudget: (month: string, categoryId: string, amount: number) => void;
   onShowActivity: (categoryId: string, month: string) => void;
-  onAddGroup: () => void;
   /** Compact rows hide progress bars and hints, like YNAB's compact view. */
   isCompact: boolean;
-  onToggleCompact: () => void;
-  onUndo: () => void;
-  onRedo: () => void;
   selected: string[];
   onSelect: (categoryIds: string[], isSelected: boolean) => void;
   /** A click on the row itself: select just this one (or add it, with Ctrl). */
@@ -64,7 +60,7 @@ export function gridColumns(monthCount: number) {
   // more than about a third of the width.
   return monthCount === 1
     ? 'minmax(240px, 1.15fr) minmax(330px, 1fr)'
-    : 'minmax(200px, 0.85fr) repeat(2, minmax(280px, 1fr))';
+    : 'minmax(220px, 1.15fr) repeat(2, minmax(260px, 1fr))';
 }
 
 /** Space between the category card and each month's card. */
@@ -89,11 +85,12 @@ const cellBase: CSSProperties = {
 
 /** One month's three columns, as that month's card. */
 function MonthBlock({
-  monthCount,
+  isTight,
   children,
   style,
 }: {
-  monthCount: number;
+  /** Two months share the width, so each card packs its numbers closer. */
+  isTight: boolean;
   children: ReactNode;
   style?: CSSProperties;
 }) {
@@ -103,11 +100,12 @@ function MonthBlock({
         ...cellBase,
         display: 'grid',
         gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-        columnGap: 12,
-        padding: '6px 18px',
-        // With two months, centre each column so both cards look the same
-        // from edge to edge; one month keeps YNAB's right-aligned numbers.
-        justifyItems: monthCount > 1 ? 'center' : undefined,
+        columnGap: isTight ? 6 : 12,
+        padding: isTight ? '6px 10px' : '6px 18px',
+        fontSize: isTight ? 14 : undefined,
+        // Each column is centred in its card, so the block sits evenly
+        // from edge to edge in one- and two-month view.
+        justifyItems: 'center',
         ...style,
       }}
     >
@@ -191,11 +189,7 @@ export function PlanTable({
   onToggleGroup,
   onSetBudget,
   onShowActivity,
-  onAddGroup,
   isCompact,
-  onToggleCompact,
-  onUndo,
-  onRedo,
   selected,
   onSelect,
   onPickCategory,
@@ -302,57 +296,20 @@ export function PlanTable({
           : undefined
       }
     >
-      <div style={rowStyle(columns, gw.surfaceRaised)}>
-        <CategoryCell style={{ padding: '4px 20px', borderRadius: topRadius }}>
-          <div
-            role="toolbar"
-            aria-label={t('Plan actions')}
-            style={{
-              display: 'flex',
-              gap: 4,
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              // Buttons have their own padding; pull them back to the edge.
-              marginLeft: -10,
-            }}
-          >
-            <ToolbarButton primary onPress={onAddGroup}>
-              <PlusIcon />
-              <Trans>Category group</Trans>
-            </ToolbarButton>
-            <ToolbarButton onPress={onUndo}>
-              <UndoIcon />
-              <Trans>Undo</Trans>
-            </ToolbarButton>
-            <ToolbarButton onPress={onRedo}>
-              <span style={{ display: 'flex', transform: 'scaleX(-1)' }}>
-                <UndoIcon />
-              </span>
-              <Trans>Redo</Trans>
-            </ToolbarButton>
-            <RecentMoves month={activeMonth} />
-            <ToolbarButton onPress={onToggleCompact}>
-              <span aria-hidden="true" style={{ display: 'flex' }}>
-                {isCompact ? <ExpandIcon /> : <CompactIcon />}
-              </span>
-              {isCompact ? (
-                <Trans>Expanded view</Trans>
-              ) : (
-                <Trans>Compact view</Trans>
-              )}
-            </ToolbarButton>
-          </div>
-        </CategoryCell>
-        {months.map(month => (
-          <div
-            key={month}
-            style={{
-              ...cellBase,
-              padding: '6px 12px',
-              borderRadius: topRadius,
-            }}
-          >
-            {months.length > 1 ? (
+      {/* With two months, each month card carries a heading you click to
+          make it the month Assign, the filters and the side pane work on. */}
+      {months.length > 1 && (
+        <div style={rowStyle(columns, gw.surface)}>
+          <div />
+          {months.map(month => (
+            <div
+              key={month}
+              style={{
+                ...cellBase,
+                padding: '8px 12px 6px',
+                borderRadius: topRadius,
+              }}
+            >
               <button
                 type="button"
                 aria-pressed={month === activeMonth}
@@ -379,22 +336,10 @@ export function PlanTable({
               >
                 {monthUtils.format(month, 'MMMM yyyy')}
               </button>
-            ) : (
-              <span
-                style={{
-                  flex: 1,
-                  textAlign: 'center',
-                  fontSize: 14,
-                  fontWeight: 600,
-                  color: gw.muted,
-                }}
-              >
-                {monthUtils.format(month, 'MMMM yyyy')}
-              </span>
-            )}
-          </div>
-        ))}
-      </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div
         role="row"
@@ -407,7 +352,10 @@ export function PlanTable({
           color: gw.muted,
         }}
       >
-        <CategoryCell role="columnheader" style={{ gap: 12 }}>
+        <CategoryCell
+          role="columnheader"
+          style={{ gap: 12, borderRadius: topRadius, minHeight: 40 }}
+        >
           <span style={{ width: 16, flexShrink: 0 }} />
           <SelectBox
             label={t('Select all categories')}
@@ -422,7 +370,15 @@ export function PlanTable({
           <Trans>Category</Trans>
         </CategoryCell>
         {months.map(month => (
-          <MonthBlock key={month} monthCount={months.length}>
+          <MonthBlock
+            key={month}
+            isTight={months.length > 1}
+            style={
+              months.length === 1
+                ? { borderRadius: topRadius, fontSize: 12 }
+                : { fontSize: 11, letterSpacing: '0.04em' }
+            }
+          >
             <MonthHeaders />
           </MonthBlock>
         ))}
@@ -638,7 +594,7 @@ function GroupRow({
       </CategoryCell>
       {months.map(month => (
         <SheetNameProvider key={month} name={monthUtils.sheetForMonth(month)}>
-          <MonthBlock monthCount={months.length}>
+          <MonthBlock isTight={months.length > 1}>
             <GroupMonthCells groupId={group.id} />
           </MonthBlock>
         </SheetNameProvider>
@@ -955,7 +911,7 @@ function CategoryRow({
       </CategoryCell>
       {months.map(month => (
         <SheetNameProvider key={month} name={monthUtils.sheetForMonth(month)}>
-          <MonthBlock monthCount={months.length}>
+          <MonthBlock isTight={months.length > 1}>
             <CategoryMonthCells
               category={category}
               month={month}
@@ -1193,6 +1149,64 @@ type ToolbarButtonProps = {
   primary?: boolean;
   onPress: () => void;
 };
+
+type PlanToolbarProps = {
+  activeMonth: string;
+  isCompact: boolean;
+  onAddGroup: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  onToggleCompact: () => void;
+};
+
+/**
+ * The Plan's actions. They sit on the filter line, above the cards, so the
+ * category card keeps its width for names.
+ */
+export function PlanToolbar({
+  activeMonth,
+  isCompact,
+  onAddGroup,
+  onUndo,
+  onRedo,
+  onToggleCompact,
+}: PlanToolbarProps) {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="toolbar"
+      aria-label={t('Plan actions')}
+      style={{
+        display: 'flex',
+        gap: 4,
+        alignItems: 'center',
+        flexWrap: 'wrap',
+      }}
+    >
+      <ToolbarButton primary onPress={onAddGroup}>
+        <PlusIcon />
+        <Trans>Category group</Trans>
+      </ToolbarButton>
+      <ToolbarButton onPress={onUndo}>
+        <UndoIcon />
+        <Trans>Undo</Trans>
+      </ToolbarButton>
+      <ToolbarButton onPress={onRedo}>
+        <span style={{ display: 'flex', transform: 'scaleX(-1)' }}>
+          <UndoIcon />
+        </span>
+        <Trans>Redo</Trans>
+      </ToolbarButton>
+      <RecentMoves month={activeMonth} />
+      <ToolbarButton onPress={onToggleCompact}>
+        <span aria-hidden="true" style={{ display: 'flex' }}>
+          {isCompact ? <ExpandIcon /> : <CompactIcon />}
+        </span>
+        {isCompact ? <Trans>Expanded view</Trans> : <Trans>Compact view</Trans>}
+      </ToolbarButton>
+    </div>
+  );
+}
 
 function ToolbarButton({ children, primary, onPress }: ToolbarButtonProps) {
   return (
@@ -1455,11 +1469,12 @@ function SelectBox({
         flexShrink: 0,
         display: 'grid',
         placeItems: 'center',
-        width: 18,
-        height: 18,
+        // YNAB-sized: small enough to sit quietly beside the names.
+        width: 14,
+        height: 14,
         margin: 0,
-        borderRadius: 5,
-        border: `2px solid ${gw.muted}`,
+        borderRadius: 3,
+        border: `1.5px solid ${gw.muted}`,
         background: 'transparent',
         cursor: 'pointer',
         '&:hover:not(:disabled)': { borderColor: gw.gold },
@@ -1474,18 +1489,18 @@ function SelectBox({
         // The tick (or dash) is drawn with a rotated border on a pseudo-element.
         '&:checked::after': {
           content: '""',
-          width: 4,
-          height: 9,
+          width: 3,
+          height: 7,
           marginTop: -2,
           border: `solid ${gw.onGold}`,
-          borderWidth: '0 2.5px 2.5px 0',
+          borderWidth: '0 2px 2px 0',
           transform: 'rotate(45deg)',
         },
         '&:indeterminate::after': {
           content: '""',
-          width: 9,
-          height: 2.5,
-          borderRadius: 2,
+          width: 7,
+          height: 2,
+          borderRadius: 1,
           background: gw.onGold,
         },
         '&:disabled': { opacity: 0.35, cursor: 'default' },

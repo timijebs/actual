@@ -25,7 +25,7 @@ import { redo, undo } from '#undo';
 
 import { CategoryPane } from './CategoryPane';
 import { PlanHeader } from './PlanHeader';
-import { PlanTable } from './PlanTable';
+import { PlanTable, PlanToolbar } from './PlanTable';
 import type { PlanFilter } from './planUtils';
 import { SideCards } from './SideCards';
 import { gw } from './tokens';
@@ -191,32 +191,53 @@ function EnvelopePlan() {
           />
 
           <div
-            role="group"
-            aria-label={t('Filter categories')}
-            style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
           >
-            {filters.map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={filter === value}
-                onClick={() => setFilter(value)}
-                className={css({
-                  minHeight: 28,
-                  padding: '3px 12px',
-                  borderRadius: 999,
-                  border: `1px solid ${filter === value ? gw.gold : gw.line}`,
-                  background: filter === value ? gw.gold : gw.surfaceRaised,
-                  color: filter === value ? gw.onGold : gw.text,
-                  font: 'inherit',
-                  fontSize: 13,
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                })}
-              >
-                {label}
-              </button>
-            ))}
+            <div
+              role="group"
+              aria-label={t('Filter categories')}
+              style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+            >
+              {filters.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                  className={css({
+                    minHeight: 28,
+                    padding: '3px 12px',
+                    borderRadius: 999,
+                    border: `1px solid ${filter === value ? gw.gold : gw.line}`,
+                    background: filter === value ? gw.gold : gw.surfaceRaised,
+                    color: filter === value ? gw.onGold : gw.text,
+                    font: 'inherit',
+                    fontSize: 13,
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <PlanToolbar
+              activeMonth={activeMonth}
+              isCompact={isCompact}
+              onAddGroup={onAddGroup}
+              onUndo={undo}
+              onRedo={redo}
+              onToggleCompact={() => {
+                setIsCompact(!isCompact);
+                saveCompactView(!isCompact);
+              }}
+            />
           </div>
 
           <div
@@ -249,14 +270,7 @@ function EnvelopePlan() {
                 });
               }}
               onShowActivity={onShowActivity}
-              onAddGroup={onAddGroup}
               isCompact={isCompact}
-              onToggleCompact={() => {
-                setIsCompact(!isCompact);
-                saveCompactView(!isCompact);
-              }}
-              onUndo={undo}
-              onRedo={redo}
               selected={selected}
               onSelect={(ids, isSelected) =>
                 setSelected(current =>

@@ -3,7 +3,9 @@ import type { FormEvent } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { useBudgetActions } from '#budget';
+import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { useFormat } from '#hooks/useFormat';
+import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { CategorySelect } from './CategorySelect';
 import { EditorButton, Field, inputClass } from './TargetEditor';
@@ -35,6 +37,8 @@ export function ManualAssign({
     format.forEdit(Math.abs(toBudget)),
   );
   const [categoryId, setCategoryId] = useState(defaultCategoryId ?? '');
+  const budgeted =
+    useEnvelopeSheetValue(envelopeBudget.catBudgeted(categoryId)) ?? 0;
 
   const amount = format.fromEdit(amountText, 0) ?? 0;
   const canSubmit = amount > 0 && categoryId !== '';
@@ -42,23 +46,16 @@ export function ManualAssign({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!canSubmit) return;
-    applyBudgetAction.mutate(
-      isOver
-        ? {
-            month,
-            type: 'cover-overbudgeted',
-            args: {
-              category: categoryId,
-              amount,
-              currencyCode: format.currency.code,
-            },
-          }
-        : {
-            month,
-            type: 'transfer-available',
-            args: { category: categoryId, amount },
-          },
-    );
+    // Like YNAB, this simply changes what the category has assigned, so
+    // Ready to Assign (one number for the whole budget) moves to match.
+    applyBudgetAction.mutate({
+      month,
+      type: 'budget-amount',
+      args: {
+        category: categoryId,
+        amount: isOver ? budgeted - amount : budgeted + amount,
+      },
+    });
     onDone();
   };
 

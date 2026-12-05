@@ -106,12 +106,21 @@ export function PlanHeader({
         )}
       </div>
 
-      <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
-        <ReadyToAssign
-          month={activeMonth}
-          showMonth={monthCount > 1}
-          selectedCategoryId={selectedCategoryId}
-        />
+      {/* Like YNAB, Ready to Assign is one number for the whole budget: what
+          is left after every month's assignments, past and future. That is
+          the leftover of the budget's last month. */}
+      <SheetNameProvider name={monthUtils.sheetForMonth(bounds.end)}>
+        <BudgetLeftover>
+          {toBudget => (
+            <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
+              <ReadyToAssign
+                month={activeMonth}
+                toBudget={toBudget}
+                selectedCategoryId={selectedCategoryId}
+              />
+            </SheetNameProvider>
+          )}
+        </BudgetLeftover>
       </SheetNameProvider>
 
       <div
@@ -163,18 +172,27 @@ export function PlanHeader({
   );
 }
 
+function BudgetLeftover({
+  children,
+}: {
+  children: (toBudget: number) => ReactNode;
+}) {
+  const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
+  return children(toBudget);
+}
+
 function ReadyToAssign({
   month,
-  showMonth,
+  toBudget,
   selectedCategoryId,
 }: {
   month: string;
-  showMonth: boolean;
+  /** Ready to Assign for the whole budget, in integer cents. */
+  toBudget: number;
   selectedCategoryId?: string;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
-  const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
   const preview = useAutoAssignPreview(month, []);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -191,7 +209,7 @@ function ReadyToAssign({
     ? t('Assigned too much')
     : isZero
       ? t('All money assigned')
-      : t('Ready to assign');
+      : t('Ready to Assign');
 
   return (
     <div
@@ -218,14 +236,7 @@ function ReadyToAssign({
         >
           <PrivacyFilter>{format(toBudget, 'financial')}</PrivacyFilter>
         </span>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>
-          {showMonth
-            ? t('{{label}} in {{month}}', {
-                label,
-                month: monthUtils.format(month, 'MMMM'),
-              })
-            : label}
-        </span>
+        <span style={{ fontSize: 13, fontWeight: 600 }}>{label}</span>
       </div>
       {isZero ? (
         <span

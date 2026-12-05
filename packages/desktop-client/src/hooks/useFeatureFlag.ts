@@ -10,7 +10,8 @@ const DEFAULT_FEATURE_FLAG_STATE: Record<FeatureFlag, boolean> = {
   goalTemplatesUIEnabled: true,
   actionTemplating: false,
   formulaMode: false,
-  currency: false,
+  // GuapWise: amounts show the budget's currency symbol, like YNAB.
+  currency: true,
   balanceForecastReport: false,
   customThemes: false,
   budgetAnalysisReport: false,

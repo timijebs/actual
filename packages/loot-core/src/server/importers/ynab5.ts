@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { logger } from '#platform/server/log';
 import { send } from '#server/main-app';
 import { ruleModel } from '#server/transactions/transaction-rules';
+import { currencies } from '#shared/currencies';
 import * as monthUtils from '#shared/months';
 import { q } from '#shared/query';
 import { groupBy, sortByKey } from '#shared/util';
@@ -1256,9 +1257,33 @@ export async function doImport(data: Budget) {
       run: async tick => {
         await importBudgets(data, entityIdMap, tick);
         await importTargets(data, entityIdMap);
+        await importCurrency(data);
       },
     },
   ]);
+}
+
+/**
+ * GuapWise: shows amounts with the budget's currency symbol, as YNAB did
+ * (for example €12.50).
+ */
+async function importCurrency(data: Budget) {
+  const format = data.currency_format;
+  if (!format || format.display_symbol === false) return;
+  const currency = currencies.find(c => c.code === format.iso_code);
+  if (!currency || currency.code === '') return;
+  try {
+    await send('preferences/save', {
+      id: 'defaultCurrencyCode',
+      value: currency.code,
+    });
+    await send('preferences/save', {
+      id: 'currencySymbolPosition',
+      value: format.symbol_first === false ? 'after' : 'before',
+    });
+  } catch (error) {
+    logger.warn('Could not bring the YNAB currency over', error);
+  }
 }
 
 /**

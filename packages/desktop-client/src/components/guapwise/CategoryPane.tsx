@@ -46,8 +46,9 @@ export function CategoryPane({ category, month }: CategoryPaneProps) {
     <aside
       aria-label={t('{{name}} details', { name: label })}
       style={{
-        flex: '0 1 340px',
-        minWidth: 290,
+        // On smaller screens the pane gives up width before the table does.
+        flex: '0 4 340px',
+        minWidth: 260,
         display: 'flex',
         flexDirection: 'column',
         gap: 16,
