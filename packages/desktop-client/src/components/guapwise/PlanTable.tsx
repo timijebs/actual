@@ -7,6 +7,7 @@ import type {
 } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { Popover } from '@actual-app/components/popover';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type {
   CategoryEntity,
@@ -21,8 +22,12 @@ import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { ActivityPopover } from './ActivityPopover';
+import { AddCategoryButton, EditNameMenu } from './EditNameMenu';
+import { HiddenCategories } from './HiddenCategories';
+import { MoveMoney } from './MoveMoney';
 import { describeCategory, matchesFilter, splitEmoji } from './planUtils';
 import type { CategoryNumbers, CategoryStatus, PlanFilter } from './planUtils';
+import { RecentMoves } from './RecentMoves';
 import { gw } from './tokens';
 import { useSnoozed } from './useSnoozed';
 
@@ -35,6 +40,9 @@ type PlanTableProps = {
   onSetBudget: (month: string, categoryId: string, amount: number) => void;
   onShowActivity: (categoryId: string, month: string) => void;
   onAddGroup: () => void;
+  /** Compact rows hide progress bars and hints, like YNAB's compact view. */
+  isCompact: boolean;
+  onToggleCompact: () => void;
   onUndo: () => void;
   onRedo: () => void;
   selected: string[];
@@ -134,6 +142,8 @@ export function PlanTable({
   onSetBudget,
   onShowActivity,
   onAddGroup,
+  isCompact,
+  onToggleCompact,
   onUndo,
   onRedo,
   selected,
@@ -198,6 +208,17 @@ export function PlanTable({
               <UndoIcon />
             </span>
             <Trans>Redo</Trans>
+          </ToolbarButton>
+          <RecentMoves month={activeMonth} />
+          <ToolbarButton onPress={onToggleCompact}>
+            <span aria-hidden="true" style={{ display: 'flex' }}>
+              {isCompact ? <ExpandIcon /> : <CompactIcon />}
+            </span>
+            {isCompact ? (
+              <Trans>Expanded view</Trans>
+            ) : (
+              <Trans>Compact view</Trans>
+            )}
           </ToolbarButton>
         </div>
         {months.length > 1 &&
@@ -312,6 +333,7 @@ export function PlanTable({
                     filter={filter}
                     onSetBudget={onSetBudget}
                     onShowActivity={onShowActivity}
+                    isCompact={isCompact}
                     isSelected={selected.includes(category.id)}
                     onSelect={isSelected => onSelect([category.id], isSelected)}
                     onPick={isAdditive =>
@@ -323,6 +345,7 @@ export function PlanTable({
           </div>
         );
       })}
+      <HiddenCategories />
     </div>
   );
 }
@@ -379,6 +402,7 @@ function GroupRow({
         fontWeight: 800,
         borderBottom: `1px solid ${gw.line}`,
       }}
+      className={css({ '&:hover .gw-add-category': { opacity: 1 } })}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <button
@@ -427,23 +451,10 @@ function GroupRow({
           isDisabled={categoryIds.length === 0}
           onChange={isSelected => onSelect(categoryIds, isSelected)}
         />
-        <button
-          type="button"
-          onClick={onToggle}
-          tabIndex={-1}
-          className={css({
-            padding: 0,
-            border: 0,
-            background: 'transparent',
-            color: gw.text,
-            font: 'inherit',
-            fontSize: 16,
-            cursor: 'pointer',
-            textAlign: 'left',
-          })}
-        >
-          {group.name}
-        </button>
+        <EditNameMenu kind="group" group={group}>
+          <span style={{ fontSize: 16 }}>{group.name}</span>
+        </EditNameMenu>
+        <AddCategoryButton group={group} />
       </div>
       {months.map(month => (
         <SheetNameProvider key={month} name={monthUtils.sheetForMonth(month)}>
@@ -473,6 +484,7 @@ function GroupMonthCells({ groupId }: { groupId: string }) {
 }
 
 type CategoryRowProps = {
+  isCompact: boolean;
   category: CategoryEntity;
   months: string[];
   columns: string;
@@ -533,6 +545,7 @@ function CategoryRow({
   filter,
   onSetBudget,
   onShowActivity,
+  isCompact,
   isSelected,
   onSelect,
   onPick,
@@ -644,23 +657,26 @@ function CategoryRow({
                 minWidth: 0,
               }}
             >
-              {emoji && (
+              <EditNameMenu kind="category" category={category}>
+                {emoji && (
+                  <span
+                    aria-hidden="true"
+                    style={{ fontSize: 18, lineHeight: 1 }}
+                  >
+                    {emoji}
+                  </span>
+                )}
                 <span
-                  aria-hidden="true"
-                  style={{ fontSize: 18, lineHeight: 1 }}
+                  style={{
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    fontWeight: 600,
+                  }}
                 >
-                  {emoji}
+                  {label}
                 </span>
-              )}
-              <span
-                style={{
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {label}
-              </span>
+              </EditNameMenu>
               {numbers.goal != null && numbers.goal > 0 && (
                 <button
                   type="button"
@@ -696,7 +712,7 @@ function CategoryRow({
                 </button>
               )}
             </span>
-            {hint && months.length === 1 && (
+            {hint && months.length === 1 && !isCompact && (
               <PrivacyFilter>
                 <span
                   style={{
@@ -711,28 +727,30 @@ function CategoryRow({
               </PrivacyFilter>
             )}
           </div>
-          <div
-            role="progressbar"
-            aria-label={t('{{name}} progress', { name: label })}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progress}
-            style={{
-              height: 4,
-              borderRadius: 999,
-              background: gw.line,
-              overflow: 'hidden',
-            }}
-          >
+          {!isCompact && (
             <div
+              role="progressbar"
+              aria-label={t('{{name}} progress', { name: label })}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress}
               style={{
-                width: `${progress}%`,
-                height: '100%',
+                height: 4,
                 borderRadius: 999,
-                background: barColour[status],
+                background: gw.line,
+                overflow: 'hidden',
               }}
-            />
-          </div>
+            >
+              <div
+                style={{
+                  width: `${progress}%`,
+                  height: '100%',
+                  borderRadius: 999,
+                  background: barColour[status],
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
       {months.map(month => (
@@ -771,6 +789,7 @@ function CategoryMonthCells({
   onSetBudget,
   onShowActivity,
 }: CategoryMonthCellsProps) {
+  const { t } = useTranslation();
   const format = useFormat();
   const numbers = useCategoryNumbers(category.id, month);
   const { status, progress, snoozed } = describeCategory(
@@ -780,6 +799,8 @@ function CategoryMonthCells({
   const [background, foreground] = pillColours[status];
   const activityRef = useRef<HTMLButtonElement>(null);
   const [isActivityOpen, setIsActivityOpen] = useState(false);
+  const moveRef = useRef<HTMLButtonElement>(null);
+  const [isMoveOpen, setIsMoveOpen] = useState(false);
 
   return (
     <>
@@ -820,8 +841,18 @@ function CategoryMonthCells({
         <PrivacyFilter>{format(numbers.spent, 'financial')}</PrivacyFilter>
       </button>
       <div style={{ ...numberStyle }}>
-        <span
-          style={{
+        <button
+          ref={moveRef}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={isMoveOpen}
+          aria-label={t('Move money for {{name}}', { name: category.name })}
+          onClick={() => setIsMoveOpen(true)}
+          className={css({
+            border: 0,
+            font: 'inherit',
+            cursor: 'pointer',
+            '&:hover': { filter: 'brightness(1.12)' },
             display: 'inline-flex',
             alignItems: 'center',
             gap: 4,
@@ -831,7 +862,7 @@ function CategoryMonthCells({
             color: foreground,
             fontWeight: 800,
             fontSize: 14,
-          }}
+          })}
         >
           {snoozed && status !== 'overspent' && <SnoozeIcon />}
           {!snoozed && status === 'funded' && numbers.goal != null && (
@@ -840,7 +871,27 @@ function CategoryMonthCells({
           {status === 'underfunded' && <ProgressIcon progress={progress} />}
           {status === 'overspent' && <AlertIcon />}
           <PrivacyFilter>{format(numbers.balance, 'financial')}</PrivacyFilter>
-        </span>
+        </button>
+        <Popover
+          triggerRef={moveRef}
+          isOpen={isMoveOpen}
+          onOpenChange={setIsMoveOpen}
+          placement="bottom end"
+          style={{
+            padding: 14,
+            width: 300,
+            background: gw.surface,
+            border: `1px solid ${gw.line}`,
+            borderRadius: 14,
+          }}
+        >
+          <MoveMoney
+            month={month}
+            categoryId={category.id}
+            balance={numbers.balance}
+            onDone={() => setIsMoveOpen(false)}
+          />
+        </Popover>
       </div>
     </>
   );
@@ -956,13 +1007,13 @@ function ToolbarButton({ children, primary, onPress }: ToolbarButtonProps) {
         padding: '0 10px',
         borderRadius: 8,
         border: 0,
-        background: primary ? gw.gold : 'transparent',
-        color: primary ? gw.onGold : gw.text,
+        background: 'transparent',
+        color: primary ? gw.gold : gw.text,
         font: 'inherit',
         fontSize: 14,
         fontWeight: 700,
         cursor: 'pointer',
-        '&:hover': { background: primary ? gw.goldHover : gw.tile },
+        '&:hover': { background: gw.tile },
       })}
     >
       {children}
@@ -1196,5 +1247,43 @@ function SelectBox({
         '&:disabled': { opacity: 0.35, cursor: 'default' },
       })}
     />
+  );
+}
+
+function CompactIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path
+        d="M3 5h10M3 8h10M3 11h10"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function ExpandIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <rect
+        x="3"
+        y="3"
+        width="10"
+        height="4"
+        rx="1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <rect
+        x="3"
+        y="9"
+        width="10"
+        height="4"
+        rx="1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+    </svg>
   );
 }

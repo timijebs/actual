@@ -2,7 +2,12 @@ import { getGoalDifference, getGoalProgress } from '#components/budget/util';
 
 export type CategoryStatus = 'funded' | 'underfunded' | 'overspent' | 'empty';
 
-export type PlanFilter = 'all' | 'underfunded' | 'overfunded' | 'available';
+export type PlanFilter =
+  | 'all'
+  | 'underfunded'
+  | 'overfunded'
+  | 'available'
+  | 'snoozed';
 
 const EMOJI_PREFIX =
   /^((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:️|‍(?:\p{Extended_Pictographic}))*)\s*(.*)$/u;
@@ -103,6 +108,8 @@ export function matchesFilter(
       );
     case 'available':
       return numbers.balance > 0;
+    case 'snoozed':
+      return numbers.isSnoozed === true;
     default:
       return true;
   }

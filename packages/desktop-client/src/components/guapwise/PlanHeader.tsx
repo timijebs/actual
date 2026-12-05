@@ -3,13 +3,17 @@ import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Popover } from '@actual-app/components/popover';
+import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
+import { useNotes } from '#hooks/useNotes';
 import { SheetNameProvider } from '#hooks/useSheetName';
+import { pushModal } from '#modals/modalsSlice';
+import { useDispatch } from '#redux';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
@@ -27,6 +31,8 @@ type PlanHeaderProps = {
   selectedCategoryId?: string;
   canGoBack: boolean;
   canGoForward: boolean;
+  /** The first and last months the budget has. */
+  bounds: { start: string; end: string };
   onChangeMonth: (month: string) => void;
   onChangeMonthCount: (count: number) => void;
 };
@@ -38,6 +44,7 @@ export function PlanHeader({
   selectedCategoryId,
   canGoBack,
   canGoForward,
+  bounds,
   onChangeMonth,
   onChangeMonthCount,
 }: PlanHeaderProps) {
@@ -61,18 +68,12 @@ export function PlanHeader({
           <ArrowIcon direction="left" />
         </RoundButton>
         <div style={{ padding: '0 6px' }}>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: 22,
-              fontWeight: 800,
-              letterSpacing: '-0.02em',
-              color: gw.text,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {monthUtils.format(month, 'MMM yyyy')}
-          </h1>
+          <MonthPicker
+            month={month}
+            bounds={bounds}
+            onChangeMonth={onChangeMonth}
+          />
+          <MonthNote month={month} />
         </div>
         <RoundButton
           label={t('Next month')}
@@ -362,6 +363,198 @@ function AssignTab({
       })}
     >
       {children}
+    </button>
+  );
+}
+
+/** The month title opens a year of months to jump to, like YNAB. */
+function MonthPicker({
+  month,
+  bounds,
+  onChangeMonth,
+}: {
+  month: string;
+  bounds: { start: string; end: string };
+  onChangeMonth: (month: string) => void;
+}) {
+  const { t } = useTranslation();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [year, setYear] = useState(() => Number(month.slice(0, 4)));
+  const firstYear = Number(bounds.start.slice(0, 4));
+  const lastYear = Number(bounds.end.slice(0, 4));
+  const months = Array.from(
+    { length: 12 },
+    (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`,
+  );
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        aria-label={t('Choose a month')}
+        onClick={() => {
+          setYear(Number(month.slice(0, 4)));
+          setIsOpen(true);
+        }}
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          gap: 4,
+          padding: 0,
+          border: 0,
+          background: 'transparent',
+          color: gw.text,
+          font: 'inherit',
+          cursor: 'pointer',
+          '&:hover': { color: gw.gold },
+        })}
+      >
+        <h1
+          style={{
+            margin: 0,
+            fontSize: 22,
+            fontWeight: 800,
+            letterSpacing: '-0.02em',
+            color: 'inherit',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {monthUtils.format(month, 'MMM yyyy')}
+        </h1>
+        <ChevronDownIcon />
+      </button>
+      <Popover
+        triggerRef={triggerRef}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        placement="bottom start"
+        style={{
+          padding: 14,
+          width: 260,
+          background: gw.surface,
+          border: `1px solid ${gw.line}`,
+          borderRadius: 14,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: 10,
+          }}
+        >
+          <RoundButton
+            label={t('Previous year')}
+            isDisabled={year <= firstYear}
+            onPress={() => setYear(year - 1)}
+          >
+            <ArrowIcon direction="left" />
+          </RoundButton>
+          <span style={{ fontWeight: 800, color: gw.text }}>{year}</span>
+          <RoundButton
+            label={t('Next year')}
+            isDisabled={year >= lastYear}
+            onPress={() => setYear(year + 1)}
+          >
+            <ArrowIcon direction="right" />
+          </RoundButton>
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: 6,
+          }}
+        >
+          {months.map(option => {
+            const isCurrent = option === month;
+            const isOutside = option < bounds.start || option > bounds.end;
+            return (
+              <button
+                key={option}
+                type="button"
+                disabled={isOutside}
+                aria-pressed={isCurrent}
+                onClick={() => {
+                  onChangeMonth(option);
+                  setIsOpen(false);
+                }}
+                className={css({
+                  minHeight: 34,
+                  borderRadius: 8,
+                  border: 0,
+                  background: isCurrent ? gw.gold : gw.tile,
+                  color: isCurrent ? gw.onGold : gw.text,
+                  font: 'inherit',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  '&:hover:not(:disabled)': {
+                    background: isCurrent ? gw.goldHover : gw.tileHover,
+                  },
+                  '&:disabled': { opacity: 0.35, cursor: 'default' },
+                })}
+              >
+                {monthUtils.format(option, 'MMM')}
+              </button>
+            );
+          })}
+        </div>
+      </Popover>
+    </>
+  );
+}
+
+/** A note for the whole month, under its name, like YNAB's. */
+function MonthNote({ month }: { month: string }) {
+  const { t } = useTranslation();
+  const dispatch = useDispatch();
+  const id = `budget-${month}`;
+  const note = useNotes(id);
+  const firstLine = note?.split('\n')[0] ?? '';
+
+  return (
+    <button
+      type="button"
+      title={note ?? undefined}
+      onClick={() =>
+        dispatch(
+          pushModal({
+            modal: {
+              name: 'notes',
+              options: {
+                id,
+                name: monthUtils.format(month, 'MMMM yyyy'),
+                onSave: (noteId, text) =>
+                  void send('notes-save', { id: noteId, note: text }),
+              },
+            },
+          }),
+        )
+      }
+      className={css({
+        display: 'block',
+        maxWidth: 220,
+        padding: 0,
+        border: 0,
+        background: 'transparent',
+        color: note ? gw.text : gw.muted,
+        font: 'inherit',
+        fontSize: 13,
+        textAlign: 'left',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        cursor: 'pointer',
+        '&:hover': { color: gw.gold },
+      })}
+    >
+      {firstLine || t('Enter a note…')}
     </button>
   );
 }

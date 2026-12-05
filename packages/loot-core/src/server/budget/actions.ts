@@ -864,7 +864,9 @@ async function addMovementNotes({
 }) {
   const displayAmount = integerToCurrencyWithDecimal(amount, currencyCode);
 
-  const monthBudgetNotesId = `budget-${month}`;
+  // GuapWise: moves are kept in their own note, shown as "Recent moves",
+  // so the month's own note stays the user's.
+  const monthBudgetNotesId = `budget-moves-${month}`;
   const existingMonthBudgetNotes = addNewLine(
     db.firstSync<Pick<db.DbNote, 'note'>>(
       `SELECT n.note FROM notes n WHERE n.id = ?`,

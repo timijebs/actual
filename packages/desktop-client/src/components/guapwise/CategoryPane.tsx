@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { send } from '@actual-app/core/platform/client/connection';
+import * as monthUtils from '@actual-app/core/shared/months';
 import type { CategoryEntity } from '@actual-app/core/types/models';
 import type { Template } from '@actual-app/core/types/models/templates';
 import { css } from '@emotion/css';
@@ -75,7 +76,23 @@ export function CategoryPane({ category, month }: CategoryPaneProps) {
           selected={[category.id]}
         />
       </Card>
-      <NotesCard category={category} />
+      <NotesCard
+        id={monthNoteId(category.id, month)}
+        modalName={t('{{name}}: {{month}} note', {
+          name: category.name,
+          month: monthUtils.format(month, 'MMMM yyyy'),
+        })}
+        title={t('Note for {{month}}', {
+          month: monthUtils.format(month, 'MMMM'),
+        })}
+        emptyText={t('Nothing noted for this month.')}
+      />
+      <NotesCard
+        id={category.id}
+        modalName={category.name}
+        title={t('Description')}
+        emptyText={t('What is this category for?')}
+      />
     </aside>
   );
 }
@@ -408,14 +425,31 @@ function TargetCard({
   );
 }
 
-function NotesCard({ category }: { category: CategoryEntity }) {
-  const { t } = useTranslation();
+/**
+ * A category's note for one month. YNAB keeps one note per category; here
+ * that note is the category's description, and each month gets its own.
+ */
+export function monthNoteId(categoryId: string, month: string) {
+  return `gw-month-note:${categoryId}:${month}`;
+}
+
+function NotesCard({
+  id,
+  modalName,
+  title,
+  emptyText,
+}: {
+  id: string;
+  modalName: string;
+  title: string;
+  emptyText: string;
+}) {
   const dispatch = useDispatch();
-  const notes = useNotes(category.id);
+  const notes = useNotes(id);
 
   return (
     <Card
-      title={t('Notes')}
+      title={title}
       action={
         <button
           type="button"
@@ -425,9 +459,10 @@ function NotesCard({ category }: { category: CategoryEntity }) {
                 modal: {
                   name: 'notes',
                   options: {
-                    id: category.id,
-                    name: category.name,
-                    onSave: (id, note) => void send('notes-save', { id, note }),
+                    id,
+                    name: modalName,
+                    onSave: (noteId, note) =>
+                      void send('notes-save', { id: noteId, note }),
                   },
                 },
               }),
@@ -458,7 +493,7 @@ function NotesCard({ category }: { category: CategoryEntity }) {
           whiteSpace: 'pre-wrap',
         }}
       >
-        {notes || t('No notes yet.')}
+        {notes || emptyText}
       </p>
     </Card>
   );

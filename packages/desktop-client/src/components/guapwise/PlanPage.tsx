@@ -52,6 +52,7 @@ function EnvelopePlan() {
   const [maxMonthsPref, setMaxMonthsPref] = useGlobalPref('maxMonths');
   const [collapsedPref, setCollapsedPref] = useLocalPref('budget.collapsed');
   const [filter, setFilter] = useState<PlanFilter>('all');
+  const [isCompact, setIsCompact] = useState(readCompactView);
   const [selected, setSelected] = useState<string[]>([]);
   const [activeMonthChoice, setActiveMonthChoice] = useState<string | null>(
     null,
@@ -149,6 +150,7 @@ function EnvelopePlan() {
     ['underfunded', t('Underfunded')],
     ['overfunded', t('Overfunded')],
     ['available', t('Money available')],
+    ['snoozed', t('Snoozed')],
   ];
 
   return (
@@ -179,6 +181,7 @@ function EnvelopePlan() {
             selectedCategoryId={selectedCategory?.id}
             canGoBack={month > bounds.start}
             canGoForward={month < bounds.end}
+            bounds={bounds}
             onChangeMonth={next => {
               setIsWarm(false);
               setStartMonthPref(next);
@@ -246,6 +249,11 @@ function EnvelopePlan() {
               }}
               onShowActivity={onShowActivity}
               onAddGroup={onAddGroup}
+              isCompact={isCompact}
+              onToggleCompact={() => {
+                setIsCompact(!isCompact);
+                saveCompactView(!isCompact);
+              }}
               onUndo={undo}
               onRedo={redo}
               selected={selected}
@@ -292,4 +300,23 @@ function EnvelopePlan() {
       </div>
     </SheetNameProvider>
   );
+}
+
+const COMPACT_KEY = 'guapwise-compact-view';
+
+/** Compact view is a per-device choice, so it lives in this browser only. */
+function readCompactView() {
+  try {
+    return window.localStorage.getItem(COMPACT_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveCompactView(isCompact: boolean) {
+  try {
+    window.localStorage.setItem(COMPACT_KEY, String(isCompact));
+  } catch {
+    // Private windows can refuse storage; the choice just won't stick.
+  }
 }
