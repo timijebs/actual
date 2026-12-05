@@ -13,7 +13,9 @@ import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
+import { ManualAssign } from './ManualAssign';
 import { CheckIcon, ChevronDownIcon } from './PlanTable';
+import { BoltIcon } from './SideCards';
 import { gw } from './tokens';
 
 type PlanHeaderProps = {
@@ -21,6 +23,8 @@ type PlanHeaderProps = {
   /** The month the Ready to Assign box and its Assign menu work on. */
   activeMonth: string;
   monthCount: number;
+  /** The category picked on the Plan, offered first when assigning by hand. */
+  selectedCategoryId?: string;
   canGoBack: boolean;
   canGoForward: boolean;
   onChangeMonth: (month: string) => void;
@@ -31,6 +35,7 @@ export function PlanHeader({
   month,
   activeMonth,
   monthCount,
+  selectedCategoryId,
   canGoBack,
   canGoForward,
   onChangeMonth,
@@ -100,7 +105,11 @@ export function PlanHeader({
       </div>
 
       <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
-        <ReadyToAssign month={activeMonth} showMonth={monthCount > 1} />
+        <ReadyToAssign
+          month={activeMonth}
+          showMonth={monthCount > 1}
+          selectedCategoryId={selectedCategoryId}
+        />
       </SheetNameProvider>
 
       <div
@@ -155,9 +164,11 @@ export function PlanHeader({
 function ReadyToAssign({
   month,
   showMonth,
+  selectedCategoryId,
 }: {
   month: string;
   showMonth: boolean;
+  selectedCategoryId?: string;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -165,6 +176,7 @@ function ReadyToAssign({
   const preview = useAutoAssignPreview(month, []);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [tab, setTab] = useState<'auto' | 'manual'>('auto');
 
   const isOver = toBudget < 0;
   const isZero = toBudget === 0;
@@ -234,7 +246,11 @@ function ReadyToAssign({
             type="button"
             aria-haspopup="dialog"
             aria-expanded={isOpen}
-            onClick={() => setIsOpen(true)}
+            onClick={() => {
+              // Fixing an overspend is usually one category: start there.
+              setTab(isOver ? 'manual' : 'auto');
+              setIsOpen(true);
+            }}
             className={css({
               display: 'flex',
               alignItems: 'center',
@@ -267,16 +283,86 @@ function ReadyToAssign({
               borderRadius: 14,
             }}
           >
-            <AutoAssignList
-              month={month}
-              preview={preview}
-              selected={[]}
-              onDone={() => setIsOpen(false)}
-            />
+            <div
+              role="tablist"
+              aria-label={t('How to assign')}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                margin: '-14px -14px 14px',
+                borderBottom: `1px solid ${gw.line}`,
+              }}
+            >
+              <AssignTab
+                isActive={tab === 'auto'}
+                onPress={() => setTab('auto')}
+              >
+                <BoltIcon />
+                <Trans>Auto</Trans>
+              </AssignTab>
+              <AssignTab
+                isActive={tab === 'manual'}
+                onPress={() => setTab('manual')}
+              >
+                <Trans>Manually</Trans>
+              </AssignTab>
+            </div>
+            {tab === 'auto' ? (
+              <AutoAssignList
+                month={month}
+                preview={preview}
+                selected={[]}
+                onDone={() => setIsOpen(false)}
+              />
+            ) : (
+              <ManualAssign
+                month={month}
+                toBudget={toBudget}
+                defaultCategoryId={selectedCategoryId}
+                onDone={() => setIsOpen(false)}
+              />
+            )}
           </Popover>
         </>
       )}
     </div>
+  );
+}
+
+function AssignTab({
+  isActive,
+  onPress,
+  children,
+}: {
+  isActive: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={isActive}
+      onClick={onPress}
+      className={css({
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        padding: '12px 0 10px',
+        border: 0,
+        borderBottom: `2px solid ${isActive ? gw.gold : 'transparent'}`,
+        background: 'transparent',
+        color: isActive ? gw.gold : gw.muted,
+        font: 'inherit',
+        fontSize: 14,
+        fontWeight: 700,
+        cursor: 'pointer',
+        '&:hover': { color: isActive ? gw.gold : gw.text },
+      })}
+    >
+      {children}
+    </button>
   );
 }
 

@@ -176,6 +176,7 @@ function EnvelopePlan() {
             month={month}
             activeMonth={activeMonth}
             monthCount={monthCount}
+            selectedCategoryId={selectedCategory?.id}
             canGoBack={month > bounds.start}
             canGoForward={month < bounds.end}
             onChangeMonth={next => {
