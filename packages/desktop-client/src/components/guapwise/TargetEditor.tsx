@@ -421,7 +421,7 @@ export function TargetEditor({
   );
 }
 
-const inputClass = css({
+export const inputClass = css({
   boxSizing: 'border-box',
   width: '100%',
   minHeight: 38,
@@ -445,7 +445,13 @@ const checkRow = {
   color: gw.text,
 } as const;
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+export function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
   return (
     <label
       style={{
@@ -463,7 +469,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function EditorButton({
+export function EditorButton({
   children,
   isPrimary,
   isDisabled,
