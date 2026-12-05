@@ -76,11 +76,11 @@ export function ReflectPage() {
   };
 
   const tabLabels: Record<ReflectTab, string> = {
-    breakdown: t('Spending breakdown'),
-    trends: t('Spending trends'),
+    breakdown: t('Where it went'),
+    trends: t('Spending over time'),
     'net-worth': t('Net worth'),
-    'income-expense': t('Income vs expense'),
-    'age-of-money': t('Age of money'),
+    'income-expense': t('Money in and out'),
+    'age-of-money': t('Buffer days'),
   };
 
   return (

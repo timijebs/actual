@@ -115,7 +115,7 @@ export function SpendingBreakdown({
   const [mode, setMode] = useState<'categories' | 'groups'>('categories');
   const [hovered, setHovered] = useState<number | null>(null);
 
-  if (!rows) return <Loading title={t('Spending breakdown')} />;
+  if (!rows) return <Loading title={t('Where it went')} />;
 
   const breakdown = buildBreakdown(rows, categories, groups);
   const total = breakdown.total;
@@ -460,7 +460,7 @@ export function SpendingTrends({
   const { categories, groups } = useCategoryMeta();
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
 
-  if (!rows) return <Loading title={t('Spending trends')} />;
+  if (!rows) return <Loading title={t('Spending over time')} />;
 
   const { data, groupIds } = buildGroupMonths(rows, categories, months);
   const total = data.reduce((sum, entry) => sum + entry.total, 0);

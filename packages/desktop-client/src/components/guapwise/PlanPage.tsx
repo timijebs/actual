@@ -148,10 +148,10 @@ function EnvelopePlan() {
   const filters: Array<[PlanFilter, string]> = [
     ['all', t('All')],
     ['overspent', t('Overspent')],
-    ['underfunded', t('Underfunded')],
-    ['overfunded', t('Overfunded')],
-    ['available', t('Money available')],
-    ['snoozed', t('Snoozed')],
+    ['underfunded', t('Needs money')],
+    ['overfunded', t('Over target')],
+    ['available', t('Has money')],
+    ['snoozed', t('Paused')],
   ];
 
   return (
@@ -190,10 +190,9 @@ function EnvelopePlan() {
             canGoBack={month > bounds.start}
             canGoForward={month < bounds.end}
             bounds={bounds}
-            onChangeMonth={next => {
-              setIsWarm(false);
-              setStartMonthPref(next);
-            }}
+            // Every month is already warmed up, so switching months keeps
+            // the screen in place and only the numbers change.
+            onChangeMonth={setStartMonthPref}
             onChangeMonthCount={setMaxMonthsPref}
           />
 
@@ -266,6 +265,13 @@ function EnvelopePlan() {
                   collapsed.includes(id)
                     ? collapsed.filter(other => other !== id)
                     : [...collapsed, id],
+                )
+              }
+              onToggleAllGroups={() =>
+                setCollapsedPref(
+                  groups.every(group => collapsed.includes(group.id))
+                    ? []
+                    : groups.map(group => group.id),
                 )
               }
               onSetBudget={(budgetMonth, category, amount) => {

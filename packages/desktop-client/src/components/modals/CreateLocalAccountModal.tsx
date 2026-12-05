@@ -28,7 +28,14 @@ import {
   ModalHeader,
   ModalTitle,
 } from '#components/common/Modal';
-import { Checkbox } from '#components/forms';
+import {
+  ACCOUNT_FAMILIES,
+  ACCOUNT_TYPES,
+  isAccountType,
+  isOffBudgetType,
+  useAccountTypeLabels,
+} from '#components/guapwise/accountTypes';
+import type { AccountType } from '#components/guapwise/accountTypes';
 import { CalculatorAmountInput } from '#components/mobile/transactions/CalculatorAmountInput';
 import { CALCULATOR_KEYBOARD_HEIGHT } from '#components/mobile/transactions/CalculatorKeyboard';
 import { validateAccountName } from '#components/util/accountValidation';
@@ -37,6 +44,7 @@ import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useNavigate } from '#hooks/useNavigate';
 import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 import { closeModal } from '#modals/modalsSlice';
+import { saveSyncedPrefs } from '#prefs/prefsSlice';
 import { useDispatch } from '#redux';
 
 export function CreateLocalAccountModal() {
@@ -46,7 +54,11 @@ export function CreateLocalAccountModal() {
   const isUsingServer = useSyncServerStatus() !== 'no-server';
   const { data: accounts = [] } = useAccounts();
   const [name, setName] = useState('');
-  const [offbudget, setOffbudget] = useState(false);
+  // GuapWise: pick the account's type; loans and tracking accounts stay
+  // out of the budget.
+  const [accountType, setAccountType] = useState<AccountType>('checking');
+  const offbudget = isOffBudgetType(accountType);
+  const typeLabels = useAccountTypeLabels();
   const [balance, setBalance] = useState('0');
   const { isNarrowWidth } = useResponsive();
   const isCalculatorEnabled =
@@ -86,6 +98,11 @@ export function CreateLocalAccountModal() {
         },
         {
           onSuccess: id => {
+            void dispatch(
+              saveSyncedPrefs({
+                prefs: { [`guapwise-account-type-${id}`]: accountType },
+              }),
+            );
             dispatch(closeModal());
             void navigate('/accounts/' + id);
           },
@@ -160,66 +177,59 @@ export function CreateLocalAccountModal() {
                 </FormError>
               )}
 
-              <View
+              <InlineField label={t('Type')} width="100%">
+                <select
+                  name="type"
+                  aria-label={t('Account type')}
+                  value={accountType}
+                  onChange={event => {
+                    const value = event.target.value;
+                    if (isAccountType(value)) setAccountType(value);
+                  }}
+                  style={{
+                    flex: 1,
+                    height: 32,
+                    padding: '0 8px',
+                    borderRadius: 4,
+                    border: `1px solid ${theme.formInputBorder}`,
+                    background: theme.formInputBackground,
+                    color: theme.formInputText,
+                    font: 'inherit',
+                    colorScheme: 'dark',
+                  }}
+                >
+                  {ACCOUNT_FAMILIES.map(family => (
+                    <optgroup key={family} label={typeLabels.families[family]}>
+                      {ACCOUNT_TYPES[family].map(type => (
+                        <option key={type} value={type}>
+                          {typeLabels.types[type]}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </InlineField>
+              <Text
                 style={{
-                  width: '100%',
-                  flexDirection: 'row',
-                  justifyContent: 'flex-end',
+                  display: 'block',
+                  textAlign: 'right',
+                  fontSize: '0.8em',
+                  color: theme.pageTextLight,
+                  margin: '3px 0 10px',
                 }}
               >
-                <View style={{ flexDirection: 'column' }}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'flex-end',
-                    }}
-                  >
-                    <Checkbox
-                      id="offbudget"
-                      name="offbudget"
-                      checked={offbudget}
-                      onChange={() => setOffbudget(!offbudget)}
-                    />
-                    <label
-                      htmlFor="offbudget"
-                      style={{
-                        userSelect: 'none',
-                        verticalAlign: 'center',
-                      }}
-                    >
-                      <Trans>Off budget</Trans>
-                    </label>
-                  </View>
-                  <div
-                    style={{
-                      textAlign: 'right',
-                      fontSize: '0.7em',
-                      color: theme.pageTextLight,
-                      marginTop: 3,
-                    }}
-                  >
-                    <Text style={{ display: 'block' }}>
-                      <Trans>
-                        Off-budget accounts (like investments, loans, or your
-                        house) are tracked but not part of your spending budget.
-                      </Trans>
-                    </Text>
-                    <Text style={{ display: 'block' }}>
-                      <Trans>
-                        This cannot be changed later. See{' '}
-                        <Link
-                          variant="external"
-                          linkColor="muted"
-                          to="https://actualbudget.org/docs/accounts/#off-budget-accounts"
-                        >
-                          Accounts Overview
-                        </Link>{' '}
-                        for more information.
-                      </Trans>
-                    </Text>
-                  </div>
-                </View>
-              </View>
+                {offbudget ? (
+                  <Trans>
+                    Followed outside the budget. It can later switch to any
+                    other loan or tracking type.
+                  </Trans>
+                ) : (
+                  <Trans>
+                    Money you budget with. It can later switch to any other
+                    budget account type.
+                  </Trans>
+                )}
+              </Text>
 
               <InlineField label={t('Balance')} width="100%">
                 {isCalculatorEnabled ? (

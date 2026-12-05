@@ -18,6 +18,7 @@ export type Upcoming = {
   id: string;
   date: string;
   payee: string | null;
+  account: string | null;
   /** In integer cents; spending is negative. */
   amount: number;
   scheduleName: string | null;
@@ -73,6 +74,7 @@ export function useUpcoming(month: string) {
           id: `${schedule.id}/${date}`,
           date: transaction.date ?? date,
           payee: transaction.payee ?? null,
+          account: transaction.account ?? null,
           amount: transaction.amount ?? 0,
           scheduleName: schedule.name ?? null,
         });

@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { amountToInteger } from '@actual-app/core/shared/util';
 import type { CategoryEntity } from '@actual-app/core/types/models';
-import type { Template } from '@actual-app/core/types/models/templates';
+import type { TransObjectLiteral } from '@actual-app/core/types/util';
 import { css } from '@emotion/css';
 
 import { useBudgetActions } from '#budget';
@@ -14,7 +13,9 @@ import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudge
 import { TemplateSentence } from '#components/budget/goals/TemplateSentence';
 import { getGoalProgress } from '#components/budget/util';
 import { PrivacyFilter } from '#components/PrivacyFilter';
+import { useAccounts } from '#hooks/useAccounts';
 import { useCategories } from '#hooks/useCategories';
+import { useDateFormat } from '#hooks/useDateFormat';
 import { useFormat } from '#hooks/useFormat';
 import { useNotes } from '#hooks/useNotes';
 import { usePayeesById } from '#hooks/usePayees';
@@ -23,14 +24,19 @@ import { useDispatch } from '#redux';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
+import { GwPopover } from './GwPopover';
 import { NoteEditor } from './NoteEditor';
-import { CheckIcon } from './PlanTable';
-import { splitEmoji } from './planUtils';
+import { availablePill, CheckIcon, sumAmounts } from './PlanTable';
+import { describeCategory, splitEmoji } from './planUtils';
+import type { CategoryNumbers } from './planUtils';
 import { BoltIcon, Card, Divider, Line } from './SideCards';
-import { TargetEditor } from './TargetEditor';
-import { gw, scrollAreaStyle } from './tokens';
+import { EditorButton, TargetEditor } from './TargetEditor';
+import { gw, scrollAreaClass } from './tokens';
+import { parseTemplates, useMonthGoals } from './useMonthGoals';
+import type { MonthGoal } from './useMonthGoals';
 import { useSnoozed } from './useSnoozed';
 import { useUpcoming } from './useUpcoming';
+import type { Upcoming } from './useUpcoming';
 
 type CategoryPaneProps = {
   category: CategoryEntity;
@@ -45,18 +51,19 @@ export function CategoryPane({ category, month }: CategoryPaneProps) {
   const { t } = useTranslation();
   const preview = useAutoAssignPreview(month, [category.id]);
   const { emoji, label } = splitEmoji(category.name);
+  const projected = useMonthGoals(month).get(category.id);
 
   return (
     <aside
+      className={scrollAreaClass}
       aria-label={t('{{name}} details', { name: label })}
       style={{
         // On smaller screens the pane gives up width before the table does.
         flex: '0 4 340px',
         minWidth: 260,
         // The pane scrolls on its own, like YNAB's.
-        overflowY: 'auto',
+        overflowY: 'scroll',
         paddingBottom: 24,
-        ...scrollAreaStyle,
         display: 'flex',
         flexDirection: 'column',
         gap: 16,
@@ -79,10 +86,14 @@ export function CategoryPane({ category, month }: CategoryPaneProps) {
         </h2>
         <Description category={category} />
       </header>
-      <BalanceCard categoryId={category.id} />
-      <UpcomingCard categoryId={category.id} month={month} />
-      <TargetCard category={category} month={month} label={label} />
-      <Card title={t('Auto-Assign')} icon={<BoltIcon />}>
+      <BalanceCard category={category} month={month} projected={projected} />
+      <TargetCard
+        category={category}
+        month={month}
+        label={label}
+        projected={projected}
+      />
+      <Card title={t('Quick fill')} icon={<BoltIcon />} tone="quick">
         <AutoAssignList
           month={month}
           preview={preview}
@@ -125,114 +136,104 @@ function useCategoryCells(categoryId: string) {
   };
 }
 
-function BalanceCard({ categoryId }: { categoryId: string }) {
+/** A category's numbers this month, with its target worked out as the Plan does. */
+function useNumbers(
+  categoryId: string,
+  month: string,
+  projected: MonthGoal | undefined,
+): CategoryNumbers {
+  const cells = useCategoryCells(categoryId);
+  const snooze = useSnoozed(month);
+  return {
+    ...cells,
+    goal: projected ? projected.goal : cells.goal,
+    isLongGoal: projected ? projected.isLongGoal : cells.isLongGoal,
+    isSnoozed: snooze.ids.includes(categoryId),
+  };
+}
+
+function BalanceCard({
+  category,
+  month,
+  projected,
+}: {
+  category: CategoryEntity;
+  month: string;
+  projected: MonthGoal | undefined;
+}) {
   const { t } = useTranslation();
   const format = useFormat();
-  const { budgeted, spent, balance } = useCategoryCells(categoryId);
-  const [isOpen, setIsOpen] = useState(true);
+  const numbers = useNumbers(category.id, month, projected);
+  const { budgeted, spent, balance } = numbers;
+  const upcoming = useUpcoming(month).get(category.id) ?? [];
+  const upcomingTotal = sumAmounts(upcoming);
+  const { status, progress, snoozed } = describeCategory(
+    numbers,
+    format.currency.decimalPlaces,
+  );
+  // The same pill as the category's row in the Plan.
+  const pill = availablePill({
+    status,
+    balance,
+    goal: numbers.goal,
+    progress,
+    snoozed,
+    upcomingTotal,
+  });
   const carried = balance - budgeted - spent;
-  const pillColours =
-    balance < 0
-      ? [gw.red, gw.onRed]
-      : balance > 0
-        ? [gw.green, gw.onGreen]
-        : [gw.zero, gw.onZero];
 
   return (
     <Card
-      title={t('Available balance')}
+      title={t('Available now')}
       action={
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span
-            style={{
-              padding: '3px 10px',
-              borderRadius: 999,
-              background: pillColours[0],
-              color: pillColours[1],
-              fontSize: 14,
-              fontWeight: 700,
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
-            <PrivacyFilter>{format(balance, 'financial')}</PrivacyFilter>
-          </span>
-          <CollapseButton
-            isOpen={isOpen}
-            label={t('Available balance')}
-            onToggle={() => setIsOpen(!isOpen)}
-          />
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            height: 24,
+            padding: '0 10px',
+            borderRadius: 999,
+            background: pill.colours[0],
+            color: pill.colours[1],
+            fontSize: 14,
+            fontWeight: 600,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {pill.icon}
+          <PrivacyFilter>{format(balance, 'financial')}</PrivacyFilter>
         </span>
       }
     >
-      {isOpen && (
-        <>
-          <Line
-            label={t('Left over from last month')}
-            value={format(carried, 'financial')}
-          />
-          <Line
-            label={t('Assigned this month')}
-            value={format(budgeted, 'financial')}
-          />
-          <Line label={t('Spending')} value={format(spent, 'financial')} />
-        </>
+      <Line label={t('Carried over')} value={format(carried, 'financial')} />
+      <Line
+        label={t('Assigned this month')}
+        value={format(budgeted, 'financial')}
+      />
+      <Line label={t('Spending')} value={format(spent, 'financial')} />
+      {upcoming.length > 0 && (
+        <UpcomingBox
+          category={category}
+          items={upcoming}
+          total={upcomingTotal}
+          balance={balance}
+        />
       )}
     </Card>
   );
-}
-
-function parseTemplates(goalDef: string | null | undefined): Template[] {
-  if (!goalDef) return [];
-  try {
-    const parsed: unknown = JSON.parse(goalDef);
-    return Array.isArray(parsed)
-      ? (parsed as Template[]).filter(template => template.type !== 'error')
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-/**
- * The goal Actual's target engine works out for this month. The sheet only
- * holds it for months where targets were run, so ask the engine directly.
- */
-function useProjectedGoal(
-  categoryId: string,
-  month: string,
-  templates: Template[],
-) {
-  const [goal, setGoal] = useState<number | null>(null);
-  const key = JSON.stringify(templates);
-  useEffect(() => {
-    let isCurrent = true;
-    const parsed: Template[] = JSON.parse(key);
-    if (parsed.length === 0) {
-      setGoal(null);
-      return;
-    }
-    void send('budget/dry-run-category-template', {
-      month,
-      categoryId,
-      templates: parsed,
-    }).then(result => {
-      if (isCurrent) setGoal(result.goal);
-    });
-    return () => {
-      isCurrent = false;
-    };
-  }, [categoryId, month, key]);
-  return goal;
 }
 
 function TargetCard({
   category,
   month,
   label,
+  projected,
 }: {
   category: CategoryEntity;
   month: string;
   label: string;
+  projected: MonthGoal | undefined;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -240,10 +241,8 @@ function TargetCard({
   const applyBudgetAction = useBudgetActions();
   const { data: categories } = useCategories();
   const snooze = useSnoozed(month);
-  const cells = useCategoryCells(category.id);
+  const cells = useNumbers(category.id, month, projected);
   const templates = parseTemplates(category.goal_def);
-  const projected = useProjectedGoal(category.id, month, templates);
-  const [isOpen, setIsOpen] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
 
   const openAdvanced = () =>
@@ -256,9 +255,8 @@ function TargetCard({
       }),
     );
 
-  // A long-term goal with nothing left to do this month reports no goal,
-  // so fall back to 0 while the engine's answer is on its way.
-  const goal = cells.goal ?? projected ?? 0;
+  // A long-term goal with nothing left to do this month reports no goal.
+  const goal = cells.goal ?? 0;
   const hasTarget = templates.length > 0;
   const isSnoozed = snooze.ids.includes(category.id);
   const have = cells.isLongGoal ? cells.balance : cells.budgeted;
@@ -273,17 +271,8 @@ function TargetCard({
   }
 
   return (
-    <Card
-      title={t('Target')}
-      action={
-        <CollapseButton
-          isOpen={isOpen}
-          label={t('Target')}
-          onToggle={() => setIsOpen(!isOpen)}
-        />
-      }
-    >
-      {isOpen && isEditing && (
+    <Card title={t('Target')}>
+      {isEditing && (
         <TargetEditor
           categoryId={category.id}
           month={month}
@@ -295,10 +284,10 @@ function TargetCard({
           }}
         />
       )}
-      {isOpen && !isEditing && !hasTarget && (
+      {!isEditing && !hasTarget && (
         <>
           <p style={{ margin: 0, fontWeight: 600, fontSize: 15 }}>
-            {t('How much do you need for {{name}}?', { name: label })}
+            {t('What should {{name}} hold?', { name: label })}
           </p>
           <p style={{ margin: 0, color: gw.muted, fontSize: 14 }}>
             <Trans>
@@ -311,7 +300,7 @@ function TargetCard({
           </PaneButton>
         </>
       )}
-      {isOpen && !isEditing && hasTarget && (
+      {!isEditing && hasTarget && (
         <>
           <div
             style={{
@@ -348,18 +337,28 @@ function TargetCard({
           </div>
           {isSnoozed ? (
             <Banner tone="quiet">
-              <Trans>Snoozed for this month</Trans>
+              <Trans>Paused for this month</Trans>
             </Banner>
           ) : isMet ? (
             <Banner tone="good">
-              <Trans>You've met your target!</Trans>
+              <Trans>Target reached</Trans>
             </Banner>
           ) : (
             <Banner tone="need">
               <PrivacyFilter>
-                {t('Assign {{amount}} more this month to stay on track', {
-                  amount: format(need, 'financial'),
-                })}
+                <span>
+                  <Trans>
+                    Put{' '}
+                    <span className={amountChipClass}>
+                      {
+                        {
+                          amount: format(need, 'financial'),
+                        } as TransObjectLiteral
+                      }
+                    </span>{' '}
+                    toward this target this month
+                  </Trans>
+                </span>
               </PrivacyFilter>
               <PaneButton
                 isPrimary
@@ -436,7 +435,7 @@ function TargetCard({
                 },
               })}
             />
-            <Trans>Snooze target for this month</Trans>
+            <Trans>Pause this target for this month</Trans>
           </label>
         </>
       )}
@@ -491,43 +490,186 @@ function Description({ category }: { category: CategoryEntity }) {
 }
 
 /**
- * YNAB's upcoming transactions: scheduled bills that will land in this
- * category later in the month.
+ * Scheduled transactions still to come this month, inside the balance card
+ * like YNAB's: how many there are (a click lists them) and what's left
+ * once they've gone out.
  */
-function UpcomingCard({
-  categoryId,
-  month,
+function UpcomingBox({
+  category,
+  items,
+  total,
+  balance,
 }: {
-  categoryId: string;
-  month: string;
+  category: CategoryEntity;
+  items: Upcoming[];
+  total: number;
+  balance: number;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
+  const dateFormat = useDateFormat() || 'MM/dd/yyyy';
   const { data: payees } = usePayeesById();
-  const items = useUpcoming(month).get(categoryId) ?? [];
-  if (items.length === 0) return null;
-  const total = items.reduce((sum, item) => sum + item.amount, 0);
+  const { data: accounts } = useAccounts();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const after = balance + total;
 
   return (
-    <Card title={t('Upcoming transactions')}>
-      {items.map(item => (
-        <Line
-          key={item.id}
-          label={`${monthUtils.format(item.date, 'MMM d')} · ${
-            (item.payee && payees?.[item.payee]?.name) ||
-            item.scheduleName ||
-            t('Scheduled')
-          }`}
-          value={format(item.amount, 'financial')}
-        />
-      ))}
-      {items.length > 1 && (
-        <>
-          <Divider />
-          <Line label={t('Total')} value={format(total, 'financial')} isBold />
-        </>
-      )}
-    </Card>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4,
+        marginTop: 4,
+        padding: '10px 12px',
+        borderRadius: 10,
+        background: gw.goldSoft,
+        color: gw.white,
+        fontSize: 14,
+        fontWeight: 600,
+      }}
+    >
+      <div
+        style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}
+      >
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen(true)}
+          className={css({
+            padding: 0,
+            border: 0,
+            background: 'transparent',
+            color: gw.white,
+            font: 'inherit',
+            textDecoration: 'underline',
+            textUnderlineOffset: 3,
+            cursor: 'pointer',
+            '&:hover': { color: gw.gold },
+          })}
+        >
+          {t('{{count}} upcoming transaction', { count: items.length })}
+        </button>
+        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+          <PrivacyFilter>{format(total, 'financial')}</PrivacyFilter>
+        </span>
+      </div>
+      <div
+        style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}
+      >
+        <span>
+          <Trans>Left after these</Trans>
+        </span>
+        <span
+          style={{
+            fontVariantNumeric: 'tabular-nums',
+            color: after < 0 ? gw.red : gw.white,
+          }}
+        >
+          <PrivacyFilter>{format(after, 'financial')}</PrivacyFilter>
+        </span>
+      </div>
+      <GwPopover
+        triggerRef={triggerRef}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        placement="left"
+        width={420}
+        style={{ padding: 0 }}
+      >
+        <div style={{ padding: '14px 16px 8px' }}>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>
+            <Trans>Upcoming</Trans>
+          </h3>
+          <span style={{ fontSize: 13, color: gw.muted }}>{category.name}</span>
+        </div>
+        <table
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            fontSize: 13,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          <thead>
+            <tr style={{ color: gw.muted, textAlign: 'left' }}>
+              {[t('Account'), t('Date'), t('Payee')].map(heading => (
+                <th
+                  key={heading}
+                  style={{
+                    padding: '6px 16px',
+                    fontWeight: 600,
+                    fontSize: 11,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    borderBottom: `1px solid ${gw.line}`,
+                  }}
+                >
+                  {heading}
+                </th>
+              ))}
+              <th
+                style={{
+                  padding: '6px 16px',
+                  fontWeight: 600,
+                  fontSize: 11,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  textAlign: 'right',
+                  borderBottom: `1px solid ${gw.line}`,
+                }}
+              >
+                <Trans>Amount</Trans>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map(item => (
+              <tr key={item.id}>
+                <td style={{ padding: '8px 16px' }}>
+                  {(item.account &&
+                    accounts?.find(account => account.id === item.account)
+                      ?.name) ||
+                    '–'}
+                </td>
+                <td style={{ padding: '8px 16px', whiteSpace: 'nowrap' }}>
+                  {monthUtils.format(item.date, dateFormat)}
+                </td>
+                <td style={{ padding: '8px 16px' }}>
+                  {(item.payee && payees?.[item.payee]?.name) ||
+                    item.scheduleName ||
+                    t('Scheduled')}
+                </td>
+                <td
+                  style={{
+                    padding: '8px 16px',
+                    textAlign: 'right',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <PrivacyFilter>
+                    {format(item.amount, 'financial')}
+                  </PrivacyFilter>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            padding: '10px 16px 14px',
+          }}
+        >
+          <EditorButton isPrimary onPress={() => setIsOpen(false)}>
+            <Trans>Close</Trans>
+          </EditorButton>
+        </div>
+      </GwPopover>
+    </div>
   );
 }
 
@@ -601,56 +743,6 @@ function NotesCard({
   );
 }
 
-function CollapseButton({
-  isOpen,
-  label,
-  onToggle,
-}: {
-  isOpen: boolean;
-  label: string;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-expanded={isOpen}
-      aria-label={label}
-      onClick={onToggle}
-      className={css({
-        display: 'grid',
-        placeItems: 'center',
-        width: 28,
-        height: 28,
-        padding: 0,
-        border: 0,
-        borderRadius: 8,
-        background: 'transparent',
-        color: gw.muted,
-        cursor: 'pointer',
-        '&:hover': { background: gw.tile, color: gw.text },
-      })}
-    >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        style={{
-          transform: isOpen ? undefined : 'rotate(-90deg)',
-          transition: 'transform 120ms',
-        }}
-      >
-        <path d="M6 9l6 6 6-6" />
-      </svg>
-    </button>
-  );
-}
-
 function PaneButton({
   children,
   isPrimary,
@@ -693,7 +785,7 @@ function Banner({
 }) {
   const colours = {
     good: [gw.readyBg, gw.white],
-    need: [gw.goldSoft, gw.gold],
+    need: [gw.goldSoft, gw.white],
     quiet: [gw.tile, gw.lilac],
   }[tone];
   return (
@@ -716,6 +808,16 @@ function Banner({
     </div>
   );
 }
+
+/** The amount in the target banner, picked out so it reads at a glance. */
+const amountChipClass = css({
+  display: 'inline-block',
+  padding: '1px 8px',
+  borderRadius: 6,
+  background: gw.gold,
+  color: gw.onGold,
+  fontVariantNumeric: 'tabular-nums',
+});
 
 /** A ring that fills as the target gets funded, with a tick once it's met. */
 function ProgressRing({ progress }: { progress: number }) {

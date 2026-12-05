@@ -74,7 +74,8 @@ export type SyncedPrefs = Partial<
     // GuapWise: comma-separated ids of categories whose target is snoozed
     // for that month (key suffix is the month, e.g. 2026-12).
     | `guapwise-snoozed-${string}`
-    | `guapwise-loan-${string}`,
+    | `guapwise-loan-${string}`
+    | `guapwise-account-type-${string}`,
     string
   >
 >;

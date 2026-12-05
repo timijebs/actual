@@ -184,7 +184,7 @@ export const DEFAULT_AMOUNT_COLUMN_WIDTHS: AmountColumnWidths = {
 // formatted amount. This would need to be adjusted with the font size.
 // GuapWise: the checkbox column gets a gutter on its left, so the boxes
 // don't sit on the table's edge.
-const SELECT_WIDTH = 36;
+const SELECT_WIDTH = 48;
 const selectCellStyle = { paddingLeft: 16 } as const;
 
 const AMOUNT_COLUMN_CHAR_WIDTH = 7;

@@ -88,16 +88,16 @@ export function AutoAssignList({
 }: AutoAssignListProps) {
   const { t } = useTranslation();
   const groups: Array<Array<[AutoAssignOption, string]>> = [
-    [['underfunded', t('Underfunded')]],
+    [['underfunded', t('Fund targets')]],
     [
-      ['assigned-last-month', t('Assigned last month')],
-      ['spent-last-month', t('Spent last month')],
-      ['average-assigned', t('Average assigned')],
-      ['average-spent', t('Average spent')],
+      ['assigned-last-month', t('Same as last month')],
+      ['spent-last-month', t("Last month's spending")],
+      ['average-assigned', t('Usual amount assigned')],
+      ['average-spent', t('Usual spending')],
     ],
     [
-      ['reset-available', t('Reset available amounts')],
-      ['reset-assigned', t('Reset assigned amounts')],
+      ['reset-available', t('Clear available amounts')],
+      ['reset-assigned', t('Clear assigned amounts')],
     ],
   ];
 
@@ -147,14 +147,14 @@ function AutoAssignButton({ label, amount, onPress }: AutoAssignButtonProps) {
         padding: '6px 12px',
         borderRadius: 10,
         border: 0,
-        background: gw.tile,
-        color: gw.text,
+        background: gw.quickTile,
+        color: gw.lilac,
         font: 'inherit',
         fontSize: 14,
         fontWeight: 400,
         cursor: 'pointer',
         textAlign: 'left',
-        '&:hover': { background: gw.tileHover },
+        '&:hover': { background: gw.quickTileHover },
       })}
     >
       <span>{label}</span>

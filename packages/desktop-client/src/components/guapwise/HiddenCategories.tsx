@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { Popover } from '@actual-app/components/popover';
 import { css } from '@emotion/css';
 
 import { useSaveCategoryGroupMutation, useSaveCategoryMutation } from '#budget';
 import { useCategories } from '#hooks/useCategories';
 
+import { GwPopover } from './GwPopover';
 import { gw } from './tokens';
 
 /**
@@ -91,21 +91,14 @@ export function HiddenCategories() {
       >
         {t('Hidden categories ({{count}})', { count })}
       </button>
-      <Popover
+      <GwPopover
         triggerRef={triggerRef}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         placement="top start"
-        style={{
-          padding: 14,
-          width: 300,
-          maxHeight: 420,
-          overflowY: 'auto',
-          background: gw.surface,
-          border: `1px solid ${gw.line}`,
-          borderRadius: 14,
-          color: gw.text,
-        }}
+        width={300}
+        maxHeight={420}
+        style={{ padding: 14 }}
       >
         <h3
           style={{
@@ -116,7 +109,7 @@ export function HiddenCategories() {
             fontWeight: 600,
           }}
         >
-          <Trans>Click to unhide a category</Trans>
+          <Trans>Pick a category to show again</Trans>
         </h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {groupsWithHidden.map(({ group, hidden }) => (
@@ -178,9 +171,9 @@ export function HiddenCategories() {
             '&:hover': { background: gw.tileHover },
           })}
         >
-          <Trans>Unhide all</Trans>
+          <Trans>Show all</Trans>
         </button>
-      </Popover>
+      </GwPopover>
     </>
   );
 }

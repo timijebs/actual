@@ -1,7 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import { Trans } from 'react-i18next';
 
-import { Popover } from '@actual-app/components/popover';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
 import { css } from '@emotion/css';
@@ -12,6 +11,7 @@ import { useDateFormat } from '#hooks/useDateFormat';
 import { useFormat } from '#hooks/useFormat';
 import { aqlQuery } from '#queries/aqlQuery';
 
+import { GwPopover } from './GwPopover';
 import { splitEmoji } from './planUtils';
 import { gw } from './tokens';
 
@@ -49,20 +49,15 @@ export function ActivityPopover({
   onViewAll,
 }: ActivityPopoverProps) {
   return (
-    <Popover
+    <GwPopover
       triggerRef={triggerRef}
       isOpen={isOpen}
       onOpenChange={open => !open && onClose()}
       placement="bottom"
+      width={560}
       style={{
-        width: 560,
         maxWidth: 'calc(100vw - 32px)',
         padding: 0,
-        background: gw.surface,
-        border: `1px solid ${gw.line}`,
-        borderRadius: 14,
-        boxShadow: gw.shadow,
-        color: gw.text,
         fontFamily: gw.font,
       }}
     >
@@ -75,7 +70,7 @@ export function ActivityPopover({
           onViewAll={onViewAll}
         />
       )}
-    </Popover>
+    </GwPopover>
   );
 }
 

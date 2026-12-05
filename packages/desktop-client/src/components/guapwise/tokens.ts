@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { css } from '@emotion/css';
 
 /* oxlint-disable actual/no-color-literals, actual/no-raw-color-variables, actual/theme-token-roles -- GuapWise defines its own fixed dark palette here, in one place. */
 
@@ -21,7 +21,14 @@ export const gw = {
   goldSoft: '#3D2E1F',
   goldHover: '#E8C04F',
   rowHover: '#2A1E33',
+  // Quick fill's card: a deeper plum, with lilac tiles.
+  quickCard: '#1B1222',
+  quickLine: '#33253F',
+  quickTile: '#2B1F3A',
+  quickTileHover: '#38284B',
   rowSelected: '#2C1F36',
+  /** Dims the page behind a dialog. */
+  backdrop: 'rgba(8, 4, 12, 0.6)',
   monthTint: 'rgba(0, 0, 0, 0.22)',
   monthTintSoft: 'rgba(255, 255, 255, 0.035)',
   lilac: '#C79BFF',
@@ -219,8 +226,20 @@ export const guapwiseThemeCss = `:root {
 }
 `;
 
-/** Thin, quiet scrollbars for the Plan table and the side pane. */
-export const scrollAreaStyle = {
-  scrollbarWidth: 'thin',
-  scrollbarColor: `${gw.line} transparent`,
-} satisfies CSSProperties;
+/**
+ * Barely-there scroll bars for the Plan table, the side panes and long
+ * pop-ups: a few pixels wide, with no track. Their room is always kept, so
+ * nothing shifts when one appears.
+ */
+export const scrollAreaClass = css({
+  scrollbarGutter: 'stable',
+  // Browsers without the styling below get their own thin bar.
+  '@supports not selector(::-webkit-scrollbar)': {
+    scrollbarWidth: 'thin',
+    scrollbarColor: `${gw.line} transparent`,
+  },
+  '&::-webkit-scrollbar': { width: 4, height: 4 },
+  '&::-webkit-scrollbar-track': { background: 'transparent' },
+  '&::-webkit-scrollbar-thumb': { background: gw.line, borderRadius: 4 },
+  '&::-webkit-scrollbar-thumb:hover': { background: gw.tileHover },
+});

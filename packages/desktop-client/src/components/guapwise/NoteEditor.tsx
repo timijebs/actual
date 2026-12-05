@@ -2,12 +2,12 @@ import { useState } from 'react';
 import type { FormEvent, RefObject } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { Popover } from '@actual-app/components/popover';
 import { send } from '@actual-app/core/platform/client/connection';
 import { css } from '@emotion/css';
 
 import { useNotes } from '#hooks/useNotes';
 
+import { GwPopover } from './GwPopover';
 import { EditorButton } from './TargetEditor';
 import { gw } from './tokens';
 
@@ -35,19 +35,13 @@ export function NoteEditor({
   placeholder,
 }: NoteEditorProps) {
   return (
-    <Popover
+    <GwPopover
       triggerRef={triggerRef}
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       placement="bottom start"
-      style={{
-        padding: 16,
-        width: 340,
-        background: gw.surface,
-        border: `1px solid ${gw.line}`,
-        borderRadius: 14,
-        color: gw.text,
-      }}
+      width={340}
+      style={{ padding: 16 }}
     >
       {/* Mounted only while open, so it starts from the saved note. */}
       {isOpen && (
@@ -58,7 +52,7 @@ export function NoteEditor({
           onDone={() => onOpenChange(false)}
         />
       )}
-    </Popover>
+    </GwPopover>
   );
 }
 
@@ -74,8 +68,11 @@ function NoteForm({
   onDone: () => void;
 }) {
   const { t } = useTranslation();
+  // The saved note loads a moment after the editor opens, so show it
+  // until the user starts typing (notes brought over from YNAB included).
   const saved = useNotes(id) ?? '';
-  const [text, setText] = useState(saved);
+  const [draft, setDraft] = useState<string | null>(null);
+  const text = draft ?? saved;
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -95,7 +92,7 @@ function NoteForm({
         aria-label={title}
         value={text}
         placeholder={placeholder ?? t('Write a note…')}
-        onChange={event => setText(event.target.value)}
+        onChange={event => setDraft(event.target.value)}
         onKeyDown={event => {
           // Ctrl/Cmd + Enter saves, like most note boxes.
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
