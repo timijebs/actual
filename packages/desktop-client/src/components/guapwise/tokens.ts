@@ -21,7 +21,7 @@ export const gw = {
   rowHover: '#261B2E',
   rowSelected: '#2C1F36',
   monthTint: 'rgba(0, 0, 0, 0.22)',
-  monthTintSoft: 'rgba(0, 0, 0, 0.1)',
+  monthTintSoft: 'rgba(255, 255, 255, 0.035)',
   lilac: '#C79BFF',
   green: '#77BA21',
   onGreen: '#0E1505',

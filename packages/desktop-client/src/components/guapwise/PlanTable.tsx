@@ -63,16 +63,20 @@ function monthEdgeStyle(
   padY: number,
 ): CSSProperties {
   if (monthCount < 2) return {};
-  const isLast = index === monthCount - 1;
-  // Every month is the same panel: a line on its left, the same shade and
-  // the same space on both sides, so the months mirror each other.
+  // Each month is an identical panel: it reaches halfway into the gap on
+  // both sides, so panels meet with no seam, and has the same space inside
+  // on the left and right. Alternating shades tell the months apart.
   return {
     alignSelf: 'stretch',
-    margin: isLast ? `-${padY}px -20px -${padY}px 0` : `-${padY}px 0`,
-    padding: isLast ? `${padY}px 32px ${padY}px 16px` : `${padY}px 16px`,
-    background: gw.monthTintSoft,
-    borderLeft: `1px solid ${gw.line}`,
+    margin: `-${padY}px -${MONTH_GAP / 2}px`,
+    padding: `${padY}px ${MONTH_GAP / 2 + 12}px`,
+    background: index % 2 === 0 ? gw.monthTintSoft : gw.monthTint,
   };
+}
+
+/** With several months, rows end where the last month's panel ends. */
+function rowPaddingRight(monthCount: number) {
+  return monthCount > 1 ? MONTH_GAP / 2 : 20;
 }
 
 /** One month's three columns. */
@@ -93,6 +97,9 @@ function MonthBlock({
         columnGap: 12,
         alignItems: 'center',
         alignSelf: 'stretch',
+        // With several months, centre each column's content so every month
+        // panel looks balanced from edge to edge.
+        justifyItems: monthCount > 1 ? 'center' : undefined,
         ...monthEdgeStyle(index, monthCount, 6),
       }}
     >
@@ -102,10 +109,12 @@ function MonthBlock({
 }
 
 // Row sizes follow YNAB's, so a typical plan fits on one screen.
+const MONTH_GAP = 16;
+
 const rowBase: CSSProperties = {
   display: 'grid',
   alignItems: 'center',
-  columnGap: 16,
+  columnGap: MONTH_GAP,
   padding: '6px 20px',
   fontSize: 15,
 };
@@ -159,6 +168,7 @@ export function PlanTable({
           ...rowBase,
           gridTemplateColumns: columns,
           padding: '4px 20px',
+          paddingRight: rowPaddingRight(months.length),
           background: gw.surfaceRaised,
           borderBottom: `1px solid ${gw.line}`,
         }}
@@ -235,6 +245,7 @@ export function PlanTable({
         style={{
           ...rowBase,
           gridTemplateColumns: columns,
+          paddingRight: rowPaddingRight(months.length),
           fontSize: 12,
           fontWeight: 800,
           letterSpacing: '0.07em',
@@ -363,6 +374,7 @@ function GroupRow({
       style={{
         ...rowBase,
         gridTemplateColumns: columns,
+        paddingRight: rowPaddingRight(months.length),
         background: gw.surfaceRaised,
         fontWeight: 800,
         borderBottom: `1px solid ${gw.line}`,
@@ -577,6 +589,7 @@ function CategoryRow({
       className={css({
         ...rowBase,
         gridTemplateColumns: columns,
+        paddingRight: rowPaddingRight(months.length),
         borderBottom: `1px solid ${gw.line}`,
         cursor: 'pointer',
         background: isSelected ? gw.rowSelected : undefined,
