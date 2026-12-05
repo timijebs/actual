@@ -125,7 +125,7 @@ export function Stat({
       <span
         style={{
           fontSize: size === 'big' ? 30 : size === 'small' ? 16 : 20,
-          fontWeight: 800,
+          fontWeight: 700,
           letterSpacing: '-0.01em',
           color,
           overflow: 'hidden',
@@ -201,7 +201,7 @@ export function Segmented<T extends string>({
             color: option === value ? gw.text : gw.muted,
             font: 'inherit',
             fontSize: 13,
-            fontWeight: 700,
+            fontWeight: 600,
             cursor: 'pointer',
             '&:hover': { color: gw.text },
           })}
@@ -279,7 +279,7 @@ export function TooltipBox({
         boxShadow: gw.shadow,
       }}
     >
-      <div style={{ fontWeight: 800, marginBottom: 6 }}>{title}</div>
+      <div style={{ fontWeight: 700, marginBottom: 6 }}>{title}</div>
       {rows.map((row, index) => (
         <div
           key={index}
@@ -301,7 +301,7 @@ export function TooltipBox({
             />
           )}
           <span style={{ flex: 1, color: gw.muted }}>{row.label}</span>
-          <span style={{ fontWeight: 700 }}>
+          <span style={{ fontWeight: 600 }}>
             <Money value={row.value} />
           </span>
         </div>
@@ -362,7 +362,7 @@ export function FilterButton({
           color: isActive ? gw.gold : gw.text,
           font: 'inherit',
           fontSize: 13,
-          fontWeight: 700,
+          fontWeight: 600,
           cursor: 'pointer',
           '&:hover': { borderColor: gw.gold },
         })}

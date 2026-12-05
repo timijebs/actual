@@ -254,7 +254,7 @@ export function SpendingBreakdown({
                   <div style={{ fontSize: 13, color: gw.muted }}>
                     {active ? displayName(active.name) : t('Total spending')}
                   </div>
-                  <div style={{ fontSize: 26, fontWeight: 800 }}>
+                  <div style={{ fontSize: 26, fontWeight: 700 }}>
                     <Money value={active ? active.total : total} />
                   </div>
                   {active && (
@@ -276,7 +276,7 @@ export function SpendingBreakdown({
               padding: '20px 24px 14px',
               borderBottom: `1px solid ${gw.line}`,
               fontSize: 13,
-              fontWeight: 700,
+              fontWeight: 600,
               color: gw.muted,
             }}
           >
@@ -309,7 +309,7 @@ export function SpendingBreakdown({
                     justifyContent: 'space-between',
                     gap: 12,
                     fontSize: 14,
-                    fontWeight: 700,
+                    fontWeight: 600,
                   }}
                 >
                   <span
@@ -399,7 +399,7 @@ export function SpendingBreakdown({
               padding: '20px 24px 14px',
               borderBottom: `1px solid ${gw.line}`,
               fontSize: 13,
-              fontWeight: 700,
+              fontWeight: 600,
             }}
           >
             <span
@@ -428,7 +428,7 @@ export function SpendingBreakdown({
                     justifyContent: 'space-between',
                     padding: '8px 0',
                     fontSize: 14,
-                    fontWeight: 700,
+                    fontWeight: 600,
                   }}
                 >
                   <span>{displayName(item.name)}</span>

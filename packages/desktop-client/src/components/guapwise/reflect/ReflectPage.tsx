@@ -130,7 +130,7 @@ export function ReflectPage() {
                   color: isSelected ? gw.gold : gw.muted,
                   font: 'inherit',
                   fontSize: 14,
-                  fontWeight: 700,
+                  fontWeight: 600,
                   whiteSpace: 'nowrap',
                   cursor: 'pointer',
                   '&:hover': { color: isSelected ? gw.gold : gw.text },
@@ -156,7 +156,7 @@ export function ReflectPage() {
           style={{
             margin: '6px 0 0',
             fontSize: 26,
-            fontWeight: 800,
+            fontWeight: 700,
             letterSpacing: '-0.02em',
           }}
         >

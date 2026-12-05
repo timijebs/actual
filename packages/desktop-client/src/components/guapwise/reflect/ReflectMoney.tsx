@@ -622,7 +622,7 @@ export function AgeOfMoney({
                           fontSize: 13,
                         }}
                       >
-                        <div style={{ fontWeight: 800 }}>{point.date}</div>
+                        <div style={{ fontWeight: 700 }}>{point.date}</div>
                         <div style={{ color: gw.muted }}>
                           {days(point.ageOfMoney)}
                         </div>

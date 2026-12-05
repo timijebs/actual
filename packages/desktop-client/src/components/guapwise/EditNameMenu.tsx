@@ -1,0 +1,281 @@
+import { useRef, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
+
+import { Popover } from '@actual-app/components/popover';
+import type {
+  CategoryEntity,
+  CategoryGroupEntity,
+} from '@actual-app/core/types/models';
+import { css } from '@emotion/css';
+
+import {
+  useCreateCategoryMutation,
+  useDeleteCategoryGroupMutation,
+  useDeleteCategoryMutation,
+  useSaveCategoryGroupMutation,
+  useSaveCategoryMutation,
+} from '#budget';
+
+import { EditorButton, Field, inputClass } from './TargetEditor';
+import { gw } from './tokens';
+
+const popoverStyle = {
+  padding: 14,
+  width: 280,
+  background: gw.surface,
+  border: `1px solid ${gw.line}`,
+  borderRadius: 14,
+};
+
+type EditNameMenuProps =
+  | { kind: 'category'; category: CategoryEntity; children: ReactNode }
+  | { kind: 'group'; group: CategoryGroupEntity; children: ReactNode };
+
+/**
+ * Like YNAB, clicking a category or group name opens a small menu to
+ * rename it, hide it or delete it.
+ */
+export function EditNameMenu(props: EditNameMenuProps) {
+  const { t } = useTranslation();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const saveCategory = useSaveCategoryMutation();
+  const deleteCategory = useDeleteCategoryMutation();
+  const saveGroup = useSaveCategoryGroupMutation();
+  const deleteGroup = useDeleteCategoryGroupMutation();
+  const currentName =
+    props.kind === 'category' ? props.category.name : props.group.name;
+  const [name, setName] = useState(currentName);
+
+  const close = () => setIsOpen(false);
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = name.trim();
+    if (trimmed && trimmed !== currentName) {
+      if (props.kind === 'category') {
+        saveCategory.mutate({ category: { ...props.category, name: trimmed } });
+      } else {
+        saveGroup.mutate({ group: { ...props.group, name: trimmed } });
+      }
+    }
+    close();
+  };
+
+  const onHide = () => {
+    if (props.kind === 'category') {
+      saveCategory.mutate({ category: { ...props.category, hidden: true } });
+    } else {
+      saveGroup.mutate({ group: { ...props.group, hidden: true } });
+    }
+    close();
+  };
+
+  const onDelete = () => {
+    if (props.kind === 'category') {
+      deleteCategory.mutate({ id: props.category.id });
+    } else {
+      deleteGroup.mutate({ id: props.group.id });
+    }
+    close();
+  };
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        title={t('Rename, hide or delete')}
+        onClick={() => {
+          setName(currentName);
+          setIsOpen(true);
+        }}
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          minWidth: 0,
+          padding: 0,
+          border: 0,
+          background: 'transparent',
+          color: gw.text,
+          font: 'inherit',
+          cursor: 'pointer',
+          textAlign: 'left',
+          '&:hover': { color: gw.gold },
+        })}
+      >
+        {props.children}
+      </button>
+      <Popover
+        triggerRef={triggerRef}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        placement="bottom start"
+        style={popoverStyle}
+      >
+        <form
+          onSubmit={onSubmit}
+          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        >
+          <Field
+            label={
+              props.kind === 'category' ? t('Category name') : t('Group name')
+            }
+          >
+            <input
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the user just opened this menu
+              autoFocus
+              value={name}
+              onChange={event => setName(event.target.value)}
+              onFocus={event => event.target.select()}
+              className={inputClass}
+            />
+          </Field>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <EditorButton onPress={close}>
+              <Trans>Cancel</Trans>
+            </EditorButton>
+            <EditorButton isPrimary isDisabled={!name.trim()} type="submit">
+              <Trans>OK</Trans>
+            </EditorButton>
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: 13,
+            }}
+          >
+            <MenuLink onPress={onHide}>
+              <Trans>Hide</Trans>
+            </MenuLink>
+            <MenuLink tone="danger" onPress={onDelete}>
+              <Trans>Delete</Trans>
+            </MenuLink>
+          </div>
+        </form>
+      </Popover>
+    </>
+  );
+}
+
+/** The "+" beside a group name that adds a category to it, like YNAB. */
+export function AddCategoryButton({ group }: { group: CategoryGroupEntity }) {
+  const { t } = useTranslation();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [name, setName] = useState('');
+  const createCategory = useCreateCategoryMutation();
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = name.trim();
+    if (trimmed) {
+      createCategory.mutate({
+        name: trimmed,
+        groupId: group.id,
+        isIncome: false,
+        isHidden: false,
+      });
+    }
+    setIsOpen(false);
+  };
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`gw-add-category ${css({
+          display: 'grid',
+          placeItems: 'center',
+          width: 22,
+          height: 22,
+          padding: 0,
+          borderRadius: 999,
+          border: 0,
+          background: gw.tile,
+          color: gw.gold,
+          font: 'inherit',
+          fontSize: 16,
+          lineHeight: 1,
+          cursor: 'pointer',
+          opacity: 0,
+          '&:focus-visible': { opacity: 1 },
+          '&:hover': { background: gw.tileHover },
+        })}`}
+        aria-label={t('Add a category to {{name}}', { name: group.name })}
+        onClick={() => {
+          setName('');
+          setIsOpen(true);
+        }}
+      >
+        +
+      </button>
+      <Popover
+        triggerRef={triggerRef}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        placement="bottom start"
+        style={popoverStyle}
+      >
+        <form
+          onSubmit={onSubmit}
+          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        >
+          <Field label={t('New category')}>
+            <input
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the user just opened this menu
+              autoFocus
+              value={name}
+              placeholder={t('🛒 Groceries')}
+              onChange={event => setName(event.target.value)}
+              className={inputClass}
+            />
+          </Field>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <EditorButton onPress={() => setIsOpen(false)}>
+              <Trans>Cancel</Trans>
+            </EditorButton>
+            <EditorButton isPrimary isDisabled={!name.trim()} type="submit">
+              <Trans>OK</Trans>
+            </EditorButton>
+          </div>
+        </form>
+      </Popover>
+    </>
+  );
+}
+
+function MenuLink({
+  tone,
+  onPress,
+  children,
+}: {
+  tone?: 'danger';
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      className={css({
+        padding: 0,
+        border: 0,
+        background: 'transparent',
+        color: tone === 'danger' ? gw.red : gw.lilac,
+        font: 'inherit',
+        fontWeight: 600,
+        cursor: 'pointer',
+        '&:hover': { textDecoration: 'underline' },
+      })}
+    >
+      {children}
+    </button>
+  );
+}

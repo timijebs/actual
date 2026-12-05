@@ -9,11 +9,13 @@ import { css } from '@emotion/css';
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
+import { useNotes } from '#hooks/useNotes';
 import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
 import { ManualAssign } from './ManualAssign';
+import { NoteEditor } from './NoteEditor';
 import { CheckIcon, ChevronDownIcon } from './PlanTable';
 import { BoltIcon } from './SideCards';
 import { gw } from './tokens';
@@ -27,6 +29,8 @@ type PlanHeaderProps = {
   selectedCategoryId?: string;
   canGoBack: boolean;
   canGoForward: boolean;
+  /** The first and last months the budget has. */
+  bounds: { start: string; end: string };
   onChangeMonth: (month: string) => void;
   onChangeMonthCount: (count: number) => void;
 };
@@ -38,6 +42,7 @@ export function PlanHeader({
   selectedCategoryId,
   canGoBack,
   canGoForward,
+  bounds,
   onChangeMonth,
   onChangeMonthCount,
 }: PlanHeaderProps) {
@@ -61,18 +66,13 @@ export function PlanHeader({
           <ArrowIcon direction="left" />
         </RoundButton>
         <div style={{ padding: '0 6px' }}>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: 22,
-              fontWeight: 800,
-              letterSpacing: '-0.02em',
-              color: gw.text,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {monthUtils.format(month, 'MMM yyyy')}
-          </h1>
+          <MonthPicker
+            month={month}
+            monthCount={monthCount}
+            bounds={bounds}
+            onChangeMonth={onChangeMonth}
+          />
+          <MonthNote month={activeMonth} showMonth={monthCount > 1} />
         </div>
         <RoundButton
           label={t('Next month')}
@@ -95,7 +95,7 @@ export function PlanHeader({
               color: gw.lilac,
               font: 'inherit',
               fontSize: 13,
-              fontWeight: 700,
+              fontWeight: 600,
               cursor: 'pointer',
             })}
           >
@@ -104,12 +104,21 @@ export function PlanHeader({
         )}
       </div>
 
-      <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
-        <ReadyToAssign
-          month={activeMonth}
-          showMonth={monthCount > 1}
-          selectedCategoryId={selectedCategoryId}
-        />
+      {/* Like YNAB, Ready to Assign is one number for the whole budget: what
+          is left after every month's assignments, past and future. That is
+          the leftover of the budget's last month. */}
+      <SheetNameProvider name={monthUtils.sheetForMonth(bounds.end)}>
+        <BudgetLeftover>
+          {toBudget => (
+            <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
+              <ReadyToAssign
+                month={activeMonth}
+                toBudget={toBudget}
+                selectedCategoryId={selectedCategoryId}
+              />
+            </SheetNameProvider>
+          )}
+        </BudgetLeftover>
       </SheetNameProvider>
 
       <div
@@ -148,7 +157,7 @@ export function PlanHeader({
                 color: monthCount === count ? gw.text : gw.muted,
                 font: 'inherit',
                 fontSize: 13,
-                fontWeight: 800,
+                fontWeight: 700,
                 cursor: 'pointer',
               })}
             >
@@ -161,18 +170,27 @@ export function PlanHeader({
   );
 }
 
+function BudgetLeftover({
+  children,
+}: {
+  children: (toBudget: number) => ReactNode;
+}) {
+  const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
+  return children(toBudget);
+}
+
 function ReadyToAssign({
   month,
-  showMonth,
+  toBudget,
   selectedCategoryId,
 }: {
   month: string;
-  showMonth: boolean;
+  /** Ready to Assign for the whole budget, in integer cents. */
+  toBudget: number;
   selectedCategoryId?: string;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
-  const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
   const preview = useAutoAssignPreview(month, []);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -189,7 +207,7 @@ function ReadyToAssign({
     ? t('Assigned too much')
     : isZero
       ? t('All money assigned')
-      : t('Ready to assign');
+      : t('Ready to Assign');
 
   return (
     <div
@@ -210,20 +228,13 @@ function ReadyToAssign({
         <span
           style={{
             fontSize: 24,
-            fontWeight: 800,
+            fontWeight: 700,
             fontVariantNumeric: 'tabular-nums',
           }}
         >
           <PrivacyFilter>{format(toBudget, 'financial')}</PrivacyFilter>
         </span>
-        <span style={{ fontSize: 13, fontWeight: 700 }}>
-          {showMonth
-            ? t('{{label}} in {{month}}', {
-                label,
-                month: monthUtils.format(month, 'MMMM'),
-              })
-            : label}
-        </span>
+        <span style={{ fontSize: 13, fontWeight: 600 }}>{label}</span>
       </div>
       {isZero ? (
         <span
@@ -263,7 +274,7 @@ function ReadyToAssign({
               color: gw.white,
               font: 'inherit',
               fontSize: 15,
-              fontWeight: 800,
+              fontWeight: 700,
               cursor: 'pointer',
             })}
           >
@@ -356,13 +367,226 @@ function AssignTab({
         color: isActive ? gw.gold : gw.muted,
         font: 'inherit',
         fontSize: 14,
-        fontWeight: 700,
+        fontWeight: 600,
         cursor: 'pointer',
         '&:hover': { color: isActive ? gw.gold : gw.text },
       })}
     >
       {children}
     </button>
+  );
+}
+
+/** The month title opens a year of months to jump to, like YNAB. */
+function MonthPicker({
+  month,
+  monthCount,
+  bounds,
+  onChangeMonth,
+}: {
+  month: string;
+  /** With two months shown, the title names both. */
+  monthCount: number;
+  bounds: { start: string; end: string };
+  onChangeMonth: (month: string) => void;
+}) {
+  const { t } = useTranslation();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [year, setYear] = useState(() => Number(month.slice(0, 4)));
+  const firstYear = Number(bounds.start.slice(0, 4));
+  const lastYear = Number(bounds.end.slice(0, 4));
+  const months = Array.from(
+    { length: 12 },
+    (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`,
+  );
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        aria-label={t('Choose a month')}
+        onClick={() => {
+          setYear(Number(month.slice(0, 4)));
+          setIsOpen(true);
+        }}
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          gap: 4,
+          padding: 0,
+          border: 0,
+          background: 'transparent',
+          color: gw.text,
+          font: 'inherit',
+          cursor: 'pointer',
+          '&:hover': { color: gw.gold },
+        })}
+      >
+        <h1
+          style={{
+            margin: 0,
+            fontSize: 22,
+            fontWeight: 700,
+            letterSpacing: '-0.02em',
+            color: 'inherit',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {monthTitle(month, monthCount)}
+        </h1>
+        <ChevronDownIcon />
+      </button>
+      <Popover
+        triggerRef={triggerRef}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        placement="bottom start"
+        style={{
+          padding: 14,
+          width: 260,
+          background: gw.surface,
+          border: `1px solid ${gw.line}`,
+          borderRadius: 14,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: 10,
+          }}
+        >
+          <RoundButton
+            label={t('Previous year')}
+            isDisabled={year <= firstYear}
+            onPress={() => setYear(year - 1)}
+          >
+            <ArrowIcon direction="left" />
+          </RoundButton>
+          <span style={{ fontWeight: 700, color: gw.text }}>{year}</span>
+          <RoundButton
+            label={t('Next year')}
+            isDisabled={year >= lastYear}
+            onPress={() => setYear(year + 1)}
+          >
+            <ArrowIcon direction="right" />
+          </RoundButton>
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: 6,
+          }}
+        >
+          {months.map(option => {
+            const isCurrent = option === month;
+            const isOutside = option < bounds.start || option > bounds.end;
+            return (
+              <button
+                key={option}
+                type="button"
+                disabled={isOutside}
+                aria-pressed={isCurrent}
+                onClick={() => {
+                  onChangeMonth(option);
+                  setIsOpen(false);
+                }}
+                className={css({
+                  minHeight: 34,
+                  borderRadius: 8,
+                  border: 0,
+                  background: isCurrent ? gw.gold : gw.tile,
+                  color: isCurrent ? gw.onGold : gw.text,
+                  font: 'inherit',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  '&:hover:not(:disabled)': {
+                    background: isCurrent ? gw.goldHover : gw.tileHover,
+                  },
+                  '&:disabled': { opacity: 0.35, cursor: 'default' },
+                })}
+              >
+                {monthUtils.format(option, 'MMM')}
+              </button>
+            );
+          })}
+        </div>
+      </Popover>
+    </>
+  );
+}
+
+/** A note for the whole month, under its name, like YNAB's. */
+/** "Dec 2026", or "Dec 2026 – Jan 2027" / "Nov – Dec 2026" with two months. */
+function monthTitle(month: string, monthCount: number) {
+  if (monthCount < 2) return monthUtils.format(month, 'MMM yyyy');
+  const last = monthUtils.addMonths(month, monthCount - 1);
+  const isSameYear = month.slice(0, 4) === last.slice(0, 4);
+  return `${monthUtils.format(month, isSameYear ? 'MMM' : 'MMM yyyy')} – ${monthUtils.format(last, 'MMM yyyy')}`;
+}
+
+function MonthNote({
+  month,
+  showMonth,
+}: {
+  month: string;
+  showMonth: boolean;
+}) {
+  const { t } = useTranslation();
+  const id = `budget-${month}`;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const note = useNotes(id);
+  const firstLine = note?.split('\n')[0] ?? '';
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        title={note ?? undefined}
+        onClick={() => setIsEditing(true)}
+        className={css({
+          display: 'block',
+          maxWidth: 220,
+          padding: 0,
+          border: 0,
+          background: 'transparent',
+          color: note ? gw.text : gw.muted,
+          font: 'inherit',
+          fontSize: 13,
+          textAlign: 'left',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          cursor: 'pointer',
+          '&:hover': { color: gw.gold },
+        })}
+      >
+        {firstLine ||
+          (showMonth
+            ? t('Enter a note for {{month}}…', {
+                month: monthUtils.format(month, 'MMMM'),
+              })
+            : t('Enter a note…'))}
+      </button>
+      <NoteEditor
+        triggerRef={triggerRef}
+        isOpen={isEditing}
+        onOpenChange={setIsEditing}
+        id={id}
+        title={t('Note for {{month}}', {
+          month: monthUtils.format(month, 'MMMM yyyy'),
+        })}
+      />
+    </>
   );
 }
 

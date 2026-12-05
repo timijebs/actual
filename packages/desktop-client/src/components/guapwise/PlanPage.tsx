@@ -25,7 +25,7 @@ import { redo, undo } from '#undo';
 
 import { CategoryPane } from './CategoryPane';
 import { PlanHeader } from './PlanHeader';
-import { PlanTable } from './PlanTable';
+import { PlanTable, PlanToolbar } from './PlanTable';
 import type { PlanFilter } from './planUtils';
 import { SideCards } from './SideCards';
 import { gw } from './tokens';
@@ -52,6 +52,7 @@ function EnvelopePlan() {
   const [maxMonthsPref, setMaxMonthsPref] = useGlobalPref('maxMonths');
   const [collapsedPref, setCollapsedPref] = useLocalPref('budget.collapsed');
   const [filter, setFilter] = useState<PlanFilter>('all');
+  const [isCompact, setIsCompact] = useState(readCompactView);
   const [selected, setSelected] = useState<string[]>([]);
   const [activeMonthChoice, setActiveMonthChoice] = useState<string | null>(
     null,
@@ -146,17 +147,24 @@ function EnvelopePlan() {
 
   const filters: Array<[PlanFilter, string]> = [
     ['all', t('All')],
+    ['overspent', t('Overspent')],
     ['underfunded', t('Underfunded')],
     ['overfunded', t('Overfunded')],
     ['available', t('Money available')],
+    ['snoozed', t('Snoozed')],
   ];
 
   return (
     <SheetNameProvider name={monthUtils.sheetForMonth(month)}>
+      {/* Like YNAB, the header and filters stay put while the budget and
+          the side pane each scroll on their own. */}
       <div
         style={{
           flex: 1,
-          overflow: 'auto',
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
           background: gw.page,
           color: gw.text,
           fontFamily: gw.font,
@@ -165,7 +173,9 @@ function EnvelopePlan() {
         <main
           style={{
             boxSizing: 'border-box',
-            padding: '36px 24px 24px',
+            flex: 1,
+            minHeight: 0,
+            padding: '36px 24px 0',
             display: 'flex',
             flexDirection: 'column',
             gap: 12,
@@ -179,6 +189,7 @@ function EnvelopePlan() {
             selectedCategoryId={selectedCategory?.id}
             canGoBack={month > bounds.start}
             canGoForward={month < bounds.end}
+            bounds={bounds}
             onChangeMonth={next => {
               setIsWarm(false);
               setStartMonthPref(next);
@@ -187,40 +198,62 @@ function EnvelopePlan() {
           />
 
           <div
-            role="group"
-            aria-label={t('Filter categories')}
-            style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
           >
-            {filters.map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={filter === value}
-                onClick={() => setFilter(value)}
-                className={css({
-                  minHeight: 28,
-                  padding: '3px 12px',
-                  borderRadius: 999,
-                  border: `1px solid ${filter === value ? gw.gold : gw.line}`,
-                  background: filter === value ? gw.gold : gw.surfaceRaised,
-                  color: filter === value ? gw.onGold : gw.text,
-                  font: 'inherit',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                })}
-              >
-                {label}
-              </button>
-            ))}
+            <div
+              role="group"
+              aria-label={t('Filter categories')}
+              style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+            >
+              {filters.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                  className={css({
+                    minHeight: 28,
+                    padding: '3px 12px',
+                    borderRadius: 999,
+                    border: `1px solid ${filter === value ? gw.gold : gw.line}`,
+                    background: filter === value ? gw.gold : gw.surfaceRaised,
+                    color: filter === value ? gw.onGold : gw.text,
+                    font: 'inherit',
+                    fontSize: 13,
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <PlanToolbar
+              activeMonth={activeMonth}
+              isCompact={isCompact}
+              onAddGroup={onAddGroup}
+              onUndo={undo}
+              onRedo={redo}
+              onToggleCompact={() => {
+                setIsCompact(!isCompact);
+                saveCompactView(!isCompact);
+              }}
+            />
           </div>
 
           <div
             style={{
+              flex: 1,
+              minHeight: 0,
               display: 'flex',
               gap: 16,
-              alignItems: 'flex-start',
-              flexWrap: 'wrap',
+              alignItems: 'stretch',
             }}
           >
             <PlanTable
@@ -245,9 +278,7 @@ function EnvelopePlan() {
                 });
               }}
               onShowActivity={onShowActivity}
-              onAddGroup={onAddGroup}
-              onUndo={undo}
-              onRedo={redo}
+              isCompact={isCompact}
               selected={selected}
               onSelect={(ids, isSelected) =>
                 setSelected(current =>
@@ -270,26 +301,44 @@ function EnvelopePlan() {
               activeMonth={activeMonth}
               onActivateMonth={setActiveMonthChoice}
             />
-            {monthCount === 1 && (
-              <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
-                {selectedCategory ? (
-                  <CategoryPane
-                    key={selectedCategory.id}
-                    category={selectedCategory}
-                    month={activeMonth}
-                  />
-                ) : (
-                  <SideCards
-                    month={activeMonth}
-                    selected={selected}
-                    onClearSelection={() => setSelected([])}
-                  />
-                )}
-              </SheetNameProvider>
-            )}
+            {/* The pane follows the active month, in one- or two-month view. */}
+            <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
+              {selectedCategory ? (
+                <CategoryPane
+                  key={selectedCategory.id}
+                  category={selectedCategory}
+                  month={activeMonth}
+                />
+              ) : (
+                <SideCards
+                  month={activeMonth}
+                  selected={selected}
+                  onClearSelection={() => setSelected([])}
+                />
+              )}
+            </SheetNameProvider>
           </div>
         </main>
       </div>
     </SheetNameProvider>
   );
+}
+
+const COMPACT_KEY = 'guapwise-compact-view';
+
+/** Compact view is a per-device choice, so it lives in this browser only. */
+function readCompactView() {
+  try {
+    return window.localStorage.getItem(COMPACT_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveCompactView(isCompact: boolean) {
+  try {
+    window.localStorage.setItem(COMPACT_KEY, String(isCompact));
+  } catch {
+    // Private windows can refuse storage; the choice just won't stick.
+  }
 }
