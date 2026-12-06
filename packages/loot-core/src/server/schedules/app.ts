@@ -44,6 +44,7 @@ import type {
 
 import { findSchedules } from './find-schedules';
 import * as payInN from './guapwise-pay-in-n';
+import * as refunds from './guapwise-refunds';
 
 // Utilities
 
@@ -868,6 +869,14 @@ export type SchedulesHandlers = {
   'guapwise/pay-in-n-pay-off': typeof payInN.payOffPayInN;
   'guapwise/pay-in-n-add-payment': typeof payInN.addPaymentToPayInN;
   'guapwise/pay-in-n-find-payments': typeof payInN.findPayInNPayments;
+  // GuapWise: refunds
+  'guapwise/refunds-list': typeof refunds.listRefunds;
+  'guapwise/refund-info': typeof refunds.getRefundInfo;
+  'guapwise/refund-expect': typeof refunds.expectRefund;
+  'guapwise/refund-link': typeof refunds.linkRefund;
+  'guapwise/refund-unlink': typeof refunds.unlinkRefund;
+  'guapwise/refund-stop': typeof refunds.stopRefund;
+  'guapwise/refunds-from-tags': typeof refunds.refundsFromTags;
 };
 
 // Expose functions to the client
@@ -906,6 +915,28 @@ app.method(
 app.method(
   'guapwise/pay-in-n-add-payment',
   mutator(undoable(refreshesRegisters(payInN.addPaymentToPayInN))),
+);
+app.method('guapwise/refunds-list', refunds.listRefunds);
+app.method('guapwise/refund-info', refunds.getRefundInfo);
+app.method(
+  'guapwise/refund-expect',
+  mutator(undoable(refreshesRegisters(refunds.expectRefund))),
+);
+app.method(
+  'guapwise/refund-link',
+  mutator(undoable(refreshesRegisters(refunds.linkRefund))),
+);
+app.method(
+  'guapwise/refund-unlink',
+  mutator(undoable(refreshesRegisters(refunds.unlinkRefund))),
+);
+app.method(
+  'guapwise/refund-stop',
+  mutator(undoable(refreshesRegisters(refunds.stopRefund))),
+);
+app.method(
+  'guapwise/refunds-from-tags',
+  mutator(undoable(refreshesRegisters(refunds.refundsFromTags))),
 );
 
 /**

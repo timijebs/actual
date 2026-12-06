@@ -96,6 +96,7 @@ import {
   newTransactionFieldsClass,
 } from '#components/guapwise/NewTransactionFields';
 import { PayInNNote } from '#components/guapwise/PayInNNote';
+import { RefundNote } from '#components/guapwise/Refunds';
 import {
   NewTransactionRepeatContext,
   RepeatPicker,
@@ -2611,16 +2612,22 @@ function NotesCell({
             <Trans>Memo</Trans>
           </FieldPlaceholder>
         ) : (
-          // GuapWise: a Pay in N plan's part of the note shows as a badge.
-          <PayInNNote
+          // GuapWise: the refund and Pay in N parts of the note show as
+          // badges.
+          <RefundNote
             notes={value ?? ''}
-            renderRest={text =>
-              NotesTagFormatter({
-                notes: text,
-                onNotesTagClick: onClickTag,
-                onNotesChange,
-              })
-            }
+            renderRest={rest => (
+              <PayInNNote
+                notes={rest}
+                renderRest={text =>
+                  NotesTagFormatter({
+                    notes: text,
+                    onNotesTagClick: onClickTag,
+                    onNotesChange,
+                  })
+                }
+              />
+            )}
           />
         )
       }

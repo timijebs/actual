@@ -15,6 +15,7 @@ import { validForTransfer } from '@actual-app/core/shared/transfer';
 import type { TransactionEntity } from '@actual-app/core/types/models';
 
 import { PayInNPopover } from '#components/guapwise/PayInN';
+import { RefundPopover } from '#components/guapwise/Refunds';
 import { SelectedItemsButton } from '#components/table';
 import { useSchedules } from '#hooks/useSchedules';
 import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
@@ -108,6 +109,19 @@ export function SelectedTransactionsButton({
       payments.push(transaction);
     }
     return payments.sort((a, b) => a.date.localeCompare(b.date));
+  })();
+
+  // GuapWise: one purchase can be marked "refund due", and money coming back
+  // can be linked to the purchase it pays back.
+  const [refundId, setRefundId] = useState<string | null>(null);
+  const refundCandidate = (() => {
+    if (selectedIds.length !== 1 || isPreviewId(selectedIds[0])) {
+      return null;
+    }
+    const transaction = getTransaction(selectedIds[0]);
+    return transaction && transaction.amount !== 0 && !transaction.transfer_id
+      ? transaction
+      : null;
   })();
 
   const scheduleIds = useMemo(() => {
@@ -346,6 +360,9 @@ export function SelectedTransactionsButton({
           ...(isBar && payInNCandidate
             ? [{ name: 'pay-in-n' as const, text: t('Pay in N') }]
             : []),
+          ...(isBar && refundCandidate
+            ? [{ name: 'refund' as const, text: t('Refund') }]
+            : []),
         ]}
         // @ts-expect-error fix me
         items={[
@@ -463,6 +480,9 @@ export function SelectedTransactionsButton({
             case 'pay-in-n':
               setPayInNPayments(payInNCandidate);
               break;
+            case 'refund':
+              setRefundId(refundCandidate?.id ?? null);
+              break;
             case 'show':
               onShow(selectedIds);
               break;
@@ -521,6 +541,17 @@ export function SelectedTransactionsButton({
           }}
           payments={payInNPayments}
           onCreated={() => dispatchSelected({ type: 'select-none' })}
+        />
+      )}
+      {refundId && (
+        <RefundPopover
+          triggerRef={barRef}
+          placement="top"
+          isOpen
+          onOpenChange={isOpen => {
+            if (!isOpen) setRefundId(null);
+          }}
+          transactionId={refundId}
         />
       )}
     </>
