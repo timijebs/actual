@@ -23,7 +23,10 @@ type UndoStateWithId = UndoState & {
 
 // List of recently used states. We don't use a true MRU structure
 // because our needs are simple and we also do some custom reordering.
-const HISTORY_SIZE = 40;
+// GuapWise: every backend request takes a snapshot, so 40 entries ran out within
+// seconds on a busy screen and older changes lost the screen they came from
+// (undo/redo could no longer jump back to it). Entries are tiny.
+const HISTORY_SIZE = 2000;
 let UNDO_STATE_MRU: UndoStateWithId[] = [];
 
 const currentUndoState: UndoStateWithId = {

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import * as monthUtils from '@actual-app/core/shared/months';
-import { css } from '@emotion/css';
 import { useQuery } from '@tanstack/react-query';
 
 import { budgetBoundsQueries, useBudgetActions } from '#budget';
@@ -18,6 +17,7 @@ import { useSyncedPref } from '#hooks/useSyncedPref';
 import { redo, undo } from '#undo';
 
 import { CategoryPane } from './CategoryPane';
+import { FilterChips } from './FilterChips';
 import { PlanHeader } from './PlanHeader';
 import { PlanTable, PlanToolbar } from './PlanTable';
 import type { PlanFilter } from './planUtils';
@@ -131,46 +131,8 @@ function EnvelopePlan() {
     ['snoozed', t('Paused')],
   ];
 
-  const isTight = monthCount > 1;
   const filterBar = (
-    <div
-      role="group"
-      aria-label={t('Filter categories')}
-      style={{
-        display: 'flex',
-        gap: isTight ? 4 : 8,
-        // One line always, so the month tabs keep their height; with two
-        // months the chips shrink, and any that don't fit scroll sideways.
-        flexWrap: 'nowrap',
-        overflowX: 'auto',
-        minWidth: 0,
-      }}
-    >
-      {filters.map(([value, label]) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={filter === value}
-          onClick={() => setFilter(value)}
-          className={css({
-            minHeight: 28,
-            padding: isTight ? '2px 8px' : '3px 12px',
-            flexShrink: 0,
-            borderRadius: 999,
-            border: `1px solid ${filter === value ? gw.gold : gw.line}`,
-            background: filter === value ? gw.gold : gw.surfaceRaised,
-            color: filter === value ? gw.onGold : gw.text,
-            font: 'inherit',
-            fontSize: isTight ? 12 : 13,
-            fontWeight: 500,
-            whiteSpace: 'nowrap',
-            cursor: 'pointer',
-          })}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <FilterChips filters={filters} value={filter} onChange={setFilter} />
   );
 
   return (
