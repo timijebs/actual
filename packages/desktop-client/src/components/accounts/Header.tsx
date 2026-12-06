@@ -41,6 +41,7 @@ import { Search } from '#components/common/Search';
 import { FilterButton } from '#components/filters/FiltersMenu';
 import { FiltersStack } from '#components/filters/FiltersStack';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
+import { PayInNPopover } from '#components/guapwise/PayInN';
 import { ViewOptions } from '#components/guapwise/ViewOptions';
 import type { ViewRange, ViewSettings } from '#components/guapwise/ViewOptions';
 import { NotesButton } from '#components/NotesButton';
@@ -368,6 +369,9 @@ export function AccountHeader({
               <SvgAdd width={10} height={10} style={{ marginRight: 5 }} />
               <Trans>Add transaction</Trans>
             </Button>
+          )}
+          {account && !account.closed && !account.offbudget && (
+            <PayInNButton account={account} />
           )}
           {account && !account.closed && (
             <Button variant="bare" onPress={onImport}>
@@ -843,5 +847,32 @@ function AccountMenu({
           : [{ name: 'close', text: t('Close account') } as const]),
       ]}
     />
+  );
+}
+
+/**
+ * GuapWise: start a Pay in N plan paid from this account, when the first
+ * payment hasn't come from the bank yet.
+ */
+function PayInNButton({ account }: { account: AccountEntity }) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [type] = useSyncedPref(`guapwise-account-type-${account.id}`);
+  if (type === 'pay-later') {
+    return null;
+  }
+  return (
+    <>
+      <Button ref={triggerRef} variant="bare" onPress={() => setIsOpen(true)}>
+        <Trans>Pay in N</Trans>
+      </Button>
+      <PayInNPopover
+        triggerRef={triggerRef}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        placement="bottom start"
+        accountId={account.id}
+      />
+    </>
   );
 }

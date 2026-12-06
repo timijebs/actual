@@ -1914,21 +1914,27 @@ const Transaction = memo(function Transaction({
                 alignItems: 'center',
                 justifyContent: 'flex-start',
                 padding: '0 5px',
-                color: transaction.previewCategory
-                  ? valueStyle?.color
-                  : theme.pageTextSubdued,
-                fontStyle: transaction.previewCategory ? undefined : 'italic',
+                color:
+                  transaction.previewCategory && !isBudgetTransfer
+                    ? valueStyle?.color
+                    : theme.pageTextSubdued,
+                fontStyle:
+                  transaction.previewCategory && !isBudgetTransfer
+                    ? undefined
+                    : 'italic',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
               }}
               onSelect={() => onExposeField('category')}
             >
-              {transaction.previewCategory
-                ? (getCategoriesById(categoryGroups)[
-                    transaction.previewCategory
-                  ]?.name ?? '')
-                : t('No category')}
+              {isBudgetTransfer
+                ? t('Transfer')
+                : transaction.previewCategory
+                  ? (getCategoriesById(categoryGroups)[
+                      transaction.previewCategory
+                    ]?.name ?? '')
+                  : t('No category')}
             </CellButton>
           </Cell>
         ) : (isPreview && !isChild) || isParent ? (

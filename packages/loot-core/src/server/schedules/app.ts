@@ -43,6 +43,7 @@ import type {
 } from '#types/models';
 
 import { findSchedules } from './find-schedules';
+import * as payInN from './guapwise-pay-in-n';
 
 // Utilities
 
@@ -859,6 +860,12 @@ export type SchedulesHandlers = {
   'schedule/force-run-service': typeof advanceSchedulesService;
   'schedule/discover': typeof discoverSchedules;
   'schedule/get-upcoming-dates': typeof getUpcomingDates;
+  // GuapWise: Pay in N plans
+  'guapwise/pay-in-n-create': typeof payInN.createPayInNPlan;
+  'guapwise/pay-in-n-list': typeof payInN.listPayInNPlans;
+  'guapwise/pay-in-n-accounts': typeof payInN.getPayLaterAccounts;
+  'guapwise/pay-in-n-pay-next': typeof payInN.payNextPayInN;
+  'guapwise/pay-in-n-pay-off': typeof payInN.payOffPayInN;
 };
 
 // Expose functions to the client
@@ -879,6 +886,17 @@ app.method(
 );
 app.method('schedule/discover', discoverSchedules);
 app.method('schedule/get-upcoming-dates', getUpcomingDates);
+app.method(
+  'guapwise/pay-in-n-create',
+  mutator(undoable(payInN.createPayInNPlan)),
+);
+app.method('guapwise/pay-in-n-list', payInN.listPayInNPlans);
+app.method('guapwise/pay-in-n-accounts', payInN.getPayLaterAccounts);
+app.method(
+  'guapwise/pay-in-n-pay-next',
+  mutator(undoable(payInN.payNextPayInN)),
+);
+app.method('guapwise/pay-in-n-pay-off', mutator(undoable(payInN.payOffPayInN)));
 
 app.service(trackJSONPaths);
 

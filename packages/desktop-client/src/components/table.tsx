@@ -854,6 +854,8 @@ type SelectedItemsButtonProps<Name extends string> = {
    */
   isBar?: boolean;
   quickActions?: Array<{ name: Name; text: string }>;
+  /** The bar itself, for pop-ups that open from it. */
+  barRef?: Ref<HTMLDivElement>;
 };
 
 export function SelectedItemsButton<Name extends string>({
@@ -864,6 +866,7 @@ export function SelectedItemsButton<Name extends string>({
   footer,
   isBar = false,
   quickActions = [],
+  barRef,
 }: SelectedItemsButtonProps<Name>) {
   const { t } = useTranslation();
   const selectedItems = useSelectedItems();
@@ -898,6 +901,7 @@ export function SelectedItemsButton<Name extends string>({
     );
     return (
       <View
+        ref={barRef}
         role="toolbar"
         aria-label={t('Selected transactions')}
         style={{

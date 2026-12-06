@@ -23,6 +23,7 @@ import type { AccountType } from './accountTypes';
 import { GwPopover } from './GwPopover';
 import { readLoanSettings, simulate } from './loanPlan';
 import type { LoanRun, LoanSettings } from './loanPlan';
+import { PayInNPlansButton } from './PayInN';
 import { ChevronDownIcon } from './PlanTable';
 import { Divider, Line } from './SideCards';
 import { EditorButton, Field, inputClass } from './TargetEditor';
@@ -45,8 +46,10 @@ export function AccountTypeBar({ account }: { account: AccountEntity }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <TypePicker type={type} onChange={setSavedType} />
+      {/* Pay later accounts list their Pay in N plans. */}
+      {type === 'pay-later' && <PayInNPlansButton account={account} />}
       {/* Loans, and anything else that is owed. */}
-      {(isLoan || balance < 0) && (
+      {type !== 'pay-later' && (isLoan || balance < 0) && (
         <LoanPlannerButton account={account} owed={Math.max(0, -balance)} />
       )}
     </div>

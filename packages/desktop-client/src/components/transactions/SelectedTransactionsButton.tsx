@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { useTranslation } from 'react-i18next';
 
@@ -13,9 +13,10 @@ import { isPreviewId } from '@actual-app/core/shared/transactions';
 import { validForTransfer } from '@actual-app/core/shared/transfer';
 import type { TransactionEntity } from '@actual-app/core/types/models';
 
+import { PayInNPopover } from '#components/guapwise/PayInN';
 import { SelectedItemsButton } from '#components/table';
 import { useSchedules } from '#hooks/useSchedules';
-import { useSelectedItems } from '#hooks/useSelected';
+import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
@@ -74,6 +75,30 @@ export function SelectedTransactionsButton({
   const dispatch = useDispatch();
   const selectedItems = useSelectedItems();
   const selectedIds = useMemo(() => [...selectedItems], [selectedItems]);
+  const dispatchSelected = useSelectedDispatch();
+  const barRef = useRef<HTMLDivElement>(null);
+  const [payInNTransaction, setPayInNTransaction] =
+    useState<TransactionEntity | null>(null);
+  // GuapWise: one payment going out (often synced from the bank) can be
+  // turned into the first instalment of a Pay in N plan.
+  const payInNCandidate = (() => {
+    if (selectedIds.length !== 1 || isPreviewId(selectedIds[0])) {
+      return null;
+    }
+    const transaction = getTransaction(selectedIds[0]);
+    if (
+      !transaction ||
+      transaction.amount >= 0 ||
+      transaction.transfer_id ||
+      transaction.is_parent ||
+      transaction.is_child ||
+      transaction.schedule ||
+      transaction.notes?.includes('Pay in ')
+    ) {
+      return null;
+    }
+    return transaction;
+  })();
 
   const scheduleIds = useMemo(() => {
     return selectedIds
@@ -298,173 +323,196 @@ export function SelectedTransactionsButton({
   );
 
   return (
-    <SelectedItemsButton
-      id="transactions"
-      name={count => t('{{count}} transactions', { count })}
-      isBar={isBar}
-      quickActions={
-        types.trans ? [{ name: 'category', text: t('Categorize') }] : []
-      }
-      // @ts-expect-error fix me
-      items={[
-        ...(!types.trans
-          ? [
-              {
-                name: 'view-schedule',
-                text: t('View schedule'),
-                key: 'S',
-              } as const,
-              {
-                name: 'post-transaction',
-                text: t('Post transaction'),
-              } as const,
-              {
-                name: 'post-transaction-today',
-                text: t('Post transaction today'),
-              } as const,
-              canBeSkipped &&
-                ({
-                  name: 'skip',
-                  text: t('Skip next scheduled date'),
-                } as const),
-              canBeCompleted &&
-                ({ name: 'complete', text: t('Mark as completed') } as const),
-            ]
-          : [
-              { name: 'show', text: t('Show'), key: 'F' } as const,
-              {
-                name: 'duplicate',
-                text: t('Duplicate'),
-                key: 'U',
-                disabled: ambiguousDuplication,
-              } as const,
-              { name: 'delete', text: t('Delete'), key: 'D' } as const,
-              ...(linked
-                ? [
-                    {
-                      name: 'view-schedule',
-                      text: t('View schedule'),
-                      key: 'S',
-                      disabled: selectedIds.length > 1,
-                    } as const,
-                    {
-                      name: 'unlink-schedule',
-                      text: t('Unlink schedule'),
-                    } as const,
-                  ]
-                : [
-                    {
-                      name: 'link-schedule',
-                      text: t('Link schedule'),
-                      key: 'S',
-                    } as const,
-                    {
-                      name: 'create-rule',
-                      text: t('Create rule'),
-                    } as const,
-                    {
-                      name: 'run-rules',
-                      text: t('Run Rules'),
-                    } as const,
-                  ]),
+    <>
+      <SelectedItemsButton
+        id="transactions"
+        name={count => t('{{count}} transactions', { count })}
+        isBar={isBar}
+        barRef={barRef}
+        quickActions={[
+          ...(types.trans
+            ? [{ name: 'category' as const, text: t('Categorize') }]
+            : []),
+          ...(isBar && payInNCandidate
+            ? [{ name: 'pay-in-n' as const, text: t('Pay in N') }]
+            : []),
+        ]}
+        // @ts-expect-error fix me
+        items={[
+          ...(!types.trans
+            ? [
+                {
+                  name: 'view-schedule',
+                  text: t('View schedule'),
+                  key: 'S',
+                } as const,
+                {
+                  name: 'post-transaction',
+                  text: t('Post transaction'),
+                } as const,
+                {
+                  name: 'post-transaction-today',
+                  text: t('Post transaction today'),
+                } as const,
+                canBeSkipped &&
+                  ({
+                    name: 'skip',
+                    text: t('Skip next scheduled date'),
+                  } as const),
+                canBeCompleted &&
+                  ({ name: 'complete', text: t('Mark as completed') } as const),
+              ]
+            : [
+                { name: 'show', text: t('Show'), key: 'F' } as const,
+                {
+                  name: 'duplicate',
+                  text: t('Duplicate'),
+                  key: 'U',
+                  disabled: ambiguousDuplication,
+                } as const,
+                { name: 'delete', text: t('Delete'), key: 'D' } as const,
+                ...(linked
+                  ? [
+                      {
+                        name: 'view-schedule',
+                        text: t('View schedule'),
+                        key: 'S',
+                        disabled: selectedIds.length > 1,
+                      } as const,
+                      {
+                        name: 'unlink-schedule',
+                        text: t('Unlink schedule'),
+                      } as const,
+                    ]
+                  : [
+                      {
+                        name: 'link-schedule',
+                        text: t('Link schedule'),
+                        key: 'S',
+                      } as const,
+                      {
+                        name: 'create-rule',
+                        text: t('Create rule'),
+                      } as const,
+                      {
+                        name: 'run-rules',
+                        text: t('Run Rules'),
+                      } as const,
+                    ]),
 
-              ...(showMakeTransfer
-                ? [
-                    {
-                      name: 'set-transfer',
-                      text: t('Make transfer'),
-                      key: 'R',
-                      disabled: !canBeTransfer,
-                    } as const,
-                  ]
-                : []),
-              ...(canMakeAsSplitTransaction
-                ? [
-                    {
-                      name: 'make-as-split-transaction',
-                      text: t('Make as split transaction'),
-                    } as const,
-                  ]
-                : []),
-              ...(canUnsplitTransactions
-                ? [
-                    {
-                      name: 'unsplit-transactions',
-                      text: t('Unsplit {{count}} transactions', {
-                        count: selectedIds.length,
-                      }),
-                    } as const,
-                  ]
-                : []),
-              ...(canMerge
-                ? [
-                    {
-                      name: 'merge-transactions',
-                      text: t('Merge'),
-                      key: 'G',
-                    } as const,
-                  ]
-                : []),
-              Menu.line,
-              { type: Menu.label, name: t('Edit field'), text: '' } as const,
-              { name: 'date', text: t('Date'), key: 'E' } as const,
-              { name: 'account', text: t('Account'), key: 'A' } as const,
-              { name: 'payee', text: t('Payee'), key: 'P' } as const,
-              { name: 'notes', text: t('Notes'), key: 'N' } as const,
-              { name: 'category', text: t('Category'), key: 'C' } as const,
-              { name: 'amount', text: t('Amount'), key: 'M' } as const,
-              { name: 'cleared', text: t('Cleared'), key: 'L' } as const,
-            ]),
-      ]}
-      onSelect={name => {
-        switch (name) {
-          case 'show':
-            onShow(selectedIds);
-            break;
-          case 'duplicate':
-            onDuplicate(selectedIds);
-            break;
-          case 'delete':
-            onDelete(selectedIds);
-            break;
-          case 'make-as-split-transaction':
-            onMakeAsSplitTransaction(selectedIds);
-            break;
-          case 'unsplit-transactions':
-            onMakeAsNonSplitTransactions(selectedIds);
-            break;
-          case 'merge-transactions':
-            onMergeTransactions(selectedIds);
-            break;
-          case 'post-transaction':
-          case 'post-transaction-today':
-          case 'skip':
-          case 'complete':
-            onScheduleAction(name, selectedIds);
-            break;
-          case 'view-schedule':
-            onViewSchedule();
-            break;
-          case 'link-schedule':
-            onLinkSchedule(selectedIds);
-            break;
-          case 'unlink-schedule':
-            onUnlinkSchedule(selectedIds);
-            break;
-          case 'create-rule':
-            onCreateRule(selectedIds);
-            break;
-          case 'run-rules':
-            onRunRules(selectedIds);
-            break;
-          case 'set-transfer':
-            onSetTransfer(selectedIds);
-            break;
-          default:
-            // @ts-expect-error fix me
-            onEdit(name, selectedIds);
-        }
-      }}
-    />
+                ...(showMakeTransfer
+                  ? [
+                      {
+                        name: 'set-transfer',
+                        text: t('Make transfer'),
+                        key: 'R',
+                        disabled: !canBeTransfer,
+                      } as const,
+                    ]
+                  : []),
+                ...(canMakeAsSplitTransaction
+                  ? [
+                      {
+                        name: 'make-as-split-transaction',
+                        text: t('Make as split transaction'),
+                      } as const,
+                    ]
+                  : []),
+                ...(canUnsplitTransactions
+                  ? [
+                      {
+                        name: 'unsplit-transactions',
+                        text: t('Unsplit {{count}} transactions', {
+                          count: selectedIds.length,
+                        }),
+                      } as const,
+                    ]
+                  : []),
+                ...(canMerge
+                  ? [
+                      {
+                        name: 'merge-transactions',
+                        text: t('Merge'),
+                        key: 'G',
+                      } as const,
+                    ]
+                  : []),
+                Menu.line,
+                { type: Menu.label, name: t('Edit field'), text: '' } as const,
+                { name: 'date', text: t('Date'), key: 'E' } as const,
+                { name: 'account', text: t('Account'), key: 'A' } as const,
+                { name: 'payee', text: t('Payee'), key: 'P' } as const,
+                { name: 'notes', text: t('Notes'), key: 'N' } as const,
+                { name: 'category', text: t('Category'), key: 'C' } as const,
+                { name: 'amount', text: t('Amount'), key: 'M' } as const,
+                { name: 'cleared', text: t('Cleared'), key: 'L' } as const,
+              ]),
+        ]}
+        onSelect={name => {
+          switch (name) {
+            case 'pay-in-n':
+              setPayInNTransaction(payInNCandidate);
+              break;
+            case 'show':
+              onShow(selectedIds);
+              break;
+            case 'duplicate':
+              onDuplicate(selectedIds);
+              break;
+            case 'delete':
+              onDelete(selectedIds);
+              break;
+            case 'make-as-split-transaction':
+              onMakeAsSplitTransaction(selectedIds);
+              break;
+            case 'unsplit-transactions':
+              onMakeAsNonSplitTransactions(selectedIds);
+              break;
+            case 'merge-transactions':
+              onMergeTransactions(selectedIds);
+              break;
+            case 'post-transaction':
+            case 'post-transaction-today':
+            case 'skip':
+            case 'complete':
+              onScheduleAction(name, selectedIds);
+              break;
+            case 'view-schedule':
+              onViewSchedule();
+              break;
+            case 'link-schedule':
+              onLinkSchedule(selectedIds);
+              break;
+            case 'unlink-schedule':
+              onUnlinkSchedule(selectedIds);
+              break;
+            case 'create-rule':
+              onCreateRule(selectedIds);
+              break;
+            case 'run-rules':
+              onRunRules(selectedIds);
+              break;
+            case 'set-transfer':
+              onSetTransfer(selectedIds);
+              break;
+            default:
+              // @ts-expect-error fix me
+              onEdit(name, selectedIds);
+          }
+        }}
+      />
+      {payInNTransaction && (
+        <PayInNPopover
+          triggerRef={barRef}
+          placement="top"
+          isOpen
+          onOpenChange={isOpen => {
+            if (!isOpen) setPayInNTransaction(null);
+          }}
+          transaction={payInNTransaction}
+          onCreated={() => dispatchSelected({ type: 'select-none' })}
+        />
+      )}
+    </>
   );
 }
