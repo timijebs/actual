@@ -9,6 +9,7 @@ import * as db from '#server/db';
 import { batchUpdateTransactions } from '#server/transactions';
 import {
   looksLikeRefund,
+  namesMatch,
   purchaseMark,
   readRefundRecord,
   REFUND_PREF,
@@ -174,7 +175,12 @@ function scoreFor(purchase: Row, inflow: Row, left: number) {
     left,
     amount: inflow.amount,
     isSameAccount: inflow.account === purchase.account,
-    isSamePayee: inflow.payee != null && inflow.payee === purchase.payee,
+    isSamePayee:
+      (inflow.payee != null && inflow.payee === purchase.payee) ||
+      namesMatch(
+        [purchase.payee_name, purchase.imported_payee],
+        [inflow.payee_name, inflow.imported_payee, inflow.notes],
+      ),
     isSameCategory:
       inflow.category != null && inflow.category === purchase.category,
     isUncategorized: inflow.category == null && !inflow.offbudget,
@@ -311,10 +317,11 @@ async function optionsFor(
       score: scoreFor(purchase, inflow, status.left) + 10,
     });
   }
-  // Untracked purchases for the same amount, not long before.
+  // Untracked purchases not long before: for the same amount, or bigger
+  // (a part refund) when the scoring finds the shop's name.
   const date = db.fromDateRepr(inflow.date);
   const rows = await db.all<Row>(
-    `${SELECT_ROWS} AND t.amount = ? AND t.transfer_id IS NULL
+    `${SELECT_ROWS} AND t.amount <= ? AND t.transfer_id IS NULL
        AND t.date <= ? AND t.date >= ?`,
     [
       -inflow.amount,
@@ -323,7 +330,15 @@ async function optionsFor(
     ],
   );
   for (const row of rows) {
-    if (records.has(row.id)) {
+    const isBigger = row.amount !== -inflow.amount;
+    if (
+      records.has(row.id) ||
+      (isBigger &&
+        !namesMatch(
+          [row.payee_name, row.imported_payee],
+          [inflow.payee_name, inflow.imported_payee, inflow.notes],
+        ))
+    ) {
       continue;
     }
     options.push({

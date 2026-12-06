@@ -414,25 +414,28 @@ function PurchaseRefund({
               <Trans>Change amount</Trans>
             </EditorButton>
           )}
-          <EditorButton
-            isDisabled={isBusy}
-            onPress={() =>
-              void run(
-                () => send('guapwise/refund-stop', { purchaseId: purchase.id }),
-                true,
-              )
-            }
-          >
-            {status.refunded > 0 || status.left === 0 ? (
-              status.left > 0 ? (
+          {status.left > 0 ? (
+            <EditorButton
+              isDisabled={isBusy}
+              onPress={() =>
+                void run(
+                  () =>
+                    send('guapwise/refund-stop', { purchaseId: purchase.id }),
+                  true,
+                )
+              }
+            >
+              {status.refunded > 0 ? (
                 <Trans>No more coming</Trans>
               ) : (
-                <Trans>Close</Trans>
-              )
-            ) : (
-              <Trans>No refund coming</Trans>
-            )}
-          </EditorButton>
+                <Trans>No refund coming</Trans>
+              )}
+            </EditorButton>
+          ) : (
+            <EditorButton onPress={onClose}>
+              <Trans>Close</Trans>
+            </EditorButton>
+          )}
         </div>
       )}
     </div>
@@ -538,12 +541,14 @@ function IncomingRefund({
           ))}
         </Section>
       )}
-      <p style={hintStyle}>
-        <Trans>
-          Linking puts it in the purchase's category, so the money goes back
-          where it was spent.
-        </Trans>
-      </p>
+      {options.length > 0 && (
+        <p style={hintStyle}>
+          <Trans>
+            Linking puts it in the purchase's category, so the money goes back
+            where it was spent.
+          </Trans>
+        </p>
+      )}
     </div>
   );
 }
@@ -562,7 +567,13 @@ export function RefundsCard() {
   const rowRefs = useRef(new Map<string, HTMLElement>());
   const triggerRef = useRef<HTMLElement | null>(null);
 
+  const isPopoverOpen = openId !== null;
   useEffect(() => {
+    // While a refund's pop-up is open the list stays as it is, so the row it
+    // points at doesn't vanish once linked; it catches up on closing.
+    if (isPopoverOpen) {
+      return;
+    }
     let isCurrent = true;
     void send('guapwise/refunds-list').then(
       result => isCurrent && setList(result),
@@ -570,14 +581,15 @@ export function RefundsCard() {
     return () => {
       isCurrent = false;
     };
-  }, [version]);
+  }, [version, isPopoverOpen]);
   useReloadOnChange(setVersion);
 
   if (!list) {
     return null;
   }
   if (list.open.length === 0) {
-    return !list.hasRecords && list.tags.length > 0 ? (
+    // Only when some tags look like they were used for refunds.
+    return !list.hasRecords && list.suggestedTags ? (
       <Card title={t('Refunds')} icon={<RefundIcon />}>
         <FromTags
           // A fresh guess (e.g. once an import has finished) resets the form.
@@ -673,7 +685,6 @@ export function RefundsCard() {
           onOpenChange={isOpen => {
             if (!isOpen) setOpenId(null);
           }}
-          onChanged={() => setVersion(v => v + 1)}
         />
       )}
     </Card>

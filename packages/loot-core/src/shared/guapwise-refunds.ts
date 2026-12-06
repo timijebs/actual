@@ -120,6 +120,48 @@ export function looksLikeRefund(text: string | null | undefined) {
   return !!text && REFUND_WORDS.test(text);
 }
 
+// Words too common on bank lines to tell two shops apart.
+const COMMON_WORDS = new Set([
+  'carte',
+  'card',
+  'payment',
+  'paiement',
+  'prlv',
+  'virement',
+  'sepa',
+  'from',
+  'refund',
+  'annul',
+  'regul',
+  'credit',
+  'debit',
+  'achat',
+  'avoir',
+  'remboursement',
+  'retour',
+  'return',
+  'iban',
+  'transfer',
+]);
+
+function distinctiveWords(text: string | null | undefined) {
+  return new Set(
+    (text ?? '')
+      .toLowerCase()
+      .split(/[^\p{L}]+/u)
+      .filter(word => word.length >= 4 && !COMMON_WORDS.has(word)),
+  );
+}
+
+/** Two bank lines name the same shop (e.g. "CB ZALANDO" and "Zalando"). */
+export function namesMatch(
+  a: Array<string | null | undefined>,
+  b: Array<string | null | undefined>,
+) {
+  const words = new Set(a.flatMap(text => [...distinctiveWords(text)]));
+  return b.some(text => [...distinctiveWords(text)].some(w => words.has(w)));
+}
+
 export type RefundCandidateFacts = {
   /** What's still expected back. */
   left: number;
@@ -141,12 +183,21 @@ export function refundScore(facts: RefundCandidateFacts): number {
   if (facts.amount <= 0 || facts.amount > facts.left || facts.daysAfter < 0) {
     return 0;
   }
-  let score = facts.amount === facts.left ? 3 : 0;
+  const isExact = facts.amount === facts.left;
+  // A part refund needs the shop's name, or the bank's refund wording on
+  // the same account; otherwise any small payment in would look like one.
+  if (
+    !isExact &&
+    !facts.isSamePayee &&
+    !(facts.hasRefundWords && facts.isSameAccount)
+  ) {
+    return 0;
+  }
+  let score = isExact ? 3 : 0;
   if (facts.isSameAccount) score += 2;
   if (facts.isSamePayee) score += 2;
   if (facts.hasRefundWords) score += 2;
   if (facts.isSameCategory) score += 1;
   if (facts.isUncategorized) score += 1;
-  // A part refund only counts with something else pointing at it.
   return score >= 3 ? score : 0;
 }

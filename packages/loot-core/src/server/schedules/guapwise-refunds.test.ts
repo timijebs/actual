@@ -1,7 +1,11 @@
 import * as db from '#server/db';
 import { loadMappings } from '#server/db/mappings';
 import { runMutator } from '#server/mutators';
-import { splitRefundMark, withRefundMark } from '#shared/guapwise-refunds';
+import {
+  namesMatch,
+  splitRefundMark,
+  withRefundMark,
+} from '#shared/guapwise-refunds';
 
 import {
   expectRefund,
@@ -69,6 +73,59 @@ describe('refund marks', () => {
     expect(splitRefundMark('Music Store refund')).toBeNull();
     expect(splitRefundMark('Refunds galore')).toBeNull();
     expect(splitRefundMark('Part refunded · x')?.mark).toBe('part');
+  });
+});
+
+describe('refund suggestions', () => {
+  it('matches shop names across bank wording', () => {
+    expect(namesMatch(['CB ZALANDO 12/11'], ['Refund from Zalando'])).toBe(
+      true,
+    );
+    expect(
+      namesMatch(['CB PAYPAL 11/11/26'], ['CARTE ANNUL./REGUL. PAYPAL']),
+    ).toBe(true);
+    expect(namesMatch(['Carte CB Fnac'], ['Carte CB Darty'])).toBe(false);
+  });
+
+  it('ignores small payments in that only share the account', async () => {
+    const ids = await setup();
+    await db.insertTransaction({
+      account: ids.bank,
+      amount: 300,
+      payee: await db.insertPayee({ name: 'Friend paying me back' }),
+      date: '2026-11-15',
+    });
+    const info = await getRefundInfo({ transactionId: ids.purchase });
+    expect(
+      info.kind === 'purchase' && info.status.candidates.map(c => c.amount),
+    ).toEqual([1472, 1472]);
+  });
+
+  it('offers a bigger purchase from the same shop for a part refund', async () => {
+    const ids = await setup();
+    const airline = await db.insertPayee({ name: 'Aegean Airlines' });
+    const ticket = await db.insertTransaction({
+      account: ids.bank,
+      amount: -30000,
+      payee: airline,
+      date: '2026-07-01',
+    });
+    await db.insertTransaction({
+      account: ids.bank,
+      amount: -30000,
+      payee: await db.insertPayee({ name: 'Hotel' }),
+      date: '2026-07-02',
+    });
+    const back = await db.insertTransaction({
+      account: ids.bank,
+      amount: 14444,
+      payee: await db.insertPayee({ name: 'Refund from Aegean_web_' }),
+      date: '2026-07-10',
+    });
+    const info = await getRefundInfo({ transactionId: back });
+    expect(
+      info.kind === 'refund' && info.options.map(o => o.purchase.id),
+    ).toEqual([ticket]);
   });
 });
 
