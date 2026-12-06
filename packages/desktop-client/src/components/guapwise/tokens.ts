@@ -27,6 +27,9 @@ export const gw = {
   quickTile: '#2B1F3A',
   quickTileHover: '#38284B',
   rowSelected: '#2C1F36',
+  /** The gold rule under the Budget's column headings, and its glow. */
+  goldRule: 'rgba(221, 176, 46, 0.55)',
+  goldGlow: 'rgba(221, 176, 46, 0.25)',
   /** Dims the page behind a dialog. */
   backdrop: 'rgba(8, 4, 12, 0.6)',
   monthTint: 'rgba(0, 0, 0, 0.22)',

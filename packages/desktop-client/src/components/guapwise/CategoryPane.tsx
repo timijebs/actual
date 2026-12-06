@@ -29,12 +29,7 @@ import {
   describeTargetMode,
   TargetEditor,
 } from './TargetEditor';
-import {
-  gw,
-  PLAN_TAB_ROW_HEIGHT,
-  scrollAreaClass,
-  SIDE_PANE_WIDTH,
-} from './tokens';
+import { gw, scrollAreaClass } from './tokens';
 import { useSnoozed } from './useSnoozed';
 import { evaluateFor, useTarget } from './useTarget';
 import { useUpcoming } from './useUpcoming';
@@ -59,11 +54,9 @@ export function CategoryPane({ category, month }: CategoryPaneProps) {
       className={scrollAreaClass}
       aria-label={t('{{name}} details', { name: label })}
       style={{
-        // On smaller screens the pane gives up width before the table does.
-        flex: `0 1 ${SIDE_PANE_WIDTH}px`,
-        width: SIDE_PANE_WIDTH,
-        minWidth: 300,
-        marginTop: PLAN_TAB_ROW_HEIGHT,
+        // Fills the pane column in PlanPage, below the actions strip.
+        flex: 1,
+        minHeight: 0,
         // The pane scrolls on its own, like YNAB's.
         overflowY: 'auto',
         paddingBottom: 24,

@@ -28,7 +28,7 @@ import { PlanHeader } from './PlanHeader';
 import { PlanTable, PlanToolbar } from './PlanTable';
 import type { PlanFilter } from './planUtils';
 import { SideCards } from './SideCards';
-import { gw } from './tokens';
+import { gw, PLAN_TAB_ROW_HEIGHT, SIDE_PANE_WIDTH } from './tokens';
 
 /**
  * GuapWise Plan screen: a YNAB-style layout over Actual's envelope budget.
@@ -305,37 +305,61 @@ function EnvelopePlan() {
               activeMonth={activeMonth}
               onActivateMonth={setActiveMonthChoice}
               filterBar={filterBar}
-              toolbar={
-                <PlanToolbar
-                  activeMonth={activeMonth}
-                  isCompact={isCompact}
-                  isTight={monthCount > 1}
-                  onAddGroup={onAddGroup}
-                  onUndo={undo}
-                  onRedo={redo}
-                  onToggleCompact={() => {
-                    setIsCompact(!isCompact);
-                    saveCompactView(!isCompact);
-                  }}
-                />
-              }
+              onAddGroup={onAddGroup}
             />
-            {/* The pane follows the active month, in one- or two-month view. */}
-            <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
-              {selectedCategory ? (
-                <CategoryPane
-                  key={selectedCategory.id}
-                  category={selectedCategory}
-                  month={activeMonth}
-                />
-              ) : (
-                <SideCards
-                  month={activeMonth}
-                  selected={selected}
-                  onClearSelection={() => setSelected([])}
-                />
-              )}
-            </SheetNameProvider>
+            {/* The side pane, with the Budget's actions in the strip above
+                it, level with the filters. */}
+            <div
+              style={{
+                // On smaller screens the pane gives up width before the
+                // table does.
+                flex: `0 1 ${SIDE_PANE_WIDTH}px`,
+                width: SIDE_PANE_WIDTH,
+                minWidth: 300,
+                minHeight: 0,
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+            >
+              <div
+                style={{
+                  height: PLAN_TAB_ROW_HEIGHT,
+                  flexShrink: 0,
+                  display: 'flex',
+                  // Level with the filter chips beside it.
+                  alignItems: 'center',
+                }}
+              >
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <PlanToolbar
+                    activeMonth={activeMonth}
+                    isCompact={isCompact}
+                    onUndo={undo}
+                    onRedo={redo}
+                    onToggleCompact={() => {
+                      setIsCompact(!isCompact);
+                      saveCompactView(!isCompact);
+                    }}
+                  />
+                </div>
+              </div>
+              {/* The pane follows the active month, in one- or two-month view. */}
+              <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
+                {selectedCategory ? (
+                  <CategoryPane
+                    key={selectedCategory.id}
+                    category={selectedCategory}
+                    month={activeMonth}
+                  />
+                ) : (
+                  <SideCards
+                    month={activeMonth}
+                    selected={selected}
+                    onClearSelection={() => setSelected([])}
+                  />
+                )}
+              </SheetNameProvider>
+            </div>
           </div>
         </main>
       </div>

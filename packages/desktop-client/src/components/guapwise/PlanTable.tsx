@@ -67,7 +67,8 @@ type PlanTableProps = {
   /** The filter chips, on the line where each month's tab sticks up. */
   filterBar: ReactNode;
   /** Category group, Undo, Redo and the rest, just above Category. */
-  toolbar: ReactNode;
+  /** Adds a category group; sits at the end of the Category heading. */
+  onAddGroup: () => void;
 };
 
 /** Space between the two cards in two-month view. */
@@ -91,7 +92,8 @@ export function gridColumns(monthCount: number) {
 const ROW_HEIGHT = 44;
 const COMPACT_ROW_HEIGHT = 34;
 const GROUP_ROW_HEIGHT = 38;
-const HEADER_ROW_HEIGHT = 70;
+/** The column headings are a row like any other. */
+const HEADER_ROW_HEIGHT = ROW_HEIGHT;
 const TAB_ROW_HEIGHT = PLAN_TAB_ROW_HEIGHT;
 
 /**
@@ -319,7 +321,7 @@ export function PlanTable({
   activeMonth,
   onActivateMonth,
   filterBar,
-  toolbar,
+  onAddGroup,
 }: PlanTableProps) {
   const { t } = useTranslation();
   const columns = gridColumns(months.length);
@@ -476,6 +478,16 @@ export function PlanTable({
             & .gw-heading-row > *`]: {
             '--gw-row-line': 'transparent',
           },
+          // A soft, glowing gold rule sets the headings apart from the
+          // budget rows below.
+          '& .gw-heading-row > *::after': {
+            height: 2,
+            // A hair above the first group's tile, so the two don't touch.
+            bottom: 3,
+            borderRadius: 2,
+            background: gw.goldRule,
+            boxShadow: `0 0 10px ${gw.goldGlow}`,
+          },
           // Selected rows next to each other read as one rounded block:
           // no line and no rounded corners where they touch.
           [`& [role="row"][aria-selected="true"]:has(+ [role="row"][aria-selected="true"]),
@@ -590,7 +602,7 @@ export function PlanTable({
             }}
           </MonthCells>
         </div>
-        {/* The column headings, with the Plan's actions above Category. */}
+        {/* The column headings, with + Category group on the same line. */}
         <div
           role="row"
           className="gw-heading-row"
@@ -605,71 +617,52 @@ export function PlanTable({
         >
           <CategoryCell
             role="columnheader"
-            style={{
-              flexDirection: 'column',
-              alignItems: 'stretch',
-              justifyContent: 'space-between',
-              padding: `8px 12px 8px ${INSET + 4}px`,
-              borderRadius: `${CARD_RADIUS}px 0 0 0`,
-            }}
+            style={{ borderRadius: `${CARD_RADIUS}px 0 0 0` }}
           >
-            <div
+            <span style={{ width: 14, flexShrink: 0 }} />
+            <CollapseToggle
+              isCollapsed={allCollapsed}
+              label={
+                allCollapsed ? t('Expand all groups') : t('Collapse all groups')
+              }
+              onToggle={onToggleAllGroups}
+            />
+            <SelectBox
+              label={t('Select all categories')}
+              isChecked={
+                visibleIds.length > 0 && selectedCount === visibleIds.length
+              }
+              isIndeterminate={
+                selectedCount > 0 && selectedCount < visibleIds.length
+              }
+              onChange={isSelected => onSelect(visibleIds, isSelected)}
+            />
+            <span style={{ marginLeft: 4 }}>
+              <Trans>Category</Trans>
+            </span>
+            <span
               style={{
+                marginLeft: 'auto',
                 letterSpacing: 0,
                 textTransform: 'none',
-                // The first button's icon lines up with the arrow below.
-                marginLeft: -6,
-                minWidth: 0,
               }}
             >
-              {toolbar}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 14, flexShrink: 0 }} />
-              <CollapseToggle
-                isCollapsed={allCollapsed}
-                label={
-                  allCollapsed
-                    ? t('Expand all groups')
-                    : t('Collapse all groups')
-                }
-                onToggle={onToggleAllGroups}
-              />
-              <SelectBox
-                label={t('Select all categories')}
-                isChecked={
-                  visibleIds.length > 0 && selectedCount === visibleIds.length
-                }
-                isIndeterminate={
-                  selectedCount > 0 && selectedCount < visibleIds.length
-                }
-                onChange={isSelected => onSelect(visibleIds, isSelected)}
-              />
-              <span style={{ marginLeft: 4 }}>
-                <Trans>Category</Trans>
-              </span>
-            </div>
+              <ToolbarButton primary onPress={onAddGroup}>
+                <PlusIcon />
+                <Trans>Category group</Trans>
+              </ToolbarButton>
+            </span>
           </CategoryCell>
           <MonthCells months={months}>
             {(month, edge) => (
               <MonthBlock
                 isTight={isTight}
                 edge={edge}
-                style={{
-                  alignContent: 'end',
-                  // The full shorthand, so React never drops the bottom
-                  // padding when it re-applies the block's own padding.
-                  ...(isTight
-                    ? {
-                        padding: '0 16px 10px',
-                        fontSize: 11,
-                        letterSpacing: '0.04em',
-                      }
-                    : {
-                        padding: `0 ${INSET + 18}px 10px 18px`,
-                        fontSize: 12,
-                      }),
-                }}
+                style={
+                  isTight
+                    ? { fontSize: 11, letterSpacing: '0.04em' }
+                    : { fontSize: 12 }
+                }
               >
                 <MonthHeaders />
               </MonthBlock>
@@ -1832,33 +1825,29 @@ type ToolbarButtonProps = {
 type PlanToolbarProps = {
   activeMonth: string;
   isCompact: boolean;
-  onAddGroup: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onToggleCompact: () => void;
-  /** Two months on screen: the less used buttons show only their icons. */
-  isTight?: boolean;
 };
 
 /**
- * The Plan's actions. They sit on the filter line, above the cards, so the
- * category card keeps its width for names.
+ * Undo, Redo, Money moves and the compact toggle. They sit in the strip
+ * above the side pane, level with the filters, so the table starts straight
+ * with its column headings.
  */
 export function PlanToolbar({
   activeMonth,
   isCompact,
-  onAddGroup,
   onUndo,
   onRedo,
   onToggleCompact,
-  isTight = false,
 }: PlanToolbarProps) {
   const { t } = useTranslation();
   const compactLabel = isCompact ? t('Expanded view') : t('Compact view');
   return (
     <div
       role="toolbar"
-      aria-label={t('Plan actions')}
+      aria-label={t('Budget actions')}
       style={{
         display: 'flex',
         gap: 2,
@@ -1866,21 +1855,17 @@ export function PlanToolbar({
         whiteSpace: 'nowrap',
       }}
     >
-      <ToolbarButton primary onPress={onAddGroup}>
-        <PlusIcon />
-        <Trans>Category group</Trans>
-      </ToolbarButton>
-      <ToolbarButton onPress={onUndo} label={isTight ? t('Undo') : undefined}>
+      <ToolbarButton onPress={onUndo}>
         <UndoIcon />
-        {!isTight && <Trans>Undo</Trans>}
+        <Trans>Undo</Trans>
       </ToolbarButton>
-      <ToolbarButton onPress={onRedo} label={isTight ? t('Redo') : undefined}>
+      <ToolbarButton onPress={onRedo}>
         <span style={{ display: 'flex', transform: 'scaleX(-1)' }}>
           <UndoIcon />
         </span>
-        {!isTight && <Trans>Redo</Trans>}
+        <Trans>Redo</Trans>
       </ToolbarButton>
-      <RecentMoves month={activeMonth} isIconOnly={isTight} />
+      <RecentMoves month={activeMonth} />
       <ToolbarButton
         onPress={onToggleCompact}
         label={compactLabel}

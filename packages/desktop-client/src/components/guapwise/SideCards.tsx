@@ -15,12 +15,7 @@ import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
 import { ChevronDownIcon } from './PlanTable';
-import {
-  gw,
-  PLAN_TAB_ROW_HEIGHT,
-  scrollAreaClass,
-  SIDE_PANE_WIDTH,
-} from './tokens';
+import { gw, scrollAreaClass } from './tokens';
 
 type SideCardsProps = {
   month: string;
@@ -48,11 +43,9 @@ export function SideCards({
       className={scrollAreaClass}
       aria-label={t('Month summary and quick fill')}
       style={{
-        // On smaller screens the pane gives up width before the table does.
-        flex: `0 1 ${SIDE_PANE_WIDTH}px`,
-        width: SIDE_PANE_WIDTH,
-        minWidth: 300,
-        marginTop: PLAN_TAB_ROW_HEIGHT,
+        // Fills the pane column in PlanPage, below the actions strip.
+        flex: 1,
+        minHeight: 0,
         // The pane scrolls on its own, like YNAB's.
         overflowY: 'auto',
         paddingBottom: 24,
