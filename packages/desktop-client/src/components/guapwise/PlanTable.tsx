@@ -582,7 +582,8 @@ export function PlanTable({
                     className={css({
                       flex: 1,
                       padding: 0,
-                      borderRadius: '8px 8px 0 0',
+                      // Same corner rounding as the month card around it.
+                      borderRadius: `${CARD_RADIUS}px ${CARD_RADIUS}px 0 0`,
                       border: 0,
                       font: 'inherit',
                       fontSize: 14,
