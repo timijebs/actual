@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { SvgCog, SvgPylon } from '@actual-app/components/icons/v1';
+import { SvgCog } from '@actual-app/components/icons/v1';
 import { SvgSettingsSliderAlternate } from '@actual-app/components/icons/v2';
 import { theme } from '@actual-app/components/theme';
 import { spacing } from '@actual-app/components/tokens';
@@ -24,14 +24,17 @@ export function SettingsNav() {
   const { settingsItems, isItemAvailable } = useSidebarMenu();
   const itemDetails = useSidebarMenuItemDetails();
 
-  const menuItems = isNarrowWidth
-    ? getDefaultSidebarMenuItems().filter(
-        item =>
-          isSettingsSection(item.id) &&
-          isSettingsSectionOnMobile(item.id) &&
-          isItemAvailable(item.id),
-      )
-    : settingsItems;
+  // GuapWise: YNAB has flags, not tags, so Tags stays out of Settings.
+  const menuItems = (
+    isNarrowWidth
+      ? getDefaultSidebarMenuItems().filter(
+          item =>
+            isSettingsSection(item.id) &&
+            isSettingsSectionOnMobile(item.id) &&
+            isItemAvailable(item.id),
+        )
+      : settingsItems
+  ).filter(item => item.id !== 'tags');
 
   return (
     <View
@@ -65,11 +68,6 @@ export function SettingsNav() {
         title={t('Advanced')}
         Icon={SvgSettingsSliderAlternate}
         to="/settings/advanced"
-      />
-      <SettingsNavLink
-        title={t('Experimental')}
-        Icon={SvgPylon}
-        to="/settings/experimental"
       />
     </View>
   );

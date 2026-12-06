@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { q } from '@actual-app/core/shared/query';
 import type { ObjectExpression, Query } from '@actual-app/core/shared/query';
 import {
+  DEFAULT_UPCOMING_SCHEDULE_DAYS,
   getHasTransactionsQuery,
   getStatus,
 } from '@actual-app/core/shared/schedules';
@@ -29,7 +30,7 @@ function loadStatuses(
   schedules: readonly ScheduleEntity[],
   onData: (data: ScheduleStatuses) => void,
   onError: (error: Error) => void,
-  upcomingLength: string = '7',
+  upcomingLength: string = DEFAULT_UPCOMING_SCHEDULE_DAYS,
 ) {
   return liveQuery<TransactionEntity>(getHasTransactionsQuery(schedules), {
     onData: data => {

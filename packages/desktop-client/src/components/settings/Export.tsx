@@ -54,11 +54,9 @@ export function ExportBudget() {
       description={
         <>
           <Trans>
-            <span>Export</span> your data as a zip file containing{' '}
-            <code>db.sqlite</code> and <code>metadata.json</code> files. It can
-            be imported into another Actual instance by closing an open file (if
-            any), then clicking the "Import file" button, then choosing
-            "Actual."
+            Save your whole budget as a zip file, as a backup or to move it to
+            another device. To bring it back, close the open budget, click
+            "Import file", then choose "GuapWise backup".
           </Trans>
           {encryptKeyId ? (
             <>
@@ -88,8 +86,8 @@ export function ExportBudget() {
       {warnings.includes('exceeds-import-size-limit') && (
         <Text style={{ color: theme.warningText }}>
           <Trans>
-            This export is larger than Actual can safely re-import. You may not
-            be able to restore this backup.
+            This export is larger than GuapWise can safely re-import. You may
+            not be able to restore this backup.
           </Trans>
         </Text>
       )}

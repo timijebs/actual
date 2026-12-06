@@ -8,7 +8,8 @@ import type { RuleConditionEntity, ScheduleEntity } from '#types/models';
 import * as monthUtils from './months';
 import { q } from './query';
 
-export const DEFAULT_UPCOMING_SCHEDULE_DAYS = '7';
+// GuapWise: like YNAB, the registers show what's scheduled a month ahead.
+export const DEFAULT_UPCOMING_SCHEDULE_DAYS = 'oneMonth';
 
 // Preset token values used by UI selects. Keep labels in the UI (i18n) but
 // centralize the canonical preset tokens so all components share the same set.

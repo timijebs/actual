@@ -1,19 +1,26 @@
 import { useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { Popover } from '@actual-app/components/popover';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 
 import { useNotes } from '#hooks/useNotes';
 
+import { GwPopover } from './GwPopover';
 import { gw } from './tokens';
 
 /**
  * YNAB's "Recent moves": every time money moves between categories this
  * month, a line is kept, newest first.
  */
-export function RecentMoves({ month }: { month: string }) {
+export function RecentMoves({
+  month,
+  isIconOnly = false,
+}: {
+  month: string;
+  /** Just the clock, with the name as a tooltip, where room is short. */
+  isIconOnly?: boolean;
+}) {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -31,13 +38,15 @@ export function RecentMoves({ month }: { month: string }) {
         type="button"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
+        aria-label={isIconOnly ? t('Money moves') : undefined}
+        title={isIconOnly ? t('Money moves') : undefined}
         onClick={() => setIsOpen(true)}
         className={css({
           display: 'flex',
           alignItems: 'center',
           gap: 6,
           minHeight: 30,
-          padding: '0 10px',
+          padding: '0 8px',
           borderRadius: 8,
           border: 0,
           background: 'transparent',
@@ -50,23 +59,16 @@ export function RecentMoves({ month }: { month: string }) {
         })}
       >
         <ClockIcon />
-        <Trans>Recent moves</Trans>
+        {!isIconOnly && <Trans>Money moves</Trans>}
       </button>
-      <Popover
+      <GwPopover
         triggerRef={triggerRef}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         placement="bottom start"
-        style={{
-          padding: 14,
-          width: 360,
-          maxHeight: 400,
-          overflowY: 'auto',
-          background: gw.surface,
-          border: `1px solid ${gw.line}`,
-          borderRadius: 14,
-          color: gw.text,
-        }}
+        width={360}
+        maxHeight={400}
+        style={{ padding: 14 }}
       >
         <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>
           {t('Moves in {{month}}', {
@@ -106,7 +108,7 @@ export function RecentMoves({ month }: { month: string }) {
             ))}
           </ul>
         )}
-      </Popover>
+      </GwPopover>
     </>
   );
 }

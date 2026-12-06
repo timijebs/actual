@@ -36,7 +36,6 @@ import * as bindings from '#spreadsheet/bindings';
 
 import { AccountSyncCheck } from './accounts/AccountSyncCheck';
 import { AnimatedRefresh } from './AnimatedRefresh';
-import { MonthCountSelector } from './budget/MonthCountSelector';
 import { Link } from './common/Link';
 import { HelpMenu } from './HelpMenu';
 import { LoggedInUser } from './LoggedInUser';
@@ -251,16 +250,54 @@ function ServerSyncButton({ style, isMobile = false }: ServerSyncButtonProps) {
   );
 }
 
-function BudgetTitlebar() {
-  const [maxMonths, setMaxMonthsPref] = useGlobalPref('maxMonths');
-
+/** Opens the floating sidebar; hidden while the sidebar is pinned. */
+export function SidebarMenuButton() {
+  const { t } = useTranslation();
+  const sidebar = useSidebar();
+  const [floatingSidebar] = useGlobalPref('floatingSidebar');
+  if (!floatingSidebar && !sidebar.alwaysFloats) {
+    return null;
+  }
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <MonthCountSelector
-        maxMonths={maxMonths || 1}
-        onChange={value => setMaxMonthsPref(value)}
+    <Button
+      aria-label={t('Sidebar menu')}
+      className="sidebar-menu-toggle"
+      variant="bare"
+      style={{ marginRight: 8 }}
+      onHoverStart={e => {
+        if (e.pointerType === 'mouse') {
+          sidebar.setHidden(false);
+        }
+      }}
+      onPress={e => {
+        if (e.pointerType !== 'mouse') {
+          sidebar.setHidden(!sidebar.hidden);
+        }
+      }}
+    >
+      <SvgNavigationMenu
+        className="menu"
+        style={{ width: 15, height: 15, left: 0 }}
       />
-    </View>
+    </Button>
+  );
+}
+
+/** Privacy, notifications, sync and help, at the right of the top row. */
+export function TitlebarActions() {
+  const serverURL = useServerURL();
+  const isTestEnv = useIsTestEnv();
+  return (
+    <SpaceBetween gap={10}>
+      <UncategorizedButton />
+      {isDevelopmentEnvironment() && !isTestEnv && <ThemeSelector />}
+      <PrivacyButton />
+      <NotificationsButton />
+      {serverURL ? <ServerSyncButton /> : null}
+      <SharedArrayBufferWarning />
+      <LoggedInUser />
+      <HelpMenu />
+    </SpaceBetween>
   );
 }
 
@@ -269,16 +306,17 @@ type TitlebarProps = {
 };
 
 export function Titlebar({ style }: TitlebarProps) {
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const sidebar = useSidebar();
   const { isNarrowWidth } = useResponsive();
-  const serverURL = useServerURL();
   const [floatingSidebar] = useGlobalPref('floatingSidebar');
-  const isTestEnv = useIsTestEnv();
+  const [budgetType = 'envelope'] = useSyncedPref('budgetType');
+  // GuapWise's Plan screen puts these buttons in its own header row, so
+  // the whole top of the screen is one line, as in YNAB.
+  const isGuapwisePlan =
+    location.pathname === '/budget' && budgetType !== 'tracking';
 
-  return isNarrowWidth ? null : (
+  return isNarrowWidth || isGuapwisePlan ? null : (
     <View
       style={{
         flexDirection: 'row',
@@ -295,29 +333,7 @@ export function Titlebar({ style }: TitlebarProps) {
         ...style,
       }}
     >
-      {(floatingSidebar || sidebar.alwaysFloats) && (
-        <Button
-          aria-label={t('Sidebar menu')}
-          variant="bare"
-          style={{ marginRight: 8 }}
-          onHoverStart={e => {
-            if (e.pointerType === 'mouse') {
-              sidebar.setHidden(false);
-            }
-          }}
-          onPress={e => {
-            if (e.pointerType !== 'mouse') {
-              sidebar.setHidden(!sidebar.hidden);
-            }
-          }}
-        >
-          <SvgNavigationMenu
-            className="menu"
-            style={{ width: 15, height: 15, left: 0 }}
-          />
-        </Button>
-      )}
-
+      <SidebarMenuButton />
       <Routes>
         <Route
           path="*"
@@ -336,20 +352,9 @@ export function Titlebar({ style }: TitlebarProps) {
         />
 
         <Route path="/accounts/:id" element={<AccountSyncCheck />} />
-
-        <Route path="/budget" element={<BudgetTitlebar />} />
       </Routes>
       <View style={{ flex: 1 }} />
-      <SpaceBetween gap={10}>
-        <UncategorizedButton />
-        {isDevelopmentEnvironment() && !isTestEnv && <ThemeSelector />}
-        <PrivacyButton />
-        <NotificationsButton />
-        {serverURL ? <ServerSyncButton /> : null}
-        <SharedArrayBufferWarning />
-        <LoggedInUser />
-        <HelpMenu />
-      </SpaceBetween>
+      <TitlebarActions />
     </View>
   );
 }

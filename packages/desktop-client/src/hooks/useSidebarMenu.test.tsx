@@ -49,17 +49,14 @@ describe('useSidebarMenu', () => {
   it('leaves a hidden reports page out of the sidebar', () => {
     const { sidebarItems } = renderSidebarMenu('/budget').current;
 
-    expect(sidebarItems.map(item => item.id)).toEqual(['budget', 'schedules']);
+    // GuapWise keeps Schedules in Settings, so only Budget is left.
+    expect(sidebarItems.map(item => item.id)).toEqual(['budget']);
   });
 
   it('shows a hidden reports page in the sidebar while it is open', () => {
     const { sidebarItems } = renderSidebarMenu('/reports/custom').current;
 
-    expect(sidebarItems.map(item => item.id)).toEqual([
-      'budget',
-      'reports',
-      'schedules',
-    ]);
+    expect(sidebarItems.map(item => item.id)).toEqual(['budget', 'reports']);
   });
 
   it('removes a hidden reports page after navigating away', () => {
@@ -74,7 +71,6 @@ describe('useSidebarMenu', () => {
 
     expect(result.current.sidebarItems.map(item => item.id)).toEqual([
       'budget',
-      'schedules',
     ]);
   });
 

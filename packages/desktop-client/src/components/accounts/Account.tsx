@@ -49,6 +49,7 @@ import { markAccountRead } from '#accounts/accountsSlice';
 import * as reconciliation from '#accounts/reconciliation';
 import { FeatureErrorFallback } from '#components/FeatureErrorFallback';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
+import type { ViewRange, ViewSettings } from '#components/guapwise/ViewOptions';
 import type {
   TransactionTableColumn,
   TransactionTableColumnId,
@@ -215,6 +216,14 @@ function getFocusTransactionId(
   return typeof id === 'string' ? id : null;
 }
 
+// GuapWise: a link from the Plan's pop-ups also selects the transaction it
+// brings into view, as in YNAB.
+function shouldSelectFocusTransaction(
+  location: ReturnType<typeof useLocation>,
+): boolean {
+  return location.state?.selectFocusedTransaction === true;
+}
+
 type AccountInternalProps = {
   accountId?:
     | AccountEntity['id']
@@ -320,6 +329,7 @@ class AccountInternal extends PureComponent<
   _isOptimisticUpdate: boolean = false;
   // A transaction to bring into view once the account is loaded
   pendingFocusId: TransactionEntity['id'] | null = null;
+  pendingFocusSelect = false;
 
   constructor(props: AccountInternalProps) {
     super(props);
@@ -406,6 +416,7 @@ class AccountInternal extends PureComponent<
     // Important that any async work happens last so that the
     // listeners are set up synchronously
     this.pendingFocusId = getFocusTransactionId(this.props.location);
+    this.pendingFocusSelect = shouldSelectFocusTransaction(this.props.location);
     this.fetchTransactions(this.state.filterConditions);
 
     // If there is a pending undo, apply it immediately (this happens
@@ -581,6 +592,9 @@ class AccountInternal extends PureComponent<
   UNSAFE_componentWillReceiveProps(nextProps: AccountInternalProps) {
     if (this.props.accountId !== nextProps.accountId) {
       this.pendingFocusId = getFocusTransactionId(nextProps.location);
+      this.pendingFocusSelect = shouldSelectFocusTransaction(
+        nextProps.location,
+      );
       this.setState(
         {
           loading: true,
@@ -605,9 +619,22 @@ class AccountInternal extends PureComponent<
   // e.g. while reconciled transactions are hidden.
   showPendingFocus = async (paged: PagedQuery<TransactionEntity>) => {
     const id = this.pendingFocusId;
+    const shouldSelect = this.pendingFocusSelect;
     this.pendingFocusId = null;
+    this.pendingFocusSelect = false;
     // Only in the default date order; the lookup relies on it
     if (id == null || this.state.sort != null) {
+      return;
+    }
+    // An upcoming scheduled transaction is a preview row above the others,
+    // not part of the query, so it's pointed out as soon as it's listed.
+    if (id.startsWith('preview/')) {
+      this.setState({ focusedTransactionId: id });
+      if (shouldSelect) {
+        // Previews aren't among the items "select all" picks from.
+        this.dispatchSelected?.({ type: 'select-none' });
+        this.dispatchSelected?.({ type: 'select', id });
+      }
       return;
     }
     if (!this.state.transactions.some(t => t.id === id)) {
@@ -630,6 +657,9 @@ class AccountInternal extends PureComponent<
       });
     }
     this.setState({ focusedTransactionId: id });
+    if (shouldSelect) {
+      this.dispatchSelected?.({ type: 'select-all', ids: [id] });
+    }
   };
 
   onFocusedTransactionShown = () => {
@@ -1632,6 +1662,59 @@ class AccountInternal extends PureComponent<
     }
   };
 
+  /** GuapWise: the date span the View pop-up set, if any. */
+  viewRange = (): ViewRange | null => {
+    const condition = this.state.filterConditions.find(isViewDates);
+    if (!condition || isTransactionFilterEntity(condition)) return null;
+    const value: unknown = condition.value;
+    if (typeof value !== 'object' || value === null) return null;
+    const from: unknown = Reflect.get(value, 'num1');
+    const to: unknown = Reflect.get(value, 'num2');
+    return typeof from === 'string' && typeof to === 'string'
+      ? { from, to }
+      : null;
+  };
+
+  /** GuapWise: applies the View pop-up's dates and switches. */
+  onApplyView = ({
+    range,
+    showReconciled,
+    showRunningBalance,
+  }: ViewSettings) => {
+    if (showReconciled !== this.state.showReconciled) {
+      void this.onMenuSelect('toggle-reconciled');
+    }
+    if (showRunningBalance !== !!this.state.showBalances) {
+      this.onSaveColumns(
+        this.props.transactionColumns.map(column =>
+          column.id === 'balance'
+            ? { ...column, hidden: !showRunningBalance }
+            : column,
+        ),
+        false,
+      );
+    }
+    const others = this.state.filterConditions.filter(
+      condition => !isViewDates(condition),
+    );
+    void this.applyFilters(
+      range
+        ? [
+            ...others,
+            {
+              field: 'date',
+              op: 'isbetween',
+              value: { num1: range.from, num2: range.to },
+              type: 'date',
+            },
+          ]
+        : others,
+    );
+    if (this.state.search !== '') {
+      this.onSearch(this.state.search);
+    }
+  };
+
   onScheduleAction = async (
     name: 'skip' | 'post-transaction' | 'post-transaction-today' | 'complete',
     ids: TransactionEntity['id'][],
@@ -1998,6 +2081,13 @@ class AccountInternal extends PureComponent<
                 onConditionsOpChange={this.onConditionsOpChange}
                 onDeleteFilter={this.onDeleteFilter}
                 onApplyFilter={this.onApplyFilter}
+                viewRange={this.viewRange()}
+                showRunningBalance={!!this.state.showBalances}
+                canShowRunningBalance={
+                  !!this.props.accountId &&
+                  !SPECIAL_VIEW_IDS.includes(this.props.accountId)
+                }
+                onApplyView={this.onApplyView}
                 onScheduleAction={this.onScheduleAction}
                 onSetTransfer={this.onSetTransfer}
                 onMakeAsSplitTransaction={this.onMakeAsSplitTransaction}
@@ -2130,6 +2220,15 @@ function AccountHack(props: AccountHackProps) {
       onSetTransfer={onSetTransfer}
       {...props}
     />
+  );
+}
+
+/** The date span the View pop-up adds is the one "between" date filter. */
+function isViewDates(condition: ConditionEntity) {
+  return (
+    !isTransactionFilterEntity(condition) &&
+    condition.field === 'date' &&
+    condition.op === 'isbetween'
   );
 }
 

@@ -9,11 +9,10 @@ import * as monthUtils from '#shared/months';
 import { q } from '#shared/query';
 import { groupBy, sortByKey } from '#shared/util';
 import type { RecurConfig, RecurPattern, RuleEntity } from '#types/models';
-import type { Template } from '#types/models/templates';
 
 import { runImportSteps } from './progress';
 import type { ImportTick } from './progress';
-import { ynabGoalToTemplates } from './ynab5-targets';
+import { ynabGoalToTarget } from './ynab5-targets';
 import type {
   Budget,
   Payee,
@@ -21,6 +20,7 @@ import type {
   ScheduledTransaction,
   Subtransaction,
   Transaction,
+  Account as YnabAccount,
 } from './ynab5-types';
 
 const MAX_RETRY = 20;
@@ -288,10 +288,66 @@ function importAccounts(
           },
         });
         entityIdMap.set(account.id, id);
+        await importAccountType(account, id);
         tick();
       }
     }),
   );
+}
+
+/** GuapWise: YNAB's account types, as GuapWise's own type names. */
+const ACCOUNT_TYPE_NAMES: Record<string, string> = {
+  checking: 'checking',
+  savings: 'savings',
+  cash: 'cash',
+  creditCard: 'credit-card',
+  lineOfCredit: 'line-of-credit',
+  mortgage: 'mortgage',
+  autoLoan: 'car-loan',
+  studentLoan: 'student-loan',
+  personalLoan: 'personal-loan',
+  medicalDebt: 'medical-debt',
+  otherDebt: 'other-debt',
+  otherAsset: 'asset',
+  otherLiability: 'liability',
+};
+
+/** The newest value YNAB keeps for a loan (rates and payments by date). */
+function latestLoanValue(values: Record<string, number> | null | undefined) {
+  if (!values) return null;
+  const dates = Object.keys(values).sort();
+  return dates.length > 0 ? values[dates[dates.length - 1]] : null;
+}
+
+/**
+ * GuapWise: keeps each account's YNAB type, and a loan's rate and minimum
+ * payment for the Loan planner.
+ */
+async function importAccountType(account: YnabAccount, id: string) {
+  const type = ACCOUNT_TYPE_NAMES[account.type];
+  if (!type) return;
+  try {
+    await send('preferences/save', {
+      id: `guapwise-account-type-${id}`,
+      value: type,
+    });
+    // YNAB keeps rates in thousandths of a percent and money in
+    // thousandths of a unit.
+    const rate = latestLoanValue(account.debt_interest_rates);
+    const payment = latestLoanValue(account.debt_minimum_payments);
+    if (rate != null || payment != null) {
+      await send('preferences/save', {
+        id: `guapwise-loan-${id}`,
+        value: JSON.stringify({
+          rate: (rate ?? 0) / 1000,
+          payment: Math.round((payment ?? 0) / 10),
+          extra: 0,
+        }),
+      });
+    }
+  } catch (error) {
+    logger.warn('Could not keep the YNAB account type', error);
+  }
 }
 
 async function importCategories(
@@ -1287,36 +1343,31 @@ async function importCurrency(data: Budget) {
 }
 
 /**
- * GuapWise: brings each category's YNAB target over as Actual target
- * templates, and carries this month's snoozes across.
+ * GuapWise: brings each category's YNAB target over as a GuapWise target,
+ * and carries the snoozes across.
  */
 async function importTargets(data: Budget, entityIdMap: Map<string, string>) {
   const month = monthUtils.currentMonth();
-  const categoriesWithTemplates: { id: string; templates: Template[] }[] = [];
   const snoozedByMonth = new Map<string, string[]>();
 
-  for (const category of data.categories) {
-    const id = entityIdMap.get(category.id);
-    if (!id || category.deleted) continue;
-    const templates = ynabGoalToTemplates(category, month);
-    if (templates.length === 0) continue;
-    categoriesWithTemplates.push({ id, templates });
-    if (category.goal_snoozed_at) {
-      const snoozedMonth = monthUtils.monthFromDate(category.goal_snoozed_at);
-      snoozedByMonth.set(snoozedMonth, [
-        ...(snoozedByMonth.get(snoozedMonth) ?? []),
-        id,
-      ]);
-    }
-  }
-
-  if (categoriesWithTemplates.length === 0) return;
   try {
-    await send('budget/set-category-automations', {
-      categoriesWithTemplates,
-      source: 'ui',
-      month,
-    });
+    for (const category of data.categories) {
+      const id = entityIdMap.get(category.id);
+      if (!id || category.deleted) continue;
+      const target = ynabGoalToTarget(category, month);
+      if (!target) continue;
+      await send('preferences/save', {
+        id: `guapwise-target-${id}`,
+        value: JSON.stringify(target),
+      });
+      if (category.goal_snoozed_at) {
+        const snoozedMonth = monthUtils.monthFromDate(category.goal_snoozed_at);
+        snoozedByMonth.set(snoozedMonth, [
+          ...(snoozedByMonth.get(snoozedMonth) ?? []),
+          id,
+        ]);
+      }
+    }
     for (const [snoozedMonth, ids] of snoozedByMonth) {
       await send('preferences/save', {
         id: `guapwise-snoozed-${snoozedMonth}`,

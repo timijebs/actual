@@ -88,10 +88,14 @@ export function ImportModal() {
               </View>
             </Button>
             <Button style={itemStyle} onPress={() => onSelectType('actual')}>
-              <span style={{ fontWeight: 700 }}>Actual</span>
+              <span style={{ fontWeight: 700 }}>
+                <Trans>GuapWise backup</Trans>
+              </span>
               <View style={{ color: theme.pageTextLight }}>
                 <div>
-                  <Trans>Import a file exported from Actual</Trans>
+                  <Trans>
+                    A zip saved from GuapWise, or exported from Actual Budget
+                  </Trans>
                 </div>
               </View>
             </Button>

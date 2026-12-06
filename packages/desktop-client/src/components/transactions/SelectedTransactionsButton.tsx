@@ -48,6 +48,8 @@ type SelectedTransactionsButtonProps = {
   onMakeAsSplitTransaction: (selectedIds: string[]) => void;
   onMakeAsNonSplitTransactions: (selectedIds: string[]) => void;
   onMergeTransactions: (selectedIds: string[]) => void;
+  /** GuapWise: show as the floating bar at the bottom of the register. */
+  isBar?: boolean;
 };
 
 export function SelectedTransactionsButton({
@@ -66,6 +68,7 @@ export function SelectedTransactionsButton({
   onMakeAsSplitTransaction,
   onMakeAsNonSplitTransactions,
   onMergeTransactions,
+  isBar = false,
 }: SelectedTransactionsButtonProps) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
@@ -298,6 +301,10 @@ export function SelectedTransactionsButton({
     <SelectedItemsButton
       id="transactions"
       name={count => t('{{count}} transactions', { count })}
+      isBar={isBar}
+      quickActions={
+        types.trans ? [{ name: 'category', text: t('Categorize') }] : []
+      }
       // @ts-expect-error fix me
       items={[
         ...(!types.trans

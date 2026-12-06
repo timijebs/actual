@@ -48,14 +48,15 @@ describe('SettingsNav', () => {
       .getAllByRole('link')
       .map(link => link.getAttribute('href'));
 
+    // GuapWise: Schedules lives here by default, and Tags and
+    // Experimental are left out.
     expect(hrefs).toEqual([
       '/settings/general',
+      '/settings/schedules',
       '/settings/payees',
-      '/settings/tags',
       '/settings/rules',
       '/settings/bank-sync',
       '/settings/advanced',
-      '/settings/experimental',
     ]);
   });
 
@@ -73,11 +74,9 @@ describe('SettingsNav', () => {
     expect(hrefs).toEqual([
       '/settings/general',
       '/settings/schedules',
-      '/settings/tags',
       '/settings/rules',
       '/settings/bank-sync',
       '/settings/advanced',
-      '/settings/experimental',
     ]);
   });
 

@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { Popover } from '@actual-app/components/popover';
 import type {
   CategoryEntity,
   CategoryGroupEntity,
@@ -10,6 +9,7 @@ import type {
 import { css } from '@emotion/css';
 
 import {
+  useCreateCategoryGroupMutation,
   useCreateCategoryMutation,
   useDeleteCategoryGroupMutation,
   useDeleteCategoryMutation,
@@ -17,16 +17,10 @@ import {
   useSaveCategoryMutation,
 } from '#budget';
 
+import { GwPopover } from './GwPopover';
+import { PlusIcon } from './PlanTable';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw } from './tokens';
-
-const popoverStyle = {
-  padding: 14,
-  width: 280,
-  background: gw.surface,
-  border: `1px solid ${gw.line}`,
-  borderRadius: 14,
-};
 
 type EditNameMenuProps =
   | { kind: 'category'; category: CategoryEntity; children: ReactNode }
@@ -110,12 +104,12 @@ export function EditNameMenu(props: EditNameMenuProps) {
       >
         {props.children}
       </button>
-      <Popover
+      <GwPopover
         triggerRef={triggerRef}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         placement="bottom start"
-        style={popoverStyle}
+        width={280}
       >
         <form
           onSubmit={onSubmit}
@@ -158,7 +152,7 @@ export function EditNameMenu(props: EditNameMenuProps) {
             </MenuLink>
           </div>
         </form>
-      </Popover>
+      </GwPopover>
     </>
   );
 }
@@ -216,12 +210,12 @@ export function AddCategoryButton({ group }: { group: CategoryGroupEntity }) {
       >
         +
       </button>
-      <Popover
+      <GwPopover
         triggerRef={triggerRef}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         placement="bottom start"
-        style={popoverStyle}
+        width={280}
       >
         <form
           onSubmit={onSubmit}
@@ -246,7 +240,7 @@ export function AddCategoryButton({ group }: { group: CategoryGroupEntity }) {
             </EditorButton>
           </div>
         </form>
-      </Popover>
+      </GwPopover>
     </>
   );
 }
@@ -277,5 +271,90 @@ function MenuLink({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * + Category group: like YNAB, a small pop-up under the button asks for the
+ * new group's name.
+ */
+export function AddGroupButton() {
+  const { t } = useTranslation();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [name, setName] = useState('');
+  const createGroup = useCreateCategoryGroupMutation();
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = name.trim();
+    if (trimmed) createGroup.mutate({ name: trimmed });
+    setIsOpen(false);
+  };
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        onClick={() => {
+          setName('');
+          setIsOpen(true);
+        }}
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          minHeight: 30,
+          padding: '0 8px',
+          borderRadius: 8,
+          border: 0,
+          background: 'transparent',
+          color: gw.gold,
+          font: 'inherit',
+          fontSize: 14,
+          fontWeight: 500,
+          letterSpacing: 0,
+          textTransform: 'none',
+          cursor: 'pointer',
+          '&:hover': { background: gw.tile },
+        })}
+      >
+        <PlusIcon />
+        <Trans>Category group</Trans>
+      </button>
+      <GwPopover
+        triggerRef={triggerRef}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        placement="bottom start"
+        width={260}
+      >
+        <form
+          onSubmit={onSubmit}
+          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        >
+          <input
+            // oxlint-disable-next-line jsx-a11y/no-autofocus -- the user just opened this pop-up
+            autoFocus
+            aria-label={t('New category group')}
+            value={name}
+            placeholder={t('New category group')}
+            onChange={event => setName(event.target.value)}
+            className={inputClass}
+          />
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <EditorButton onPress={() => setIsOpen(false)}>
+              <Trans>Cancel</Trans>
+            </EditorButton>
+            <EditorButton isPrimary isDisabled={!name.trim()} type="submit">
+              <Trans>OK</Trans>
+            </EditorButton>
+          </div>
+        </form>
+      </GwPopover>
+    </>
   );
 }

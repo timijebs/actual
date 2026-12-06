@@ -1,0 +1,329 @@
+// GuapWise targets: what each category's target asks for in a month.
+//
+// GuapWise works targets out itself, the way YNAB does, instead of running
+// Actual's template engine: the engine only stores its answer for months it
+// ran in, and its "refill" and "by a date" maths differ from YNAB's. The same
+// rules feed the Budget rows, the category pane and Quick fill.
+import * as monthUtils from './months';
+
+/**
+ * How the target treats money already in the category:
+ * - set-aside: the whole amount is added again every time.
+ * - refill: the category is topped back up to the amount.
+ * - balance: a balance to build up and keep (long-term savings).
+ */
+export type TargetMode = 'set-aside' | 'refill' | 'balance';
+
+export type GwTarget = {
+  cadence: 'weekly' | 'monthly' | 'yearly' | 'custom';
+  /** Integer cents. */
+  amount: number;
+  mode: TargetMode;
+  /** Weekly: 0 = Sunday … 6 = Saturday. */
+  weekday?: number;
+  /** Monthly: the day it's due; null means the end of the month. */
+  day?: number | null;
+  /** Yearly and custom: the date it's due ("2027-10-31"); null for none. */
+  due?: string | null;
+  /** Custom: start again after the due date, every so many months or years. */
+  repeat?: { every: number; unit: 'month' | 'year' } | null;
+};
+
+export type TargetMonth = {
+  /** The month to work out ("2026-12"). */
+  month: string;
+  /** This month, as the calendar says ("2026-12"). */
+  currentMonth: string;
+  /** Assigned in the month, integer cents. */
+  budgeted: number;
+  /** What rolled in from last month, integer cents. */
+  carried: number;
+  /** Available at the end of the month, integer cents. */
+  balance: number;
+  isSnoozed?: boolean;
+};
+
+export type TargetResult = {
+  /** What the target asks for in this month, in total. */
+  amount: number;
+  /** How much of that is in. */
+  funded: number;
+  /** Still to assign this month (0 when snoozed). */
+  need: number;
+  /** Fill of the category's bar, 0 to 100. */
+  progress: number;
+  /** A balance to build up: the bar shows the whole way there. */
+  isBalance: boolean;
+  /** The day of this month it's due, for "by the 24th"; null otherwise. */
+  dueDay: number | null;
+  /** For a dated target: the month it's due ("2027-10"). */
+  dueMonth: string | null;
+};
+
+function percent(part: number, whole: number) {
+  if (whole <= 0) return 100;
+  return Math.max(0, Math.min(100, Math.round((part / whole) * 100)));
+}
+
+/** The next due date on or after `month`, for a target that repeats. */
+export function nextDueDate(target: GwTarget, month: string): string | null {
+  if (!target.due) return null;
+  let due = target.due;
+  const step =
+    target.cadence === 'yearly'
+      ? { every: 1, unit: 'year' as const }
+      : (target.repeat ?? null);
+  if (!step) return due;
+  const every = Math.max(1, step.every);
+  for (let i = 0; i < 1200 && monthUtils.monthFromDate(due) < month; i++) {
+    due = addMonthsToDate(due, step.unit === 'year' ? every * 12 : every);
+  }
+  return due;
+}
+
+/** "2026-06-15" plus some months, keeping the day where the month has it. */
+function addMonthsToDate(date: string, months: number) {
+  const nextMonth = monthUtils.addMonths(
+    monthUtils.monthFromDate(date),
+    months,
+  );
+  const lastDay = monthUtils.getDay(monthUtils.lastDayOfMonth(nextMonth));
+  const day = Math.min(monthUtils.getDay(date), lastDay);
+  return `${nextMonth}-${String(day).padStart(2, '0')}`;
+}
+
+/**
+ * What a target asks for in one month, with YNAB's rules:
+ * - Weekly: the amount once for every chosen weekday in the month.
+ * - Monthly: the amount every month. "Refill" counts what's already there,
+ *   but only up to the current month: a future month expects this month's
+ *   money to be spent first, so it asks for the full amount again.
+ * - By a date: what's left to reach the amount, spread over the months
+ *   until it's due. A balance target counts what's already saved.
+ */
+export function evaluateTarget(
+  target: GwTarget,
+  { month, currentMonth, budgeted, carried, balance, isSnoozed }: TargetMonth,
+): TargetResult {
+  const amount = Math.max(0, target.amount);
+  const carriedIn = Math.max(0, carried);
+  const isFuture = month > currentMonth;
+  const finish = (
+    asked: number,
+    funded: number,
+    extra: Partial<TargetResult> = {},
+  ): TargetResult => {
+    const total = Math.max(0, Math.round(asked));
+    const need = isSnoozed ? 0 : Math.max(0, total - funded);
+    return {
+      amount: total,
+      funded,
+      need,
+      progress: percent(funded, total),
+      isBalance: false,
+      dueDay: null,
+      dueMonth: null,
+      ...extra,
+    };
+  };
+
+  const dated = target.cadence === 'yearly' || target.due != null;
+  if (!dated) {
+    if (target.mode === 'balance') {
+      // A balance to reach, with no date: ask for all of what's missing.
+      const missing = Math.max(0, amount - carriedIn);
+      return {
+        ...finish(missing, Math.max(0, budgeted)),
+        progress: percent(balance, amount),
+        isBalance: true,
+      };
+    }
+    const perMonth =
+      target.cadence === 'weekly'
+        ? amount * monthUtils.countDayOfWeekInMonth(month, target.weekday ?? 0)
+        : amount;
+    const already =
+      target.mode === 'refill' && !isFuture ? Math.min(carriedIn, perMonth) : 0;
+    const dueDay =
+      target.cadence === 'monthly'
+        ? Math.min(
+            target.day ?? 31,
+            monthUtils.getDay(monthUtils.lastDayOfMonth(month)),
+          )
+        : null;
+    return finish(perMonth, already + Math.max(0, budgeted), { dueDay });
+  }
+
+  const due = nextDueDate(target, month);
+  if (!due) return finish(0, 0);
+  const dueMonth = monthUtils.monthFromDate(due);
+  const isPast = dueMonth < month;
+  const counted = target.mode === 'set-aside' && isPast ? 0 : carriedIn;
+  const left = Math.max(0, amount - counted);
+  const monthsLeft = isPast
+    ? 1
+    : monthUtils.differenceInCalendarMonths(dueMonth, month) + 1;
+  // Like YNAB, round each month's share up to the cent.
+  const perMonth =
+    isPast && target.mode === 'set-aside' ? 0 : left / monthsLeft;
+  const result = finish(Math.ceil(perMonth), Math.max(0, budgeted), {
+    dueMonth,
+    dueDay: dueMonth === month ? monthUtils.getDay(due) : null,
+  });
+  if (target.mode === 'balance') {
+    return {
+      ...result,
+      progress: percent(balance, amount),
+      isBalance: true,
+    };
+  }
+  return result;
+}
+
+const MONTH = /^\d{4}-\d{2}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Reads a target saved as JSON; null when there's none or it's broken. */
+export function readTarget(value: string | null | undefined): GwTarget | null {
+  if (!value) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    const field = (key: string): unknown => Reflect.get(parsed, key);
+    const cadence = field('cadence');
+    const mode = field('mode');
+    const amount = field('amount');
+    if (
+      (cadence !== 'weekly' &&
+        cadence !== 'monthly' &&
+        cadence !== 'yearly' &&
+        cadence !== 'custom') ||
+      (mode !== 'set-aside' && mode !== 'refill' && mode !== 'balance') ||
+      typeof amount !== 'number' ||
+      !Number.isFinite(amount)
+    ) {
+      return null;
+    }
+    const weekday = field('weekday');
+    const day = field('day');
+    const due = field('due');
+    const repeat = field('repeat');
+    let every: unknown = null;
+    let unit: unknown = null;
+    if (typeof repeat === 'object' && repeat !== null) {
+      every = Reflect.get(repeat, 'every');
+      unit = Reflect.get(repeat, 'unit');
+    }
+    return {
+      cadence,
+      mode,
+      amount: Math.round(amount),
+      weekday:
+        typeof weekday === 'number' && weekday >= 0 && weekday <= 6
+          ? weekday
+          : undefined,
+      day: typeof day === 'number' && day >= 1 && day <= 31 ? day : null,
+      due: typeof due === 'string' && DATE.test(due) ? due : null,
+      repeat:
+        typeof every === 'number' &&
+        every >= 1 &&
+        (unit === 'month' || unit === 'year')
+          ? { every: Math.round(every), unit }
+          : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+type TemplateLike = {
+  type: string;
+  directive?: string;
+  amount?: number;
+  monthly?: number | null;
+  limit?: { amount: number; period: string } | null;
+  period?: { period: string; amount: number };
+  starting?: string;
+  month?: string;
+  annual?: boolean;
+  repeat?: number;
+};
+
+/**
+ * Turns the Actual templates GuapWise used to write into a target, so
+ * budgets set up before GuapWise kept its own targets still show them.
+ * Template amounts are in whole units; targets are in cents.
+ */
+export function targetFromTemplates(
+  templates: ReadonlyArray<{ type: string }>,
+): GwTarget | null {
+  const usable = templates.filter(template => template.type !== 'error');
+  if (usable.length !== 1) return null;
+  // Only the fields read below matter; each is checked before use.
+  const template = usable[0] as TemplateLike;
+  const cents = (units: number | null | undefined) =>
+    Math.round((units ?? 0) * 100);
+  switch (template.type) {
+    case 'simple':
+      if (template.monthly != null) {
+        return {
+          cadence: 'monthly',
+          amount: cents(template.monthly),
+          mode: 'set-aside',
+          day: null,
+        };
+      }
+      if (template.limit) {
+        return {
+          cadence: 'monthly',
+          amount: cents(template.limit.amount),
+          mode: 'refill',
+          day: null,
+        };
+      }
+      return null;
+    case 'periodic':
+      if (template.period?.period !== 'week') return null;
+      return {
+        cadence: 'weekly',
+        amount: cents(template.amount),
+        mode: 'set-aside',
+        weekday: template.starting
+          ? monthUtils.parseDate(template.starting).getDay()
+          : 0,
+      };
+    case 'by': {
+      if (!template.month || !MONTH.test(template.month)) return null;
+      const due = monthUtils.lastDayOfMonth(template.month);
+      if (template.annual && (template.repeat ?? 1) === 1) {
+        return {
+          cadence: 'yearly',
+          amount: cents(template.amount),
+          mode: 'set-aside',
+          due,
+        };
+      }
+      return {
+        cadence: 'custom',
+        amount: cents(template.amount),
+        mode: template.repeat ? 'set-aside' : 'balance',
+        due,
+        repeat: template.repeat
+          ? {
+              every: template.repeat,
+              unit: template.annual ? 'year' : 'month',
+            }
+          : null,
+      };
+    }
+    case 'goal':
+      return {
+        cadence: 'custom',
+        amount: cents(template.amount),
+        mode: 'balance',
+        due: null,
+      };
+    default:
+      return null;
+  }
+}

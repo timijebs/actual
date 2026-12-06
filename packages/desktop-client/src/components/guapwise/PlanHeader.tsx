@@ -2,18 +2,19 @@ import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { Popover } from '@actual-app/components/popover';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { PrivacyFilter } from '#components/PrivacyFilter';
+import { SidebarMenuButton, TitlebarActions } from '#components/Titlebar';
 import { useFormat } from '#hooks/useFormat';
 import { useNotes } from '#hooks/useNotes';
 import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
+import { GwPopover } from './GwPopover';
 import { ManualAssign } from './ManualAssign';
 import { NoteEditor } from './NoteEditor';
 import { CheckIcon, ChevronDownIcon } from './PlanTable';
@@ -58,6 +59,7 @@ export function PlanHeader({
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <SidebarMenuButton />
         <RoundButton
           label={t('Previous month')}
           isDisabled={!canGoBack}
@@ -165,6 +167,7 @@ export function PlanHeader({
             </button>
           ))}
         </div>
+        <TitlebarActions />
       </div>
     </header>
   );
@@ -206,8 +209,8 @@ function ReadyToAssign({
   const label = isOver
     ? t('Assigned too much')
     : isZero
-      ? t('All money assigned')
-      : t('Ready to Assign');
+      ? t('Everything is assigned')
+      : t('Unassigned');
 
   return (
     <div
@@ -281,18 +284,13 @@ function ReadyToAssign({
             {isOver ? <Trans>Fix</Trans> : <Trans>Assign</Trans>}
             <ChevronDownIcon />
           </button>
-          <Popover
+          <GwPopover
             triggerRef={triggerRef}
             isOpen={isOpen}
             onOpenChange={setIsOpen}
             placement="bottom"
-            style={{
-              padding: 14,
-              width: 320,
-              background: gw.surface,
-              border: `1px solid ${gw.line}`,
-              borderRadius: 14,
-            }}
+            width={320}
+            style={{ padding: 14 }}
           >
             <div
               role="tablist"
@@ -309,13 +307,13 @@ function ReadyToAssign({
                 onPress={() => setTab('auto')}
               >
                 <BoltIcon />
-                <Trans>Auto</Trans>
+                <Trans>Quick fill</Trans>
               </AssignTab>
               <AssignTab
                 isActive={tab === 'manual'}
                 onPress={() => setTab('manual')}
               >
-                <Trans>Manually</Trans>
+                <Trans>By hand</Trans>
               </AssignTab>
             </div>
             {tab === 'auto' ? (
@@ -333,7 +331,7 @@ function ReadyToAssign({
                 onDone={() => setIsOpen(false)}
               />
             )}
-          </Popover>
+          </GwPopover>
         </>
       )}
     </div>
@@ -440,18 +438,13 @@ function MonthPicker({
         </h1>
         <ChevronDownIcon />
       </button>
-      <Popover
+      <GwPopover
         triggerRef={triggerRef}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         placement="bottom start"
-        style={{
-          padding: 14,
-          width: 260,
-          background: gw.surface,
-          border: `1px solid ${gw.line}`,
-          borderRadius: 14,
-        }}
+        width={260}
+        style={{ padding: 14 }}
       >
         <div
           style={{
@@ -518,7 +511,7 @@ function MonthPicker({
             );
           })}
         </div>
-      </Popover>
+      </GwPopover>
     </>
   );
 }

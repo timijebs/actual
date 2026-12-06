@@ -391,10 +391,18 @@ async function _editField(field: Element, container: HTMLElement) {
   if (field.querySelector(buttonQuery)) {
     const btn = field.querySelector(buttonQuery)!;
     await userEvent.click(btn);
+    // GuapWise: the first click on a transaction selects it; the next click
+    // on one of its fields edits that field.
+    if (!field.querySelector(':focus') && field.querySelector(buttonQuery)) {
+      await userEvent.click(field.querySelector(buttonQuery)!);
+    }
     element = field.querySelector(':focus')!;
     expect(element).toBeTruthy();
   } else {
     await userEvent.click(field.querySelector('div')!);
+    if (!field.querySelector('input') && field.querySelector('div')) {
+      await userEvent.click(field.querySelector('div')!);
+    }
     element = field.querySelector('input')!;
     expect(element).toBeTruthy();
     expect(container.ownerDocument.activeElement).toBe(element);
@@ -1507,7 +1515,7 @@ describe('Transactions', () => {
 
       const dateInput = queryNewField(container, 'date', 'input');
       await userEvent.clear(dateInput);
-      await userEvent.type(dateInput, '02/01/2017[Tab]');
+      await userEvent.type(dateInput, '04/01/2017[Tab]');
 
       const scheduleButton = container.querySelector(scheduleButtonSelector)!;
       await userEvent.click(scheduleButton);
@@ -1533,7 +1541,7 @@ describe('Transactions', () => {
 
       const dateInput = queryNewField(container, 'date', 'input');
       await userEvent.clear(dateInput);
-      await userEvent.type(dateInput, '02/01/2017[Tab]');
+      await userEvent.type(dateInput, '04/01/2017[Tab]');
 
       const scheduleButton = container.querySelector(scheduleButtonSelector)!;
       await userEvent.click(scheduleButton);
@@ -1562,7 +1570,7 @@ describe('Transactions', () => {
 
       const dateInput = queryNewField(container, 'date', 'input');
       await userEvent.clear(dateInput);
-      await userEvent.type(dateInput, '02/01/2017[Tab]');
+      await userEvent.type(dateInput, '04/01/2017[Tab]');
 
       const scheduleButton = container.querySelector(scheduleButtonSelector)!;
       await userEvent.click(scheduleButton);
@@ -1605,7 +1613,7 @@ describe('Transactions', () => {
 
       const dateInput = queryNewField(container, 'date', 'input');
       await userEvent.clear(dateInput);
-      await userEvent.type(dateInput, '02/01/2017[Tab]');
+      await userEvent.type(dateInput, '04/01/2017[Tab]');
 
       await userEvent.keyboard('{Control>}{Shift>}{Enter}{/Shift}{/Control}');
 
@@ -1764,18 +1772,23 @@ describe('Transactions', () => {
   test('transaction can be selected', async () => {
     const { container } = renderTransactions();
 
+    // GuapWise: clicking a field of a transaction selects it first.
     await editField(container, 'date', 2);
+    // The header is is selected as well as the single transaction
+    expect(container.querySelectorAll('[data-testid=select] svg').length).toBe(
+      2,
+    );
+
     const selectCell = queryField(
       container,
       'select',
       '[data-testid=cell-button]',
       2,
     );
-
+    // The checkbox still toggles it off again
     await userEvent.click(selectCell);
-    // The header is is selected as well as the single transaction
     expect(container.querySelectorAll('[data-testid=select] svg').length).toBe(
-      2,
+      0,
     );
   });
 

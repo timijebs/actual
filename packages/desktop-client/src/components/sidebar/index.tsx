@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { View } from '@actual-app/components/view';
@@ -24,8 +24,28 @@ export function FloatableSidebar() {
     350,
   );
 
+  // GuapWise: an open floating sidebar also closes on a click anywhere
+  // else, not only when the pointer leaves it.
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  const { hidden, setHidden } = sidebar;
+  useEffect(() => {
+    if (!sidebarShouldFloat || hidden) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (sidebarRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest('.sidebar-menu-toggle')) {
+        return;
+      }
+      setHidden(true);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [sidebarShouldFloat, hidden, setHidden]);
+
   return isNarrowWidth ? null : (
     <View
+      ref={sidebarRef}
       onMouseOver={
         sidebarShouldFloat
           ? e => {

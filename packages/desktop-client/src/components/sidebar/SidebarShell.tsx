@@ -88,10 +88,11 @@ export function SidebarShell({
               // apps (zero elsewhere).
               paddingTop: 'env(safe-area-inset-top)',
               paddingLeft: 'env(safe-area-inset-left)',
+              // GuapWise: the pin button always shows (quietly), so people
+              // find it without hovering first.
               '& .float': {
-                opacity: isFloating ? 1 : 0,
+                opacity: isFloating ? 1 : 0.6,
                 transition: 'opacity .25s, width .25s',
-                width: hasWindowButtons || isFloating ? null : 0,
               } as CSSProperties,
               '&:hover .float, & .float:has(:focus-visible)': {
                 opacity: 1,

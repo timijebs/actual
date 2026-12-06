@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -13,7 +14,8 @@ import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
-import { gw, scrollAreaStyle } from './tokens';
+import { ChevronDownIcon } from './PlanTable';
+import { gw, scrollAreaClass } from './tokens';
 
 type SideCardsProps = {
   month: string;
@@ -30,8 +32,6 @@ export function SideCards({
   const format = useFormat();
   const preview = useAutoAssignPreview(month, selected);
   const hasSelection = selected.length > 0;
-  const fromLastMonth =
-    useEnvelopeSheetValue(envelopeBudget.fromLastMonth) ?? 0;
   const totalBudgeted =
     useEnvelopeSheetValue(envelopeBudget.totalBudgeted) ?? 0;
   const totalSpent = useEnvelopeSheetValue(envelopeBudget.totalSpent) ?? 0;
@@ -40,15 +40,15 @@ export function SideCards({
 
   return (
     <aside
-      aria-label={t('Month summary and Auto-Assign')}
+      className={scrollAreaClass}
+      aria-label={t('Month summary and quick fill')}
       style={{
-        // On smaller screens the pane gives up width before the table does.
-        flex: '0 4 320px',
-        minWidth: 260,
+        // Fills the pane column in PlanPage, below the actions strip.
+        flex: 1,
+        minHeight: 0,
         // The pane scrolls on its own, like YNAB's.
         overflowY: 'auto',
         paddingBottom: 24,
-        ...scrollAreaStyle,
         display: 'flex',
         flexDirection: 'column',
         gap: 12,
@@ -79,7 +79,7 @@ export function SideCards({
           }
         >
           <Line
-            label={t('Left over from last month')}
+            label={t('Carried over')}
             value={preview ? format(preview.leftover, 'financial') : '…'}
           />
           <Line
@@ -100,10 +100,15 @@ export function SideCards({
           <CostToBeMe month={month} preview={preview} />
         </Card>
       ) : (
-        <Card title={t("{{month}}'s summary", { month: monthName })}>
+        <Card title={t('{{month}} at a glance', { month: monthName })}>
           <Line
-            label={t('Left over from last month')}
-            value={format(fromLastMonth, 'financial')}
+            label={t('Carried over')}
+            // What the categories brought in from last month, so the four
+            // lines add up: carried + assigned + activity = available.
+            value={format(
+              totalBalance + totalBudgeted - totalSpent,
+              'financial',
+            )}
           />
           <Line
             label={t('Assigned in {{month}}', { month: monthName })}
@@ -122,13 +127,16 @@ export function SideCards({
       )}
 
       <Card
-        title={hasSelection ? t('Auto-Assign selected') : t('Auto-Assign')}
+        title={hasSelection ? t('Quick fill selected') : t('Quick fill')}
         icon={<BoltIcon />}
+        tone="quick"
       >
         <AutoAssignList month={month} preview={preview} selected={selected} />
       </Card>
 
-      <FutureMonths month={month} />
+      {/* Like YNAB, only from this month on: past months have nothing
+          ahead to explain. */}
+      {month >= monthUtils.currentMonth() && <FutureMonths month={month} />}
     </aside>
   );
 }
@@ -149,7 +157,7 @@ function CostToBeMe({
   return (
     <>
       <h3 style={{ margin: '4px 0 0', fontSize: 15, fontWeight: 600 }}>
-        <Trans>Cost to be me</Trans>
+        <Trans>What my month costs</Trans>
       </h3>
       <Line
         label={t("{{month}}'s targets", {
@@ -157,16 +165,37 @@ function CostToBeMe({
         })}
         value={preview ? format(preview.targets, 'financial') : '…'}
       />
+      {month === monthUtils.currentMonth() && (
+        <NextMonthTargets month={monthUtils.addMonths(month, 1)} />
+      )}
       {preview && preview.underfunded > 0 && (
         <span style={{ fontSize: 13, color: gw.gold, fontWeight: 500 }}>
           <PrivacyFilter>
-            {t('{{amount}} more needed to fund every target', {
+            {t('{{amount}} still to go across your targets', {
               amount: format(preview.underfunded, 'financial'),
             })}
           </PrivacyFilter>
         </span>
       )}
     </>
+  );
+}
+
+/** Next month's targets, so a bigger month ahead doesn't surprise. */
+function NextMonthTargets({ month }: { month: string }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const preview = useAutoAssignPreview(month, []);
+  return (
+    <SheetNameProvider name={monthUtils.sheetForMonth(month)}>
+      <Line
+        label={t("{{month}}'s targets", {
+          month: monthUtils.format(month, 'MMMM'),
+        })}
+        value={preview ? format(preview.targets, 'financial') : '…'}
+        isMuted
+      />
+    </SheetNameProvider>
   );
 }
 
@@ -190,7 +219,7 @@ function FutureMonths({ month }: { month: string }) {
         '&:has(.gw-future-line) .gw-future-empty': { display: 'none' },
       })}
     >
-      <Card title={t('Assigned in future months')}>
+      <Card title={t('Set aside for later months')}>
         {months.map(future => (
           <SheetNameProvider
             key={future}
@@ -211,58 +240,177 @@ function FutureMonths({ month }: { month: string }) {
 }
 
 function FutureMonthLine({ month }: { month: string }) {
+  const { t } = useTranslation();
   const format = useFormat();
   const totalBudgeted =
     useEnvelopeSheetValue(envelopeBudget.totalBudgeted) ?? 0;
+  const preview = useAutoAssignPreview(month, []);
   if (totalBudgeted === 0) return null;
+  // What's assigned in that month, set against that month's targets.
+  const assigned = -totalBudgeted;
+  const progress =
+    preview && preview.targets > 0
+      ? Math.min(
+          100,
+          // Any amount assigned shows at least a sliver.
+          assigned > 0
+            ? Math.max(1, Math.round((assigned / preview.targets) * 100))
+            : 0,
+        )
+      : 100;
   return (
-    <div className="gw-future-line">
-      <Line
-        label={monthUtils.format(month, 'MMMM yyyy')}
-        value={format(-totalBudgeted, 'financial')}
-      />
+    <div
+      className="gw-future-line"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        fontSize: 14,
+      }}
+    >
+      <span
+        title={t('{{progress}}% of its targets assigned', { progress })}
+        style={{
+          display: 'flex',
+          color: progress >= 100 ? gw.green : gw.lilac,
+        }}
+      >
+        <FillRing progress={progress} />
+      </span>
+      <span style={{ color: gw.muted, flex: 1 }}>
+        {monthUtils.format(month, 'MMMM yyyy')}
+      </span>
+      <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+        <PrivacyFilter>{format(-totalBudgeted, 'financial')}</PrivacyFilter>
+      </span>
     </div>
+  );
+}
+
+/** A ring that fills like a pie as a month's targets get covered. */
+function FillRing({ progress }: { progress: number }) {
+  // A sliver stays visible, so a little assigned never looks like none.
+  const clamped = Math.min(99.9, Math.max(progress > 0 ? 6 : 0, progress));
+  const angle = (clamped / 100) * 2 * Math.PI;
+  const x = 8 + 4 * Math.sin(angle);
+  const y = 8 - 4 * Math.cos(angle);
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+      <circle
+        cx="8"
+        cy="8"
+        r="6.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      {progress >= 100 ? (
+        <circle cx="8" cy="8" r="4" fill="currentColor" />
+      ) : (
+        progress > 0 && (
+          <path
+            d={`M8 8 L8 4 A4 4 0 ${clamped > 50 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z`}
+            fill="currentColor"
+          />
+        )
+      )}
+    </svg>
   );
 }
 
 type CardProps = {
   title: string;
   icon?: ReactNode;
+  /** Shown on the right of the heading, also while the card is closed. */
   action?: ReactNode;
+  /** Quick fill's card has its own colours, so it stands apart. */
+  tone?: 'plain' | 'quick';
   children: ReactNode;
 };
 
-export function Card({ title, icon, action, children }: CardProps) {
+/**
+ * A side-pane card. A click anywhere on its heading folds it away, like
+ * YNAB's, and the heading's own button does the same from the keyboard.
+ */
+export function Card({
+  title,
+  icon,
+  action,
+  tone = 'plain',
+  children,
+}: CardProps) {
+  const [isOpen, setIsOpen] = useState(true);
   return (
     <section
       style={{
         padding: 16,
         borderRadius: 16,
-        background: gw.surface,
-        border: `1px solid ${gw.line}`,
+        background: tone === 'quick' ? gw.quickCard : gw.surface,
+        border: `1px solid ${tone === 'quick' ? gw.quickLine : gw.line}`,
         display: 'flex',
         flexDirection: 'column',
         gap: 10,
       }}
     >
-      <h2
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a bigger mouse target; the heading's button does the same from the keyboard */}
+      <div
+        onClick={event => {
+          const target = event.target;
+          if (target instanceof Element && target.closest('button, a, input')) {
+            return;
+          }
+          setIsOpen(!isOpen);
+        }}
         style={{
-          margin: '0 0 4px',
-          fontSize: 16,
-          fontWeight: 600,
-          color: gw.text,
           display: 'flex',
           alignItems: 'center',
           gap: 8,
+          margin: isOpen ? '-4px 0 4px' : '-4px 0',
+          cursor: 'pointer',
         }}
       >
-        {icon && (
-          <span style={{ color: gw.gold, display: 'flex' }}>{icon}</span>
+        <h2 style={{ margin: 0, display: 'flex', minWidth: 0 }}>
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            onClick={() => setIsOpen(!isOpen)}
+            className={css({
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '4px 0',
+              border: 0,
+              background: 'transparent',
+              color: gw.text,
+              font: 'inherit',
+              fontSize: 16,
+              fontWeight: 600,
+              textAlign: 'left',
+              cursor: 'pointer',
+            })}
+          >
+            {icon && (
+              <span style={{ color: gw.gold, display: 'flex' }}>{icon}</span>
+            )}
+            {title}
+            <span
+              aria-hidden="true"
+              style={{
+                display: 'flex',
+                color: gw.muted,
+                transform: isOpen ? undefined : 'rotate(-90deg)',
+                transition: 'transform 120ms',
+              }}
+            >
+              <ChevronDownIcon />
+            </span>
+          </button>
+        </h2>
+        {action && (
+          <span style={{ marginLeft: 'auto', display: 'flex' }}>{action}</span>
         )}
-        {title}
-        {action && <span style={{ marginLeft: 'auto' }}>{action}</span>}
-      </h2>
-      {children}
+      </div>
+      {isOpen && children}
     </section>
   );
 }
@@ -271,10 +419,13 @@ export function Line({
   label,
   value,
   isBold,
+  isMuted,
 }: {
   label: string;
   value: string;
   isBold?: boolean;
+  /** For a side note, like next month's figure. */
+  isMuted?: boolean;
 }) {
   return (
     <div
@@ -287,7 +438,12 @@ export function Line({
       }}
     >
       <span style={{ color: isBold ? gw.text : gw.muted }}>{label}</span>
-      <span style={{ color: gw.text, fontVariantNumeric: 'tabular-nums' }}>
+      <span
+        style={{
+          color: isMuted ? gw.muted : gw.text,
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
         <PrivacyFilter>{value}</PrivacyFilter>
       </span>
     </div>

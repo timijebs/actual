@@ -566,7 +566,7 @@ export function AgeOfMoney({
     <>
       <Card>
         <Stat
-          label={t('Age of money')}
+          label={t('Buffer days')}
           value={age == null ? '—' : days(age)}
           size="big"
           tone="gold"
@@ -656,10 +656,9 @@ export function AgeOfMoney({
             }}
           >
             <Trans>
-              Age of money is how many days pass, on average, between money
-              arriving and being spent. Higher means you are living on older
-              money, which gives you more breathing room. Around 30 days means
-              this month is paid for with last month's income.
+              Buffer days count how long, on average, your money waits between
+              coming in and going out. More days means more breathing room:
+              around 30 means this month runs on last month's income.
             </Trans>
           </p>
           {data.graphData.length > 1 && (

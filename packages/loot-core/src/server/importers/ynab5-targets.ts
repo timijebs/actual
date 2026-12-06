@@ -1,5 +1,6 @@
 // GuapWise: keeps YNAB targets when a budget is imported, by turning each
 // YNAB goal into Actual's own target templates.
+import type { GwTarget } from '#shared/guapwise-targets';
 import * as monthUtils from '#shared/months';
 import type { Template } from '#types/models/templates';
 
@@ -124,5 +125,88 @@ export function ynabGoalToTemplates(
 
     default:
       return [];
+  }
+}
+
+type YnabGoal = Pick<
+  Category,
+  | 'goal_type'
+  | 'goal_target'
+  | 'goal_needs_whole_amount'
+  | 'goal_cadence'
+  | 'goal_cadence_frequency'
+  | 'goal_day'
+  | 'goal_target_month'
+>;
+
+/** A day in `month`, or its last day when the month is shorter. */
+function dayInMonth(month: string, day: number | null | undefined) {
+  const last = monthUtils.lastDayOfMonth(month);
+  if (day == null) return last;
+  const clamped = Math.min(day, monthUtils.getDay(last));
+  return `${month}-${String(clamped).padStart(2, '0')}`;
+}
+
+/**
+ * A YNAB category's target as a GuapWise target, keeping what Actual's
+ * templates can't: the due day, and whether a monthly target adds the full
+ * amount or tops up. Null when it has none (or a debt payment target).
+ */
+export function ynabGoalToTarget(
+  category: YnabGoal,
+  currentMonth = monthUtils.currentMonth(),
+): GwTarget | null {
+  const { goal_type: type, goal_target: target } = category;
+  if (!type || target == null || target <= 0) return null;
+  // Milliunits to cents.
+  const amount = Math.round(target / 10);
+  const dueMonth = category.goal_target_month
+    ? monthUtils.monthFromDate(category.goal_target_month)
+    : null;
+
+  switch (type) {
+    case 'MF':
+      return { cadence: 'monthly', amount, mode: 'set-aside', day: null };
+    case 'TB':
+      return { cadence: 'custom', amount, mode: 'balance', due: null };
+    case 'TBD':
+      return {
+        cadence: 'custom',
+        amount,
+        mode: 'balance',
+        due: dueMonth ? monthUtils.lastDayOfMonth(dueMonth) : null,
+      };
+    case 'NEED': {
+      const mode = category.goal_needs_whole_amount ? 'set-aside' : 'refill';
+      const cadence = category.goal_cadence ?? 1;
+      const every = Math.max(1, category.goal_cadence_frequency ?? 1);
+      if (cadence === 2) {
+        return {
+          cadence: 'weekly',
+          amount,
+          mode,
+          weekday: category.goal_day ?? 0,
+        };
+      }
+      if (cadence === 1 && every === 1) {
+        return { cadence: 'monthly', amount, mode, day: category.goal_day };
+      }
+      const due = dayInMonth(dueMonth ?? currentMonth, category.goal_day);
+      if (cadence === 13 && every === 1) {
+        return { cadence: 'yearly', amount, mode: 'set-aside', due };
+      }
+      const isYearly = cadence === 13 || cadence === 14;
+      return {
+        cadence: 'custom',
+        amount,
+        mode: 'set-aside',
+        due,
+        repeat: isYearly
+          ? { every: cadence === 14 ? 2 : every, unit: 'year' }
+          : { every: cadence === 1 ? every : cadence - 1, unit: 'month' },
+      };
+    }
+    default:
+      return null;
   }
 }

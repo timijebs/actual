@@ -14,32 +14,26 @@ import { View } from '@actual-app/components/view';
 import { listen } from '@actual-app/core/platform/client/connection';
 import { isElectron } from '@actual-app/core/shared/environment';
 
-import { getLatestAppVersion } from '#app/appSlice';
 import { closeBudget } from '#budgetfiles/budgetfilesSlice';
-import { Link } from '#components/common/Link';
-import { Checkbox, FormField, FormLabel } from '#components/forms';
+import { FormField, FormLabel } from '#components/forms';
 import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
 import { MobilePageHeader, Page } from '#components/Page';
 import { useServerURL, useServerVersion } from '#components/ServerContext';
 import { useAppLockStatus } from '#hooks/useAppLockStatus';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
-import { useGlobalPref } from '#hooks/useGlobalPref';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { loadPrefs, saveSyncedPrefs } from '#prefs/prefsSlice';
-import { useDispatch, useSelector } from '#redux';
+import { useDispatch } from '#redux';
 
 import { ApiKeys } from './ApiKeys';
 import { AppLockSettings } from './AppLockSettings';
 import { AuthSettings } from './AuthSettings';
 import { Backups } from './Backups';
-import { BudgetTypeSettings } from './BudgetTypeSettings';
 import { CurrencySettings } from './Currency';
-import { EncryptionSettings } from './Encryption';
 import { ExperimentalFeatures } from './Experimental';
 import { ExportBudget } from './Export';
 import { FormatSettings } from './Format';
-import { LanguageSettings } from './LanguageSettings';
 import { RepairTransactions } from './RepairTransactions';
 import { ResetCache, ResetSync } from './Reset';
 import { SettingsBackButton } from './SettingsBackButton';
@@ -47,34 +41,28 @@ import { SettingsGroup } from './SettingsGroup';
 import { SettingsNav } from './SettingsNav';
 import { SettingsPageTitle } from './SettingsPageTitle';
 import { SettingsRow } from './SettingsRow';
-import { SidebarSettings } from './SidebarSettings';
-import { ThemeSettings } from './Themes';
 
+/**
+ * GuapWise keeps About short: its version, and the open-source app it is
+ * built on, whose MIT licence asks for that credit.
+ */
 function About() {
   const { t } = useTranslation();
   const serverURL = useServerURL();
   const version = useServerVersion();
-  const versionInfo = useSelector(state => state.app.versionInfo);
-  const dispatch = useDispatch();
-  const [notifyWhenUpdateIsAvailable, setNotifyWhenUpdateIsAvailablePref] =
-    useGlobalPref('notifyWhenUpdateIsAvailable', () => {
-      void dispatch(getLatestAppVersion());
-    });
-  const [showNewsFeed, setShowNewsFeedPref] = useGlobalPref('showNewsFeed');
-  const isNewsFeedEnabled = Boolean(showNewsFeed);
 
   return (
     <SettingsGroup
       title={t('About')}
       description={
         <Trans>
-          <span>Actual</span> is a super fast privacy-focused app for managing
-          your finances.
+          GuapWise is built on Actual Budget, an open-source app shared under
+          the MIT licence.
         </Trans>
       }
     >
       <SettingsRow
-        title={t('Client version')}
+        title={t('App version')}
         control={
           <Text data-vrt-mask style={styles.tnum}>
             {`v${window.Actual?.ACTUAL_VERSION}`}
@@ -91,63 +79,6 @@ function About() {
           }
         />
       )}
-      <SettingsRow
-        title={t('Updates')}
-        description={
-          notifyWhenUpdateIsAvailable &&
-          (versionInfo?.isOutdated ? (
-            <Trans>New version available: {versionInfo.latestVersion}</Trans>
-          ) : (
-            <Text style={{ color: theme.noticeText, fontWeight: 600 }}>
-              <Trans>You're up to date!</Trans>
-            </Text>
-          ))
-        }
-        control={
-          <View style={{ flexDirection: 'row', gap: spacing.md }}>
-            <Link
-              variant="external"
-              to="https://actualbudget.org/docs/releases"
-              linkColor="purple"
-            >
-              <Trans>Release Notes</Trans>
-            </Link>
-            {isNewsFeedEnabled && (
-              <Link variant="internal" to="/notifications">
-                <Trans>Notifications</Trans>
-              </Link>
-            )}
-          </View>
-        }
-      />
-      <SettingsRow
-        htmlFor="settings-notifyWhenUpdateIsAvailable"
-        title={t('Update notifications')}
-        description={t('Display a notification when updates are available.')}
-        control={
-          <Checkbox
-            id="settings-notifyWhenUpdateIsAvailable"
-            checked={notifyWhenUpdateIsAvailable}
-            onChange={e =>
-              setNotifyWhenUpdateIsAvailablePref(e.currentTarget.checked)
-            }
-            style={{ marginRight: 0 }}
-          />
-        }
-      />
-      <SettingsRow
-        htmlFor="settings-showNewsFeed"
-        title={t('In-app notifications')}
-        description={t('Show release notes and announcements in the app.')}
-        control={
-          <Checkbox
-            id="settings-showNewsFeed"
-            checked={showNewsFeed}
-            onChange={e => setShowNewsFeedPref(e.currentTarget.checked)}
-            style={{ marginRight: 0 }}
-          />
-        }
-      />
     </SettingsGroup>
   );
 }
@@ -162,7 +93,7 @@ function AdvancedAbout() {
     <SettingsGroup
       title={t('Budget file')}
       description={t(
-        'IDs are the names Actual uses to identify your budget internally.',
+        'IDs are the names GuapWise uses to identify your budget internally.',
       )}
     >
       <SettingsRow
@@ -278,7 +209,6 @@ export function SettingsIndex() {
 
 export function GeneralSettings() {
   const { t } = useTranslation();
-  const { isNarrowWidth } = useResponsive();
   const [fileId] = useMetadataPref('cloudFileId');
   const isCurrencyExperimentalEnabled = useFeatureFlag('currency');
   const serverURL = useServerURL();
@@ -286,15 +216,11 @@ export function GeneralSettings() {
 
   return (
     <SettingsSections title={t('General')}>
-      <About />
-      <ThemeSettings />
-      {!isNarrowWidth && <SidebarSettings />}
+      {/* GuapWise is for people coming from YNAB, so Settings only keeps
+          what YNAB has: no themes (GuapWise is dark), no sidebar editor,
+          no budget type (always envelopes), no language picker. */}
       <FormatSettings />
       {isCurrencyExperimentalEnabled && <CurrencySettings />}
-      <LanguageSettings />
-      <SettingsGroup title={t('Budget')}>
-        <BudgetTypeSettings />
-      </SettingsGroup>
       {(serverURL || appLockStatus) && (
         <SettingsGroup title={t('Security')}>
           {appLockStatus && (
@@ -304,12 +230,12 @@ export function GeneralSettings() {
             />
           )}
           <AuthSettings />
-          <EncryptionSettings />
           {serverURL && fileId && (
             <ApiKeys key={`${serverURL}:${fileId}`} fileId={fileId} />
           )}
         </SettingsGroup>
       )}
+      <About />
       <SettingsGroup title={t('Data')}>
         {isElectron() && <Backups />}
         <ExportBudget />
