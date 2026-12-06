@@ -6,6 +6,7 @@ import { batchUpdateTransactions } from '#server/transactions';
 import { loadRules, runRules } from '#server/transactions/transaction-rules';
 
 import {
+  addPaymentToPayInN,
   createPayInNPlan,
   getPayLaterAccounts,
   listPayInNPlans,
@@ -94,17 +95,19 @@ describe('Pay in N', () => {
   });
 
   it('links the provider charge from the bank and makes it a transfer', async () => {
-    const { bank, klarna, planId } = await createFromSynced();
+    const { bank, planId } = await createFromSynced();
     const [payLater] = await getPayLaterAccounts();
     const toPayLater = await db.first<{ id: string }>(
       'SELECT id FROM payees WHERE transfer_acct = ?',
       [payLater.id],
     );
 
+    // The bank names the charge its own way; it still links.
+    const bankName = await db.insertPayee({ name: 'CB KLARNA 02/02/17' });
     const imported = await runRules({
       id: 'imported',
       account: bank,
-      payee: klarna,
+      payee: bankName,
       amount: -4000,
       date: '2017-02-02',
     });
@@ -132,6 +135,30 @@ describe('Pay in N', () => {
       [bank],
     );
     expect(payments.map(p => p.amount)).toEqual([-4000, -4000, -4000]);
+  });
+
+  it('adds a late charge to the plan by hand', async () => {
+    const { bank, klarna, category, planId } = await createFromSynced();
+    const late = await db.insertTransaction({
+      account: bank,
+      amount: -4000,
+      payee: klarna,
+      date: '2017-02-08',
+    });
+    await runMutator(() =>
+      addPaymentToPayInN({ id: planId, transactionId: late }),
+    );
+    const linked = await db.getTransaction(late);
+    expect(linked.schedule).toBe(planId);
+    expect(linked.transfer_id).toBeTruthy();
+    expect(linked.category).toBe(category);
+    expect(linked.notes).toBe('Pay in 3 · Zalando · 2/3');
+    const [plan] = await listPayInNPlans();
+    expect(plan).toMatchObject({
+      paidCount: 2,
+      leftAmount: 4000,
+      nextDate: '2017-03-01',
+    });
   });
 
   it('creates a plan without a synced payment', async () => {

@@ -39,6 +39,14 @@ const NEW_ACCOUNT = '__new__';
 // Brand names, the same in every language.
 const PROVIDERS = ['Klarna', 'PayPal'];
 
+/** Banks name the charge their own way, e.g. "CB PAYPAL 23/08/26". */
+function providerFromName(name: string | undefined) {
+  if (!name) return '';
+  return (
+    PROVIDERS.find(p => name.toLowerCase().includes(p.toLowerCase())) ?? name
+  );
+}
+
 function defaultCount(provider: string) {
   // PayPal's French plan is in 4; Klarna's usual one is in 3.
   return /paypal/i.test(provider) ? 4 : 3;
@@ -133,7 +141,7 @@ function PayInNForm({
       : paidAmounts.reduce((sum, amount) => sum + amount, 0) +
         paidAmounts[paidCount - 1] * (instalments - paidCount);
   const syncedPayee = payees.find(p => p.id === transaction?.payee);
-  const [provider, setProvider] = useState(syncedPayee?.name ?? '');
+  const [provider, setProvider] = useState(providerFromName(syncedPayee?.name));
   const [shop, setShop] = useState('');
   const [count, setCount] = useState(() =>
     Math.max(minCount, defaultCount(syncedPayee?.name ?? '')),
@@ -174,9 +182,53 @@ function PayInNForm({
   // Keep the synced payment's name once the payees have loaded.
   useEffect(() => {
     if (syncedPayee && !provider) {
-      setProvider(syncedPayee.name);
+      setProvider(providerFromName(syncedPayee.name));
     }
   }, [syncedPayee, provider]);
+
+  // A single payment may be an instalment of a plan that already exists,
+  // when the bank's charge didn't link by itself (for example it came late).
+  const [openPlans, setOpenPlans] = useState<PlanStatus[]>([]);
+  const canJoinPlan = paidCount === 1 && !isConversion;
+  useEffect(() => {
+    if (!canJoinPlan || !transaction) {
+      return;
+    }
+    let isCurrent = true;
+    const paid = -transaction.amount;
+    void send('guapwise/pay-in-n-list').then(all => {
+      if (!isCurrent) return;
+      setOpenPlans(
+        all
+          .filter(status => status.plan.bankAccount === transaction.account)
+          .sort(
+            (a, b) =>
+              Math.abs((a.nextAmount ?? 0) - paid) -
+              Math.abs((b.nextAmount ?? 0) - paid),
+          ),
+      );
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [canJoinPlan, transaction]);
+
+  const addToPlan = async (id: string) => {
+    if (!transaction) return;
+    setIsSaving(true);
+    setError(null);
+    try {
+      await send('guapwise/pay-in-n-add-payment', {
+        id,
+        transactionId: transaction.id,
+      });
+      onCreated?.();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setIsSaving(false);
+    }
+  };
 
   const totalCents = format.fromEdit(total, 0) ?? 0;
   let schedule: Array<{ date: string; amount: number }> = [];
@@ -280,6 +332,55 @@ function PayInNForm({
           )}
         </p>
       </div>
+      {openPlans.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>
+            <Trans>Part of a plan you already have?</Trans>
+          </span>
+          {openPlans.map(status => (
+            <button
+              key={status.id}
+              type="button"
+              disabled={isSaving}
+              onClick={() => void addToPlan(status.id)}
+              className={css({
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: '8px 12px',
+                borderRadius: 10,
+                border: `1px solid ${gw.line}`,
+                background: gw.surfaceRaised,
+                color: gw.text,
+                font: 'inherit',
+                fontSize: 13,
+                cursor: 'pointer',
+                textAlign: 'left',
+                '&:hover': { borderColor: gw.gold },
+              })}
+            >
+              <span>
+                <Trans>
+                  Add to {{ shop: status.plan.shop }} (
+                  {{ paid: status.paidCount }} of {{ count: status.plan.count }}{' '}
+                  paid)
+                </Trans>
+              </span>
+              <span style={{ color: gw.muted, whiteSpace: 'nowrap' }}>
+                {status.nextAmount != null && status.nextDate
+                  ? t('Next {{amount}} on {{date}}', {
+                      amount: format(status.nextAmount, 'financial'),
+                      date: monthUtils.format(status.nextDate, 'd MMM'),
+                    })
+                  : null}
+              </span>
+            </button>
+          ))}
+          <span style={{ fontSize: 13, color: gw.muted }}>
+            <Trans>Or start a new plan:</Trans>
+          </span>
+        </div>
+      )}
       <div style={rowStyle}>
         <Field label={t('Shop')}>
           <input

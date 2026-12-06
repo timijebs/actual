@@ -9,8 +9,8 @@
 //   category, so it comes out of the budget and lowers the debt (usually the
 //   transaction the bank already synced, turned into that transfer);
 // - one schedule for the instalments still to pay. Its rule links the
-//   provider's charges from the bank (for example "Klarna", same amount,
-//   around the due date) and turns each into such a transfer.
+//   provider's charges from the bank (same account, about the same amount,
+//   within 2 days of the due date) and turns each into such a transfer.
 // The plan's details live in the synced pref `guapwise-payinn-<scheduleId>`.
 import { v4 as uuidv4 } from 'uuid';
 
@@ -223,7 +223,6 @@ export async function createPayInNPlan(
   }
   await savePref(`${ACCOUNT_TYPE_PREF}${payLaterAccount}`, PAY_LATER_TYPE);
   const toPayLater = await transferPayeeFor(payLaterAccount);
-  const providerPayee = await createPayee(provider);
   const note = payInNNote({ count: args.count, shop });
 
   // The purchase: the full price becomes a debt, outside the budget. An
@@ -289,9 +288,12 @@ export async function createPayInNPlan(
       posts_transaction: false,
     },
     conditions: [
+      // Banks name the provider's charges their own way (for example
+      // "CB PAYPAL 23/08/26", with the date in it), so a charge is matched by
+      // account, amount and date, not by its name. The amount is
+      // approximate because providers round the instalments differently.
       { op: 'is', field: 'account', value: bankAccount },
-      { op: 'is', field: 'payee', value: providerPayee },
-      { op: 'is', field: 'amount', value: -amounts[paidCount] },
+      { op: 'isapprox', field: 'amount', value: -amounts[paidCount] },
       {
         op: 'isapprox',
         field: 'date',
@@ -472,6 +474,47 @@ export async function payNextPayInN({ id }: { id: string }) {
     payInNNote(status.plan, status.paidCount + 1),
   );
   if (status.paidCount + 1 >= status.plan.count) {
+    await updateSchedule({ schedule: { id, completed: true } });
+  } else {
+    await skipNextDate({ id });
+  }
+}
+
+/**
+ * Adds a payment from the bank to a plan by hand, for a provider charge that
+ * didn't link by itself (for example one that arrived several days late).
+ */
+export async function addPaymentToPayInN({
+  id,
+  transactionId,
+}: {
+  id: string;
+  transactionId: string;
+}) {
+  const status = await loadOpenPlan(id);
+  const { plan } = status;
+  const payment = await db.getTransaction(transactionId);
+  if (!payment || payment.amount >= 0) {
+    throw new Error('Pick a payment going out');
+  }
+  if (payment.transfer_id || payment.schedule) {
+    throw new Error('This payment already belongs somewhere else');
+  }
+  if (payment.account !== plan.bankAccount) {
+    throw new Error('The plan is paid from another account');
+  }
+  await batchUpdateTransactions({
+    updated: [
+      {
+        id: payment.id,
+        payee: await transferPayeeFor(plan.payLaterAccount),
+        category: plan.category ?? payment.category ?? undefined,
+        notes: payInNNote(plan, status.paidCount + 1),
+        schedule: id,
+      },
+    ],
+  });
+  if (status.paidCount + 1 >= plan.count) {
     await updateSchedule({ schedule: { id, completed: true } });
   } else {
     await skipNextDate({ id });

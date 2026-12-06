@@ -866,6 +866,7 @@ export type SchedulesHandlers = {
   'guapwise/pay-in-n-accounts': typeof payInN.getPayLaterAccounts;
   'guapwise/pay-in-n-pay-next': typeof payInN.payNextPayInN;
   'guapwise/pay-in-n-pay-off': typeof payInN.payOffPayInN;
+  'guapwise/pay-in-n-add-payment': typeof payInN.addPaymentToPayInN;
 };
 
 // Expose functions to the client
@@ -897,6 +898,10 @@ app.method(
   mutator(undoable(payInN.payNextPayInN)),
 );
 app.method('guapwise/pay-in-n-pay-off', mutator(undoable(payInN.payOffPayInN)));
+app.method(
+  'guapwise/pay-in-n-add-payment',
+  mutator(undoable(payInN.addPaymentToPayInN)),
+);
 
 app.service(trackJSONPaths);
 
