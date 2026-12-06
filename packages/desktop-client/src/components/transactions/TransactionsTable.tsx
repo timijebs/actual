@@ -31,6 +31,7 @@ import {
   SvgArrowDown,
   SvgArrowUp,
   SvgCheveronDown,
+  SvgCheveronRight,
 } from '@actual-app/components/icons/v1';
 import {
   SvgAlertTriangle,
@@ -96,11 +97,13 @@ import {
   newTransactionFieldsClass,
 } from '#components/guapwise/NewTransactionFields';
 import { PayInNNote } from '#components/guapwise/PayInNNote';
+import { RefundNote } from '#components/guapwise/Refunds';
 import {
   NewTransactionRepeatContext,
   RepeatPicker,
 } from '#components/guapwise/RepeatPicker';
 import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTransactionPopover';
+import { gw } from '#components/guapwise/tokens';
 import { getStatusProps } from '#components/schedules/StatusBadge';
 import type { StatusTypes } from '#components/schedules/StatusBadge';
 import { DateSelect } from '#components/select/DateSelect';
@@ -113,6 +116,7 @@ import {
   InputCell,
   openSelectionMenuAt,
   Row,
+  ROW_HEIGHT,
   SelectCell,
   Table,
   UnexposedCellContent,
@@ -202,6 +206,46 @@ export const DEFAULT_AMOUNT_COLUMN_WIDTHS: AmountColumnWidths = {
 // GuapWise: the checkbox column gets a gutter on its left, so the boxes
 // don't sit on the table's edge.
 const SELECT_WIDTH = 48;
+
+/** GuapWise: the heading row above the scheduled transactions. */
+const SCHEDULED_SECTION_ID = 'gw-section/scheduled';
+
+function ScheduledSectionHeading({
+  count,
+  isOpen,
+  onToggle,
+}: {
+  count: number;
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useTranslation();
+  const Chevron = isOpen ? SvgCheveronDown : SvgCheveronRight;
+  return (
+    <Button
+      variant="bare"
+      aria-expanded={isOpen}
+      onPress={onToggle}
+      style={{
+        width: '100%',
+        // Rows overlap by a pixel, like the transaction rows.
+        height: ROW_HEIGHT,
+        justifyContent: 'flex-start',
+        gap: 8,
+        paddingLeft: SELECT_WIDTH + 16,
+        borderRadius: 0,
+        backgroundColor: gw.surfaceRaised,
+        borderBottom: `1px solid ${gw.line}`,
+        color: gw.text,
+        fontWeight: 600,
+      }}
+    >
+      <SvgCalendar3 width={14} height={14} style={{ color: gw.gold }} />
+      {t('Scheduled transactions ({{count}})', { count })}
+      <Chevron width={12} height={12} style={{ color: gw.muted }} />
+    </Button>
+  );
+}
 const selectCellStyle = { paddingLeft: 16 } as const;
 
 const AMOUNT_COLUMN_CHAR_WIDTH = 7;
@@ -625,11 +669,13 @@ function HeaderCell({
         const content = onClick ? (
           <Button variant="bare" onPress={onClick} style={style}>
             <UnexposedCellContent value={cellValue} />
+            {/* GuapWise: the arrow points the way values go down the list,
+                so newest-first dates (descending) point down. */}
             {icon === 'asc' && (
-              <SvgArrowDown width={10} height={10} style={{ marginLeft: 5 }} />
+              <SvgArrowUp width={10} height={10} style={{ marginLeft: 5 }} />
             )}
             {icon === 'desc' && (
-              <SvgArrowUp width={10} height={10} style={{ marginLeft: 5 }} />
+              <SvgArrowDown width={10} height={10} style={{ marginLeft: 5 }} />
             )}
           </Button>
         ) : (
@@ -2611,16 +2657,22 @@ function NotesCell({
             <Trans>Memo</Trans>
           </FieldPlaceholder>
         ) : (
-          // GuapWise: a Pay in N plan's part of the note shows as a badge.
-          <PayInNNote
+          // GuapWise: the refund and Pay in N parts of the note show as
+          // badges.
+          <RefundNote
             notes={value ?? ''}
-            renderRest={text =>
-              NotesTagFormatter({
-                notes: text,
-                onNotesTagClick: onClickTag,
-                onNotesChange,
-              })
-            }
+            renderRest={rest => (
+              <PayInNNote
+                notes={rest}
+                renderRest={text =>
+                  NotesTagFormatter({
+                    notes: text,
+                    onNotesTagClick: onClickTag,
+                    onNotesChange,
+                  })
+                }
+              />
+            )}
           />
         )
       }
@@ -3078,21 +3130,46 @@ function TransactionTableInner({
     }
   }, [isAddingPrev, props.isAdding, newNavigator]);
 
+  // GuapWise: like YNAB, scheduled transactions sit in their own section at
+  // the top, under a heading that folds them away.
+  const [isScheduledOpen, setIsScheduledOpen] = useState(true);
+
   // Don't render reconciled transactions if we're hiding them.
-  const transactionsToRender = useMemo(
-    () =>
-      props.showReconciled
-        ? props.transactions
-        : props.transactions.filter(t => !t.reconciled),
-    [props.transactions, props.showReconciled],
-  );
+  const { transactionsToRender, scheduledCount } = useMemo(() => {
+    const visible = props.showReconciled
+      ? props.transactions
+      : props.transactions.filter(t => !t.reconciled);
+    const firstPosted = visible.findIndex(t => !isPreviewId(t.id));
+    const previews = firstPosted === -1 ? visible.length : firstPosted;
+    // Only when they come first (they do unless sorted by another column).
+    if (
+      previews === 0 ||
+      visible.slice(previews).some(t => isPreviewId(t.id))
+    ) {
+      return { transactionsToRender: visible, scheduledCount: 0 };
+    }
+    const heading: TransactionEntity = {
+      id: SCHEDULED_SECTION_ID,
+      account: '',
+      amount: 0,
+      date: '',
+    };
+    return {
+      transactionsToRender: [
+        heading,
+        ...(isScheduledOpen ? visible : visible.slice(previews)),
+      ],
+      scheduledCount: visible.slice(0, previews).filter(t => !t.is_child)
+        .length,
+    };
+  }, [props.transactions, props.showReconciled, isScheduledOpen]);
 
   const amountColumnWidths = useAmountColumnWidths(
     transactionsToRender,
     props.balances,
   );
 
-  const renderRow: TableProps<TransactionEntity>['renderItem'] = ({
+  const renderTransactionRow: TableProps<TransactionEntity>['renderItem'] = ({
     item,
     index,
     editing,
@@ -3156,7 +3233,12 @@ function TransactionTableInner({
     const findPrevReorderableDate = (): string | null => {
       for (let i = index - 1; i >= 0; i--) {
         const row = transactionsToRender[i];
-        if (row && !row.is_child && !isPreviewId(row.id)) {
+        if (
+          row &&
+          !row.is_child &&
+          !isPreviewId(row.id) &&
+          row.id !== SCHEDULED_SECTION_ID
+        ) {
           return row.date ?? null;
         }
       }
@@ -3165,7 +3247,12 @@ function TransactionTableInner({
     const findNextReorderableDate = (): string | null => {
       for (let i = index + 1; i < transactionsToRender.length; i++) {
         const row = transactionsToRender[i];
-        if (row && !row.is_child && !isPreviewId(row.id)) {
+        if (
+          row &&
+          !row.is_child &&
+          !isPreviewId(row.id) &&
+          row.id !== SCHEDULED_SECTION_ID
+        ) {
           return row.date ?? null;
         }
       }
@@ -3247,6 +3334,45 @@ function TransactionTableInner({
         index={index}
       />
     );
+  };
+
+  const renderRow: TableProps<TransactionEntity>['renderItem'] = args => {
+    const { item, index } = args;
+    if (item.id === SCHEDULED_SECTION_ID) {
+      return (
+        <ScheduledSectionHeading
+          count={scheduledCount}
+          isOpen={isScheduledOpen}
+          onToggle={() => setIsScheduledOpen(open => !open)}
+        />
+      );
+    }
+    // The last scheduled row ends its section with a gap, like YNAB's.
+    const next = transactionsToRender[index + 1];
+    const endsScheduled =
+      isPreviewId(item.id) &&
+      transactionsToRender[0]?.id === SCHEDULED_SECTION_ID &&
+      (!next || !isPreviewId(next.id));
+    if (endsScheduled) {
+      return (
+        <View style={{ position: 'relative' }}>
+          {renderTransactionRow(args)}
+          <View
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 6,
+              backgroundColor: gw.page,
+              borderTop: `1px solid ${gw.line}`,
+            }}
+          />
+        </View>
+      );
+    }
+    return renderTransactionRow(args);
   };
 
   return (

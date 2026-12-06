@@ -15,6 +15,7 @@ import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
 import { ChevronDownIcon } from './PlanTable';
+import { RefundsCard } from './Refunds';
 import { gw, scrollAreaClass } from './tokens';
 
 type SideCardsProps = {
@@ -156,6 +157,8 @@ export function SideCards({
           selected={selected}
         />
       </Card>
+
+      <RefundsCard />
 
       {/* Like YNAB, only from this month on: past months have nothing
           ahead to explain. */}
