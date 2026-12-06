@@ -9,6 +9,7 @@ import { loadRules, runRules } from '#server/transactions/transaction-rules';
 import {
   addPaymentToPayInN,
   createPayInNPlan,
+  findPayInNPayments,
   getPayLaterAccounts,
   listPayInNPlans,
   payNextPayInN,
@@ -236,6 +237,76 @@ describe('Pay in N', () => {
     expect(rows[1].schedule).toBe(planId);
     const [plan] = await listPayInNPlans();
     expect(plan).toMatchObject({ paidCount: 2, leftAmount: 4000 });
+  });
+
+  it('finds the later instalments already paid from the first one', async () => {
+    const { bank, klarna, synced } = await setup();
+    const other = await db.insertPayee({ name: 'CB KLARNA 31/01/17' });
+    // The second instalment, paid a day early under the bank's own name.
+    const second = await db.insertTransaction({
+      account: bank,
+      amount: -4000,
+      payee: other,
+      date: '2017-01-31',
+    });
+    // Noise: another amount, and a matching amount far from any due date.
+    await db.insertTransaction({
+      account: bank,
+      amount: -2500,
+      payee: klarna,
+      date: '2017-02-01',
+    });
+    await db.insertTransaction({
+      account: bank,
+      amount: -4000,
+      payee: klarna,
+      date: '2017-01-15',
+    });
+    // In tests, today is 2017-01-01, so move the first payment back.
+    await db.updateTransaction({ id: synced, date: '2016-12-31' });
+    await db.updateTransaction({ id: second, date: '2017-01-30' });
+
+    const found = await findPayInNPayments({
+      transactionId: synced,
+      count: 3,
+      every: 'month',
+      total: 12000,
+    });
+    // Nothing paid yet (30 Jan is in the future) and nothing due yet.
+    expect(found).toEqual([]);
+
+    await db.updateTransaction({ id: synced, date: '2016-11-30' });
+    await db.updateTransaction({ id: second, date: '2016-12-29' });
+    const found2 = await findPayInNPayments({
+      transactionId: synced,
+      count: 3,
+      every: 'month',
+      total: 12000,
+    });
+    expect(found2).toEqual([
+      {
+        n: 2,
+        dueDate: '2016-12-30',
+        expectedAmount: 4000,
+        match: {
+          id: second,
+          date: '2016-12-29',
+          amount: 4000,
+          payee: other,
+        },
+      },
+      // The third isn't due yet (30 Jan), so it isn't looked for.
+    ]);
+
+    // Paid three weeks early still counts.
+    await db.updateTransaction({ id: second, date: '2016-12-08' });
+    const found3 = await findPayInNPayments({
+      transactionId: synced,
+      count: 3,
+      every: 'month',
+      total: 12000,
+    });
+    expect(found3[0].match?.id).toBe(second);
   });
 
   it('creates a plan without a synced payment', async () => {

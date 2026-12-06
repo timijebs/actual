@@ -151,6 +151,146 @@ function validate(args: CreatePayInNArgs) {
   }
 }
 
+export type FoundInstalment = {
+  /** Which instalment, counting the first payment as 1. */
+  n: number;
+  dueDate: string;
+  expectedAmount: number;
+  /** A payment already made that looks like this instalment. */
+  match: {
+    id: string;
+    date: string;
+    amount: number;
+    payee: string | null;
+  } | null;
+};
+
+const MATCH_WINDOW_DAYS: Record<PayInNEvery, number> = {
+  month: 7,
+  '2-weeks': 4,
+  '30-days': 7,
+};
+
+/**
+ * For a plan starting with `transactionId`, looks for the later instalments
+ * that were already paid: payments out of the same account, of about the
+ * instalment's amount, after the previous one and no later than a few days
+ * after the due date (paying early is common). An old plan's payments (already
+ * transfers to an off-budget "Pay later" account) are matched only against
+ * transfers to that same account. Instalments not due nor paid yet are left
+ * out.
+ */
+export async function findPayInNPayments(args: {
+  transactionId: string;
+  count: number;
+  every: PayInNEvery;
+  total?: number | null;
+}): Promise<FoundInstalment[]> {
+  const first = await db.getTransaction(args.transactionId);
+  if (!first || first.amount >= 0) {
+    return [];
+  }
+  if (
+    !Number.isInteger(args.count) ||
+    args.count < PAY_IN_N_MIN ||
+    args.count > PAY_IN_N_MAX ||
+    !PAY_IN_N_EVERY.includes(args.every)
+  ) {
+    return [];
+  }
+  const firstAmount = -first.amount;
+  const total =
+    args.total && args.total > firstAmount
+      ? args.total
+      : firstAmount * args.count;
+  const amounts = splitInstalments(total, args.count, firstAmount);
+  const dates = instalmentDates(first.date, args.count, args.every);
+  const window = MATCH_WINDOW_DAYS[args.every];
+  const today = monthUtils.currentDay();
+  const target = await offBudgetTransferTarget(first);
+
+  const lastDue = monthUtils.addDays(dates[dates.length - 1], window);
+  const candidates = await db.all<{
+    id: string;
+    date: number;
+    amount: number;
+    payee: string | null;
+    transfer_id: string | null;
+    schedule: string | null;
+    notes: string | null;
+  }>(
+    `SELECT id, date, amount, payee, transfer_id, schedule, notes
+     FROM v_transactions
+     WHERE account = ? AND amount < 0 AND is_parent = 0 AND tombstone = 0
+       AND date > ? AND date <= ? AND id != ?`,
+    [
+      first.account,
+      db.toDateRepr(first.date),
+      db.toDateRepr(lastDue < today ? lastDue : today),
+      first.id,
+    ],
+  );
+  const toTarget = target ? await transferPayeeFor(target) : null;
+  const usable = candidates.filter(
+    row =>
+      row.schedule == null &&
+      !row.notes?.includes('Pay in ') &&
+      (toTarget ? row.payee === toTarget : row.transfer_id == null),
+  );
+
+  const used = new Set<string>();
+  const found: FoundInstalment[] = [];
+  // Instalments are often paid early, so each one is looked for from the
+  // previous payment up to a few days after its due date.
+  let previousDate = first.date;
+  for (let n = 2; n <= args.count; n++) {
+    const dueDate = dates[n - 1];
+    if (previousDate > today) {
+      break;
+    }
+    const expected = amounts[n - 1];
+    const tolerance = Math.max(10, Math.round(expected * 0.05));
+    const low = previousDate;
+    const high = monthUtils.addDays(dueDate, window);
+    const best = usable
+      .map(row => ({ row, date: db.fromDateRepr(row.date) }))
+      .filter(
+        ({ row, date }) =>
+          !used.has(row.id) &&
+          date >= low &&
+          date <= high &&
+          date <= today &&
+          Math.abs(-row.amount - expected) <= tolerance,
+      )
+      .sort(
+        (a, b) =>
+          Number(b.row.payee === first.payee) -
+            Number(a.row.payee === first.payee) || a.date.localeCompare(b.date),
+      )[0];
+    if (best) {
+      used.add(best.row.id);
+      previousDate = best.date;
+    } else if (monthUtils.subDays(dueDate, window) > today) {
+      // Not due yet and not paid early: nothing more to look for.
+      break;
+    }
+    found.push({
+      n,
+      dueDate,
+      expectedAmount: expected,
+      match: best
+        ? {
+            id: best.row.id,
+            date: best.date,
+            amount: -best.row.amount,
+            payee: best.row.payee,
+          }
+        : null,
+    });
+  }
+  return found;
+}
+
 export async function createPayInNPlan(
   args: CreatePayInNArgs,
 ): Promise<string> {

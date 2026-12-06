@@ -88,6 +88,7 @@ import { CategoryAutocomplete } from '#components/autocomplete/CategoryAutocompl
 import { PayeeAutocomplete } from '#components/autocomplete/PayeeAutocomplete';
 import { TagAutocomplete } from '#components/autocomplete/TagAutocomplete';
 import { TransferDirectionIcon } from '#components/common/TransferDirectionIcon';
+import { PayInNNote } from '#components/guapwise/PayInNNote';
 import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTransactionPopover';
 import { getStatusProps } from '#components/schedules/StatusBadge';
 import type { StatusTypes } from '#components/schedules/StatusBadge';
@@ -2477,13 +2478,19 @@ function NotesCell({
       name="notes"
       value={displayedNote}
       valueStyle={valueStyle}
-      formatter={value =>
-        NotesTagFormatter({
-          notes: value,
-          onNotesTagClick: onClickTag,
-          onNotesChange,
-        })
-      }
+      formatter={value => (
+        // GuapWise: a Pay in N plan's part of the note shows as a badge.
+        <PayInNNote
+          notes={value ?? ''}
+          renderRest={text =>
+            NotesTagFormatter({
+              notes: text,
+              onNotesTagClick: onClickTag,
+              onNotesChange,
+            })
+          }
+        />
+      )}
       focused={focused}
       exposed={focused}
       onExpose={onExpose}
