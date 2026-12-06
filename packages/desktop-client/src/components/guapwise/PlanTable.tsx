@@ -561,8 +561,9 @@ export function PlanTable({
                     alignSelf: 'end',
                     height: TAB_HEIGHT,
                     display: 'flex',
-                    alignItems: 'center',
-                    padding: '5px 10px',
+                    alignItems: 'stretch',
+                    // No bottom padding: the pill runs down to the headings.
+                    padding: '5px 10px 0',
                     background: gw.surface,
                     borderRadius: `${CARD_RADIUS}px ${CARD_RADIUS}px 0 0`,
                   }}
@@ -580,9 +581,8 @@ export function PlanTable({
                     onClick={() => onActivateMonth(month)}
                     className={css({
                       flex: 1,
-                      height: 26,
                       padding: 0,
-                      borderRadius: 8,
+                      borderRadius: '8px 8px 0 0',
                       border: 0,
                       font: 'inherit',
                       fontSize: 14,
