@@ -553,7 +553,12 @@ export function PlanTable({
           </div>
           <MonthCells months={months}>
             {month => {
-              const isActive = month === activeMonth && months.length > 1;
+              // With one month the name adds nothing (it's in the header
+              // already), so the card starts at the column headings.
+              if (months.length === 1) {
+                return <div aria-hidden="true" />;
+              }
+              const isActive = month === activeMonth;
               return (
                 <div
                   style={{
@@ -571,13 +576,9 @@ export function PlanTable({
                   <button
                     type="button"
                     aria-pressed={month === activeMonth}
-                    title={
-                      months.length > 1
-                        ? t('Make {{month}} the month Assign works on', {
-                            month: monthUtils.format(month, 'MMMM'),
-                          })
-                        : undefined
-                    }
+                    title={t('Make {{month}} the month Assign works on', {
+                      month: monthUtils.format(month, 'MMMM'),
+                    })}
                     onClick={() => onActivateMonth(month)}
                     className={css({
                       flex: 1,
@@ -587,19 +588,14 @@ export function PlanTable({
                       font: 'inherit',
                       fontSize: 14,
                       fontWeight: 600,
-                      cursor: months.length > 1 ? 'pointer' : 'default',
+                      cursor: 'pointer',
                       // The month's name always sits on a tile shaded like a
                       // group row; in two-month view the month Assign works
                       // on turns gold.
                       background: isActive ? gw.goldSoft : gw.surfaceRaised,
                       color: isActive ? gw.gold : gw.text,
                       '&:hover': {
-                        background:
-                          months.length > 1
-                            ? isActive
-                              ? gw.goldSoft
-                              : gw.tile
-                            : gw.surfaceRaised,
+                        background: isActive ? gw.goldSoft : gw.tile,
                       },
                     })}
                   >
@@ -653,6 +649,7 @@ export function PlanTable({
                 marginLeft: 'auto',
                 letterSpacing: 0,
                 textTransform: 'none',
+                whiteSpace: 'nowrap',
               }}
             >
               <AddGroupButton />
@@ -666,7 +663,11 @@ export function PlanTable({
                 style={
                   isTight
                     ? { fontSize: 11, letterSpacing: '0.04em' }
-                    : { fontSize: 12 }
+                    : {
+                        fontSize: 12,
+                        // No month tab above, so this is the card's top corner.
+                        borderTopRightRadius: CARD_RADIUS,
+                      }
                 }
               >
                 <MonthHeaders />
