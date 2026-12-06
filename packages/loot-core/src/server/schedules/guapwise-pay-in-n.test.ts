@@ -1,3 +1,4 @@
+import { reconcileTransactions } from '#server/accounts/sync';
 // @ts-strict-ignore
 import * as db from '#server/db';
 import { loadMappings } from '#server/db/mappings';
@@ -159,6 +160,82 @@ describe('Pay in N', () => {
       leftAmount: 4000,
       nextDate: '2017-03-01',
     });
+  });
+
+  it('adds an early payment of the whole rest and closes the plan', async () => {
+    const { bank, klarna, planId } = await createFromSynced();
+    const payoff = await db.insertTransaction({
+      account: bank,
+      amount: -8000,
+      payee: klarna,
+      date: '2017-01-10',
+    });
+    await runMutator(() =>
+      addPaymentToPayInN({ id: planId, transactionId: payoff }),
+    );
+    expect((await db.getTransaction(payoff)).notes).toBe(
+      'Pay in 3 · Zalando · paid off',
+    );
+    expect(await listPayInNPlans()).toEqual([]);
+  });
+
+  it('counts an early payment against the instalments it covers', async () => {
+    const ids = await setup();
+    const planId = await runMutator(() =>
+      createPayInNPlan({
+        transactionId: ids.synced,
+        shop: 'Zalando',
+        provider: 'Klarna',
+        total: 16000,
+        count: 4,
+        every: 'month',
+        category: ids.category,
+      }),
+    );
+    const early = await db.insertTransaction({
+      account: ids.bank,
+      amount: -8000,
+      payee: ids.klarna,
+      date: '2017-01-10',
+    });
+    await runMutator(() =>
+      addPaymentToPayInN({ id: planId, transactionId: early }),
+    );
+    expect((await db.getTransaction(early)).notes).toBe(
+      'Pay in 4 · Zalando · 2-3/4',
+    );
+    const [plan] = await listPayInNPlans();
+    expect(plan).toMatchObject({
+      paidCount: 3,
+      leftAmount: 4000,
+      nextAmount: 4000,
+      nextDate: '2017-04-01',
+    });
+  });
+
+  it('merges the bank charge with an instalment paid early in the app', async () => {
+    const { bank, planId } = await createFromSynced();
+    await runMutator(() => payNextPayInN({ id: planId }));
+    // Two days later the bank syncs the same charge under its own name.
+    await runMutator(() =>
+      reconcileTransactions(bank, [
+        {
+          date: '2017-01-03',
+          amount: -4000,
+          payee_name: 'CB KLARNA 03/01/17',
+          imported_id: 'bank-1',
+        },
+      ]),
+    );
+    const rows = await db.all<{ amount: number; schedule: string }>(
+      'SELECT amount, schedule FROM v_transactions WHERE account = ? AND tombstone = 0 ORDER BY date',
+      [bank],
+    );
+    // No duplicate: still the first payment and the one paid early.
+    expect(rows.map(r => r.amount)).toEqual([-4000, -4000]);
+    expect(rows[1].schedule).toBe(planId);
+    const [plan] = await listPayInNPlans();
+    expect(plan).toMatchObject({ paidCount: 2, leftAmount: 4000 });
   });
 
   it('creates a plan without a synced payment', async () => {

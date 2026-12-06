@@ -248,6 +248,9 @@ export async function createPayInNPlan(
   if (synced) {
     firstPaymentId = synced.id;
     await batchUpdateTransactions({
+      // The bank's name for a charge (e.g. "CB KLARNA 02/02") often isn't
+      // used anywhere else; that's expected, so don't offer to merge it.
+      detectOrphanPayees: false,
       added,
       updated: paidSoFar.map((payment, index) => {
         const paymentNote = payInNNote({ count: args.count, shop }, index + 1);
@@ -334,6 +337,9 @@ export async function createPayInNPlan(
   // the same way later charges from the bank will.
   if (paidSoFar.length > 1) {
     await batchUpdateTransactions({
+      // The bank's name for a charge (e.g. "CB KLARNA 02/02") often isn't
+      // used anywhere else; that's expected, so don't offer to merge it.
+      detectOrphanPayees: false,
       updated: paidSoFar.slice(1).map(payment => ({
         id: payment.id,
         schedule: scheduleId,
@@ -380,11 +386,16 @@ async function planStatus(
   );
   const laterPaid = paid.reduce((sum, row) => sum - row.amount, 0);
   const paidAmount = Math.min(plan.total, plan.amounts[0] + laterPaid);
+  // Providers round instalments their own way, so a few cents either way
+  // still count as paid.
+  const tolerance = plan.count;
   const leftAmount = Math.max(0, plan.total - paidAmount);
-  const completed = !!schedule.completed || leftAmount === 0;
+  const completed = !!schedule.completed || leftAmount <= tolerance;
+  // Instalments covered by what's been paid: one payment can cover several
+  // (paying early) or the whole rest.
   const paidCount = completed
     ? plan.count
-    : Math.min(plan.count, 1 + paid.length);
+    : Math.max(1, instalmentsCovered(plan.amounts, paidAmount + tolerance));
 
   return {
     id,
@@ -399,6 +410,19 @@ async function planStatus(
       : Math.min(leftAmount, plan.amounts[paidCount] ?? leftAmount),
     completed,
   };
+}
+
+function instalmentsCovered(amounts: number[], paid: number) {
+  let covered = 0;
+  let sum = 0;
+  for (const amount of amounts) {
+    sum += amount;
+    if (sum > paid) {
+      break;
+    }
+    covered++;
+  }
+  return covered;
 }
 
 /** Every plan that still has instalments to pay. */
@@ -503,21 +527,44 @@ export async function addPaymentToPayInN({
   if (payment.account !== plan.bankAccount) {
     throw new Error('The plan is paid from another account');
   }
+  // A payment made early can be the next instalment, several, or the rest.
+  const paid = -payment.amount;
+  const paysOff = paid + plan.count >= status.leftAmount;
+  const covered = paysOff
+    ? plan.count - status.paidCount
+    : Math.max(
+        1,
+        instalmentsCovered(
+          plan.amounts.slice(status.paidCount),
+          paid + plan.count,
+        ),
+      );
+  const first = status.paidCount + 1;
+  const last = status.paidCount + covered;
   await batchUpdateTransactions({
+    // The bank's name for a charge (e.g. "CB KLARNA 02/02") often isn't
+    // used anywhere else; that's expected, so don't offer to merge it.
+    detectOrphanPayees: false,
     updated: [
       {
         id: payment.id,
         payee: await transferPayeeFor(plan.payLaterAccount),
         category: plan.category ?? payment.category ?? undefined,
-        notes: payInNNote(plan, status.paidCount + 1),
+        notes: paysOff
+          ? `${payInNNote(plan)} · paid off`
+          : last > first
+            ? `${payInNNote(plan)} · ${first}-${last}/${plan.count}`
+            : payInNNote(plan, first),
         schedule: id,
       },
     ],
   });
-  if (status.paidCount + 1 >= plan.count) {
+  if (paysOff || last >= plan.count) {
     await updateSchedule({ schedule: { id, completed: true } });
   } else {
-    await skipNextDate({ id });
+    for (let i = 0; i < covered; i++) {
+      await skipNextDate({ id });
+    }
   }
 }
 

@@ -39,6 +39,13 @@ const NEW_ACCOUNT = '__new__';
 // Brand names, the same in every language.
 const PROVIDERS = ['Klarna', 'PayPal'];
 
+function distance(status: PlanStatus, paid: number) {
+  return Math.min(
+    Math.abs((status.nextAmount ?? 0) - paid),
+    Math.abs(status.leftAmount - paid),
+  );
+}
+
 /** Banks name the charge their own way, e.g. "CB PAYPAL 23/08/26". */
 function providerFromName(name: string | undefined) {
   if (!name) return '';
@@ -201,11 +208,9 @@ function PayInNForm({
       setOpenPlans(
         all
           .filter(status => status.plan.bankAccount === transaction.account)
-          .sort(
-            (a, b) =>
-              Math.abs((a.nextAmount ?? 0) - paid) -
-              Math.abs((b.nextAmount ?? 0) - paid),
-          ),
+          // The plans this payment fits best first: its next instalment,
+          // or everything left (paid off early).
+          .sort((a, b) => distance(a, paid) - distance(b, paid)),
       );
     });
     return () => {
@@ -360,11 +365,20 @@ function PayInNForm({
               })}
             >
               <span>
-                <Trans>
-                  Add to {{ shop: status.plan.shop }} (
-                  {{ paid: status.paidCount }} of {{ count: status.plan.count }}{' '}
-                  paid)
-                </Trans>
+                {transaction &&
+                -transaction.amount + status.plan.count >= status.leftAmount ? (
+                  <Trans>
+                    Pay off {{ shop: status.plan.shop }} (
+                    {{ paid: status.paidCount }} of{' '}
+                    {{ count: status.plan.count }} paid)
+                  </Trans>
+                ) : (
+                  <Trans>
+                    Add to {{ shop: status.plan.shop }} (
+                    {{ paid: status.paidCount }} of{' '}
+                    {{ count: status.plan.count }} paid)
+                  </Trans>
+                )}
               </span>
               <span style={{ color: gw.muted, whiteSpace: 'nowrap' }}>
                 {status.nextAmount != null && status.nextDate
