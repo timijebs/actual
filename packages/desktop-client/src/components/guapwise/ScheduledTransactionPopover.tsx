@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, RefObject } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { send } from '@actual-app/core/platform/client/connection';
@@ -20,12 +20,12 @@ import type {
 } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
 
-import { Modal, ModalCloseButton, ModalHeader } from '#components/common/Modal';
 import { useAccounts } from '#hooks/useAccounts';
 import { usePayees } from '#hooks/usePayees';
 import { aqlQuery } from '#queries/aqlQuery';
 
 import { CategorySelect } from './CategorySelect';
+import { GwPopover } from './GwPopover';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw } from './tokens';
 
@@ -71,18 +71,51 @@ type LoadedSchedule = ScheduleEntity & {
   _conditions: RuleConditionEntity[];
 };
 
-type ScheduledTransactionModalProps = {
+type ScheduledTransactionPopoverProps = {
   id: string;
+  /** The register row the pop-up opens under. */
+  triggerRef: RefObject<HTMLElement | null>;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
 };
 
 /**
- * A scheduled transaction, edited the YNAB way: the same fields as any
- * transaction, plus how often it repeats. Enter now and Skip sit beside
- * Save, and Delete removes it.
+ * A scheduled transaction, edited the YNAB way in a pop-up under its row:
+ * the same fields as any transaction, plus how often it repeats. Enter now
+ * and Skip sit beside Save, and Delete removes it.
  */
-export function ScheduledTransactionModal({
+export function ScheduledTransactionPopover({
   id,
-}: ScheduledTransactionModalProps) {
+  triggerRef,
+  isOpen,
+  onOpenChange,
+}: ScheduledTransactionPopoverProps) {
+  return (
+    <GwPopover
+      triggerRef={triggerRef}
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      placement="bottom"
+      width={500}
+      style={{ padding: 16 }}
+    >
+      {isOpen && (
+        <ScheduledTransactionEditor
+          id={id}
+          onClose={() => onOpenChange(false)}
+        />
+      )}
+    </GwPopover>
+  );
+}
+
+function ScheduledTransactionEditor({
+  id,
+  onClose,
+}: {
+  id: string;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const { data: accounts = [] } = useAccounts();
   const { data: payees = [] } = usePayees();
@@ -221,206 +254,194 @@ export function ScheduledTransactionModal({
   const hasCustomRepeat = repeat === 'custom';
 
   return (
-    <Modal
-      name="guapwise-scheduled-transaction"
-      containerProps={{ style: { width: 520, maxWidth: '94vw' } }}
-    >
-      {({ state }) => (
-        <>
-          <ModalHeader
-            title={t('Scheduled transaction')}
-            rightContent={<ModalCloseButton onPress={() => state.close()} />}
-          />
-          {!schedule ? (
-            <p style={{ color: gw.muted, margin: '8px 0 16px' }}>
-              <Trans>Loading…</Trans>
-            </p>
-          ) : (
-            <form
-              onSubmit={(event: FormEvent) => {
-                event.preventDefault();
-                void onSave(() => state.close());
-              }}
-              style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
-            >
-              <div style={rowStyle}>
-                <Field label={t('Date')}>
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={event => setDate(event.target.value)}
-                    className={inputClass}
-                  />
-                </Field>
-                <Field label={t('Repeat')}>
-                  <select
-                    value={repeat}
-                    onChange={event =>
-                      setRepeat(event.target.value as RepeatKey)
-                    }
-                    className={inputClass}
-                  >
-                    <option value="never">
-                      <Trans>Never</Trans>
-                    </option>
-                    <option value="weekly">
-                      <Trans>Every week</Trans>
-                    </option>
-                    <option value="every-other-week">
-                      <Trans>Every other week</Trans>
-                    </option>
-                    <option value="twice-a-month">
-                      <Trans>Twice a month</Trans>
-                    </option>
-                    <option value="every-4-weeks">
-                      <Trans>Every 4 weeks</Trans>
-                    </option>
-                    <option value="monthly">
-                      <Trans>Every month</Trans>
-                    </option>
-                    <option value="every-other-month">
-                      <Trans>Every other month</Trans>
-                    </option>
-                    <option value="every-3-months">
-                      <Trans>Every 3 months</Trans>
-                    </option>
-                    <option value="every-4-months">
-                      <Trans>Every 4 months</Trans>
-                    </option>
-                    <option value="twice-a-year">
-                      <Trans>Twice a year</Trans>
-                    </option>
-                    <option value="yearly">
-                      <Trans>Every year</Trans>
-                    </option>
-                    <option value="every-other-year">
-                      <Trans>Every other year</Trans>
-                    </option>
-                    {hasCustomRepeat && (
-                      <option value="custom">
-                        <Trans>As it is now</Trans>
-                      </option>
-                    )}
-                  </select>
-                </Field>
-              </div>
-              <div style={rowStyle}>
-                <Field label={t('Account')}>
-                  <select
-                    value={account}
-                    onChange={event => setAccount(event.target.value)}
-                    className={inputClass}
-                  >
-                    {accounts
-                      .filter(a => !a.closed || a.id === account)
-                      .map(a => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                  </select>
-                </Field>
-                <Field label={t('Payee')}>
-                  <input
-                    list="gw-scheduled-payees"
-                    value={payeeName}
-                    onChange={event => setPayeeName(event.target.value)}
-                    className={inputClass}
-                  />
-                  <datalist id="gw-scheduled-payees">
-                    {payees
-                      .filter(p => !p.transfer_acct)
-                      .map(p => (
-                        <option key={p.id} value={p.name} />
-                      ))}
-                  </datalist>
-                </Field>
-              </div>
-              <Field label={t('Category')}>
-                <CategorySelect value={category} onChange={setCategory} />
-              </Field>
-              <Field label={t('Memo')}>
-                <input
-                  value={memo}
-                  onChange={event => setMemo(event.target.value)}
-                  className={inputClass}
-                />
-              </Field>
-              <div style={rowStyle}>
-                <Field label={t('Outflow')}>
-                  <input
-                    inputMode="decimal"
-                    value={outflow}
-                    onChange={event => {
-                      setOutflow(event.target.value);
-                      if (event.target.value) setInflow('');
-                    }}
-                    className={inputClass}
-                    style={{ textAlign: 'right' }}
-                  />
-                </Field>
-                <Field label={t('Inflow')}>
-                  <input
-                    inputMode="decimal"
-                    value={inflow}
-                    onChange={event => {
-                      setInflow(event.target.value);
-                      if (event.target.value) setOutflow('');
-                    }}
-                    className={inputClass}
-                    style={{ textAlign: 'right' }}
-                  />
-                </Field>
-              </div>
-              {error && (
-                <p style={{ margin: 0, color: gw.red, fontSize: 14 }}>
-                  {error}
-                </p>
-              )}
-              <div
-                style={{
-                  display: 'flex',
-                  gap: 8,
-                  alignItems: 'center',
-                  marginTop: 4,
-                }}
+    <div>
+      <h3 style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 700 }}>
+        <Trans>Scheduled transaction</Trans>
+      </h3>
+      {!schedule ? (
+        <p style={{ color: gw.muted, margin: '8px 0 16px' }}>
+          <Trans>Loading…</Trans>
+        </p>
+      ) : (
+        <form
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            void onSave(onClose);
+          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+        >
+          <div style={rowStyle}>
+            <Field label={t('Date')}>
+              <input
+                type="date"
+                value={date}
+                onChange={event => setDate(event.target.value)}
+                className={inputClass}
+              />
+            </Field>
+            <Field label={t('Repeat')}>
+              <select
+                value={repeat}
+                onChange={event => setRepeat(event.target.value as RepeatKey)}
+                className={inputClass}
               >
-                <button
-                  type="button"
-                  onClick={() => void onDelete(() => state.close())}
-                  className={linkClass(gw.red)}
-                >
-                  <Trans>Delete</Trans>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void onSkip(() => state.close())}
-                  className={linkClass(gw.lilac)}
-                >
-                  <Trans>Skip next</Trans>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void onEnterNow(() => state.close())}
-                  className={linkClass(gw.lilac)}
-                >
-                  <Trans>Enter now</Trans>
-                </button>
-                <span style={{ flex: 1 }} />
-                <div style={{ display: 'flex', gap: 8, width: 200 }}>
-                  <EditorButton onPress={() => state.close()}>
-                    <Trans>Cancel</Trans>
-                  </EditorButton>
-                  <EditorButton isPrimary type="submit">
-                    <Trans>Save</Trans>
-                  </EditorButton>
-                </div>
-              </div>
-            </form>
+                <option value="never">
+                  <Trans>Never</Trans>
+                </option>
+                <option value="weekly">
+                  <Trans>Every week</Trans>
+                </option>
+                <option value="every-other-week">
+                  <Trans>Every other week</Trans>
+                </option>
+                <option value="twice-a-month">
+                  <Trans>Twice a month</Trans>
+                </option>
+                <option value="every-4-weeks">
+                  <Trans>Every 4 weeks</Trans>
+                </option>
+                <option value="monthly">
+                  <Trans>Every month</Trans>
+                </option>
+                <option value="every-other-month">
+                  <Trans>Every other month</Trans>
+                </option>
+                <option value="every-3-months">
+                  <Trans>Every 3 months</Trans>
+                </option>
+                <option value="every-4-months">
+                  <Trans>Every 4 months</Trans>
+                </option>
+                <option value="twice-a-year">
+                  <Trans>Twice a year</Trans>
+                </option>
+                <option value="yearly">
+                  <Trans>Every year</Trans>
+                </option>
+                <option value="every-other-year">
+                  <Trans>Every other year</Trans>
+                </option>
+                {hasCustomRepeat && (
+                  <option value="custom">
+                    <Trans>As it is now</Trans>
+                  </option>
+                )}
+              </select>
+            </Field>
+          </div>
+          <div style={rowStyle}>
+            <Field label={t('Account')}>
+              <select
+                value={account}
+                onChange={event => setAccount(event.target.value)}
+                className={inputClass}
+              >
+                {accounts
+                  .filter(a => !a.closed || a.id === account)
+                  .map(a => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+            <Field label={t('Payee')}>
+              <input
+                list="gw-scheduled-payees"
+                value={payeeName}
+                onChange={event => setPayeeName(event.target.value)}
+                className={inputClass}
+              />
+              <datalist id="gw-scheduled-payees">
+                {payees
+                  .filter(p => !p.transfer_acct)
+                  .map(p => (
+                    <option key={p.id} value={p.name} />
+                  ))}
+              </datalist>
+            </Field>
+          </div>
+          <Field label={t('Category')}>
+            <CategorySelect value={category} onChange={setCategory} />
+          </Field>
+          <Field label={t('Memo')}>
+            <input
+              value={memo}
+              onChange={event => setMemo(event.target.value)}
+              className={inputClass}
+            />
+          </Field>
+          <div style={rowStyle}>
+            <Field label={t('Outflow')}>
+              <input
+                inputMode="decimal"
+                value={outflow}
+                onChange={event => {
+                  setOutflow(event.target.value);
+                  if (event.target.value) setInflow('');
+                }}
+                className={inputClass}
+                style={{ textAlign: 'right' }}
+              />
+            </Field>
+            <Field label={t('Inflow')}>
+              <input
+                inputMode="decimal"
+                value={inflow}
+                onChange={event => {
+                  setInflow(event.target.value);
+                  if (event.target.value) setOutflow('');
+                }}
+                className={inputClass}
+                style={{ textAlign: 'right' }}
+              />
+            </Field>
+          </div>
+          {error && (
+            <p style={{ margin: 0, color: gw.red, fontSize: 14 }}>{error}</p>
           )}
-        </>
+          <div
+            style={{
+              display: 'flex',
+              gap: 8,
+              alignItems: 'center',
+              marginTop: 4,
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => void onDelete(onClose)}
+              className={linkClass(gw.red)}
+            >
+              <Trans>Delete</Trans>
+            </button>
+            <button
+              type="button"
+              onClick={() => void onSkip(onClose)}
+              className={linkClass(gw.lilac)}
+            >
+              <Trans>Skip next</Trans>
+            </button>
+            <button
+              type="button"
+              onClick={() => void onEnterNow(onClose)}
+              className={linkClass(gw.lilac)}
+            >
+              <Trans>Enter now</Trans>
+            </button>
+            <span style={{ flex: 1 }} />
+            <div style={{ display: 'flex', gap: 8, width: 200 }}>
+              <EditorButton onPress={onClose}>
+                <Trans>Cancel</Trans>
+              </EditorButton>
+              <EditorButton isPrimary type="submit">
+                <Trans>Save</Trans>
+              </EditorButton>
+            </div>
+          </div>
+        </form>
       )}
-    </Modal>
+    </div>
   );
 }
 

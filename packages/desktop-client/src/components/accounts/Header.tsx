@@ -421,6 +421,7 @@ export function AccountHeader({
               onMakeAsSplitTransaction={onMakeAsSplitTransaction}
               onMakeAsNonSplitTransactions={onMakeAsNonSplitTransactions}
               onMergeTransactions={onMergeTransactions}
+              isBar
             />
           )}
           <View style={{ flex: '0 0 auto' }}>

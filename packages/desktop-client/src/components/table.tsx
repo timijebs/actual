@@ -19,6 +19,7 @@ import type {
   RefObject,
   UIEvent,
 } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { AutoSizer } from 'react-virtualized-auto-sizer';
 
 import { Button } from '@actual-app/components/button';
@@ -43,7 +44,7 @@ import {
   AvoidRefocusScrollProvider,
   useProperFocus,
 } from '#hooks/useProperFocus';
-import { useSelectedItems } from '#hooks/useSelected';
+import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
 import { useSheetValue } from '#hooks/useSheetValue';
 import type {
   Binding,
@@ -847,6 +848,12 @@ type SelectedItemsButtonProps<Name extends string> = {
   items: MenuItem<Name>[];
   onSelect: (name: Name, items: string[]) => void;
   footer?: ReactNode;
+  /**
+   * GuapWise: show as a bar floating at the bottom of the page, like YNAB's,
+   * with a clear button, these quick actions and the full menu under More.
+   */
+  isBar?: boolean;
+  quickActions?: Array<{ name: Name; text: string }>;
 };
 
 export function SelectedItemsButton<Name extends string>({
@@ -855,8 +862,12 @@ export function SelectedItemsButton<Name extends string>({
   items,
   onSelect,
   footer,
+  isBar = false,
+  quickActions = [],
 }: SelectedItemsButtonProps<Name>) {
+  const { t } = useTranslation();
   const selectedItems = useSelectedItems();
+  const dispatchSelected = useSelectedDispatch();
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef(null);
 
@@ -866,6 +877,98 @@ export function SelectedItemsButton<Name extends string>({
 
   const buttonLabel =
     typeof name === 'function' ? name(selectedItems.size) : name;
+
+  if (isBar) {
+    const barButton = {
+      color: theme.buttonPrimaryText,
+      fontWeight: 600,
+      padding: '6px 10px',
+      borderRadius: 8,
+      ':hover': { backgroundColor: theme.buttonPrimaryBackgroundHover },
+    };
+    const divider = (
+      <View
+        style={{
+          width: 1,
+          alignSelf: 'stretch',
+          margin: '6px 2px',
+          backgroundColor: theme.buttonPrimaryBackgroundHover,
+        }}
+      />
+    );
+    return (
+      <View
+        role="toolbar"
+        aria-label={t('Selected transactions')}
+        style={{
+          position: 'fixed',
+          left: '50%',
+          bottom: 24,
+          transform: 'translateX(-50%)',
+          zIndex: 50,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 2,
+          padding: 4,
+          borderRadius: 12,
+          backgroundColor: theme.buttonPrimaryBackground,
+          ...styles.shadowLarge,
+        }}
+      >
+        <Button
+          variant="bare"
+          aria-label={t('Clear selection')}
+          style={barButton}
+          onPress={() => dispatchSelected({ type: 'select-none' })}
+        >
+          <SvgDelete width={9} height={9} style={{ marginRight: 8 }} />
+          {buttonLabel}
+        </Button>
+        {quickActions.length > 0 && divider}
+        {quickActions.map(action => (
+          <Button
+            key={action.name}
+            variant="bare"
+            style={barButton}
+            onPress={() => onSelect(action.name, [...selectedItems])}
+          >
+            {action.text}
+          </Button>
+        ))}
+        {divider}
+        <Button
+          ref={triggerRef}
+          variant="bare"
+          style={barButton}
+          onPress={() => setMenuOpen(true)}
+          data-testid={id + '-select-button'}
+        >
+          <Trans>··· More</Trans>
+        </Button>
+        <Popover
+          triggerRef={triggerRef}
+          placement="top"
+          style={{
+            width: 220,
+            padding: 0,
+            backgroundColor: theme.menuBackground,
+          }}
+          isOpen={menuOpen}
+          onOpenChange={() => setMenuOpen(false)}
+          data-testid={id + '-select-tooltip'}
+        >
+          <Menu
+            onMenuSelect={menuName => {
+              onSelect(menuName, [...selectedItems]);
+              setMenuOpen(false);
+            }}
+            items={items}
+            footer={footer}
+          />
+        </Popover>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flexShrink: 0 }}>

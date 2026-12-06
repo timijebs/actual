@@ -562,26 +562,10 @@ export function PlanTable({
                     height: TAB_HEIGHT,
                     display: 'flex',
                     alignItems: 'center',
-                    padding: '4px 10px 6px',
+                    padding: '5px 10px',
                     background: gw.surface,
                     borderRadius: `${CARD_RADIUS}px ${CARD_RADIUS}px 0 0`,
                   }}
-                  className={css({
-                    position: 'relative',
-                    // A soft gold rule between the month's name and its
-                    // column headings.
-                    '&::after': {
-                      content: '""',
-                      position: 'absolute',
-                      left: 14,
-                      right: 14,
-                      bottom: 0,
-                      height: 2,
-                      borderRadius: 2,
-                      background: gw.goldRule,
-                      boxShadow: `0 0 10px ${gw.goldGlow}`,
-                    },
-                  })}
                 >
                   <button
                     type="button"
@@ -604,7 +588,10 @@ export function PlanTable({
                       fontSize: 14,
                       fontWeight: 600,
                       cursor: months.length > 1 ? 'pointer' : 'default',
-                      background: isActive ? gw.goldSoft : 'transparent',
+                      // The month's name always sits on a tile shaded like a
+                      // group row; in two-month view the month Assign works
+                      // on turns gold.
+                      background: isActive ? gw.goldSoft : gw.surfaceRaised,
                       color: isActive ? gw.gold : gw.text,
                       '&:hover': {
                         background:
@@ -612,7 +599,7 @@ export function PlanTable({
                             ? isActive
                               ? gw.goldSoft
                               : gw.tile
-                            : 'transparent',
+                            : gw.surfaceRaised,
                       },
                     })}
                   >

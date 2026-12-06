@@ -13,6 +13,7 @@ import type {
   CSSProperties,
   ForwardedRef,
   KeyboardEvent,
+  MouseEvent as ReactMouseEvent,
   ReactNode,
   Ref,
   RefObject,
@@ -87,6 +88,7 @@ import { CategoryAutocomplete } from '#components/autocomplete/CategoryAutocompl
 import { PayeeAutocomplete } from '#components/autocomplete/PayeeAutocomplete';
 import { TagAutocomplete } from '#components/autocomplete/TagAutocomplete';
 import { TransferDirectionIcon } from '#components/common/TransferDirectionIcon';
+import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTransactionPopover';
 import { getStatusProps } from '#components/schedules/StatusBadge';
 import type { StatusTypes } from '#components/schedules/StatusBadge';
 import { DateSelect } from '#components/select/DateSelect';
@@ -656,6 +658,8 @@ type PayeeCellProps = {
   onManagePayees: (id: PayeeEntity['id'] | undefined) => void;
   onNavigateToTransferAccount: NavigateToTransferAccount;
   onNavigateToSchedule: (id: ScheduleEntity['id']) => void;
+  /** GuapWise: opens a scheduled transaction's editor pop-up. */
+  onOpenScheduled?: () => void;
 };
 
 function PayeeCell({
@@ -675,6 +679,7 @@ function PayeeCell({
   onManagePayees,
   onNavigateToTransferAccount,
   onNavigateToSchedule,
+  onOpenScheduled,
 }: PayeeCellProps) {
   const isCreatingPayee = useRef(false);
   const { t } = useTranslation();
@@ -800,16 +805,7 @@ function PayeeCell({
       onExpose={name => {
         // GuapWise: a scheduled transaction opens its own editor.
         if (isPreview) {
-          if (transaction.schedule) {
-            dispatch(
-              pushModal({
-                modal: {
-                  name: 'guapwise-scheduled-transaction',
-                  options: { id: transaction.schedule },
-                },
-              }),
-            );
-          }
+          onOpenScheduled?.();
           return;
         }
         onEdit(id, name);
@@ -1406,18 +1402,10 @@ const Transaction = memo(function Transaction({
 
   // GuapWise: like YNAB, a scheduled transaction shows the category it will
   // land in, and clicking any of its fields opens it in its own editor.
+  const [isScheduledEditorOpen, setIsScheduledEditorOpen] = useState(false);
   const onExposeField = (name: string) => {
     if (isPreview) {
-      if (transaction.schedule) {
-        dispatch(
-          pushModal({
-            modal: {
-              name: 'guapwise-scheduled-transaction',
-              options: { id: transaction.schedule },
-            },
-          }),
-        );
-      }
+      if (transaction.schedule) setIsScheduledEditorOpen(true);
       return;
     }
     onEdit(id, name);
@@ -1626,6 +1614,38 @@ const Transaction = memo(function Transaction({
     );
     selectionCellIndex =
       firstContentIndex === -1 ? columns.length : firstContentIndex;
+  }
+
+  // GuapWise: a click anywhere on a transaction selects it (like YNAB), so
+  // the action bar comes up. Shift adds a range, Ctrl/Cmd toggles the row.
+  // A click on a row that is already selected edits the field as before.
+  const canSelectOnClick =
+    showSelection && !isPreview && !isChild && !isTemporaryId(transaction.id);
+  function onRowClickCapture(e: ReactMouseEvent<HTMLDivElement>) {
+    if (!canSelectOnClick || selected || focusedField) {
+      return;
+    }
+    const target = e.target;
+    if (
+      target instanceof Element &&
+      target.closest('[data-testid="select"], input, textarea')
+    ) {
+      return;
+    }
+    e.stopPropagation();
+    e.preventDefault();
+    if (e.shiftKey) {
+      dispatchSelected({
+        type: 'select',
+        id: transaction.id,
+        isRangeSelect: true,
+      });
+      return;
+    }
+    if (!(e.metaKey || e.ctrlKey)) {
+      dispatchSelected({ type: 'select-none' });
+    }
+    dispatchSelected({ type: 'select', id: transaction.id });
   }
 
   const selectionCell = isTemporaryId(transaction.id) ? (
@@ -1837,6 +1857,7 @@ const Transaction = memo(function Transaction({
             onManagePayees={onManagePayees}
             onNavigateToTransferAccount={onNavigateToTransferAccount}
             onNavigateToSchedule={onNavigateToSchedule}
+            onOpenScheduled={() => setIsScheduledEditorOpen(true)}
           />
         );
       case 'notes':
@@ -2242,6 +2263,13 @@ const Transaction = memo(function Transaction({
         ref={rowRef}
         {...dragProps}
         {...(pulse && { 'data-pulse': true })}
+        onClickCapture={onRowClickCapture}
+        onMouseDownCapture={(e: ReactMouseEvent<HTMLDivElement>) => {
+          // Stop Shift-click from also highlighting the text in between.
+          if (e.shiftKey && canSelectOnClick && !focusedField) {
+            e.preventDefault();
+          }
+        }}
         style={{
           backgroundColor: selected
             ? theme.tableRowBackgroundHighlight
@@ -2296,6 +2324,14 @@ const Transaction = memo(function Transaction({
           >
             {splitError}
           </Popover>
+        )}
+        {isPreview && transaction.schedule && (
+          <ScheduledTransactionPopover
+            id={transaction.schedule}
+            triggerRef={triggerRef}
+            isOpen={isScheduledEditorOpen}
+            onOpenChange={setIsScheduledEditorOpen}
+          />
         )}
 
         {columns.slice(0, selectionCellIndex).map(renderColumnCell)}

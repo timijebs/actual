@@ -12,7 +12,6 @@ import { closeModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
 import { EditSyncAccount } from './banksync/EditSyncAccount';
-import { ScheduledTransactionModal } from './guapwise/ScheduledTransactionModal';
 import { AccountAutocompleteModal } from './modals/AccountAutocompleteModal';
 import { AccountGroupAutocompleteModal } from './modals/AccountGroupAutocompleteModal';
 import { AccountGroupsModal } from './modals/AccountGroupsModal';
@@ -281,9 +280,6 @@ export function Modals() {
 
         case 'schedule-edit':
           return <ScheduleEditModal key={key} {...modal.options} />;
-
-        case 'guapwise-scheduled-transaction':
-          return <ScheduledTransactionModal key={key} {...modal.options} />;
 
         case 'schedule-link':
           return <ScheduleLink key={key} {...modal.options} />;
