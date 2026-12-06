@@ -3,7 +3,10 @@ import type { FormEvent, RefObject } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { send } from '@actual-app/core/platform/client/connection';
-import type { FoundInstalment } from '@actual-app/core/server/schedules/guapwise-pay-in-n';
+import type {
+  FoundPayment,
+  FoundPlan,
+} from '@actual-app/core/server/schedules/guapwise-pay-in-n';
 import {
   instalmentDates,
   PAY_IN_N_MAX,
@@ -151,22 +154,15 @@ function PayInNForm({
         ? t(
             'Transfers between your own budget accounts cannot be instalments. Pick the payments to the provider, or to your Pay later account.',
           )
-        : payments.some(
-              payment => !!payment.transfer_id !== !!transaction?.transfer_id,
-            )
+        : new Set(
+              payments
+                .map(payment => transferAccountOf(payment)?.id)
+                .filter(Boolean),
+            ).size > 1
           ? t(
-              'Pick either payments already going to your Pay later account, or bank charges, not both.',
+              'These payments go to different Pay later accounts. Pick payments to one of them.',
             )
           : null;
-  // An old plan tracked by hand: the payments already go to "Pay later".
-  const isConversion =
-    payments.length > 0 && payments.every(payment => !!payment.transfer_id);
-  const convertedInto = isConversion
-    ? accounts.find(
-        a =>
-          a.id === payees.find(p => p.id === transaction?.payee)?.transfer_acct,
-      )
-    : undefined;
   const paidAmounts = payments.map(payment => -payment.amount);
   const paidCount = payments.length;
   const minCount = Math.max(PAY_IN_N_MIN, paidCount + 1);
@@ -178,7 +174,10 @@ function PayInNForm({
       : paidAmounts.reduce((sum, amount) => sum + amount, 0) +
         paidAmounts[paidCount - 1] * (instalments - paidCount);
   const syncedPayee = payees.find(p => p.id === transaction?.payee);
-  const [provider, setProvider] = useState(providerFromName(syncedPayee?.name));
+  // A transfer's payee is an account ("Pay later"), not the provider.
+  const [provider, setProvider] = useState(
+    syncedPayee?.transfer_acct ? '' : providerFromName(syncedPayee?.name),
+  );
   const [shop, setShop] = useState('');
   const [count, setCount] = useState(() =>
     Math.max(minCount, defaultCount(syncedPayee?.name ?? '')),
@@ -218,7 +217,7 @@ function PayInNForm({
 
   // Keep the synced payment's name once the payees have loaded.
   useEffect(() => {
-    if (syncedPayee && !provider) {
+    if (syncedPayee && !syncedPayee.transfer_acct && !provider) {
       setProvider(providerFromName(syncedPayee.name));
     }
   }, [syncedPayee, provider]);
@@ -226,7 +225,8 @@ function PayInNForm({
   // A single payment may be an instalment of a plan that already exists,
   // when the bank's charge didn't link by itself (for example it came late).
   const [openPlans, setOpenPlans] = useState<PlanStatus[]>([]);
-  const canJoinPlan = paidCount === 1 && !isConversion && !selectionProblem;
+  const canJoinPlan =
+    paidCount === 1 && !transaction?.transfer_id && !selectionProblem;
   useEffect(() => {
     if (!canJoinPlan || !transaction) {
       return;
@@ -267,10 +267,12 @@ function PayInNForm({
 
   const totalCents = format.fromEdit(total, 0) ?? 0;
 
-  // From the first payment of a plan already under way, GuapWise looks for
+  // From one payment of a plan already under way, GuapWise looks for the
+  // plan's other payments: the earlier ones back to the first payment, and
   // the later instalments already paid (they can be weeks apart).
-  const [found, setFound] = useState<FoundInstalment[]>([]);
+  const [found, setFound] = useState<FoundPlan | null>(null);
   const [skipped, setSkipped] = useState<number | null>(null);
+  const [lookBack, setLookBack] = useState(true);
   const canFind = paidCount === 1 && !!transaction && !selectionProblem;
   useEffect(() => {
     if (!canFind || !transaction) {
@@ -282,30 +284,60 @@ function PayInNForm({
       count,
       every,
       total: totalCents > 0 ? totalCents : null,
-    }).then(list => {
+      lookBack,
+    }).then(result => {
       if (isCurrent) {
-        setFound(list);
+        setFound(result);
         setSkipped(null);
       }
     });
     return () => {
       isCurrent = false;
     };
-  }, [canFind, transaction, count, every, totalCents]);
-  // Only instalments found one after another count, and unticking one
-  // leaves out the ones after it too.
-  const foundPaid: Array<{ id: string; date: string; amount: number }> = [];
-  for (const item of found) {
+  }, [canFind, transaction, count, every, totalCents, lookBack]);
+  const foundFirst = canFind ? (found?.first ?? null) : null;
+  // Picked from a later payment: the provider's name is on the first one.
+  const foundFirstPayee = payees.find(p => p.id === foundFirst?.payee);
+  useEffect(() => {
+    if (foundFirstPayee && !foundFirstPayee.transfer_acct && !provider) {
+      setProvider(providerFromName(foundFirstPayee.name));
+    }
+  }, [foundFirstPayee, provider]);
+  const pickedN = canFind ? (found?.pickedN ?? 1) : 1;
+  // Only instalments found one after another count, and unticking a later
+  // one leaves out the ones after it too.
+  const foundPaid: FoundPayment[] = [];
+  for (const item of canFind ? (found?.instalments ?? []) : []) {
     if (!item.match || (skipped != null && item.n >= skipped)) {
       break;
     }
     foundPaid.push(item.match);
   }
-  const allPaid = [
-    ...payments.map(p => ({ id: p.id, date: p.date, amount: -p.amount })),
-    ...foundPaid,
-  ];
+  const allPaid: Array<{
+    id: string;
+    date: string;
+    amount: number;
+    payLaterAccount: string | null;
+  }> = foundFirst
+    ? [foundFirst, ...foundPaid]
+    : payments.map(payment => ({
+        id: payment.id,
+        date: payment.date,
+        amount: -payment.amount,
+        payLaterAccount: transferAccountOf(payment)?.offbudget
+          ? (transferAccountOf(payment)?.id ?? null)
+          : null,
+      }));
   const isFullyPaid = canFind && allPaid.length >= count;
+  // An old plan tracked by hand: its later payments already go to
+  // "Pay later", where its debt is recorded.
+  const convertedInto = accounts.find(
+    a =>
+      a.id ===
+      allPaid.find(payment => payment.payLaterAccount)?.payLaterAccount,
+  );
+  const isConversion = !!convertedInto;
+  const firstDate = allPaid[0]?.date ?? date;
 
   let schedule: Array<{ date: string; amount: number }> = [];
   let scheduleError: string | null = null;
@@ -316,7 +348,7 @@ function PayInNForm({
         count,
         allPaid.map(p => p.amount),
       );
-      const dates = instalmentDates(date, count, every);
+      const dates = instalmentDates(firstDate, count, every);
       schedule = amounts.map((amount, i) => ({ amount, date: dates[i] }));
     }
   } catch {
@@ -389,12 +421,18 @@ function PayInNForm({
         </h3>
         <p style={{ margin: '4px 0 0', fontSize: 13, color: gw.muted }}>
           {isConversion ? (
-            <Trans count={paidCount}>
-              These payments already go to{' '}
+            <Trans>
+              This plan's payments already go to{' '}
               {{ account: convertedInto?.name ?? '' }}, where the debt is
-              recorded. They become this plan's first instalments and only
-              what's left is scheduled. Nothing new is added to your budget or
-              your debt.
+              recorded. They stay as they are and become the first instalments,
+              and only what's left is scheduled. Nothing new is added to your
+              budget or your debt.
+            </Trans>
+          ) : allPaid.length > 1 && canFind ? (
+            <Trans>
+              GuapWise found this plan's other payments. They become the first
+              instalments. Each instalment comes out of your budget when you pay
+              it, and what's left shows as debt on your Pay later account.
             </Trans>
           ) : paidCount > 1 ? (
             <Trans count={paidCount}>
@@ -638,19 +676,25 @@ function PayInNForm({
                   gap: 6,
                 }}
               >
-                {i >= paidCount && i < allPaid.length && (
+                {i < allPaid.length && !!foundFirst && i + 1 !== pickedN && (
                   <input
                     type="checkbox"
                     checked
                     aria-label={t('Count this payment as instalment {{n}}', {
                       n: i + 1,
                     })}
-                    onChange={() => setSkipped(i + 1)}
+                    onChange={() =>
+                      // An earlier payment left out: the picked one is the
+                      // first. A later one: it and the ones after it.
+                      i + 1 < pickedN ? setLookBack(false) : setSkipped(i + 1)
+                    }
                   />
                 )}
                 {i >= allPaid.length &&
                   canFind &&
-                  found.some(item => item.n === i + 1 && item.match) && (
+                  found?.instalments.some(
+                    item => item.n === i + 1 && item.match,
+                  ) && (
                     <input
                       type="checkbox"
                       checked={false}
@@ -660,12 +704,9 @@ function PayInNForm({
                       onChange={() => setSkipped(null)}
                     />
                   )}
-                {i < paidCount
+                {i < allPaid.length && (!foundFirst || i + 1 === pickedN)
                   ? t('{{date}} (already paid)', {
-                      date: monthUtils.format(
-                        allPaid[i]?.date ?? row.date,
-                        'd MMM yyyy',
-                      ),
+                      date: monthUtils.format(allPaid[i].date, 'd MMM yyyy'),
                     })
                   : i < allPaid.length
                     ? t('{{date}} (found, already paid)', {

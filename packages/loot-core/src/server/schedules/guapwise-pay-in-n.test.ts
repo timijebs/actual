@@ -273,7 +273,7 @@ describe('Pay in N', () => {
       total: 12000,
     });
     // Nothing paid yet (30 Jan is in the future) and nothing due yet.
-    expect(found).toEqual([]);
+    expect(found?.instalments).toEqual([]);
 
     await db.updateTransaction({ id: synced, date: '2016-11-30' });
     await db.updateTransaction({ id: second, date: '2016-12-29' });
@@ -283,7 +283,7 @@ describe('Pay in N', () => {
       every: 'month',
       total: 12000,
     });
-    expect(found2).toEqual([
+    expect(found2?.instalments).toEqual([
       {
         n: 2,
         dueDate: '2016-12-30',
@@ -293,6 +293,7 @@ describe('Pay in N', () => {
           date: '2016-12-29',
           amount: 4000,
           payee: other,
+          payLaterAccount: null,
         },
       },
       // The third isn't due yet (30 Jan), so it isn't looked for.
@@ -306,7 +307,105 @@ describe('Pay in N', () => {
       every: 'month',
       total: 12000,
     });
-    expect(found3[0].match?.id).toBe(second);
+    expect(found3?.instalments[0].match?.id).toBe(second);
+
+    // Picked from the middle, it finds the first payment too.
+    const fromSecond = await findPayInNPayments({
+      transactionId: second,
+      count: 3,
+      every: 'month',
+      total: 12000,
+    });
+    expect(fromSecond?.first.id).toBe(synced);
+    expect(fromSecond?.pickedN).toBe(2);
+    expect(fromSecond?.instalments[0].match?.id).toBe(second);
+  });
+
+  it('takes an old plan with a bank charge first, then Pay later transfers', async () => {
+    const { bank, klarna, category } = await setup();
+    const tracking = await db.insertAccount({
+      name: 'Pay Later',
+      offbudget: 1,
+    });
+    const toTracking = await db.insertPayee({
+      name: '',
+      transfer_acct: tracking,
+    });
+    // The provider's first charge at the bank, and the debt left after it.
+    const first = await db.insertTransaction({
+      account: bank,
+      amount: -2986,
+      payee: klarna,
+      category,
+      date: '2016-11-16',
+    });
+    await db.insertTransaction({
+      account: tracking,
+      amount: -5972,
+      payee: klarna,
+      date: '2016-11-16',
+    });
+    const second = await runMutator(async () => {
+      await batchUpdateTransactions({
+        added: [
+          {
+            id: 'second',
+            account: bank,
+            amount: -2986,
+            payee: toTracking,
+            category,
+            date: '2016-12-01',
+          },
+        ],
+      });
+      return 'second';
+    });
+
+    const found = await findPayInNPayments({
+      transactionId: first,
+      count: 3,
+      every: 'month',
+      total: 8958,
+    });
+    expect(found?.instalments[0].match).toMatchObject({
+      id: second,
+      payLaterAccount: tracking,
+    });
+    // The same plan, picked from its second payment.
+    const back = await findPayInNPayments({
+      transactionId: second,
+      count: 3,
+      every: 'month',
+      total: 8958,
+    });
+    expect(back?.first.id).toBe(first);
+
+    await runMutator(() =>
+      createPayInNPlan({
+        transactionIds: [first, second],
+        shop: 'Amazon',
+        provider: 'Klarna',
+        total: 8958,
+        count: 3,
+        every: 'month',
+        category: null,
+      }),
+    );
+    // No second debt, and the bank charge stays as it was.
+    const debts = await db.all<{ amount: number }>(
+      'SELECT amount FROM v_transactions WHERE account = ? AND amount < 0',
+      [tracking],
+    );
+    expect(debts.map(d => d.amount)).toEqual([-5972]);
+    const charge = await db.getTransaction(first);
+    expect(charge).toMatchObject({
+      payee: klarna,
+      category,
+      notes: 'Pay in 3 · Amazon · 1/3',
+    });
+    const [plan] = await listPayInNPlans();
+    expect(plan).toMatchObject({ paidCount: 2, leftAmount: 2986 });
+    expect(plan.plan.payLaterAccount).toBe(tracking);
   });
 
   it('creates a plan without a synced payment', async () => {

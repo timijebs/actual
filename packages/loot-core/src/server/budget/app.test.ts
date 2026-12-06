@@ -61,3 +61,46 @@ describe('category-update', () => {
     expect(db.updateCategory).not.toHaveBeenCalled();
   });
 });
+
+describe('showing a hidden category (GuapWise)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('drops the "(hidden)" mark the YNAB importer added', async () => {
+    await app.handlers['category-update']({
+      id: 'category-id',
+      name: 'Car (hidden)',
+      hidden: false,
+    } as Parameters<(typeof app.handlers)['category-update']>[0]);
+
+    const [updated] = vi.mocked(db.updateCategory).mock.calls[0];
+    expect(updated).toMatchObject({ name: 'Car', hidden: 0 });
+  });
+
+  it('keeps the mark when the plain name is taken', async () => {
+    vi.mocked(db.updateCategory).mockRejectedValueOnce(
+      new Error('UNIQUE constraint failed'),
+    );
+
+    await app.handlers['category-update']({
+      id: 'category-id',
+      name: 'Car (hidden)',
+      hidden: false,
+    } as Parameters<(typeof app.handlers)['category-update']>[0]);
+
+    const [updated] = vi.mocked(db.updateCategory).mock.calls[1];
+    expect(updated).toMatchObject({ name: 'Car (hidden)', hidden: 0 });
+  });
+
+  it('keeps the name of a category that is being hidden', async () => {
+    await app.handlers['category-update']({
+      id: 'category-id',
+      name: 'Car (hidden)',
+      hidden: true,
+    } as Parameters<(typeof app.handlers)['category-update']>[0]);
+
+    const [updated] = vi.mocked(db.updateCategory).mock.calls[0];
+    expect(updated).toMatchObject({ name: 'Car (hidden)' });
+  });
+});

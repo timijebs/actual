@@ -174,13 +174,19 @@ app.method('get-budget-bounds', getBudgetBounds);
 app.method('envelope-budget-month', envelopeBudgetMonth);
 app.method('tracking-budget-month', trackingBudgetMonth);
 app.method('category-create', mutator(undoable(createCategory)));
-app.method('category-update', mutator(undoable(updateCategory)));
+app.method(
+  'category-update',
+  mutator(undoable(withoutHiddenMarkOnShow(updateCategory))),
+);
 app.method('category-move', mutator(undoable(moveCategory)));
 app.method('categories-sort', mutator(undoable(sortCategories)));
 app.method('category-delete', mutator(undoable(deleteCategory)));
 app.method('get-category-groups', getCategoryGroups);
 app.method('category-group-create', mutator(undoable(createCategoryGroup)));
-app.method('category-group-update', mutator(undoable(updateCategoryGroup)));
+app.method(
+  'category-group-update',
+  mutator(undoable(withoutHiddenMarkOnShow(updateCategoryGroup))),
+);
 app.method('category-group-move', mutator(undoable(moveCategoryGroup)));
 app.method('category-group-delete', mutator(undoable(deleteCategoryGroup)));
 app.method('must-category-transfer', isCategoryTransferRequired);
@@ -496,6 +502,27 @@ async function createCategoryGroup({
     is_income: isIncome ? 1 : 0,
     hidden: hidden ? 1 : 0,
   });
+}
+
+// GuapWise: the YNAB importer adds " (hidden)" to the names of hidden
+// categories and groups. Showing one again drops that mark, unless another
+// category already has the plain name.
+const HIDDEN_MARK = /\s*\(hidden\)$/i;
+
+function withoutHiddenMarkOnShow<T extends { name?: string; hidden?: boolean }>(
+  update: (item: T) => Promise<void>,
+) {
+  return async (item: T): Promise<void> => {
+    if (item.hidden === false && item.name && HIDDEN_MARK.test(item.name)) {
+      try {
+        await update({ ...item, name: item.name.replace(HIDDEN_MARK, '') });
+        return;
+      } catch {
+        // The plain name is taken: keep the mark.
+      }
+    }
+    await update(item);
+  };
 }
 
 async function updateCategoryGroup(group: CategoryGroupEntity) {

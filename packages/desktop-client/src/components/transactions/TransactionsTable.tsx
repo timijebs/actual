@@ -88,6 +88,10 @@ import { CategoryAutocomplete } from '#components/autocomplete/CategoryAutocompl
 import { PayeeAutocomplete } from '#components/autocomplete/PayeeAutocomplete';
 import { TagAutocomplete } from '#components/autocomplete/TagAutocomplete';
 import { TransferDirectionIcon } from '#components/common/TransferDirectionIcon';
+import {
+  FieldPlaceholder,
+  newTransactionFieldsClass,
+} from '#components/guapwise/NewTransactionFields';
 import { PayInNNote } from '#components/guapwise/PayInNNote';
 import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTransactionPopover';
 import { getStatusProps } from '#components/schedules/StatusBadge';
@@ -824,6 +828,13 @@ function PayeeCell({
       formatter={() => {
         if (!displayPayee && isPreview) {
           return t('(No payee)');
+        }
+        if (!displayPayee && isTemporaryId(transaction.id)) {
+          return (
+            <FieldPlaceholder>
+              <Trans>Payee</Trans>
+            </FieldPlaceholder>
+          );
         }
         return displayPayee;
       }}
@@ -1870,6 +1881,7 @@ const Transaction = memo(function Transaction({
             focused={focusedField === 'notes'}
             valueStyle={valueStyle}
             isReadOnly={isPreview}
+            showPlaceholder={isTemporaryId(transaction.id)}
             onClickTag={onNotesTagClick}
             onUpdate={value => {
               onUpdate('notes', value?.trim());
@@ -2073,11 +2085,17 @@ const Transaction = memo(function Transaction({
             textAlign="flex"
             value={categoryId}
             formatter={value =>
-              value
-                ? (getCategoriesById(categoryGroups)[value]?.name ?? '')
-                : transaction.id
-                  ? t('Categorize')
-                  : ''
+              value ? (
+                (getCategoriesById(categoryGroups)[value]?.name ?? '')
+              ) : isTemporaryId(transaction.id) ? (
+                <FieldPlaceholder>
+                  <Trans>Category</Trans>
+                </FieldPlaceholder>
+              ) : transaction.id ? (
+                t('Categorize')
+              ) : (
+                ''
+              )
             }
             exposed={focusedField === 'category'}
             onExpose={onExposeField}
@@ -2122,6 +2140,7 @@ const Transaction = memo(function Transaction({
                   showSplitOption={
                     !isChild && !isParent && allowSplitTransaction
                   }
+                  inflowFirst
                   shouldSaveFromKey={shouldSaveFromKey}
                   inputProps={{ onBlur, onKeyDown, style: inputStyle }}
                   onUpdate={onUpdate}
@@ -2142,10 +2161,22 @@ const Transaction = memo(function Transaction({
             name="debit"
             exposed={focusedField === 'debit'}
             focused={focusedField === 'debit'}
-            value={debit === '' && credit === '' ? amountToCurrency(0) : debit}
+            value={
+              debit === '' && credit === '' && !isTemporaryId(transaction.id)
+                ? amountToCurrency(0)
+                : debit
+            }
             formatter={value =>
               // reformat value so since we might have kept decimals
-              value ? amountToCurrency(currencyToAmount(value) || 0) : ''
+              value ? (
+                amountToCurrency(currencyToAmount(value) || 0)
+              ) : isTemporaryId(transaction.id) && credit === '' ? (
+                <FieldPlaceholder>
+                  <Trans>Outflow</Trans>
+                </FieldPlaceholder>
+              ) : (
+                ''
+              )
             }
             valueStyle={valueStyle}
             textAlign="right"
@@ -2180,7 +2211,15 @@ const Transaction = memo(function Transaction({
             value={credit}
             formatter={value =>
               // reformat value so since we might have kept decimals
-              value ? amountToCurrency(currencyToAmount(value) || 0) : ''
+              value ? (
+                amountToCurrency(currencyToAmount(value) || 0)
+              ) : isTemporaryId(transaction.id) && debit === '' ? (
+                <FieldPlaceholder>
+                  <Trans>Inflow</Trans>
+                </FieldPlaceholder>
+              ) : (
+                ''
+              )
             }
             valueStyle={valueStyle}
             textAlign="right"
@@ -2425,10 +2464,13 @@ type NotesCellProps = {
   onUpdate: (value: string) => void;
   onClickTag: (tag: string) => void;
   onExpose: (name: string) => void;
+  /** Shows "Memo" while empty (a transaction being added). */
+  showPlaceholder?: boolean;
 };
 
 function NotesCell({
   note,
+  showPlaceholder,
   scheduleNote,
   focused,
   valueStyle,
@@ -2478,19 +2520,25 @@ function NotesCell({
       name="notes"
       value={displayedNote}
       valueStyle={valueStyle}
-      formatter={value => (
-        // GuapWise: a Pay in N plan's part of the note shows as a badge.
-        <PayInNNote
-          notes={value ?? ''}
-          renderRest={text =>
-            NotesTagFormatter({
-              notes: text,
-              onNotesTagClick: onClickTag,
-              onNotesChange,
-            })
-          }
-        />
-      )}
+      formatter={value =>
+        !value && showPlaceholder ? (
+          <FieldPlaceholder>
+            <Trans>Memo</Trans>
+          </FieldPlaceholder>
+        ) : (
+          // GuapWise: a Pay in N plan's part of the note shows as a badge.
+          <PayInNNote
+            notes={value ?? ''}
+            renderRest={text =>
+              NotesTagFormatter({
+                notes: text,
+                onNotesTagClick: onClickTag,
+                onNotesChange,
+              })
+            }
+          />
+        )
+      }
       focused={focused}
       exposed={focused}
       onExpose={onExpose}
@@ -2693,6 +2741,7 @@ function NewTransaction({
         backgroundColor: theme.tableBackground,
       }}
       data-testid="new-transaction"
+      className={newTransactionFieldsClass}
       onKeyDown={e => {
         if (e.key === 'Escape') {
           onClose();
@@ -2773,15 +2822,26 @@ function NewTransaction({
             }
           />
         ) : (
-          <Button
-            variant="primary"
-            style={{ padding: '4px 10px' }}
-            onPress={handleAddClick}
-            data-testid="add-button"
-            ref={addButtonRef}
-          >
-            <Trans>Add</Trans>
-          </Button>
+          <>
+            {/* GuapWise: Save adds and closes; the other keeps adding. */}
+            <Button
+              variant="primary"
+              style={{ marginRight: 10, padding: '4px 10px' }}
+              onPress={() => onAddAndClose()}
+              data-testid="save-button"
+            >
+              <Trans>Save</Trans>
+            </Button>
+            <Button
+              variant="primary"
+              style={{ padding: '4px 10px' }}
+              onPress={handleAddClick}
+              data-testid="add-button"
+              ref={addButtonRef}
+            >
+              <Trans>Save and add another</Trans>
+            </Button>
+          </>
         )}
       </View>
     </View>

@@ -59,6 +59,8 @@ type CategoryListProps = {
   ) => ReactElement<typeof CategoryItem>;
   showHiddenItems?: boolean;
   showBalances?: boolean;
+  /** GuapWise: incoming money first, as "Inflow", and Split at the bottom. */
+  inflowFirst?: boolean;
 };
 function CategoryList({
   items,
@@ -71,6 +73,7 @@ function CategoryList({
   renderCategoryItem = defaultRenderCategoryItem,
   showHiddenItems,
   showBalances,
+  inflowFirst,
 }: CategoryListProps) {
   const { t } = useTranslation();
   const splitTransactionIndex = items.findIndex(item => item.id === 'split');
@@ -85,6 +88,33 @@ function CategoryList({
     .map((item, index) => ({ ...item, highlightedIndex: index }))
     .filter(item => item.id !== 'split');
 
+  // Rendered where it shows: Downshift numbers the items in the order
+  // getItemProps is called.
+  const renderSplitButton = () =>
+    splitTransaction &&
+    (() => {
+      const splitButtonProps = getItemProps
+        ? getItemProps({ item: splitTransaction })
+        : {};
+      const { onClick, ...restSplitButtonProps } = splitButtonProps;
+      return renderSplitTransactionButton({
+        key: 'split',
+        ...restSplitButtonProps,
+        onClick,
+        highlighted: splitTransaction.highlightedIndex === highlightedIndex,
+        embedded,
+        ...(inflowFirst && {
+          style: {
+            justifyContent: 'center',
+            margin: '6px 8px 8px',
+            borderRadius: 8,
+            fontSize: 13,
+            border: `1px solid ${theme.tableBorder}`,
+          },
+        }),
+      });
+    })();
+
   return (
     <View>
       <View
@@ -92,24 +122,10 @@ function CategoryList({
           overflowY: 'auto',
           willChange: 'transform',
           padding: '5px 0',
-          ...(!embedded && { maxHeight: 175 }),
+          ...(!embedded && { maxHeight: inflowFirst ? 320 : 175 }),
         }}
       >
-        {splitTransaction &&
-          (() => {
-            const splitButtonProps = getItemProps
-              ? getItemProps({ item: splitTransaction })
-              : {};
-            const { onClick, ...restSplitButtonProps } = splitButtonProps;
-            return renderSplitTransactionButton({
-              key: 'split',
-              ...restSplitButtonProps,
-              onClick,
-              highlighted:
-                splitTransaction.highlightedIndex === highlightedIndex,
-              embedded,
-            });
-          })()}
+        {!inflowFirst && renderSplitButton()}
         {categoryItems.map((item, index) => {
           const group = item.group;
 
@@ -124,7 +140,10 @@ function CategoryList({
             <Fragment key={item.id}>
               {showGroupHeader &&
                 renderCategoryItemGroupHeader({
-                  title: `${group.name}${group.hidden ? ` ${t('(hidden)')}` : ''}`,
+                  title:
+                    inflowFirst && group.is_income
+                      ? t('Inflow')
+                      : `${group.name}${group.hidden ? ` ${t('(hidden)')}` : ''}`,
                   style: {
                     ...(showHiddenItems &&
                       group.hidden && { color: theme.pageTextSubdued }),
@@ -142,11 +161,13 @@ function CategoryList({
                     }),
                 },
                 showBalances,
+                asUnassigned: inflowFirst && isUnassignedCategory(item),
               })}
             </Fragment>
           );
         })}
       </View>
+      {inflowFirst && renderSplitButton()}
       {footer}
     </View>
   );
@@ -168,6 +189,11 @@ type CategoryAutocompleteProps = ComponentProps<
     props: ComponentPropsWithoutRef<typeof CategoryItem>,
   ) => ReactElement<typeof CategoryItem>;
   showHiddenCategories?: boolean;
+  /**
+   * GuapWise: incoming money ("Inflow", with Unassigned) first and Split at
+   * the bottom, the way people coming from other budgeting apps expect.
+   */
+  inflowFirst?: boolean;
 };
 
 export function CategoryAutocomplete({
@@ -180,25 +206,44 @@ export function CategoryAutocomplete({
   renderCategoryItemGroupHeader,
   renderCategoryItem,
   showHiddenCategories,
+  inflowFirst,
   ...props
 }: CategoryAutocompleteProps) {
   const { data: { grouped: defaultCategoryGroups } = { grouped: [] } } =
     useCategories();
   const categorySuggestions: CategoryAutocompleteItem[] = useMemo(() => {
-    const allSuggestions = (categoryGroups || defaultCategoryGroups).reduce(
-      (list, group) =>
-        list.concat(
-          (group.categories || [])
-            .filter(category => category.group === group.id)
-            .map(category => ({
-              ...category,
-              group,
-            })),
-        ),
-      showSplitOption
-        ? [{ id: 'split', name: '' } as CategoryAutocompleteItem]
-        : [],
-    );
+    const groups = categoryGroups || defaultCategoryGroups;
+    const orderedGroups = inflowFirst
+      ? [
+          ...groups.filter(group => group.is_income),
+          ...groups.filter(group => !group.is_income),
+        ]
+      : groups;
+    const split = showSplitOption
+      ? [{ id: 'split', name: '' } as CategoryAutocompleteItem]
+      : [];
+    const allSuggestions = orderedGroups
+      .reduce(
+        (list, group) =>
+          list.concat(
+            (group.categories || [])
+              .filter(category => category.group === group.id)
+              // GuapWise: starting balances count as Unassigned money, so
+              // their category isn't offered separately.
+              .filter(
+                category =>
+                  !inflowFirst ||
+                  !group.is_income ||
+                  !isStartingBalances(category.name),
+              )
+              .map(category => ({
+                ...category,
+                group,
+              })),
+          ),
+        inflowFirst ? [] : split,
+      )
+      .concat(inflowFirst ? split : []);
 
     if (!showHiddenCategories) {
       return allSuggestions.filter(
@@ -214,6 +259,7 @@ export function CategoryAutocomplete({
     defaultCategoryGroups,
     showSplitOption,
     showHiddenCategories,
+    inflowFirst,
   ]);
 
   return (
@@ -244,6 +290,7 @@ export function CategoryAutocomplete({
           renderCategoryItem={renderCategoryItem}
           showHiddenItems={showHiddenCategories}
           showBalances={showBalances}
+          inflowFirst={inflowFirst}
         />
       )}
       {...props}
@@ -342,6 +389,8 @@ type CategoryItemProps = {
   highlighted?: boolean;
   embedded?: boolean;
   showBalances?: boolean;
+  /** GuapWise: the main income category, shown as "Unassigned". */
+  asUnassigned?: boolean;
 };
 
 function CategoryItem({
@@ -351,6 +400,7 @@ function CategoryItem({
   highlighted,
   embedded,
   showBalances,
+  asUnassigned,
   ...props
 }: CategoryItemProps) {
   const { t } = useTranslation();
@@ -373,7 +423,7 @@ function CategoryItem({
     typeof balanceBinding
   >(balanceBinding);
 
-  const isToBudgetItem = item.id === 'to-budget';
+  const isToBudgetItem = item.id === 'to-budget' || !!asUnassigned;
   const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget);
 
   return (
@@ -404,7 +454,7 @@ function CategoryItem({
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <TextOneLine>
-          {item.name}
+          {asUnassigned ? t('Unassigned') : item.name}
           {item.hidden || item.group?.hidden ? ' ' + t('(hidden)') : ''}
         </TextOneLine>
         <TextOneLine
@@ -446,4 +496,13 @@ function defaultRenderCategoryItem(
   props: ComponentPropsWithoutRef<typeof CategoryItem>,
 ): ReactElement<typeof CategoryItem> {
   return <CategoryItem {...props} />;
+}
+
+function isStartingBalances(name: string) {
+  return name.trim().toLowerCase() === 'starting balances';
+}
+
+/** The income category money lands in when it isn't assigned yet. */
+function isUnassignedCategory(item: CategoryAutocompleteItem) {
+  return !!item.group?.is_income && item.name.trim().toLowerCase() === 'income';
 }

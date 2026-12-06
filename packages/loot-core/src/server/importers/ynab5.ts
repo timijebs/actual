@@ -395,7 +395,8 @@ async function importCategories(
     is_income: boolean;
     hidden: boolean;
   }) {
-    const baseName = params.hidden ? `${params.name} (hidden)` : params.name;
+    // GuapWise: hidden is a flag, so the name needs no "(hidden)" mark.
+    const baseName = params.name;
     let count = 0;
 
     while (true) {
@@ -420,7 +421,8 @@ async function importCategories(
     group_id: string;
     hidden: boolean;
   }) {
-    const baseName = params.hidden ? `${params.name} (hidden)` : params.name;
+    // GuapWise: hidden is a flag, so the name needs no "(hidden)" mark.
+    const baseName = params.name;
     let count = 0;
 
     while (true) {

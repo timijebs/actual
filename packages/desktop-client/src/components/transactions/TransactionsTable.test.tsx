@@ -1030,12 +1030,12 @@ describe('Transactions', () => {
 
     await userEvent.keyboard('[ArrowDown][ArrowDown][ArrowDown][ArrowDown]');
 
-    // The right item should be highlighted
+    // The right item should be highlighted (incoming money is listed first)
     highlighted = screen
       .getByTestId('autocomplete')
       .querySelector('[data-highlighted]');
     expect(highlighted).not.toBeNull();
-    expect(highlighted!.textContent).toBe('General 129.87');
+    expect(highlighted!.textContent).toBe('Home 129.87');
 
     expect(getTransactions()[2].category).toBe(
       categories.find(category => category.name === 'Food')?.id,
@@ -1046,7 +1046,7 @@ describe('Transactions', () => {
 
     // The transactions data should be updated with the right category
     expect(getTransactions()[2].category).toBe(
-      categories.find(category => category.name === 'General')?.id,
+      categories.find(category => category.name === 'Home')?.id,
     );
 
     // The category field should still be editing
@@ -1065,16 +1065,16 @@ describe('Transactions', () => {
     await editField(container, 'category', 2);
 
     // Make sure none of the items are highlighted
-    const items = screen
+    const item = screen
       .getByTestId('autocomplete')
-      .querySelectorAll('[data-testid$="category-item"]');
+      .querySelector('[data-testid="General-category-item"]')!;
     let highlighted = screen
       .getByTestId('autocomplete')
       .querySelector('[data-highlighted]');
     expect(highlighted).toBeNull();
 
     // Hover over an item
-    await userEvent.hover(items[2]);
+    await userEvent.hover(item);
 
     // Make sure the expected category is highlighted
     highlighted = screen
@@ -1087,7 +1087,7 @@ describe('Transactions', () => {
     expect(getTransactions()[2].category).toBe(
       categories.find(c => c.name === 'Food')?.id,
     );
-    await userEvent.click(items[2]);
+    await userEvent.click(item);
     await waitForAutocomplete();
     expect(getTransactions()[2].category).toBe(
       categories.find(c => c.name === 'General')?.id,
@@ -1265,7 +1265,8 @@ describe('Transactions', () => {
     expect(container.ownerDocument.activeElement).toBe(
       queryNewField(container, 'date', 'input'),
     );
-    expect(queryNewField(container, 'debit').textContent).toBe('0.00');
+    // GuapWise: the empty amount shows its placeholder.
+    expect(queryNewField(container, 'debit').textContent).toBe('Outflow');
   });
 
   test('clicking cleared while editing the amount keeps the amount', async () => {
@@ -1343,8 +1344,9 @@ describe('Transactions', () => {
     expect(screen.getByTestId('autocomplete')).toBeTruthy();
     expect(screen.getByTestId('split-transaction-button')).toBeTruthy();
 
-    // Nothing is highlighted on open; ArrowDown highlights Split (index 0).
-    await userEvent.keyboard('[ArrowDown]');
+    // Nothing is highlighted on open; Split is the last item (GuapWise), so
+    // ArrowUp highlights it.
+    await userEvent.keyboard('[ArrowUp]');
     await userEvent.type(input, '[Enter]');
     await waitForAutocomplete();
     await waitForAutocomplete();
@@ -1380,7 +1382,7 @@ describe('Transactions', () => {
     });
 
     const input = await editNewField(container, 'category');
-    await userEvent.keyboard('[ArrowDown]');
+    await userEvent.keyboard('[ArrowUp]');
     await userEvent.type(input, '[Enter]');
     await waitForAutocomplete();
     await waitForAutocomplete();
@@ -1401,7 +1403,7 @@ describe('Transactions', () => {
     updateProps({ isAdding: true });
 
     const input = await editNewField(container, 'category');
-    await userEvent.keyboard('[ArrowDown]');
+    await userEvent.keyboard('[ArrowUp]');
     await userEvent.type(input, '[Enter]');
     await waitForAutocomplete();
     await waitForAutocomplete();
