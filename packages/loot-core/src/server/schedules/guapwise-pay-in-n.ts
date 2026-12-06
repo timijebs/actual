@@ -1,14 +1,16 @@
 // GuapWise: Pay in N (Pay in 3/4 purchases).
 //
 // A plan is made of ordinary records only, so nothing about the budget file
-// becomes special:
-// - the purchase: the full price, spent from an on-budget "Pay later"
-//   account with the shop's category (it counts in the budget on buy day);
-// - the first payment: a transfer from the bank to "Pay later" (usually the
+// becomes special. Only what is paid comes out of the budget, when it is
+// paid; what is left is a real debt, so net worth stays true:
+// - the purchase: the full price as a debt on an off-budget "Pay later"
+//   account (no category, it does not touch the budget);
+// - each payment: a transfer from the bank to "Pay later" with the plan's
+//   category, so it comes out of the budget and lowers the debt (usually the
 //   transaction the bank already synced, turned into that transfer);
-// - one schedule for the later instalments. Its rule links the provider's
-//   charges from the bank (for example "Klarna", same amount, around the due
-//   date) and turns each into a transfer to "Pay later".
+// - one schedule for the instalments still to pay. Its rule links the
+//   provider's charges from the bank (for example "Klarna", same amount,
+//   around the due date) and turns each into such a transfer.
 // The plan's details live in the synced pref `guapwise-payinn-<scheduleId>`.
 import { v4 as uuidv4 } from 'uuid';
 
@@ -48,6 +50,11 @@ const PAY_LATER_TYPE = 'pay-later';
 export type CreatePayInNArgs = {
   /** The first payment, when the bank already synced it. */
   transactionId?: string | null;
+  /**
+   * For a plan already under way: every payment made so far (the first one
+   * included). They all become instalments, and only the rest is scheduled.
+   */
+  transactionIds?: string[] | null;
   /** Without a synced payment: where and when the first one is paid. */
   bankAccount?: string | null;
   date?: string | null;
@@ -73,18 +80,38 @@ async function transferPayeeFor(accountId: string) {
   return row.id;
 }
 
+/** The off-budget account a payment is already a transfer to, if any. */
+async function offBudgetTransferTarget(
+  payment: TransactionEntity,
+): Promise<string | null> {
+  if (!payment.transfer_id) {
+    return null;
+  }
+  const row = await db.first<{ id: string }>(
+    `SELECT a.id FROM payees p JOIN accounts a ON a.id = p.transfer_acct
+     WHERE p.id = ? AND a.offbudget = 1 AND a.tombstone = 0`,
+    [payment.payee ?? null],
+  );
+  return row?.id ?? null;
+}
+
 async function savePref(id: string, value: string) {
   await db.update('preferences', { id, value });
 }
 
-/** Open, on-budget accounts marked as "Pay later". */
+/**
+ * Open, off-budget accounts marked as "Pay later", and ones simply named
+ * "Pay later" (such as a tracking account brought over from another
+ * budgeting app).
+ */
 export async function getPayLaterAccounts(): Promise<
   Array<{ id: string; name: string }>
 > {
   return db.all<{ id: string; name: string }>(
     `SELECT a.id, a.name FROM accounts a
-       JOIN preferences p ON p.id = ('${ACCOUNT_TYPE_PREF}' || a.id)
-     WHERE p.value = ? AND a.closed = 0 AND a.tombstone = 0 AND a.offbudget = 0
+       LEFT JOIN preferences p ON p.id = ('${ACCOUNT_TYPE_PREF}' || a.id)
+     WHERE a.closed = 0 AND a.tombstone = 0 AND a.offbudget = 1
+       AND (p.value = ? OR UNICODE_LOWER(a.name) LIKE 'pay later%')
      ORDER BY a.sort_order, a.name`,
     [PAY_LATER_TYPE],
   );
@@ -97,7 +124,7 @@ async function createPayLaterAccount(): Promise<string> {
   );
   const id: string = await db.insertAccount({
     name: taken ? 'Pay later plans' : 'Pay later',
-    offbudget: 0,
+    offbudget: 1,
     closed: 0,
   });
   await db.insertPayee({ name: '', transfer_acct: id });
@@ -133,69 +160,112 @@ export async function createPayInNPlan(
 
   let bankAccount = args.bankAccount ?? null;
   let firstDate = args.date ?? monthUtils.currentDay();
-  let firstAmount: number | undefined;
-  const synced = args.transactionId
-    ? await db.getTransaction(args.transactionId)
-    : null;
-  if (args.transactionId && !synced) {
-    throw new Error('Transaction not found');
+  const ids = args.transactionIds?.length
+    ? [...new Set(args.transactionIds)]
+    : args.transactionId
+      ? [args.transactionId]
+      : [];
+  const paidSoFar: TransactionEntity[] = [];
+  for (const id of ids) {
+    const transaction = await db.getTransaction(id);
+    if (!transaction) {
+      throw new Error('Transaction not found');
+    }
+    if (transaction.amount >= 0) {
+      throw new Error('The payments must be money going out');
+    }
+    paidSoFar.push(transaction);
   }
+  // Oldest first: the first payment dates the purchase.
+  paidSoFar.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const synced = paidSoFar[0] ?? null;
   if (synced) {
-    if (synced.amount >= 0) {
-      throw new Error('The first payment must be money going out');
+    if (paidSoFar.some(t => t.account !== synced.account)) {
+      throw new Error('The payments must come from the same account');
     }
     bankAccount = synced.account;
     firstDate = synced.date;
-    firstAmount = -synced.amount;
   }
   if (!bankAccount) {
     throw new Error('Pick the account the instalments are paid from');
   }
 
-  const amounts = splitInstalments(args.total, args.count, firstAmount);
+  // An old plan, tracked by hand: its payments already go to an off-budget
+  // "Pay later" account, where its debt is already recorded.
+  const existingTargets = await Promise.all(
+    paidSoFar.map(payment => offBudgetTransferTarget(payment)),
+  );
+  const isConversion = paidSoFar.length > 0 && existingTargets.every(Boolean);
+  if (!isConversion && paidSoFar.some(payment => payment.transfer_id)) {
+    throw new Error(
+      'Pick payments that are not transfers, or ones that already go to "Pay later"',
+    );
+  }
+  if (isConversion && new Set(existingTargets).size > 1) {
+    throw new Error('The payments must all go to the same "Pay later" account');
+  }
+
+  const paidCount = Math.max(1, paidSoFar.length);
+  const amounts = splitInstalments(
+    args.total,
+    args.count,
+    paidSoFar.map(t => -t.amount),
+  );
   const dates = instalmentDates(firstDate, args.count, args.every);
 
   const payLaterAccount =
+    (isConversion ? existingTargets[0] : null) ||
     args.payLaterAccount ||
     (await getPayLaterAccounts())[0]?.id ||
     (await createPayLaterAccount());
   if (payLaterAccount === bankAccount) {
     throw new Error('Pay from a bank account, not from "Pay later"');
   }
+  await savePref(`${ACCOUNT_TYPE_PREF}${payLaterAccount}`, PAY_LATER_TYPE);
   const toPayLater = await transferPayeeFor(payLaterAccount);
-  const shopPayee = await createPayee(shop);
   const providerPayee = await createPayee(provider);
   const note = payInNNote({ count: args.count, shop });
 
-  // The purchase: the full price counts in the budget today.
-  const purchaseId = uuidv4();
-  const added: TransactionEntity[] = [
-    {
-      id: purchaseId,
-      account: payLaterAccount,
-      date: firstDate,
-      amount: -args.total,
-      payee: shopPayee,
-      category: args.category ?? undefined,
-      notes: note,
-      cleared: true,
-    },
-  ];
+  // The purchase: the full price becomes a debt, outside the budget. An
+  // old plan already has its debt recorded, so it gets no second one.
+  const purchaseId = isConversion ? null : uuidv4();
+  const added: TransactionEntity[] = purchaseId
+    ? [
+        {
+          id: purchaseId,
+          account: payLaterAccount,
+          date: firstDate,
+          amount: -args.total,
+          payee: await createPayee(shop),
+          notes: note,
+          cleared: true,
+        },
+      ]
+    : [];
 
-  // The first payment becomes a transfer from the bank to "Pay later".
+  // The payments made so far become transfers from the bank to "Pay later".
   let firstPaymentId: string;
   const firstNote = payInNNote({ count: args.count, shop }, 1);
   if (synced) {
     firstPaymentId = synced.id;
     await batchUpdateTransactions({
       added,
-      updated: [
-        {
-          id: synced.id,
+      updated: paidSoFar.map((payment, index) => {
+        const paymentNote = payInNNote({ count: args.count, shop }, index + 1);
+        return {
+          id: payment.id,
           payee: toPayLater,
-          notes: synced.notes ? `${synced.notes} · ${firstNote}` : firstNote,
-        },
-      ],
+          // Each payment comes out of the budget when it's made; an old
+          // plan's payments keep the category they already have.
+          category:
+            (isConversion
+              ? (payment.category ?? args.category)
+              : (args.category ?? payment.category)) ?? undefined,
+          notes: payment.notes
+            ? `${payment.notes} · ${paymentNote}`
+            : paymentNote,
+        };
+      }),
     });
   } else {
     firstPaymentId = uuidv4();
@@ -205,13 +275,14 @@ export async function createPayInNPlan(
       date: firstDate,
       amount: -amounts[0],
       payee: toPayLater,
+      category: args.category ?? undefined,
       notes: firstNote,
       cleared: false,
     });
     await batchUpdateTransactions({ added });
   }
 
-  // One schedule for the later instalments.
+  // One schedule for the instalments still to pay.
   const scheduleId = await createSchedule({
     schedule: {
       name: `${note} · ${firstDate}`,
@@ -220,11 +291,16 @@ export async function createPayInNPlan(
     conditions: [
       { op: 'is', field: 'account', value: bankAccount },
       { op: 'is', field: 'payee', value: providerPayee },
-      { op: 'is', field: 'amount', value: -amounts[1] },
+      { op: 'is', field: 'amount', value: -amounts[paidCount] },
       {
         op: 'isapprox',
         field: 'date',
-        value: laterInstalmentsRecurrence(firstDate, args.count, args.every),
+        value: laterInstalmentsRecurrence(
+          firstDate,
+          args.count,
+          args.every,
+          paidCount,
+        ),
       },
     ],
   });
@@ -238,7 +314,28 @@ export async function createPayInNPlan(
         { op: 'link-schedule', value: scheduleId },
         { op: 'set', field: 'payee', value: toPayLater, type: 'id' },
         { op: 'set', field: 'notes', value: note, type: 'string' },
+        ...(args.category
+          ? [
+              {
+                op: 'set' as const,
+                field: 'category',
+                value: args.category,
+                type: 'id' as const,
+              },
+            ]
+          : []),
       ],
+    });
+  }
+
+  // Payments after the first that were already made count towards the plan
+  // the same way later charges from the bank will.
+  if (paidSoFar.length > 1) {
+    await batchUpdateTransactions({
+      updated: paidSoFar.slice(1).map(payment => ({
+        id: payment.id,
+        schedule: scheduleId,
+      })),
     });
   }
 
@@ -353,6 +450,7 @@ async function recordPayment(
         date: monthUtils.currentDay(),
         amount: -amount,
         payee: await transferPayeeFor(plan.payLaterAccount),
+        category: plan.category ?? undefined,
         notes,
         schedule: id,
         cleared: false,

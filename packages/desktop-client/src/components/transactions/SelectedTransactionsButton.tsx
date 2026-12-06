@@ -3,6 +3,7 @@ import { useHotkeys } from 'react-hotkeys-hook';
 import { useTranslation } from 'react-i18next';
 
 import { Menu } from '@actual-app/components/menu';
+import { PAY_IN_N_MAX } from '@actual-app/core/shared/guapwise-pay-in-n';
 import { validForMerge } from '@actual-app/core/shared/merge';
 import { q } from '@actual-app/core/shared/query';
 import {
@@ -15,6 +16,8 @@ import type { TransactionEntity } from '@actual-app/core/types/models';
 
 import { PayInNPopover } from '#components/guapwise/PayInN';
 import { SelectedItemsButton } from '#components/table';
+import { useAccounts } from '#hooks/useAccounts';
+import { usePayees } from '#hooks/usePayees';
 import { useSchedules } from '#hooks/useSchedules';
 import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
 import { pushModal } from '#modals/modalsSlice';
@@ -77,27 +80,52 @@ export function SelectedTransactionsButton({
   const selectedIds = useMemo(() => [...selectedItems], [selectedItems]);
   const dispatchSelected = useSelectedDispatch();
   const barRef = useRef<HTMLDivElement>(null);
-  const [payInNTransaction, setPayInNTransaction] =
-    useState<TransactionEntity | null>(null);
+  const { data: accounts = [] } = useAccounts();
+  const { data: payees = [] } = usePayees();
+  const [payInNPayments, setPayInNPayments] = useState<
+    TransactionEntity[] | null
+  >(null);
   // GuapWise: one payment going out (often synced from the bank) can be
-  // turned into the first instalment of a Pay in N plan.
+  // turned into the first instalment of a Pay in N plan; for a plan already
+  // under way, every payment made so far, all from the same account.
   const payInNCandidate = (() => {
-    if (selectedIds.length !== 1 || isPreviewId(selectedIds[0])) {
-      return null;
-    }
-    const transaction = getTransaction(selectedIds[0]);
     if (
-      !transaction ||
-      transaction.amount >= 0 ||
-      transaction.transfer_id ||
-      transaction.is_parent ||
-      transaction.is_child ||
-      transaction.schedule ||
-      transaction.notes?.includes('Pay in ')
+      selectedIds.length === 0 ||
+      selectedIds.length >= PAY_IN_N_MAX ||
+      selectedIds.some(id => isPreviewId(id))
     ) {
       return null;
     }
-    return transaction;
+    const payments: TransactionEntity[] = [];
+    for (const id of selectedIds) {
+      const transaction = getTransaction(id);
+      // An old plan tracked by hand: its payments are already transfers to
+      // an off-budget "Pay later" account, and can be converted too.
+      const toOffBudget =
+        !!transaction?.transfer_id &&
+        !!accounts.find(
+          a =>
+            a.offbudget &&
+            a.id ===
+              payees.find(p => p.id === transaction.payee)?.transfer_acct,
+        );
+      if (
+        !transaction ||
+        transaction.amount >= 0 ||
+        (transaction.transfer_id && !toOffBudget) ||
+        (payments.length > 0 &&
+          !!payments[0].transfer_id !== !!transaction.transfer_id) ||
+        transaction.is_parent ||
+        transaction.is_child ||
+        transaction.schedule ||
+        transaction.notes?.includes('Pay in ') ||
+        (payments.length > 0 && transaction.account !== payments[0].account)
+      ) {
+        return null;
+      }
+      payments.push(transaction);
+    }
+    return payments.sort((a, b) => a.date.localeCompare(b.date));
   })();
 
   const scheduleIds = useMemo(() => {
@@ -451,7 +479,7 @@ export function SelectedTransactionsButton({
         onSelect={name => {
           switch (name) {
             case 'pay-in-n':
-              setPayInNTransaction(payInNCandidate);
+              setPayInNPayments(payInNCandidate);
               break;
             case 'show':
               onShow(selectedIds);
@@ -501,15 +529,15 @@ export function SelectedTransactionsButton({
           }
         }}
       />
-      {payInNTransaction && (
+      {payInNPayments && (
         <PayInNPopover
           triggerRef={barRef}
           placement="top"
           isOpen
           onOpenChange={isOpen => {
-            if (!isOpen) setPayInNTransaction(null);
+            if (!isOpen) setPayInNPayments(null);
           }}
-          transaction={payInNTransaction}
+          payments={payInNPayments}
           onCreated={() => dispatchSelected({ type: 'select-none' })}
         />
       )}

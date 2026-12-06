@@ -2,6 +2,7 @@
 import * as db from '#server/db';
 import { loadMappings } from '#server/db/mappings';
 import { runMutator } from '#server/mutators';
+import { batchUpdateTransactions } from '#server/transactions';
 import { loadRules, runRules } from '#server/transactions/transaction-rules';
 
 import {
@@ -64,14 +65,21 @@ describe('Pay in N', () => {
       'SELECT amount, category FROM v_transactions WHERE account = ? ORDER BY amount',
       [payLater.id],
     );
-    // The purchase (-120) and the first payment arriving (+40).
+    // The purchase as a debt (-120, outside the budget) and the first
+    // payment arriving (+40).
     expect(inPayLater.map(t => t.amount)).toEqual([-12000, 4000]);
-    expect(inPayLater[0].category).toBe(category);
+    expect(inPayLater[0].category).toBeNull();
+    const account = await db.first<{ offbudget: number }>(
+      'SELECT offbudget FROM accounts WHERE id = ?',
+      [payLater.id],
+    );
+    expect(account.offbudget).toBe(1);
 
+    // Only the payment comes out of the budget.
     const first = await db.getTransaction(synced);
     expect(first.account).toBe(bank);
     expect(first.transfer_id).toBeTruthy();
-    expect(first.category).toBeNull();
+    expect(first.category).toBe(category);
     expect(first.notes).toBe('Pay in 3 · Zalando · 1/3');
 
     const [plan] = await listPayInNPlans();
@@ -102,6 +110,7 @@ describe('Pay in N', () => {
     });
     expect(imported.schedule).toBe(planId);
     expect(imported.payee).toBe(toPayLater.id);
+    expect(imported.category).toBeTruthy();
   });
 
   it('pays the next instalment early, then the rest', async () => {
@@ -142,5 +151,140 @@ describe('Pay in N', () => {
     const [plan] = await listPayInNPlans();
     expect(plan.plan.amounts).toEqual([2500, 2500, 2500, 2500]);
     expect(plan).toMatchObject({ paidCount: 1, nextDate: '2017-01-15' });
+  });
+  it('uses an existing "Pay Later" tracking account', async () => {
+    const tracking = await db.insertAccount({
+      name: 'Pay Later',
+      offbudget: 1,
+    });
+    await db.insertPayee({ name: '', transfer_acct: tracking });
+    const { planId } = await createFromSynced();
+    const [plan] = await listPayInNPlans();
+    expect(plan.id).toBe(planId);
+    expect(plan.plan.payLaterAccount).toBe(tracking);
+    const type = await db.first<{ value: string }>(
+      'SELECT value FROM preferences WHERE id = ?',
+      [`guapwise-account-type-${tracking}`],
+    );
+    expect(type.value).toBe('pay-later');
+  });
+
+  it('converts an old plan tracked by hand without a second debt', async () => {
+    const { bank, klarna, category } = await setup();
+    const tracking = await db.insertAccount({
+      name: 'Pay Later',
+      offbudget: 1,
+    });
+    const toTracking = await db.insertPayee({
+      name: '',
+      transfer_acct: tracking,
+    });
+    // The debt as it was recorded by hand, then two payments to it.
+    await db.insertTransaction({
+      account: tracking,
+      amount: -2829,
+      payee: klarna,
+      date: '2016-11-01',
+    });
+    const paymentIds = [];
+    for (const date of ['2016-11-01', '2016-12-01']) {
+      const id = await runMutator(async () => {
+        const newId = `pay-${date}`;
+        await batchUpdateTransactions({
+          added: [
+            {
+              id: newId,
+              account: bank,
+              amount: -943,
+              payee: toTracking,
+              category,
+              date,
+            },
+          ],
+        });
+        return newId;
+      });
+      paymentIds.push(id);
+    }
+
+    await runMutator(() =>
+      createPayInNPlan({
+        transactionIds: paymentIds,
+        shop: 'Fnac',
+        provider: 'Klarna',
+        total: 2829,
+        count: 3,
+        every: 'month',
+        category: null,
+      }),
+    );
+
+    // Still one debt entry, and the balance is what's left: -9.43.
+    const debts = await db.all<{ amount: number }>(
+      'SELECT amount FROM v_transactions WHERE account = ? AND amount < 0',
+      [tracking],
+    );
+    expect(debts.map(d => d.amount)).toEqual([-2829]);
+    const payment = await db.getTransaction(paymentIds[1]);
+    expect(payment.category).toBe(category);
+    expect(payment.notes).toBe('Pay in 3 · Fnac · 2/3');
+    const [plan] = await listPayInNPlans();
+    expect(plan.plan.payLaterAccount).toBe(tracking);
+    expect(plan).toMatchObject({ paidCount: 2, leftAmount: 943 });
+  });
+
+  it('starts from a plan already under way', async () => {
+    const { bank, klarna, category } = await setup();
+    const second = await db.insertTransaction({
+      account: bank,
+      amount: -943,
+      payee: klarna,
+      date: '2016-12-01',
+    });
+    const first = await db.insertTransaction({
+      account: bank,
+      amount: -943,
+      payee: klarna,
+      date: '2016-11-01',
+    });
+    const planId = await runMutator(() =>
+      createPayInNPlan({
+        // In any order: the oldest payment is the first instalment.
+        transactionIds: [second, first],
+        shop: 'Fnac',
+        provider: 'Klarna',
+        total: 2829,
+        count: 3,
+        every: 'month',
+        category,
+      }),
+    );
+
+    const [payLater] = await getPayLaterAccounts();
+    const purchase = await db.first<{ amount: number; date: number }>(
+      'SELECT amount, date FROM v_transactions WHERE account = ? AND amount < 0',
+      [payLater.id],
+    );
+    expect(purchase).toEqual({ amount: -2829, date: 20161101 });
+    expect((await db.getTransaction(first)).notes).toBe(
+      'Pay in 3 · Fnac · 1/3',
+    );
+    const secondNow = await db.getTransaction(second);
+    expect(secondNow.notes).toBe('Pay in 3 · Fnac · 2/3');
+    expect(secondNow.transfer_id).toBeTruthy();
+    expect(secondNow.category).toBe(category);
+
+    const [plan] = await listPayInNPlans();
+    expect(plan).toMatchObject({
+      id: planId,
+      paidCount: 2,
+      paidAmount: 1886,
+      leftAmount: 943,
+      nextDate: '2017-01-01',
+      nextAmount: 943,
+    });
+
+    await runMutator(() => payNextPayInN({ id: planId }));
+    expect(await listPayInNPlans()).toEqual([]);
   });
 });

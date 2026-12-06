@@ -22,6 +22,16 @@ describe('Pay in N maths', () => {
     expect(() => splitInstalments(0, 3)).toThrow();
     expect(() => splitInstalments(12000, 1)).toThrow();
     expect(() => splitInstalments(12000, 3, 12000)).toThrow();
+    expect(() => splitInstalments(12000, 3, [4000, 4000, 4000])).toThrow();
+  });
+
+  it('keeps several payments already made', () => {
+    expect(splitInstalments(2829, 3, [943, 943])).toEqual([943, 943, 943]);
+    expect(splitInstalments(10000, 4, [2500, 2600])).toEqual([
+      2500, 2600, 2450, 2450,
+    ]);
+    // Two instalments with the first paid leaves one.
+    expect(splitInstalments(5000, 2, 2000)).toEqual([2000, 3000]);
   });
 
   it('dates each instalment', () => {
@@ -57,6 +67,10 @@ describe('Pay in N maths', () => {
     expect(
       laterInstalmentsRecurrence('2026-12-06', 3, '30-days'),
     ).toMatchObject({ frequency: 'daily', interval: 30, endOccurrences: 2 });
+    // Two of three already paid: only the third is left.
+    expect(
+      laterInstalmentsRecurrence('2026-11-01', 3, 'month', 2),
+    ).toMatchObject({ start: '2027-01-01', endOccurrences: 1 });
   });
 
   it('reads saved plans and notes', () => {

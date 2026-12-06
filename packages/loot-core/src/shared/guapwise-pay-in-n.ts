@@ -31,7 +31,8 @@ export type PayInNPlan = {
   bankAccount: string;
   payLaterAccount: string;
   category: string | null;
-  purchaseId: string;
+  /** The debt entry; none for an old plan converted with its debt already recorded. */
+  purchaseId: string | null;
   firstPaymentId: string;
 };
 
@@ -49,14 +50,14 @@ export type PayInNPlanStatus = {
 };
 
 /**
- * Splits `total` cents into `count` instalments. A given first amount (for
- * example the one the bank already took) is kept and the rest is shared
- * evenly; otherwise the leftover cents go on the first instalment.
+ * Splits `total` cents into `count` instalments. Payments already made (for
+ * example the ones the bank already took, oldest first) are kept and the rest
+ * is shared evenly; the leftover cents go on the first unpaid instalment.
  */
 export function splitInstalments(
   total: number,
   count: number,
-  firstAmount?: number,
+  paid?: number | number[],
 ): number[] {
   if (!Number.isInteger(total) || total <= 0) {
     throw new Error('The total must be a positive amount');
@@ -64,18 +65,21 @@ export function splitInstalments(
   if (!Number.isInteger(count) || count < PAY_IN_N_MIN) {
     throw new Error('A plan needs at least two instalments');
   }
-
-  if (firstAmount != null) {
-    if (firstAmount <= 0 || firstAmount >= total) {
-      throw new Error('The first payment must be less than the total');
-    }
-    const rest = splitInstalments(total - firstAmount, count - 1, undefined);
-    return [firstAmount, ...rest];
+  const paidList = paid == null ? [] : Array.isArray(paid) ? paid : [paid];
+  if (paidList.length >= count) {
+    throw new Error('Leave at least one instalment still to pay');
   }
-
-  if (count === 1) {
-    return [total];
+  const paidSum = paidList.reduce((sum, amount) => sum + amount, 0);
+  if (paidList.some(amount => amount <= 0) || paidSum >= total) {
+    throw new Error('The payments made must be less than the total');
   }
+  return [
+    ...paidList,
+    ...shareEvenly(total - paidSum, count - paidList.length),
+  ];
+}
+
+function shareEvenly(total: number, count: number): number[] {
   const base = Math.floor(total / count);
   const extra = total - base * count;
   return [base + extra, ...Array.from({ length: count - 1 }, () => base)];
@@ -107,22 +111,24 @@ export function instalmentDates(
 }
 
 /**
- * The schedule's date rule for the instalments after the first: it starts on
- * the second due date and ends after the last one.
+ * The schedule's date rule for the instalments still to pay: it starts on
+ * the first unpaid due date (the second one, when only the first is paid)
+ * and ends after the last one.
  */
 export function laterInstalmentsRecurrence(
   firstDate: string,
   count: number,
   every: PayInNEvery,
+  paidCount = 1,
 ): RecurConfig {
-  const [, second] = instalmentDates(firstDate, 2, every);
+  const start = instalmentDates(firstDate, paidCount + 1, every)[paidCount];
   const base = {
-    start: second,
+    start,
     patterns: [],
     skipWeekend: false,
     weekendSolveMode: 'after' as const,
     endMode: 'after_n_occurrences' as const,
-    endOccurrences: count - 1,
+    endOccurrences: count - paidCount,
   };
   switch (every) {
     case 'month':

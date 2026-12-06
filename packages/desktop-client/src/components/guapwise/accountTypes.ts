@@ -7,14 +7,7 @@ import type { AccountEntity } from '@actual-app/core/types/models';
  * and tracking accounts are followed but kept out of the budget.
  */
 export const ACCOUNT_TYPES = {
-  budget: [
-    'checking',
-    'savings',
-    'cash',
-    'credit-card',
-    'line-of-credit',
-    'pay-later',
-  ],
+  budget: ['checking', 'savings', 'cash', 'credit-card', 'line-of-credit'],
   loan: [
     'mortgage',
     'car-loan',
@@ -22,6 +15,8 @@ export const ACCOUNT_TYPES = {
     'personal-loan',
     'medical-debt',
     'other-debt',
+    // Pay in 3/4: what's left to pay is a debt, outside the budget.
+    'pay-later',
   ],
   tracking: ['asset', 'liability'],
 } as const;

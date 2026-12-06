@@ -50,23 +50,27 @@ type PayInNPopoverProps = {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   placement?: 'top' | 'bottom' | 'bottom start' | 'bottom end';
-  /** The first payment, when the bank already synced it. */
-  transaction?: TransactionEntity | null;
+  /**
+   * Payments already made, oldest first: usually just the first one (synced
+   * from the bank), or several for a plan already under way.
+   */
+  payments?: TransactionEntity[] | null;
   /** Without a synced payment: the account the instalments come from. */
   accountId?: string | null;
   onCreated?: () => void;
 };
 
 /**
- * Turns a purchase into a Pay in N plan: the full price counts today, and
- * every later instalment is scheduled.
+ * Turns a purchase into a Pay in N plan: each instalment comes out of the
+ * budget when it's paid, what's left is a debt on an off-budget "Pay later"
+ * account, and every instalment still to pay is scheduled.
  */
 export function PayInNPopover({
   triggerRef,
   isOpen,
   onOpenChange,
   placement = 'bottom',
-  transaction,
+  payments,
   accountId,
   onCreated,
 }: PayInNPopoverProps) {
@@ -81,7 +85,7 @@ export function PayInNPopover({
     >
       {isOpen && (
         <PayInNForm
-          transaction={transaction ?? null}
+          payments={payments ?? []}
           accountId={accountId ?? null}
           onClose={() => onOpenChange(false)}
           onCreated={onCreated}
@@ -92,12 +96,12 @@ export function PayInNPopover({
 }
 
 function PayInNForm({
-  transaction,
+  payments,
   accountId,
   onClose,
   onCreated,
 }: {
-  transaction: TransactionEntity | null;
+  payments: TransactionEntity[];
   accountId: string | null;
   onClose: () => void;
   onCreated?: () => void;
@@ -108,18 +112,38 @@ function PayInNForm({
   const { data: accounts = [] } = useAccounts();
   const { data: payees = [] } = usePayees();
 
+  const transaction = payments[0] ?? null;
+  // An old plan tracked by hand: the payments already go to "Pay later".
+  const isConversion =
+    payments.length > 0 && payments.every(payment => !!payment.transfer_id);
+  const convertedInto = isConversion
+    ? accounts.find(
+        a =>
+          a.id === payees.find(p => p.id === transaction?.payee)?.transfer_acct,
+      )
+    : undefined;
+  const paidAmounts = payments.map(payment => -payment.amount);
+  const paidCount = payments.length;
+  const minCount = Math.max(PAY_IN_N_MIN, paidCount + 1);
+  // A guess at the full price: what's been paid, plus the last payment again
+  // for each instalment left.
+  const guessTotal = (instalments: number) =>
+    paidCount === 0
+      ? null
+      : paidAmounts.reduce((sum, amount) => sum + amount, 0) +
+        paidAmounts[paidCount - 1] * (instalments - paidCount);
   const syncedPayee = payees.find(p => p.id === transaction?.payee);
-  const firstAmount = transaction ? -transaction.amount : null;
   const [provider, setProvider] = useState(syncedPayee?.name ?? '');
   const [shop, setShop] = useState('');
   const [count, setCount] = useState(() =>
-    defaultCount(syncedPayee?.name ?? ''),
+    Math.max(minCount, defaultCount(syncedPayee?.name ?? '')),
   );
-  const [total, setTotal] = useState(() =>
-    firstAmount != null
-      ? format.forEdit(firstAmount * defaultCount(syncedPayee?.name ?? ''))
-      : '',
-  );
+  const [total, setTotal] = useState(() => {
+    const guess = guessTotal(
+      Math.max(minCount, defaultCount(syncedPayee?.name ?? '')),
+    );
+    return guess != null ? format.forEdit(guess) : '';
+  });
   const [every, setEvery] = useState<PayInNEvery>('month');
   const [category, setCategory] = useState(transaction?.category ?? '');
   const [bankAccount, setBankAccount] = useState(
@@ -159,16 +183,15 @@ function PayInNForm({
   let scheduleError: string | null = null;
   try {
     if (totalCents > 0) {
-      const amounts = splitInstalments(
-        totalCents,
-        count,
-        firstAmount ?? undefined,
-      );
+      const amounts = splitInstalments(totalCents, count, paidAmounts);
       const dates = instalmentDates(date, count, every);
       schedule = amounts.map((amount, i) => ({ amount, date: dates[i] }));
     }
   } catch {
-    scheduleError = t('The first payment must be less than the total.');
+    scheduleError =
+      paidCount > 1
+        ? t('The payments made must be less than the full price.')
+        : t('The first payment must be less than the total.');
   }
 
   const bankAccounts = accounts.filter(
@@ -184,7 +207,9 @@ function PayInNForm({
         ? t('Enter who you pay (Klarna, PayPal…).')
         : totalCents <= 0
           ? t('Enter the full price.')
-          : scheduleError;
+          : !category && !isConversion
+            ? t('Pick the category the payments come out of.')
+            : scheduleError;
     if (problem) {
       setError(problem);
       return;
@@ -196,7 +221,7 @@ function PayInNForm({
     setError(null);
     try {
       await send('guapwise/pay-in-n-create', {
-        transactionId: transaction?.id ?? null,
+        transactionIds: payments.map(payment => payment.id),
         bankAccount: transaction ? null : bankAccount,
         date: transaction ? null : date,
         shop,
@@ -227,15 +252,30 @@ function PayInNForm({
           <Trans>Pay in N</Trans>
         </h3>
         <p style={{ margin: '4px 0 0', fontSize: 13, color: gw.muted }}>
-          {transaction ? (
+          {isConversion ? (
+            <Trans count={paidCount}>
+              These payments already go to{' '}
+              {{ account: convertedInto?.name ?? '' }}, where the debt is
+              recorded. They become this plan's first instalments and only
+              what's left is scheduled. Nothing new is added to your budget or
+              your debt.
+            </Trans>
+          ) : paidCount > 1 ? (
+            <Trans count={paidCount}>
+              These {{ count: paidCount }} payments become the first
+              instalments. Each instalment comes out of your budget when you pay
+              it, and what's left shows as debt on your Pay later account.
+            </Trans>
+          ) : transaction ? (
             <Trans>
-              This payment becomes the first instalment. The full price counts
-              in your budget today, and the rest is scheduled.
+              This payment becomes the first instalment. Each instalment comes
+              out of your budget when you pay it, and what's left shows as debt
+              on your Pay later account.
             </Trans>
           ) : (
             <Trans>
-              The full price counts in your budget today, and every instalment
-              is scheduled.
+              Each instalment comes out of your budget when you pay it, and
+              what's left shows as debt on your Pay later account.
             </Trans>
           )}
         </p>
@@ -290,17 +330,18 @@ function PayInNForm({
             value={count}
             onChange={event => {
               const next = Number(event.target.value);
-              // A total guessed from the first payment follows the count.
-              if (firstAmount != null && totalCents === firstAmount * count) {
-                setTotal(format.forEdit(firstAmount * next));
+              // A total guessed from the payments made follows the count.
+              const guess = guessTotal(next);
+              if (guess != null && totalCents === guessTotal(count)) {
+                setTotal(format.forEdit(guess));
               }
               setCount(next);
             }}
             className={inputClass}
           >
             {Array.from(
-              { length: PAY_IN_N_MAX - PAY_IN_N_MIN + 1 },
-              (_, i) => i + PAY_IN_N_MIN,
+              { length: PAY_IN_N_MAX - minCount + 1 },
+              (_, i) => i + minCount,
             ).map(n => (
               <option key={n} value={n}>
                 {n}
@@ -333,6 +374,7 @@ function PayInNForm({
               accounts={payLaterAccounts}
               value={payLater}
               onChange={setPayLater}
+              fixed={convertedInto}
             />
           </Field>
         ) : (
@@ -373,7 +415,7 @@ function PayInNForm({
           </Field>
         </div>
       )}
-      <Field label={t('Category')}>
+      <Field label={t('Category for each payment')}>
         <CategorySelect value={category} onChange={setCategory} />
       </Field>
 
@@ -395,9 +437,12 @@ function PayInNForm({
               style={{ display: 'flex', justifyContent: 'space-between' }}
             >
               <span style={{ color: gw.muted }}>
-                {i === 0 && transaction
+                {i < paidCount
                   ? t('{{date}} (already paid)', {
-                      date: monthUtils.format(row.date, 'd MMM yyyy'),
+                      date: monthUtils.format(
+                        payments[i]?.date ?? row.date,
+                        'd MMM yyyy',
+                      ),
                     })
                   : monthUtils.format(row.date, 'd MMM yyyy')}
               </span>
@@ -432,11 +477,21 @@ function PayLaterSelect({
   accounts,
   value,
   onChange,
+  fixed,
 }: {
   accounts: PayLaterAccount[] | null;
   value: string;
   onChange: (value: string) => void;
+  /** An old plan stays on the account its payments already go to. */
+  fixed?: PayLaterAccount;
 }) {
+  if (fixed) {
+    return (
+      <select value={fixed.id} disabled className={inputClass}>
+        <option value={fixed.id}>{fixed.name}</option>
+      </select>
+    );
+  }
   return (
     <select
       value={value}
