@@ -25,7 +25,8 @@ export function ItemHeader({ title, style, type, ...props }: ItemHeaderProps) {
     <div
       style={{
         color: theme.menuAutoCompleteTextHeader,
-        padding: '4px 9px',
+        // GuapWise: lined up with the items' padding.
+        padding: '6px 14px 3px',
         ...narrowStyle,
         ...style,
       }}

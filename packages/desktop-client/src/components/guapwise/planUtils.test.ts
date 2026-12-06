@@ -28,6 +28,7 @@ describe('describeCategory', () => {
     isBalance: false,
     dueDay: null,
     dueMonth: null,
+    eventually: null,
   });
 
   it('flags overspending', () => {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { TreeItem, TreeItemContent } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
@@ -23,6 +23,7 @@ import * as bindings from '#spreadsheet/bindings';
 import { isTouchDevice } from '#util/isTouchDevice';
 
 import { AccountHoverCard } from './AccountHoverCard';
+import { AccountTypeMenuContext } from './accountTypeMenu';
 import { DragHandle } from './DragHandle';
 import { SidebarBalance } from './SidebarBalance';
 import { focusRingStyle } from './styles';
@@ -59,6 +60,7 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
     ),
   );
   const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null);
+  const openTypeMenu = useContext(AccountTypeMenuContext);
   useContextMenu({
     triggerRef: { current: rowElement },
     enabled: !isTouchDevice(),
@@ -80,6 +82,12 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
             onClick: () =>
               dispatch(openAccountCloseModal({ accountId: account.id })),
           },
+      {
+        name: 'account-type',
+        text: t('Change account type'),
+        hidden: isClosed || !openTypeMenu,
+        onClick: () => openTypeMenu?.(account, rowElement),
+      },
       {
         name: 'account-group',
         text: t('Set account group'),

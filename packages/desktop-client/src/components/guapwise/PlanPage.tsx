@@ -44,6 +44,11 @@ function EnvelopePlan() {
   const [startMonthPref, setStartMonthPref] = useLocalPref('budget.startMonth');
   const [maxMonthsPref, setMaxMonthsPref] = useGlobalPref('maxMonths');
   const [, setFloatingSidebar] = useGlobalPref('floatingSidebar');
+  // Ibk's preference: the Budget opens with the sidebar unpinned (account
+  // screens pin it again).
+  useEffect(() => {
+    setFloatingSidebar(true);
+  }, [setFloatingSidebar]);
   const [collapsedPref, setCollapsedPref] = useLocalPref('budget.collapsed');
   const [filter, setFilter] = useState<PlanFilter>('all');
   const [isCompact, setIsCompact] = useState(readCompactView);
@@ -52,6 +57,8 @@ function EnvelopePlan() {
     null,
   );
   const [isWarm, setIsWarm] = useState(false);
+  // Two-month view: Quick fill can work on both months together.
+  const [isBothMonths, setIsBothMonths] = useState(false);
   const { data: bounds } = useQuery(budgetBoundsQueries.bounds());
   const { data: categories } = useCategories();
   const applyBudgetAction = useBudgetActions();
@@ -241,7 +248,14 @@ function EnvelopePlan() {
                 })
               }
               activeMonth={activeMonth}
-              onActivateMonth={setActiveMonthChoice}
+              activeMonths={
+                isBothMonths && months.length > 1 ? months : [activeMonth]
+              }
+              onActivateMonth={(picked, isAdditive) => {
+                // Ctrl/Shift-click adds the other month, for Quick fill.
+                setIsBothMonths(isAdditive && picked !== activeMonth);
+                setActiveMonthChoice(picked);
+              }}
               filterBar={filterBar}
             />
             {/* The side pane, with the Budget's actions in the strip above
@@ -293,6 +307,9 @@ function EnvelopePlan() {
                     month={activeMonth}
                     selected={selected}
                     onClearSelection={() => setSelected([])}
+                    months={months}
+                    isBothMonths={isBothMonths && months.length > 1}
+                    onToggleBothMonths={() => setIsBothMonths(!isBothMonths)}
                   />
                 )}
               </SheetNameProvider>

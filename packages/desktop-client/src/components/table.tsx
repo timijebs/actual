@@ -2,6 +2,7 @@
 import React, {
   forwardRef,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -19,6 +20,7 @@ import type {
   RefObject,
   UIEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { AutoSizer } from 'react-virtualized-auto-sizer';
 
@@ -842,6 +844,18 @@ export function TableHeader({
   );
 }
 
+const SELECTION_MENU_EVENT = 'guapwise:selection-menu';
+let pendingSelectionMenu: { x: number; y: number } | null = null;
+
+/**
+ * GuapWise: opens the selection bar's menu at a point, for a right-click on
+ * a row that has just been selected.
+ */
+export function openSelectionMenuAt(point: { x: number; y: number }) {
+  pendingSelectionMenu = point;
+  window.dispatchEvent(new Event(SELECTION_MENU_EVENT));
+}
+
 type SelectedItemsButtonProps<Name extends string> = {
   id: string;
   name: ((count: number) => string) | string;
@@ -873,6 +887,25 @@ export function SelectedItemsButton<Name extends string>({
   const dispatchSelected = useSelectedDispatch();
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef(null);
+  // GuapWise: a right-click on a row opens this same menu where it was.
+  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+  const pointRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!isBar) {
+      return;
+    }
+    const open = () => {
+      if (pendingSelectionMenu) {
+        setMenuPoint(pendingSelectionMenu);
+        pendingSelectionMenu = null;
+      }
+    };
+    open();
+    window.addEventListener(SELECTION_MENU_EVENT, open);
+    return () => window.removeEventListener(SELECTION_MENU_EVENT, open);
+  }, [isBar]);
 
   if (selectedItems.size === 0) {
     return null;
@@ -899,6 +932,16 @@ export function SelectedItemsButton<Name extends string>({
         }}
       />
     );
+    const contextItems: MenuItem<Name>[] = [
+      ...quickActions.map(action => ({
+        name: action.name,
+        text: action.text,
+      })),
+    ];
+    if (quickActions.length > 0) {
+      contextItems.push(Menu.line);
+    }
+    contextItems.push(...items);
     return (
       <View
         ref={barRef}
@@ -967,6 +1010,42 @@ export function SelectedItemsButton<Name extends string>({
               setMenuOpen(false);
             }}
             items={items}
+            footer={footer}
+          />
+        </Popover>
+        {/* In the page itself: the bar's transform would move a fixed spot. */}
+        {createPortal(
+          <div
+            ref={pointRef}
+            style={{
+              position: 'fixed',
+              left: menuPoint?.x ?? 0,
+              top: menuPoint?.y ?? 0,
+              width: 0,
+              height: 0,
+              pointerEvents: 'none',
+            }}
+          />,
+          document.body,
+        )}
+        <Popover
+          triggerRef={pointRef}
+          placement="bottom start"
+          style={{
+            width: 220,
+            padding: 0,
+            backgroundColor: theme.menuBackground,
+          }}
+          isOpen={menuPoint !== null}
+          onOpenChange={() => setMenuPoint(null)}
+          data-testid={id + '-context-menu'}
+        >
+          <Menu<Name>
+            onMenuSelect={menuName => {
+              setMenuPoint(null);
+              onSelect(menuName, [...selectedItems]);
+            }}
+            items={contextItems}
             footer={footer}
           />
         </Popover>

@@ -35,7 +35,12 @@ export type AutoAssignPreview = Record<AutoAssignOption, number> & {
  * categories or all of them. Refreshes whenever the month's assigned, spent
  * or ready-to-assign totals change.
  */
-export function useAutoAssignPreview(month: string, categoryIds: string[]) {
+export function useAutoAssignPreview(
+  month: string,
+  categoryIds: string[],
+  /** Quick fill for several months at once: their totals added up. */
+  months: string[] = [month],
+) {
   const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget);
   const totalBudgeted = useEnvelopeSheetValue(envelopeBudget.totalBudgeted);
   const totalSpent = useEnvelopeSheetValue(envelopeBudget.totalSpent);
@@ -44,21 +49,26 @@ export function useAutoAssignPreview(month: string, categoryIds: string[]) {
   const targetsVersion = useTargetsVersion();
   const [preview, setPreview] = useState<AutoAssignPreview | null>(null);
   const selectionKey = categoryIds.join(',');
+  const monthsKey = months.join(',');
 
   useEffect(() => {
     let isCurrent = true;
     const ids = selectionKey ? selectionKey.split(',') : undefined;
-    void send('guapwise/auto-assign-preview', {
-      month,
-      categoryIds: ids,
-    }).then(result => {
-      if (isCurrent) setPreview(result);
+    void Promise.all(
+      monthsKey.split(',').map(each =>
+        send('guapwise/auto-assign-preview', {
+          month: each,
+          categoryIds: ids,
+        }),
+      ),
+    ).then(results => {
+      if (isCurrent) setPreview(addPreviews(results));
     });
     return () => {
       isCurrent = false;
     };
   }, [
-    month,
+    monthsKey,
     selectionKey,
     snoozedKey,
     targetsVersion,
@@ -68,6 +78,17 @@ export function useAutoAssignPreview(month: string, categoryIds: string[]) {
   ]);
 
   return preview;
+}
+
+function addPreviews(results: AutoAssignPreview[]): AutoAssignPreview {
+  const [first, ...rest] = results;
+  const total = { ...first };
+  for (const result of rest) {
+    for (const key of Object.keys(total) as Array<keyof AutoAssignPreview>) {
+      total[key] += result[key];
+    }
+  }
+  return total;
 }
 
 export function runAutoAssign(
@@ -84,6 +105,8 @@ export function runAutoAssign(
 
 type AutoAssignListProps = {
   month: string;
+  /** Several months to fill at once, oldest first. */
+  months?: string[];
   preview: AutoAssignPreview | null;
   selected: string[];
   onDone?: () => void;
@@ -92,6 +115,7 @@ type AutoAssignListProps = {
 /** The Auto-Assign options, grouped like YNAB, each on its own tile. */
 export function AutoAssignList({
   month,
+  months = [month],
   preview,
   selected,
   onDone,
@@ -124,7 +148,10 @@ export function AutoAssignList({
               label={label}
               amount={preview?.[option] ?? null}
               onPress={async () => {
-                await runAutoAssign(month, option, selected);
+                // Oldest first: a later month builds on the earlier one.
+                for (const month of months) {
+                  await runAutoAssign(month, option, selected);
+                }
                 onDone?.();
               }}
             />

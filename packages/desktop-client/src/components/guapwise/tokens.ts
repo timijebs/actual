@@ -233,6 +233,22 @@ export const guapwiseThemeCss = `* {
   --color-buttonMenuSelectedTextHover: ${gw.onGold};
   --color-checkboxToggleDisabled: ${gw.zero};
 }
+/* Menus (right-click, More, ...) as soft GuapWise pop-ups. */
+[data-placement]:has(> [role="menu"]) {
+  border: 1px solid ${gw.line};
+  border-radius: 12px !important;
+  box-shadow: ${gw.shadow};
+  overflow: hidden;
+}
+[role="menu"] {
+  padding: 4px;
+  background: ${gw.surfaceRaised};
+}
+[role="menu"] > button {
+  padding: 8px 12px !important;
+  border-radius: 8px !important;
+  font-size: 13px;
+}
 `;
 
 /**

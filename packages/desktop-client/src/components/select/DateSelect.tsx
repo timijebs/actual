@@ -12,6 +12,7 @@ import type {
   ComponentProps,
   JSX,
   KeyboardEvent,
+  ReactNode,
   Ref,
 } from 'react';
 import {
@@ -318,6 +319,8 @@ type DateSelectProps = {
   onTransferDateSyncChange?: (checked: boolean) => void;
   /** GuapWise: offers "Make repeating" under the calendar. */
   onMakeRepeating?: () => void;
+  /** GuapWise: shown under the calendar (a new transaction's Repeat). */
+  calendarFooter?: ReactNode;
 };
 
 function DateSelectDesktop({
@@ -339,6 +342,7 @@ function DateSelectDesktop({
   transferDateSyncChecked,
   onTransferDateSyncChange,
   onMakeRepeating,
+  calendarFooter,
 }: DateSelectProps) {
   const parsedDefaultValue = useMemo(() => {
     if (defaultValue) {
@@ -533,7 +537,7 @@ function DateSelectDesktop({
       {maybeWrapTooltip(
         <View
           style={
-            onTransferDateSyncChange || onMakeRepeating
+            onTransferDateSyncChange || onMakeRepeating || calendarFooter
               ? { borderRadius: 4, boxShadow: calendarShadow }
               : undefined
           }
@@ -544,7 +548,11 @@ function DateSelectDesktop({
             dateFormat={dateFormat}
             locale={locale}
             firstDayOfWeek={firstDayOfWeek}
-            attached={!!onTransferDateSyncChange || !!onMakeRepeating}
+            attached={
+              !!onTransferDateSyncChange ||
+              !!onMakeRepeating ||
+              !!calendarFooter
+            }
             embedded={embedded}
             onUpdate={date => {
               if (embedded) setValue(format(date, dateFormat));
@@ -602,6 +610,7 @@ function DateSelectDesktop({
               <Trans>Make repeating…</Trans>
             </button>
           )}
+          {calendarFooter}
         </View>,
       )}
     </View>

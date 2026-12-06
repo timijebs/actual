@@ -23,6 +23,7 @@ import {
   updateRule,
 } from '#server/transactions/transaction-rules';
 import {
+  addStep,
   instalmentDates,
   laterInstalmentsRecurrence,
   PAY_IN_N_EVERY,
@@ -151,6 +152,241 @@ function validate(args: CreatePayInNArgs) {
   }
 }
 
+export type FoundPayment = {
+  id: string;
+  date: string;
+  amount: number;
+  payee: string | null;
+  /** The off-budget "Pay later" account it already goes to, if any. */
+  payLaterAccount: string | null;
+};
+
+export type FoundInstalment = {
+  /** Which instalment, counting the first payment as 1. */
+  n: number;
+  dueDate: string;
+  expectedAmount: number;
+  /** A payment already made that looks like this instalment. */
+  match: FoundPayment | null;
+};
+
+export type FoundPlan = {
+  /** The plan's first payment: the one picked, or one found before it. */
+  first: FoundPayment;
+  /** Which instalment the picked payment is (1 when it is the first). */
+  pickedN: number;
+  /**
+   * Instalments 2 and after: the ones found before the picked payment, the
+   * picked one, then the later ones already paid (or still to look for).
+   */
+  instalments: FoundInstalment[];
+};
+
+const MATCH_WINDOW_DAYS: Record<PayInNEvery, number> = {
+  month: 7,
+  '2-weeks': 4,
+  '30-days': 7,
+};
+
+type Candidate = {
+  id: string;
+  date: string;
+  amount: number;
+  payee: string | null;
+  transfer_id: string | null;
+  schedule: string | null;
+  notes: string | null;
+};
+
+function amountMatches(paid: number, expected: number) {
+  return Math.abs(paid - expected) <= Math.max(10, Math.round(expected * 0.05));
+}
+
+/**
+ * Finds the plan a payment belongs to among the payments already made.
+ *
+ * From the picked payment it looks back for earlier instalments (so picking
+ * one in the middle of a plan finds its first payment), then forward for the
+ * later ones: payments out of the same account, of about the instalment's
+ * amount, about one instalment apart (paying early is common). The first
+ * payment is usually the provider's charge at the bank; an old plan's later
+ * payments may already be transfers to an off-budget "Pay later" account, so
+ * both count. Instalments not due nor paid yet are left out.
+ */
+export async function findPayInNPayments(args: {
+  transactionId: string;
+  count: number;
+  every: PayInNEvery;
+  total?: number | null;
+  /** False to take the picked payment as the first one. */
+  lookBack?: boolean;
+}): Promise<FoundPlan | null> {
+  const picked = await db.getTransaction(args.transactionId);
+  if (!picked || picked.amount >= 0) {
+    return null;
+  }
+  if (
+    !Number.isInteger(args.count) ||
+    args.count < PAY_IN_N_MIN ||
+    args.count > PAY_IN_N_MAX ||
+    !PAY_IN_N_EVERY.includes(args.every)
+  ) {
+    return null;
+  }
+  const window = MATCH_WINDOW_DAYS[args.every];
+  const today = monthUtils.currentDay();
+
+  // Transfers to a "Pay later" account can be instalments, other transfers
+  // can't. Once a plan's payments go to one, they all must.
+  const payLaterByPayee = new Map<string, string>();
+  for (const account of await getPayLaterAccounts()) {
+    payLaterByPayee.set(await transferPayeeFor(account.id), account.id);
+  }
+  const pickedTarget = await offBudgetTransferTarget(picked);
+  let target: string | null = pickedTarget;
+  const toPayment = (row: Candidate): FoundPayment => ({
+    id: row.id,
+    date: row.date,
+    amount: -row.amount,
+    payee: row.payee,
+    payLaterAccount: row.payee
+      ? (payLaterByPayee.get(row.payee) ?? null)
+      : null,
+  });
+
+  const earliest = addStep(picked.date, args.every, -args.count);
+  const latest = addStep(picked.date, args.every, args.count);
+  const rows = await db.all<Omit<Candidate, 'date'> & { date: number }>(
+    `SELECT id, date, amount, payee, transfer_id, schedule, notes
+     FROM v_transactions
+     WHERE account = ? AND amount < 0 AND is_parent = 0 AND tombstone = 0
+       AND date >= ? AND date <= ? AND id != ?`,
+    [
+      picked.account,
+      db.toDateRepr(monthUtils.subDays(earliest, window)),
+      db.toDateRepr(latest < today ? latest : today),
+      picked.id,
+    ],
+  );
+  const usable: Candidate[] = rows
+    .map(row => ({ ...row, date: db.fromDateRepr(row.date) }))
+    .filter(
+      row =>
+        row.schedule == null &&
+        !row.notes?.includes('Pay in ') &&
+        (row.transfer_id == null ||
+          (row.payee != null && payLaterByPayee.has(row.payee))),
+    );
+  const used = new Set<string>();
+  const fits = (row: Candidate) => {
+    const rowTarget = row.payee ? payLaterByPayee.get(row.payee) : undefined;
+    return !used.has(row.id) && (!rowTarget || !target || rowTarget === target);
+  };
+  const take = (row: Candidate) => {
+    used.add(row.id);
+    target =
+      target ?? (row.payee ? payLaterByPayee.get(row.payee) : null) ?? null;
+  };
+
+  // Back from the picked payment: each earlier instalment about one step
+  // before the next, for about the same amount.
+  const earlier: Candidate[] = [];
+  let next = { date: picked.date, amount: -picked.amount };
+  while (args.lookBack !== false && earlier.length < args.count - 1) {
+    const expectedDate = addStep(next.date, args.every, -1);
+    const low = monthUtils.subDays(expectedDate, window);
+    const distance = (row: Candidate) =>
+      Math.abs(monthUtils.differenceInCalendarDays(row.date, expectedDate));
+    const best = usable
+      .filter(
+        row =>
+          fits(row) &&
+          row.date >= low &&
+          row.date < next.date &&
+          amountMatches(-row.amount, next.amount),
+      )
+      .sort((a, b) => distance(a) - distance(b))[0];
+    if (!best) {
+      break;
+    }
+    take(best);
+    earlier.unshift(best);
+    next = { date: best.date, amount: -best.amount };
+  }
+  const pickedPayment = toPayment({
+    id: picked.id,
+    date: picked.date,
+    amount: picked.amount,
+    payee: picked.payee ?? null,
+    transfer_id: picked.transfer_id ?? null,
+    schedule: picked.schedule ?? null,
+    notes: picked.notes ?? null,
+  });
+  const chain = [...earlier.map(toPayment), pickedPayment];
+  const first = chain[0];
+  const pickedN = chain.length;
+  const firstAmount = first.amount;
+  const total =
+    args.total && args.total > firstAmount
+      ? args.total
+      : firstAmount * args.count;
+  let amounts: number[];
+  try {
+    amounts = splitInstalments(total, args.count, firstAmount);
+  } catch {
+    amounts = Array.from({ length: args.count }, () => firstAmount);
+  }
+  const dates = instalmentDates(first.date, args.count, args.every);
+
+  const instalments: FoundInstalment[] = chain.slice(1).map((match, i) => ({
+    n: i + 2,
+    dueDate: dates[i + 1],
+    expectedAmount: amounts[i + 1],
+    match,
+  }));
+
+  // Forward from the picked payment. Instalments are often paid early, so
+  // each one is looked for from the previous payment up to a few days after
+  // its due date.
+  let previousDate = picked.date;
+  for (let n = pickedN + 1; n <= args.count; n++) {
+    const dueDate = dates[n - 1];
+    if (previousDate > today) {
+      break;
+    }
+    const expected = amounts[n - 1];
+    const high = monthUtils.addDays(dueDate, window);
+    const best = usable
+      .filter(
+        row =>
+          fits(row) &&
+          row.date > previousDate &&
+          row.date <= high &&
+          row.date <= today &&
+          amountMatches(-row.amount, expected),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.payee === picked.payee) - Number(a.payee === picked.payee) ||
+          a.date.localeCompare(b.date),
+      )[0];
+    if (best) {
+      take(best);
+      previousDate = best.date;
+    } else if (monthUtils.subDays(dueDate, window) > today) {
+      // Not due yet and not paid early: nothing more to look for.
+      break;
+    }
+    instalments.push({
+      n,
+      dueDate,
+      expectedAmount: expected,
+      match: best ? toPayment(best) : null,
+    });
+  }
+  return { first, pickedN, instalments };
+}
+
 export async function createPayInNPlan(
   args: CreatePayInNArgs,
 ): Promise<string> {
@@ -190,18 +426,23 @@ export async function createPayInNPlan(
     throw new Error('Pick the account the instalments are paid from');
   }
 
-  // An old plan, tracked by hand: its payments already go to an off-budget
-  // "Pay later" account, where its debt is already recorded.
+  // An old plan, tracked by hand: its later payments already go to an
+  // off-budget "Pay later" account, where its debt is already recorded. Its
+  // first payment is usually still the provider's charge at the bank.
   const existingTargets = await Promise.all(
     paidSoFar.map(payment => offBudgetTransferTarget(payment)),
   );
-  const isConversion = paidSoFar.length > 0 && existingTargets.every(Boolean);
-  if (!isConversion && paidSoFar.some(payment => payment.transfer_id)) {
+  const isConversion = existingTargets.some(Boolean);
+  if (
+    paidSoFar.some(
+      (payment, index) => payment.transfer_id && !existingTargets[index],
+    )
+  ) {
     throw new Error(
       'Pick payments that are not transfers, or ones that already go to "Pay later"',
     );
   }
-  if (isConversion && new Set(existingTargets).size > 1) {
+  if (new Set(existingTargets.filter(Boolean)).size > 1) {
     throw new Error('The payments must all go to the same "Pay later" account');
   }
 
@@ -214,7 +455,7 @@ export async function createPayInNPlan(
   const dates = instalmentDates(firstDate, args.count, args.every);
 
   const payLaterAccount =
-    (isConversion ? existingTargets[0] : null) ||
+    existingTargets.find(Boolean) ||
     args.payLaterAccount ||
     (await getPayLaterAccounts())[0]?.id ||
     (await createPayLaterAccount());
@@ -256,7 +497,9 @@ export async function createPayInNPlan(
         const paymentNote = payInNNote({ count: args.count, shop }, index + 1);
         return {
           id: payment.id,
-          payee: toPayLater,
+          // An old plan's debt already counts its bank charges, so they stay
+          // as they are; a new plan's payments go to "Pay later".
+          ...(isConversion ? {} : { payee: toPayLater }),
           // Each payment comes out of the budget when it's made; an old
           // plan's payments keep the category they already have.
           category:

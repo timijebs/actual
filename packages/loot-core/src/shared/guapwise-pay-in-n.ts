@@ -85,7 +85,12 @@ function shareEvenly(total: number, count: number): number[] {
   return [base + extra, ...Array.from({ length: count - 1 }, () => base)];
 }
 
-function addStep(date: string, every: PayInNEvery, steps: number): string {
+/** `date` moved by `steps` instalments (negative steps go back). */
+export function addStep(
+  date: string,
+  every: PayInNEvery,
+  steps: number,
+): string {
   const parsed = monthUtils.parseDate(date);
   switch (every) {
     case 'month':

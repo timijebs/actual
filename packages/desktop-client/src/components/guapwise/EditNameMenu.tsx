@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -43,6 +43,28 @@ export function EditNameMenu(props: EditNameMenuProps) {
   const [name, setName] = useState(currentName);
 
   const close = () => setIsOpen(false);
+
+  // A right-click anywhere on the row opens this menu too (but not on an
+  // amount being typed, which keeps the browser's copy and paste).
+  useEffect(() => {
+    const row = triggerRef.current?.closest('[role="row"]');
+    if (!row) {
+      return;
+    }
+    const onContextMenu = (event: Event) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('input, textarea')
+      ) {
+        return;
+      }
+      event.preventDefault();
+      setName(currentName);
+      setIsOpen(true);
+    };
+    row.addEventListener('contextmenu', onContextMenu);
+    return () => row.removeEventListener('contextmenu', onContextMenu);
+  }, [currentName]);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();

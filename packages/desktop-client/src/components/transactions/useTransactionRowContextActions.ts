@@ -31,6 +31,8 @@ type TransactionRowContextMenuProps = {
     ids: TransactionEntity['id'][],
   ) => void;
   onMakeAsNonSplitTransactions: (ids: string[]) => void;
+  /** GuapWise: off where the selection bar's own menu opens instead. */
+  enabled?: boolean;
 };
 
 export function useTransactionRowContextActions({
@@ -44,6 +46,7 @@ export function useTransactionRowContextActions({
   onCreateRule,
   onScheduleAction,
   onMakeAsNonSplitTransactions,
+  enabled = true,
 }: TransactionRowContextMenuProps) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
@@ -233,6 +236,7 @@ export function useTransactionRowContextActions({
 
   useContextMenu({
     triggerRef: rowRef,
+    enabled,
     items: types.trans ? transactionActions : scheduleActions,
   });
 }

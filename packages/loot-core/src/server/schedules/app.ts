@@ -867,6 +867,7 @@ export type SchedulesHandlers = {
   'guapwise/pay-in-n-pay-next': typeof payInN.payNextPayInN;
   'guapwise/pay-in-n-pay-off': typeof payInN.payOffPayInN;
   'guapwise/pay-in-n-add-payment': typeof payInN.addPaymentToPayInN;
+  'guapwise/pay-in-n-find-payments': typeof payInN.findPayInNPayments;
 };
 
 // Expose functions to the client
@@ -889,19 +890,43 @@ app.method('schedule/discover', discoverSchedules);
 app.method('schedule/get-upcoming-dates', getUpcomingDates);
 app.method(
   'guapwise/pay-in-n-create',
-  mutator(undoable(payInN.createPayInNPlan)),
+  mutator(undoable(refreshesRegisters(payInN.createPayInNPlan))),
 );
 app.method('guapwise/pay-in-n-list', payInN.listPayInNPlans);
 app.method('guapwise/pay-in-n-accounts', payInN.getPayLaterAccounts);
+app.method('guapwise/pay-in-n-find-payments', payInN.findPayInNPayments);
 app.method(
   'guapwise/pay-in-n-pay-next',
-  mutator(undoable(payInN.payNextPayInN)),
+  mutator(undoable(refreshesRegisters(payInN.payNextPayInN))),
 );
-app.method('guapwise/pay-in-n-pay-off', mutator(undoable(payInN.payOffPayInN)));
+app.method(
+  'guapwise/pay-in-n-pay-off',
+  mutator(undoable(refreshesRegisters(payInN.payOffPayInN))),
+);
 app.method(
   'guapwise/pay-in-n-add-payment',
-  mutator(undoable(payInN.addPaymentToPayInN)),
+  mutator(undoable(refreshesRegisters(payInN.addPaymentToPayInN))),
 );
+
+/**
+ * GuapWise: open transaction lists skip refreshing for changes made from
+ * this tab (they expect to have updated themselves already), so a Pay in N
+ * change made on the server would only show after a reload. Announce it
+ * like an external sync, as the schedule service does.
+ */
+function refreshesRegisters<Args extends unknown[], Result>(
+  handler: (...args: Args) => Promise<Result>,
+) {
+  return async (...args: Args) => {
+    const result = await handler(...args);
+    connection.send('sync-event', {
+      type: 'success',
+      tables: ['transactions'],
+      syncDisabled: false,
+    });
+    return result;
+  };
+}
 
 app.service(trackJSONPaths);
 
