@@ -15,6 +15,8 @@ export const ACCOUNT_TYPES = {
     'personal-loan',
     'medical-debt',
     'other-debt',
+    // Pay in 3/4: what's left to pay is a debt, outside the budget.
+    'pay-later',
   ],
   tracking: ['asset', 'liability'],
 } as const;
@@ -74,6 +76,7 @@ export function useAccountTypeLabels() {
     cash: t('Cash'),
     'credit-card': t('Credit card'),
     'line-of-credit': t('Overdraft or credit line'),
+    'pay-later': t('Pay later (Pay in 3 or 4)'),
     mortgage: t('Mortgage'),
     'car-loan': t('Car loan'),
     'student-loan': t('Student loan'),

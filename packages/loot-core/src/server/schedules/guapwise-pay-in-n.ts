@@ -1,0 +1,580 @@
+// GuapWise: Pay in N (Pay in 3/4 purchases).
+//
+// A plan is made of ordinary records only, so nothing about the budget file
+// becomes special. Only what is paid comes out of the budget, when it is
+// paid; what is left is a real debt, so net worth stays true:
+// - the purchase: the full price as a debt on an off-budget "Pay later"
+//   account (no category, it does not touch the budget);
+// - each payment: a transfer from the bank to "Pay later" with the plan's
+//   category, so it comes out of the budget and lowers the debt (usually the
+//   transaction the bank already synced, turned into that transfer);
+// - one schedule for the instalments still to pay. Its rule links the
+//   provider's charges from the bank (same account, about the same amount,
+//   within 2 days of the due date) and turns each into such a transfer.
+// The plan's details live in the synced pref `guapwise-payinn-<scheduleId>`.
+import { v4 as uuidv4 } from 'uuid';
+
+import { createPayee } from '#server/accounts/payees';
+import { aqlQuery } from '#server/aql';
+import * as db from '#server/db';
+import { batchUpdateTransactions } from '#server/transactions';
+import {
+  getRuleIdFromScheduleId,
+  updateRule,
+} from '#server/transactions/transaction-rules';
+import {
+  instalmentDates,
+  laterInstalmentsRecurrence,
+  PAY_IN_N_EVERY,
+  PAY_IN_N_MAX,
+  PAY_IN_N_MIN,
+  payInNNote,
+  readPayInNPlan,
+  splitInstalments,
+} from '#shared/guapwise-pay-in-n';
+import type {
+  PayInNEvery,
+  PayInNPlan,
+  PayInNPlanStatus,
+} from '#shared/guapwise-pay-in-n';
+import * as monthUtils from '#shared/months';
+import { q } from '#shared/query';
+import type { TransactionEntity } from '#types/models';
+
+import { createSchedule, skipNextDate, updateSchedule } from './app';
+
+const PLAN_PREF = 'guapwise-payinn-';
+const ACCOUNT_TYPE_PREF = 'guapwise-account-type-';
+const PAY_LATER_TYPE = 'pay-later';
+
+export type CreatePayInNArgs = {
+  /** The first payment, when the bank already synced it. */
+  transactionId?: string | null;
+  /**
+   * For a plan already under way: every payment made so far (the first one
+   * included). They all become instalments, and only the rest is scheduled.
+   */
+  transactionIds?: string[] | null;
+  /** Without a synced payment: where and when the first one is paid. */
+  bankAccount?: string | null;
+  date?: string | null;
+  shop: string;
+  provider: string;
+  /** The full price, in cents (positive). */
+  total: number;
+  count: number;
+  every: PayInNEvery;
+  category: string | null;
+  /** An existing "Pay later" account; a new one is made when left out. */
+  payLaterAccount?: string | null;
+};
+
+async function transferPayeeFor(accountId: string) {
+  const row = await db.first<Pick<db.DbPayee, 'id'>>(
+    'SELECT id FROM payees WHERE transfer_acct = ? AND tombstone = 0',
+    [accountId],
+  );
+  if (!row) {
+    throw new Error('The account has no transfer payee');
+  }
+  return row.id;
+}
+
+/** The off-budget account a payment is already a transfer to, if any. */
+async function offBudgetTransferTarget(
+  payment: TransactionEntity,
+): Promise<string | null> {
+  if (!payment.transfer_id) {
+    return null;
+  }
+  const row = await db.first<{ id: string }>(
+    `SELECT a.id FROM payees p JOIN accounts a ON a.id = p.transfer_acct
+     WHERE p.id = ? AND a.offbudget = 1 AND a.tombstone = 0`,
+    [payment.payee ?? null],
+  );
+  return row?.id ?? null;
+}
+
+async function savePref(id: string, value: string) {
+  await db.update('preferences', { id, value });
+}
+
+/**
+ * Open, off-budget accounts marked as "Pay later", and ones simply named
+ * "Pay later" (such as a tracking account brought over from another
+ * budgeting app).
+ */
+export async function getPayLaterAccounts(): Promise<
+  Array<{ id: string; name: string }>
+> {
+  return db.all<{ id: string; name: string }>(
+    `SELECT a.id, a.name FROM accounts a
+       LEFT JOIN preferences p ON p.id = ('${ACCOUNT_TYPE_PREF}' || a.id)
+     WHERE a.closed = 0 AND a.tombstone = 0 AND a.offbudget = 1
+       AND (p.value = ? OR UNICODE_LOWER(a.name) LIKE 'pay later%')
+     ORDER BY a.sort_order, a.name`,
+    [PAY_LATER_TYPE],
+  );
+}
+
+async function createPayLaterAccount(): Promise<string> {
+  const taken = await db.first<{ id: string }>(
+    `SELECT id FROM accounts
+     WHERE UNICODE_LOWER(name) = 'pay later' AND closed = 0 AND tombstone = 0`,
+  );
+  const id: string = await db.insertAccount({
+    name: taken ? 'Pay later plans' : 'Pay later',
+    offbudget: 1,
+    closed: 0,
+  });
+  await db.insertPayee({ name: '', transfer_acct: id });
+  await savePref(`${ACCOUNT_TYPE_PREF}${id}`, PAY_LATER_TYPE);
+  return id;
+}
+
+function validate(args: CreatePayInNArgs) {
+  if (!args.shop.trim()) {
+    throw new Error('A shop is required');
+  }
+  if (!args.provider.trim()) {
+    throw new Error('A provider is required');
+  }
+  if (
+    !Number.isInteger(args.count) ||
+    args.count < PAY_IN_N_MIN ||
+    args.count > PAY_IN_N_MAX
+  ) {
+    throw new Error('Instalments must be between 2 and 12');
+  }
+  if (!PAY_IN_N_EVERY.includes(args.every)) {
+    throw new Error('Unknown frequency');
+  }
+}
+
+export async function createPayInNPlan(
+  args: CreatePayInNArgs,
+): Promise<string> {
+  validate(args);
+  const shop = args.shop.trim();
+  const provider = args.provider.trim();
+
+  let bankAccount = args.bankAccount ?? null;
+  let firstDate = args.date ?? monthUtils.currentDay();
+  const ids = args.transactionIds?.length
+    ? [...new Set(args.transactionIds)]
+    : args.transactionId
+      ? [args.transactionId]
+      : [];
+  const paidSoFar: TransactionEntity[] = [];
+  for (const id of ids) {
+    const transaction = await db.getTransaction(id);
+    if (!transaction) {
+      throw new Error('Transaction not found');
+    }
+    if (transaction.amount >= 0) {
+      throw new Error('The payments must be money going out');
+    }
+    paidSoFar.push(transaction);
+  }
+  // Oldest first: the first payment dates the purchase.
+  paidSoFar.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const synced = paidSoFar[0] ?? null;
+  if (synced) {
+    if (paidSoFar.some(t => t.account !== synced.account)) {
+      throw new Error('The payments must come from the same account');
+    }
+    bankAccount = synced.account;
+    firstDate = synced.date;
+  }
+  if (!bankAccount) {
+    throw new Error('Pick the account the instalments are paid from');
+  }
+
+  // An old plan, tracked by hand: its payments already go to an off-budget
+  // "Pay later" account, where its debt is already recorded.
+  const existingTargets = await Promise.all(
+    paidSoFar.map(payment => offBudgetTransferTarget(payment)),
+  );
+  const isConversion = paidSoFar.length > 0 && existingTargets.every(Boolean);
+  if (!isConversion && paidSoFar.some(payment => payment.transfer_id)) {
+    throw new Error(
+      'Pick payments that are not transfers, or ones that already go to "Pay later"',
+    );
+  }
+  if (isConversion && new Set(existingTargets).size > 1) {
+    throw new Error('The payments must all go to the same "Pay later" account');
+  }
+
+  const paidCount = Math.max(1, paidSoFar.length);
+  const amounts = splitInstalments(
+    args.total,
+    args.count,
+    paidSoFar.map(t => -t.amount),
+  );
+  const dates = instalmentDates(firstDate, args.count, args.every);
+
+  const payLaterAccount =
+    (isConversion ? existingTargets[0] : null) ||
+    args.payLaterAccount ||
+    (await getPayLaterAccounts())[0]?.id ||
+    (await createPayLaterAccount());
+  if (payLaterAccount === bankAccount) {
+    throw new Error('Pay from a bank account, not from "Pay later"');
+  }
+  await savePref(`${ACCOUNT_TYPE_PREF}${payLaterAccount}`, PAY_LATER_TYPE);
+  const toPayLater = await transferPayeeFor(payLaterAccount);
+  const note = payInNNote({ count: args.count, shop });
+
+  // The purchase: the full price becomes a debt, outside the budget. An
+  // old plan already has its debt recorded, so it gets no second one.
+  const purchaseId = isConversion ? null : uuidv4();
+  const added: TransactionEntity[] = purchaseId
+    ? [
+        {
+          id: purchaseId,
+          account: payLaterAccount,
+          date: firstDate,
+          amount: -args.total,
+          payee: await createPayee(shop),
+          notes: note,
+          cleared: true,
+        },
+      ]
+    : [];
+
+  // The payments made so far become transfers from the bank to "Pay later".
+  let firstPaymentId: string;
+  const firstNote = payInNNote({ count: args.count, shop }, 1);
+  if (synced) {
+    firstPaymentId = synced.id;
+    await batchUpdateTransactions({
+      // The bank's name for a charge (e.g. "CB KLARNA 02/02") often isn't
+      // used anywhere else; that's expected, so don't offer to merge it.
+      detectOrphanPayees: false,
+      added,
+      updated: paidSoFar.map((payment, index) => {
+        const paymentNote = payInNNote({ count: args.count, shop }, index + 1);
+        return {
+          id: payment.id,
+          payee: toPayLater,
+          // Each payment comes out of the budget when it's made; an old
+          // plan's payments keep the category they already have.
+          category:
+            (isConversion
+              ? (payment.category ?? args.category)
+              : (args.category ?? payment.category)) ?? undefined,
+          notes: payment.notes
+            ? `${payment.notes} · ${paymentNote}`
+            : paymentNote,
+        };
+      }),
+    });
+  } else {
+    firstPaymentId = uuidv4();
+    added.push({
+      id: firstPaymentId,
+      account: bankAccount,
+      date: firstDate,
+      amount: -amounts[0],
+      payee: toPayLater,
+      category: args.category ?? undefined,
+      notes: firstNote,
+      cleared: false,
+    });
+    await batchUpdateTransactions({ added });
+  }
+
+  // One schedule for the instalments still to pay.
+  const scheduleId = await createSchedule({
+    schedule: {
+      name: `${note} · ${firstDate}`,
+      posts_transaction: false,
+    },
+    conditions: [
+      // Banks name the provider's charges their own way (for example
+      // "CB PAYPAL 23/08/26", with the date in it), so a charge is matched by
+      // account, amount and date, not by its name. The amount is
+      // approximate because providers round the instalments differently.
+      { op: 'is', field: 'account', value: bankAccount },
+      { op: 'isapprox', field: 'amount', value: -amounts[paidCount] },
+      {
+        op: 'isapprox',
+        field: 'date',
+        value: laterInstalmentsRecurrence(
+          firstDate,
+          args.count,
+          args.every,
+          paidCount,
+        ),
+      },
+    ],
+  });
+  // When the provider's charge arrives from the bank, the rule links it to
+  // the plan and turns it into a transfer to "Pay later".
+  const ruleId = await getRuleIdFromScheduleId(scheduleId);
+  if (ruleId) {
+    await updateRule({
+      id: ruleId,
+      actions: [
+        { op: 'link-schedule', value: scheduleId },
+        { op: 'set', field: 'payee', value: toPayLater, type: 'id' },
+        { op: 'set', field: 'notes', value: note, type: 'string' },
+        ...(args.category
+          ? [
+              {
+                op: 'set' as const,
+                field: 'category',
+                value: args.category,
+                type: 'id' as const,
+              },
+            ]
+          : []),
+      ],
+    });
+  }
+
+  // Payments after the first that were already made count towards the plan
+  // the same way later charges from the bank will.
+  if (paidSoFar.length > 1) {
+    await batchUpdateTransactions({
+      // The bank's name for a charge (e.g. "CB KLARNA 02/02") often isn't
+      // used anywhere else; that's expected, so don't offer to merge it.
+      detectOrphanPayees: false,
+      updated: paidSoFar.slice(1).map(payment => ({
+        id: payment.id,
+        schedule: scheduleId,
+      })),
+    });
+  }
+
+  const plan: PayInNPlan = {
+    version: 1,
+    shop,
+    provider,
+    total: args.total,
+    count: args.count,
+    every: args.every,
+    amounts,
+    dates,
+    bankAccount,
+    payLaterAccount,
+    category: args.category,
+    purchaseId,
+    firstPaymentId,
+  };
+  await savePref(`${PLAN_PREF}${scheduleId}`, JSON.stringify(plan));
+  return scheduleId;
+}
+
+async function planStatus(
+  id: string,
+  plan: PayInNPlan,
+): Promise<PayInNPlanStatus | null> {
+  const { data } = await aqlQuery(
+    q('schedules').filter({ id }).select(['id', 'next_date', 'completed']),
+  );
+  const schedule = (
+    data as Array<{ next_date: string | null; completed: boolean }>
+  )[0];
+  if (!schedule) {
+    return null;
+  }
+  const paid = await db.all<{ amount: number }>(
+    `SELECT amount FROM v_transactions
+     WHERE schedule = ? AND account = ? AND is_parent = 0`,
+    [id, plan.bankAccount],
+  );
+  const laterPaid = paid.reduce((sum, row) => sum - row.amount, 0);
+  const paidAmount = Math.min(plan.total, plan.amounts[0] + laterPaid);
+  // Providers round instalments their own way, so a few cents either way
+  // still count as paid.
+  const tolerance = plan.count;
+  const leftAmount = Math.max(0, plan.total - paidAmount);
+  const completed = !!schedule.completed || leftAmount <= tolerance;
+  // Instalments covered by what's been paid: one payment can cover several
+  // (paying early) or the whole rest.
+  const paidCount = completed
+    ? plan.count
+    : Math.max(1, instalmentsCovered(plan.amounts, paidAmount + tolerance));
+
+  return {
+    id,
+    plan,
+    paidCount,
+    paidAmount,
+    leftAmount,
+    nextDate:
+      completed || schedule.next_date == null ? null : schedule.next_date,
+    nextAmount: completed
+      ? null
+      : Math.min(leftAmount, plan.amounts[paidCount] ?? leftAmount),
+    completed,
+  };
+}
+
+function instalmentsCovered(amounts: number[], paid: number) {
+  let covered = 0;
+  let sum = 0;
+  for (const amount of amounts) {
+    sum += amount;
+    if (sum > paid) {
+      break;
+    }
+    covered++;
+  }
+  return covered;
+}
+
+/** Every plan that still has instalments to pay. */
+export async function listPayInNPlans(): Promise<PayInNPlanStatus[]> {
+  const rows = await db.all<{ id: string; value: string | null }>(
+    `SELECT id, value FROM preferences WHERE id LIKE '${PLAN_PREF}%'`,
+  );
+  const plans: PayInNPlanStatus[] = [];
+  for (const row of rows) {
+    const plan = readPayInNPlan(row.value);
+    if (!plan) {
+      continue;
+    }
+    const status = await planStatus(row.id.slice(PLAN_PREF.length), plan);
+    if (status && !status.completed) {
+      plans.push(status);
+    }
+  }
+  return plans.sort((a, b) =>
+    (a.nextDate ?? '').localeCompare(b.nextDate ?? ''),
+  );
+}
+
+async function loadOpenPlan(id: string) {
+  const row = await db.first<{ value: string | null }>(
+    'SELECT value FROM preferences WHERE id = ?',
+    [`${PLAN_PREF}${id}`],
+  );
+  const plan = readPayInNPlan(row?.value);
+  const status = plan ? await planStatus(id, plan) : null;
+  if (!plan || !status) {
+    throw new Error('Plan not found');
+  }
+  if (status.completed) {
+    throw new Error('This plan is already paid off');
+  }
+  return status;
+}
+
+async function recordPayment(
+  status: PayInNPlanStatus,
+  amount: number,
+  notes: string,
+) {
+  const { plan, id } = status;
+  await batchUpdateTransactions({
+    added: [
+      {
+        id: uuidv4(),
+        account: plan.bankAccount,
+        date: monthUtils.currentDay(),
+        amount: -amount,
+        payee: await transferPayeeFor(plan.payLaterAccount),
+        category: plan.category ?? undefined,
+        notes,
+        schedule: id,
+        cleared: false,
+      },
+    ],
+  });
+}
+
+/**
+ * Pays the next instalment today. The ones after it keep their dates, so a
+ * 3 Jan payment made on 20 Dec leaves 3 Feb unchanged.
+ */
+export async function payNextPayInN({ id }: { id: string }) {
+  const status = await loadOpenPlan(id);
+  const amount = status.nextAmount ?? status.leftAmount;
+  await recordPayment(
+    status,
+    amount,
+    payInNNote(status.plan, status.paidCount + 1),
+  );
+  if (status.paidCount + 1 >= status.plan.count) {
+    await updateSchedule({ schedule: { id, completed: true } });
+  } else {
+    await skipNextDate({ id });
+  }
+}
+
+/**
+ * Adds a payment from the bank to a plan by hand, for a provider charge that
+ * didn't link by itself (for example one that arrived several days late).
+ */
+export async function addPaymentToPayInN({
+  id,
+  transactionId,
+}: {
+  id: string;
+  transactionId: string;
+}) {
+  const status = await loadOpenPlan(id);
+  const { plan } = status;
+  const payment = await db.getTransaction(transactionId);
+  if (!payment || payment.amount >= 0) {
+    throw new Error('Pick a payment going out');
+  }
+  if (payment.transfer_id || payment.schedule) {
+    throw new Error('This payment already belongs somewhere else');
+  }
+  if (payment.account !== plan.bankAccount) {
+    throw new Error('The plan is paid from another account');
+  }
+  // A payment made early can be the next instalment, several, or the rest.
+  const paid = -payment.amount;
+  const paysOff = paid + plan.count >= status.leftAmount;
+  const covered = paysOff
+    ? plan.count - status.paidCount
+    : Math.max(
+        1,
+        instalmentsCovered(
+          plan.amounts.slice(status.paidCount),
+          paid + plan.count,
+        ),
+      );
+  const first = status.paidCount + 1;
+  const last = status.paidCount + covered;
+  await batchUpdateTransactions({
+    // The bank's name for a charge (e.g. "CB KLARNA 02/02") often isn't
+    // used anywhere else; that's expected, so don't offer to merge it.
+    detectOrphanPayees: false,
+    updated: [
+      {
+        id: payment.id,
+        payee: await transferPayeeFor(plan.payLaterAccount),
+        category: plan.category ?? payment.category ?? undefined,
+        notes: paysOff
+          ? `${payInNNote(plan)} · paid off`
+          : last > first
+            ? `${payInNNote(plan)} · ${first}-${last}/${plan.count}`
+            : payInNNote(plan, first),
+        schedule: id,
+      },
+    ],
+  });
+  if (paysOff || last >= plan.count) {
+    await updateSchedule({ schedule: { id, completed: true } });
+  } else {
+    for (let i = 0; i < covered; i++) {
+      await skipNextDate({ id });
+    }
+  }
+}
+
+/** Pays everything that is left today and closes the plan. */
+export async function payOffPayInN({ id }: { id: string }) {
+  const status = await loadOpenPlan(id);
+  await recordPayment(
+    status,
+    status.leftAmount,
+    `${payInNNote(status.plan)} · paid off`,
+  );
+  await updateSchedule({ schedule: { id, completed: true } });
+}
