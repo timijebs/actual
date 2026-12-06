@@ -41,6 +41,7 @@ import { SettingsGroup } from './SettingsGroup';
 import { SettingsNav } from './SettingsNav';
 import { SettingsPageTitle } from './SettingsPageTitle';
 import { SettingsRow } from './SettingsRow';
+import { SidebarSettings } from './SidebarSettings';
 
 /**
  * GuapWise keeps About short: its version, and the open-source app it is
@@ -220,6 +221,7 @@ export function GeneralSettings() {
           what YNAB has: no themes (GuapWise is dark), no sidebar editor,
           no budget type (always envelopes), no language picker. */}
       <FormatSettings />
+      <SidebarSettings />
       {isCurrencyExperimentalEnabled && <CurrencySettings />}
       {(serverURL || appLockStatus) && (
         <SettingsGroup title={t('Security')}>
