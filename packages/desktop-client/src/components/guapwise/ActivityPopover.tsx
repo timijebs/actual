@@ -126,6 +126,20 @@ function ActivityBody({
       }))}
       isLoading={rows == null}
       emptyText={t('No activity this month.')}
+      // A picked row opens the same filtered list as View in All Accounts.
+      linkState={{
+        categoryId,
+        filterConditions: [
+          { field: 'category', op: 'is', value: categoryId, type: 'id' },
+          {
+            field: 'date',
+            op: 'is',
+            value: month,
+            options: { month: true },
+            type: 'date',
+          },
+        ],
+      }}
       footer={
         <>
           <FooterButton onPress={onViewAll}>
@@ -162,6 +176,7 @@ export function TransactionsSheet({
   isLoading = false,
   emptyText,
   footer,
+  linkState,
 }: {
   title: string;
   categoryName: string;
@@ -170,6 +185,8 @@ export function TransactionsSheet({
   isLoading?: boolean;
   emptyText: string;
   footer: ReactNode;
+  /** More for All Accounts to show, such as the filter it opens with. */
+  linkState?: Record<string, unknown>;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -180,6 +197,7 @@ export function TransactionsSheet({
   const openTransaction = (id: string) => {
     void navigate('/accounts', {
       state: {
+        ...linkState,
         goBack: true,
         focusTransactionId: id,
         selectFocusedTransaction: true,

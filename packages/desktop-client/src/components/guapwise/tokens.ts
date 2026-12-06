@@ -248,6 +248,12 @@ export const scrollAreaClass = css({
 export const SIDE_PANE_WIDTH = 380;
 
 /**
+ * The Plan's filter line, where each month's tab sticks up. The side pane
+ * starts below it, level with the table's cards.
+ */
+export const PLAN_TAB_ROW_HEIGHT = 44;
+
+/**
  * Privacy mode's blurred copy sits on the right edge like the amount or hint
  * it hides, instead of starting from the left and spilling over.
  */

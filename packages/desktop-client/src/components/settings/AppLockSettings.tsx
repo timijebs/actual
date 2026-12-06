@@ -39,15 +39,15 @@ export function AppLockSettings({
     }
     switch (biometry) {
       case 'faceId':
-        return t('Require Face ID or the device passcode to open Actual.');
+        return t('Require Face ID or the device passcode to open GuapWise.');
       case 'touchId':
-        return t('Require Touch ID or the device passcode to open Actual.');
+        return t('Require Touch ID or the device passcode to open GuapWise.');
       case 'opticId':
-        return t('Require Optic ID or the device passcode to open Actual.');
+        return t('Require Optic ID or the device passcode to open GuapWise.');
       case 'biometrics':
-        return t('Require biometrics or the device passcode to open Actual.');
+        return t('Require biometrics or the device passcode to open GuapWise.');
       default:
-        return t('Require the device passcode to open Actual.');
+        return t('Require the device passcode to open GuapWise.');
     }
   }
 

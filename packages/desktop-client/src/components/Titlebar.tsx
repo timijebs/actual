@@ -261,6 +261,7 @@ export function SidebarMenuButton() {
   return (
     <Button
       aria-label={t('Sidebar menu')}
+      className="sidebar-menu-toggle"
       variant="bare"
       style={{ marginRight: 8 }}
       onHoverStart={e => {

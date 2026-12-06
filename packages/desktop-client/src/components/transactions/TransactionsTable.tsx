@@ -797,7 +797,14 @@ function PayeeCell({
       value={payee?.id}
       valueStyle={valueStyle}
       exposed={focused}
-      onExpose={name => !isPreview && onEdit(id, name)}
+      onExpose={name => {
+        // GuapWise: a scheduled transaction opens its schedule to edit.
+        if (isPreview) {
+          if (transaction.schedule) onNavigateToSchedule(transaction.schedule);
+          return;
+        }
+        onEdit(id, name);
+      }}
       onUpdate={async value => {
         onUpdate('payee', value);
 
@@ -1388,6 +1395,16 @@ const Transaction = memo(function Transaction({
 
   const previewStatus = forceUpcoming ? 'upcoming' : categoryId;
 
+  // GuapWise: like YNAB, a scheduled transaction shows the category it will
+  // land in, and clicking any of its fields opens its schedule to edit.
+  const onExposeField = (name: string) => {
+    if (isPreview) {
+      if (transaction.schedule) onNavigateToSchedule(transaction.schedule);
+      return;
+    }
+    onEdit(id, name);
+  };
+
   // Join in some data
   const payee =
     (payees && payeeId && getPayeesById(payees)[payeeId]) || undefined;
@@ -1663,11 +1680,7 @@ const Transaction = memo(function Transaction({
             formatter={date =>
               date ? formatDate(parseISO(date), dateFormat) : ''
             }
-            onExpose={name => {
-              if (!isPreview) {
-                onEdit(id, name);
-              }
-            }}
+            onExpose={onExposeField}
             onUpdate={value => {
               onUpdate('date', value);
             }}
@@ -1745,7 +1758,7 @@ const Transaction = memo(function Transaction({
             }}
             valueStyle={valueStyle}
             exposed={focusedField === 'account'}
-            onExpose={name => !isPreview && onEdit(id, name)}
+            onExpose={onExposeField}
             onUpdate={async value => {
               // Only ever allow non-null values
               if (value) {
@@ -1821,7 +1834,7 @@ const Transaction = memo(function Transaction({
             onUpdate={value => {
               onUpdate('notes', value?.trim());
             }}
-            onExpose={name => !isPreview && onEdit(id, name)}
+            onExpose={onExposeField}
           />
         );
       case 'group':
@@ -1843,7 +1856,43 @@ const Transaction = memo(function Transaction({
           />
         );
       case 'category':
-        return (isPreview && !isChild) || isParent ? (
+        return isPreview && !isChild && !isParent ? (
+          <Cell
+            key={columnId}
+            /* Scheduled transaction: the category it will land in */
+            name="category"
+            width="flex"
+            focused={focusedField === 'category'}
+            style={{ padding: 0, height: '100%' }}
+            plain
+          >
+            <CellButton
+              bare
+              style={{
+                flex: 1,
+                alignSelf: 'stretch',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'flex-start',
+                padding: '0 5px',
+                color: transaction.previewCategory
+                  ? valueStyle?.color
+                  : theme.pageTextSubdued,
+                fontStyle: transaction.previewCategory ? undefined : 'italic',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              onSelect={() => onExposeField('category')}
+            >
+              {transaction.previewCategory
+                ? (getCategoriesById(categoryGroups)[
+                    transaction.previewCategory
+                  ]?.name ?? '')
+                : t('No category')}
+            </CellButton>
+          </Cell>
+        ) : (isPreview && !isChild) || isParent ? (
           <Cell
             key={columnId}
             /* Category field (Split button) for parent transactions */
@@ -1985,7 +2034,7 @@ const Transaction = memo(function Transaction({
                   : ''
             }
             exposed={focusedField === 'category'}
-            onExpose={name => !isPreview && onEdit(id, name)}
+            onExpose={onExposeField}
             valueStyle={{
               ...(!categoryId
                 ? {
@@ -2055,7 +2104,7 @@ const Transaction = memo(function Transaction({
             valueStyle={valueStyle}
             textAlign="right"
             title={debit}
-            onExpose={name => !isPreview && onEdit(id, name)}
+            onExpose={onExposeField}
             style={{
               ...(isParent && { fontStyle: 'italic' }),
               ...styles.tnum,
@@ -2090,7 +2139,7 @@ const Transaction = memo(function Transaction({
             valueStyle={valueStyle}
             textAlign="right"
             title={credit}
-            onExpose={name => !isPreview && onEdit(id, name)}
+            onExpose={onExposeField}
             style={{
               ...(isParent && { fontStyle: 'italic' }),
               ...styles.tnum,

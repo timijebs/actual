@@ -17,7 +17,6 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { AnimatedLoading } from '@actual-app/components/icons/AnimatedLoading';
-import { SvgLogo } from '@actual-app/components/icons/logo';
 import { SvgDelete } from '@actual-app/components/icons/v0';
 import { Input } from '@actual-app/components/input';
 import { styles } from '@actual-app/components/styles';
@@ -30,6 +29,8 @@ import { css, keyframes } from '@emotion/css';
 import { AutoTextSize } from 'auto-text-size';
 
 import { FeatureErrorFallback } from '#components/FeatureErrorFallback';
+import { GuapwiseLogo } from '#components/guapwise/GuapwiseLogo';
+import { gw } from '#components/guapwise/tokens';
 import { useModalState } from '#hooks/useModalState';
 import { useReducedMotion } from '#hooks/useReducedMotion';
 import { useSwipeToDismiss } from '#hooks/useSwipeToDismiss';
@@ -272,14 +273,15 @@ export const Modal = ({
                   {...containerProps}
                   style={{
                     flex: 1,
-                    padding: 10,
+                    // GuapWise: roomier, rounder windows, like its cards.
+                    padding: '12px 20px 20px',
                     willChange: isSheet ? undefined : 'opacity, transform',
                     maxWidth: '90vw',
                     minWidth: '90vw',
                     maxHeight: 'calc(var(--visual-viewport-height) * 0.9)',
                     minHeight: 0,
-                    borderRadius: 6,
-                    //border: '1px solid ' + theme.modalBorder,
+                    borderRadius: 16,
+                    border: '1px solid ' + theme.modalBorder,
                     color: theme.pageText,
                     backgroundColor: theme.modalBackground,
                     opacity: isHidden ? 0 : 1,
@@ -349,7 +351,7 @@ function getOverlayBackgroundStyle({
   // On desktop, only the top modal blurs: each stacked backdrop filter
   // re-filters the whole viewport, which is extremely slow in Firefox.
   if (isTopModal) {
-    return { backdropFilter: 'blur(1px) brightness(0.9)' };
+    return { backdropFilter: 'blur(2px)', backgroundColor: gw.backdrop };
   }
   // The modal directly below the top one gets a plain dim, equal to brightness(0.9).
   if (isDirectlyBelowTopModal) {
@@ -502,7 +504,7 @@ export function ModalHeader({
         justifyContent: 'center',
         alignItems: 'center',
         position: 'relative',
-        height: 60,
+        height: 52,
         flex: 'none',
         display: 'flex',
         margin: 0,
@@ -528,10 +530,9 @@ export function ModalHeader({
           }}
         >
           {showLogo && (
-            <SvgLogo
-              aria-label={t('Modal logo')}
-              width={30}
-              height={30}
+            <GuapwiseLogo
+              title={t('GuapWise')}
+              size={30}
               style={{ justifyContent: 'center', alignSelf: 'center' }}
             />
           )}
@@ -604,7 +605,7 @@ export function ModalTitle({
     <Input
       ref={inputRef}
       style={{
-        fontSize: 25,
+        fontSize: 19,
         fontWeight: 700,
         textAlign: 'center',
         ...style,
@@ -628,10 +629,10 @@ export function ModalTitle({
         <AutoTextSize
           as={Text}
           minFontSizePx={15}
-          maxFontSizePx={25}
+          maxFontSizePx={19}
           onClick={onTitleClick}
           style={{
-            fontSize: 25,
+            fontSize: 19,
             fontWeight: 700,
             textAlign: 'center',
             ...(isEditable && styles.underlinedText),
@@ -644,7 +645,7 @@ export function ModalTitle({
         <TextOneLine
           onClick={onTitleClick}
           style={{
-            fontSize: 25,
+            fontSize: 19,
             fontWeight: 700,
             textAlign: 'center',
             ...(isEditable && styles.underlinedText),

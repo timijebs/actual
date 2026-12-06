@@ -50,6 +50,7 @@ function EnvelopePlan() {
   const currentMonth = monthUtils.currentMonth();
   const [startMonthPref, setStartMonthPref] = useLocalPref('budget.startMonth');
   const [maxMonthsPref, setMaxMonthsPref] = useGlobalPref('maxMonths');
+  const [, setFloatingSidebar] = useGlobalPref('floatingSidebar');
   const [collapsedPref, setCollapsedPref] = useLocalPref('budget.collapsed');
   const [filter, setFilter] = useState<PlanFilter>('all');
   const [isCompact, setIsCompact] = useState(readCompactView);
@@ -154,6 +155,48 @@ function EnvelopePlan() {
     ['snoozed', t('Paused')],
   ];
 
+  const isTight = monthCount > 1;
+  const filterBar = (
+    <div
+      role="group"
+      aria-label={t('Filter categories')}
+      style={{
+        display: 'flex',
+        gap: isTight ? 4 : 8,
+        // One line always, so the month tabs keep their height; with two
+        // months the chips shrink, and any that don't fit scroll sideways.
+        flexWrap: 'nowrap',
+        overflowX: 'auto',
+        minWidth: 0,
+      }}
+    >
+      {filters.map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={filter === value}
+          onClick={() => setFilter(value)}
+          className={css({
+            minHeight: 28,
+            padding: isTight ? '2px 8px' : '3px 12px',
+            flexShrink: 0,
+            borderRadius: 999,
+            border: `1px solid ${filter === value ? gw.gold : gw.line}`,
+            background: filter === value ? gw.gold : gw.surfaceRaised,
+            color: filter === value ? gw.onGold : gw.text,
+            font: 'inherit',
+            fontSize: isTight ? 12 : 13,
+            fontWeight: 500,
+            whiteSpace: 'nowrap',
+            cursor: 'pointer',
+          })}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <SheetNameProvider name={monthUtils.sheetForMonth(month)}>
       {/* Like YNAB, the header and filters stay put while the budget and
@@ -194,58 +237,12 @@ function EnvelopePlan() {
             // Every month is already warmed up, so switching months keeps
             // the screen in place and only the numbers change.
             onChangeMonth={setStartMonthPref}
-            onChangeMonthCount={setMaxMonthsPref}
-          />
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              flexWrap: 'wrap',
+            onChangeMonthCount={count => {
+              setMaxMonthsPref(count);
+              // Two months need the width, so the sidebar tucks away.
+              if (count > 1) setFloatingSidebar(true);
             }}
-          >
-            <div
-              role="group"
-              aria-label={t('Filter categories')}
-              style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
-            >
-              {filters.map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={filter === value}
-                  onClick={() => setFilter(value)}
-                  className={css({
-                    minHeight: 28,
-                    padding: '3px 12px',
-                    borderRadius: 999,
-                    border: `1px solid ${filter === value ? gw.gold : gw.line}`,
-                    background: filter === value ? gw.gold : gw.surfaceRaised,
-                    color: filter === value ? gw.onGold : gw.text,
-                    font: 'inherit',
-                    fontSize: 13,
-                    fontWeight: 500,
-                    cursor: 'pointer',
-                  })}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <PlanToolbar
-              activeMonth={activeMonth}
-              isCompact={isCompact}
-              onAddGroup={onAddGroup}
-              onUndo={undo}
-              onRedo={redo}
-              onToggleCompact={() => {
-                setIsCompact(!isCompact);
-                saveCompactView(!isCompact);
-              }}
-            />
-          </div>
+          />
 
           <div
             style={{
@@ -307,6 +304,21 @@ function EnvelopePlan() {
               }
               activeMonth={activeMonth}
               onActivateMonth={setActiveMonthChoice}
+              filterBar={filterBar}
+              toolbar={
+                <PlanToolbar
+                  activeMonth={activeMonth}
+                  isCompact={isCompact}
+                  isTight={monthCount > 1}
+                  onAddGroup={onAddGroup}
+                  onUndo={undo}
+                  onRedo={redo}
+                  onToggleCompact={() => {
+                    setIsCompact(!isCompact);
+                    saveCompactView(!isCompact);
+                  }}
+                />
+              }
             />
             {/* The pane follows the active month, in one- or two-month view. */}
             <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>

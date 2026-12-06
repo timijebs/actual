@@ -15,7 +15,12 @@ import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
 import { ChevronDownIcon } from './PlanTable';
-import { gw, scrollAreaClass, SIDE_PANE_WIDTH } from './tokens';
+import {
+  gw,
+  PLAN_TAB_ROW_HEIGHT,
+  scrollAreaClass,
+  SIDE_PANE_WIDTH,
+} from './tokens';
 
 type SideCardsProps = {
   month: string;
@@ -47,6 +52,7 @@ export function SideCards({
         flex: `0 1 ${SIDE_PANE_WIDTH}px`,
         width: SIDE_PANE_WIDTH,
         minWidth: 300,
+        marginTop: PLAN_TAB_ROW_HEIGHT,
         // The pane scrolls on its own, like YNAB's.
         overflowY: 'auto',
         paddingBottom: 24,
@@ -247,13 +253,16 @@ function FutureMonthLine({ month }: { month: string }) {
     useEnvelopeSheetValue(envelopeBudget.totalBudgeted) ?? 0;
   const preview = useAutoAssignPreview(month, []);
   if (totalBudgeted === 0) return null;
-  // How much of that month's targets is already covered.
+  // What's assigned in that month, set against that month's targets.
+  const assigned = -totalBudgeted;
   const progress =
     preview && preview.targets > 0
-      ? Math.round(
-          (Math.max(0, preview.targets - preview.underfunded) /
-            preview.targets) *
-            100,
+      ? Math.min(
+          100,
+          // Any amount assigned shows at least a sliver.
+          assigned > 0
+            ? Math.max(1, Math.round((assigned / preview.targets) * 100))
+            : 0,
         )
       : 100;
   return (
@@ -267,7 +276,7 @@ function FutureMonthLine({ month }: { month: string }) {
       }}
     >
       <span
-        title={t('{{progress}}% of its targets covered', { progress })}
+        title={t('{{progress}}% of its targets assigned', { progress })}
         style={{
           display: 'flex',
           color: progress >= 100 ? gw.green : gw.lilac,
@@ -287,7 +296,8 @@ function FutureMonthLine({ month }: { month: string }) {
 
 /** A ring that fills like a pie as a month's targets get covered. */
 function FillRing({ progress }: { progress: number }) {
-  const clamped = Math.min(99.9, Math.max(0, progress));
+  // A sliver stays visible, so a little assigned never looks like none.
+  const clamped = Math.min(99.9, Math.max(progress > 0 ? 6 : 0, progress));
   const angle = (clamped / 100) * 2 * Math.PI;
   const x = 8 + 4 * Math.sin(angle);
   const y = 8 - 4 * Math.cos(angle);

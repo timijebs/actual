@@ -34,7 +34,12 @@ import { MoveMoney } from './MoveMoney';
 import { describeCategory, matchesFilter, splitEmoji } from './planUtils';
 import type { CategoryNumbers, CategoryStatus, PlanFilter } from './planUtils';
 import { RecentMoves } from './RecentMoves';
-import { gw, rightAlignedPrivacy, scrollAreaClass } from './tokens';
+import {
+  gw,
+  PLAN_TAB_ROW_HEIGHT,
+  rightAlignedPrivacy,
+  scrollAreaClass,
+} from './tokens';
 import { useSnoozed } from './useSnoozed';
 import { evaluateFor, useTarget } from './useTarget';
 import { useUpcoming } from './useUpcoming';
@@ -59,6 +64,10 @@ type PlanTableProps = {
   /** The month Assign and the side cards work on. */
   activeMonth: string;
   onActivateMonth: (month: string) => void;
+  /** The filter chips, on the line where each month's tab sticks up. */
+  filterBar: ReactNode;
+  /** Category group, Undo, Redo and the rest, just above Category. */
+  toolbar: ReactNode;
 };
 
 /** Space between the two cards in two-month view. */
@@ -71,7 +80,8 @@ export function gridColumns(monthCount: number) {
   // shares the category card and the second gets a card of its own.
   return monthCount === 1
     ? 'minmax(240px, 1.15fr) minmax(330px, 1fr)'
-    : `minmax(220px, 1.5fr) minmax(240px, 1fr) ${CARD_GAP}px minmax(240px, 1fr)`;
+    : // Two months show no hints by the names, so the names take less room.
+      `minmax(200px, 1.1fr) minmax(240px, 1fr) ${CARD_GAP}px minmax(240px, 1fr)`;
 }
 
 /**
@@ -81,7 +91,8 @@ export function gridColumns(monthCount: number) {
 const ROW_HEIGHT = 44;
 const COMPACT_ROW_HEIGHT = 34;
 const GROUP_ROW_HEIGHT = 38;
-const HEADER_ROW_HEIGHT = 56;
+const HEADER_ROW_HEIGHT = 70;
+const TAB_ROW_HEIGHT = PLAN_TAB_ROW_HEIGHT;
 
 /**
  * Like the tables in Reflect, row lines and row colours stop a little short
@@ -116,8 +127,10 @@ const cellClass = css({
     bottom: 0,
     left: 'var(--gw-inset-l)',
     right: 'var(--gw-inset-r)',
+    // Each corner can be squared on its own, so selected rows that touch
+    // join into one block.
     borderRadius:
-      'var(--gw-radius-l) var(--gw-radius-r) var(--gw-radius-r) var(--gw-radius-l)',
+      'var(--gw-join-tl, var(--gw-radius-l)) var(--gw-join-tr, var(--gw-radius-r)) var(--gw-join-br, var(--gw-radius-r)) var(--gw-join-bl, var(--gw-radius-l))',
     background: 'var(--gw-row-bg)',
   },
   '&::after': {
@@ -305,6 +318,8 @@ export function PlanTable({
   onPickCategory,
   activeMonth,
   onActivateMonth,
+  filterBar,
+  toolbar,
 }: PlanTableProps) {
   const { t } = useTranslation();
   const columns = gridColumns(months.length);
@@ -314,6 +329,41 @@ export function PlanTable({
       .map(category => category.id),
   );
   const selectedCount = visibleIds.filter(id => selected.includes(id)).length;
+
+  // Shift selects every category between the last one picked and this one,
+  // as in YNAB and the account registers.
+  const anchorRef = useRef<string | null>(null);
+  const rangeTo = (id: string) => {
+    const from = anchorRef.current ? visibleIds.indexOf(anchorRef.current) : -1;
+    const to = visibleIds.indexOf(id);
+    if (from === -1 || to === -1) return [id];
+    return visibleIds.slice(Math.min(from, to), Math.max(from, to) + 1);
+  };
+  const selectCategory = (
+    id: string,
+    isSelected: boolean,
+    isRange: boolean,
+  ) => {
+    if (isRange && anchorRef.current) {
+      onSelect(rangeTo(id), true);
+      return;
+    }
+    anchorRef.current = id;
+    onSelect([id], isSelected);
+  };
+  const pickCategory = (id: string, isAdditive: boolean, isRange: boolean) => {
+    if (isRange && anchorRef.current) {
+      const range = rangeTo(id);
+      onSelect(
+        visibleIds.filter(other => !range.includes(other)),
+        false,
+      );
+      onSelect(range, true);
+      return;
+    }
+    anchorRef.current = id;
+    onPickCategory(id, isAdditive);
+  };
   // Hooks can't run in a loop, so the (at most two) months each get a call.
   const lastMonth = months[months.length - 1];
   const firstUpcoming = useUpcoming(months[0]);
@@ -426,6 +476,21 @@ export function PlanTable({
             & .gw-heading-row > *`]: {
             '--gw-row-line': 'transparent',
           },
+          // Selected rows next to each other read as one rounded block:
+          // no line and no rounded corners where they touch.
+          [`& [role="row"][aria-selected="true"]:has(+ [role="row"][aria-selected="true"]),
+            & [role="rowgroup"]:has(+ [role="rowgroup"] > [role="row"]:first-child[aria-selected="true"]) > [role="row"][aria-selected="true"]:last-child`]:
+            {
+              '--gw-join-bl': '0px',
+              '--gw-join-br': '0px',
+              '& > *': { '--gw-row-line': 'transparent' },
+            },
+          [`& [role="row"][aria-selected="true"] + [role="row"][aria-selected="true"],
+            & [role="rowgroup"]:has(> [role="row"]:last-child[aria-selected="true"]) + [role="rowgroup"] > [role="row"]:first-child[aria-selected="true"]`]:
+            {
+              '--gw-join-tl': '0px',
+              '--gw-join-tr': '0px',
+            },
         },
         // While a filter is on, a group with no matching category disappears,
         // and a short note shows when nothing at all matches.
@@ -449,67 +514,40 @@ export function PlanTable({
           background: gw.page,
         }}
       >
-        {/* One heading row: the month's name sits over its columns. With
-          two months, a click on a name makes it the month Assign, the
-          filters and the side pane work on. */}
+        {/* Each month's name is a tab on top of its card, level with the
+          filters; with two months, a click on one makes it the month
+          Assign, the filters and the side pane work on. */}
         <div
-          role="row"
-          className="gw-heading-row"
           style={{
-            ...rowStyle(columns, gw.surface, HEADER_ROW_HEIGHT),
-            fontSize: 12,
-            fontWeight: 600,
-            letterSpacing: '0.07em',
-            textTransform: 'uppercase',
-            color: gw.muted,
+            display: 'grid',
+            gridTemplateColumns: columns,
+            alignItems: 'end',
+            minHeight: TAB_ROW_HEIGHT,
           }}
         >
-          <CategoryCell
-            role="columnheader"
+          <div
             style={{
-              alignItems: 'flex-end',
+              display: 'flex',
+              alignItems: 'center',
+              minWidth: 0,
               paddingBottom: 8,
-              borderRadius: cornerRadius('top', CATEGORY_EDGE),
+              paddingRight: 12,
             }}
           >
-            <span style={{ width: 14, flexShrink: 0 }} />
-            <CollapseToggle
-              isCollapsed={allCollapsed}
-              label={
-                allCollapsed ? t('Expand all groups') : t('Collapse all groups')
-              }
-              onToggle={onToggleAllGroups}
-            />
-            <SelectBox
-              label={t('Select all categories')}
-              isChecked={
-                visibleIds.length > 0 && selectedCount === visibleIds.length
-              }
-              isIndeterminate={
-                selectedCount > 0 && selectedCount < visibleIds.length
-              }
-              onChange={isSelected => onSelect(visibleIds, isSelected)}
-            />
-            <span style={{ marginLeft: 4 }}>
-              <Trans>Category</Trans>
-            </span>
-          </CategoryCell>
+            {filterBar}
+          </div>
           <MonthCells months={months}>
-            {(month, edge) => {
+            {month => {
               const isActive = month === activeMonth && months.length > 1;
               return (
-                <MonthBlock
-                  isTight={isTight}
-                  edge={edge}
+                <div
                   style={{
-                    borderRadius: cornerRadius('top', edge),
-                    gridTemplateRows: '22px auto',
-                    alignContent: 'end',
-                    rowGap: 4,
-                    paddingBottom: 8,
-                    ...(isTight
-                      ? { fontSize: 11, letterSpacing: '0.04em' }
-                      : { fontSize: 12 }),
+                    alignSelf: 'stretch',
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: '6px 10px 0',
+                    background: gw.surface,
+                    borderRadius: `${CARD_RADIUS}px ${CARD_RADIUS}px 0 0`,
                   }}
                 >
                   <button
@@ -524,17 +562,14 @@ export function PlanTable({
                     }
                     onClick={() => onActivateMonth(month)}
                     className={css({
-                      gridColumn: '1 / -1',
-                      justifySelf: 'stretch',
-                      height: 22,
+                      flex: 1,
+                      height: 30,
                       padding: 0,
-                      borderRadius: 6,
+                      borderRadius: 8,
                       border: 0,
                       font: 'inherit',
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: 600,
-                      letterSpacing: 0,
-                      textTransform: 'none',
                       cursor: months.length > 1 ? 'pointer' : 'default',
                       background: isActive ? gw.goldSoft : 'transparent',
                       color: isActive ? gw.gold : gw.text,
@@ -550,10 +585,95 @@ export function PlanTable({
                   >
                     {monthUtils.format(month, 'MMMM yyyy')}
                   </button>
-                  <MonthHeaders />
-                </MonthBlock>
+                </div>
               );
             }}
+          </MonthCells>
+        </div>
+        {/* The column headings, with the Plan's actions above Category. */}
+        <div
+          role="row"
+          className="gw-heading-row"
+          style={{
+            ...rowStyle(columns, gw.surface, HEADER_ROW_HEIGHT),
+            fontSize: 12,
+            fontWeight: 600,
+            letterSpacing: '0.07em',
+            textTransform: 'uppercase',
+            color: gw.muted,
+          }}
+        >
+          <CategoryCell
+            role="columnheader"
+            style={{
+              flexDirection: 'column',
+              alignItems: 'stretch',
+              justifyContent: 'space-between',
+              padding: `8px 12px 8px ${INSET + 4}px`,
+              borderRadius: `${CARD_RADIUS}px 0 0 0`,
+            }}
+          >
+            <div
+              style={{
+                letterSpacing: 0,
+                textTransform: 'none',
+                // The first button's icon lines up with the arrow below.
+                marginLeft: -6,
+                minWidth: 0,
+              }}
+            >
+              {toolbar}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 14, flexShrink: 0 }} />
+              <CollapseToggle
+                isCollapsed={allCollapsed}
+                label={
+                  allCollapsed
+                    ? t('Expand all groups')
+                    : t('Collapse all groups')
+                }
+                onToggle={onToggleAllGroups}
+              />
+              <SelectBox
+                label={t('Select all categories')}
+                isChecked={
+                  visibleIds.length > 0 && selectedCount === visibleIds.length
+                }
+                isIndeterminate={
+                  selectedCount > 0 && selectedCount < visibleIds.length
+                }
+                onChange={isSelected => onSelect(visibleIds, isSelected)}
+              />
+              <span style={{ marginLeft: 4 }}>
+                <Trans>Category</Trans>
+              </span>
+            </div>
+          </CategoryCell>
+          <MonthCells months={months}>
+            {(month, edge) => (
+              <MonthBlock
+                isTight={isTight}
+                edge={edge}
+                style={{
+                  alignContent: 'end',
+                  // The full shorthand, so React never drops the bottom
+                  // padding when it re-applies the block's own padding.
+                  ...(isTight
+                    ? {
+                        padding: '0 16px 10px',
+                        fontSize: 11,
+                        letterSpacing: '0.04em',
+                      }
+                    : {
+                        padding: `0 ${INSET + 18}px 10px 18px`,
+                        fontSize: 12,
+                      }),
+                }}
+              >
+                <MonthHeaders />
+              </MonthBlock>
+            )}
           </MonthCells>
         </div>
       </div>
@@ -604,11 +724,11 @@ export function PlanTable({
                         onShowActivity={onShowActivity}
                         isCompact={isCompact}
                         isSelected={selected.includes(category.id)}
-                        onSelect={isSelected =>
-                          onSelect([category.id], isSelected)
+                        onSelect={(isSelected, isRange) =>
+                          selectCategory(category.id, isSelected, isRange)
                         }
-                        onPick={isAdditive =>
-                          onPickCategory(category.id, isAdditive)
+                        onPick={(isAdditive, isRange) =>
+                          pickCategory(category.id, isAdditive, isRange)
                         }
                         drag={drag}
                         plan={plan}
@@ -761,13 +881,20 @@ function GroupRow({
 }: GroupRowProps) {
   const { t } = useTranslation();
   const selectedCount = categoryIds.filter(id => selected.includes(id)).length;
+  const isAllSelected =
+    categoryIds.length > 0 && selectedCount === categoryIds.length;
   const isDragged =
     drag.dragging?.kind === 'group' && drag.dragging.id === group.id;
   return (
     <div
       role="row"
+      aria-selected={isAllSelected}
       style={{
-        ...rowStyle(columns, gw.surfaceRaised, GROUP_ROW_HEIGHT),
+        ...rowStyle(
+          columns,
+          isAllSelected ? gw.rowSelected : gw.surfaceRaised,
+          GROUP_ROW_HEIGHT,
+        ),
         fontWeight: 600,
         opacity: isDragged ? 0.4 : undefined,
       }}
@@ -813,9 +940,7 @@ function GroupRow({
         />
         <SelectBox
           label={t('Select {{name}}', { name: group.name })}
-          isChecked={
-            categoryIds.length > 0 && selectedCount === categoryIds.length
-          }
+          isChecked={isAllSelected}
           isIndeterminate={
             selectedCount > 0 && selectedCount < categoryIds.length
           }
@@ -918,8 +1043,8 @@ type CategoryRowProps = {
   onSetBudget: (month: string, categoryId: string, amount: number) => void;
   onShowActivity: (categoryId: string, month: string) => void;
   isSelected: boolean;
-  onSelect: (isSelected: boolean) => void;
-  onPick: (isAdditive: boolean) => void;
+  onSelect: (isSelected: boolean, isRange: boolean) => void;
+  onPick: (isAdditive: boolean, isRange: boolean) => void;
   plan: MonthPlan;
 };
 
@@ -1066,7 +1191,7 @@ function CategoryRow({
       aria-selected={isSelected}
       onClick={event => {
         if (isRowBackgroundClick(event)) {
-          onPick(event.metaKey || event.ctrlKey || event.shiftKey);
+          onPick(event.metaKey || event.ctrlKey, event.shiftKey);
         }
       }}
       onDragOver={event => {
@@ -1698,6 +1823,9 @@ function Amount({
 type ToolbarButtonProps = {
   children: ReactNode;
   primary?: boolean;
+  /** Shown as a tooltip and read out when the button shows only its icon. */
+  label?: string;
+  style?: CSSProperties;
   onPress: () => void;
 };
 
@@ -1708,6 +1836,8 @@ type PlanToolbarProps = {
   onUndo: () => void;
   onRedo: () => void;
   onToggleCompact: () => void;
+  /** Two months on screen: the less used buttons show only their icons. */
+  isTight?: boolean;
 };
 
 /**
@@ -1721,55 +1851,69 @@ export function PlanToolbar({
   onUndo,
   onRedo,
   onToggleCompact,
+  isTight = false,
 }: PlanToolbarProps) {
   const { t } = useTranslation();
+  const compactLabel = isCompact ? t('Expanded view') : t('Compact view');
   return (
     <div
       role="toolbar"
       aria-label={t('Plan actions')}
       style={{
         display: 'flex',
-        gap: 4,
+        gap: 2,
         alignItems: 'center',
-        flexWrap: 'wrap',
+        whiteSpace: 'nowrap',
       }}
     >
       <ToolbarButton primary onPress={onAddGroup}>
         <PlusIcon />
         <Trans>Category group</Trans>
       </ToolbarButton>
-      <ToolbarButton onPress={onUndo}>
+      <ToolbarButton onPress={onUndo} label={isTight ? t('Undo') : undefined}>
         <UndoIcon />
-        <Trans>Undo</Trans>
+        {!isTight && <Trans>Undo</Trans>}
       </ToolbarButton>
-      <ToolbarButton onPress={onRedo}>
+      <ToolbarButton onPress={onRedo} label={isTight ? t('Redo') : undefined}>
         <span style={{ display: 'flex', transform: 'scaleX(-1)' }}>
           <UndoIcon />
         </span>
-        <Trans>Redo</Trans>
+        {!isTight && <Trans>Redo</Trans>}
       </ToolbarButton>
-      <RecentMoves month={activeMonth} />
-      <ToolbarButton onPress={onToggleCompact}>
+      <RecentMoves month={activeMonth} isIconOnly={isTight} />
+      <ToolbarButton
+        onPress={onToggleCompact}
+        label={compactLabel}
+        style={{ marginLeft: 'auto' }}
+      >
         <span aria-hidden="true" style={{ display: 'flex' }}>
           {isCompact ? <ExpandIcon /> : <CompactIcon />}
         </span>
-        {isCompact ? <Trans>Expanded view</Trans> : <Trans>Compact view</Trans>}
       </ToolbarButton>
     </div>
   );
 }
 
-function ToolbarButton({ children, primary, onPress }: ToolbarButtonProps) {
+function ToolbarButton({
+  children,
+  primary,
+  label,
+  style,
+  onPress,
+}: ToolbarButtonProps) {
   return (
     <button
       type="button"
       onClick={onPress}
+      aria-label={label}
+      title={label}
+      style={style}
       className={css({
         display: 'flex',
         alignItems: 'center',
         gap: 6,
         minHeight: 30,
-        padding: '0 10px',
+        padding: '0 8px',
         borderRadius: 8,
         border: 0,
         background: 'transparent',
@@ -1993,7 +2137,8 @@ type SelectBoxProps = {
   isChecked: boolean;
   isIndeterminate?: boolean;
   isDisabled?: boolean;
-  onChange: (isChecked: boolean) => void;
+  /** isRange: Shift was held, so everything since the last pick goes too. */
+  onChange: (isChecked: boolean, isRange: boolean) => void;
 };
 
 function SelectBox({
@@ -2004,6 +2149,7 @@ function SelectBox({
   onChange,
 }: SelectBoxProps) {
   const ref = useRef<HTMLInputElement>(null);
+  const isShiftRef = useRef(false);
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = isIndeterminate;
   }, [isIndeterminate]);
@@ -2014,7 +2160,13 @@ function SelectBox({
       aria-label={label}
       checked={isChecked}
       disabled={isDisabled}
-      onChange={event => onChange(event.target.checked)}
+      onPointerDown={event => {
+        isShiftRef.current = event.shiftKey;
+      }}
+      onKeyDown={() => {
+        isShiftRef.current = false;
+      }}
+      onChange={event => onChange(event.target.checked, isShiftRef.current)}
       className={css({
         appearance: 'none',
         flexShrink: 0,

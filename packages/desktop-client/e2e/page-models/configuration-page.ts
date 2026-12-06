@@ -81,7 +81,7 @@ export class ConfigurationPage {
       case 'Actual':
         await this.page
           .getByRole('button', {
-            name: 'Actual Import a file exported from Actual',
+            name: 'GuapWise backup A zip saved from GuapWise, or exported from Actual Budget',
           })
           .click();
         await this.page.getByRole('button', { name: 'Select file...' }).click();

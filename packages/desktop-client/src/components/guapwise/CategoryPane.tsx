@@ -29,7 +29,12 @@ import {
   describeTargetMode,
   TargetEditor,
 } from './TargetEditor';
-import { gw, scrollAreaClass, SIDE_PANE_WIDTH } from './tokens';
+import {
+  gw,
+  PLAN_TAB_ROW_HEIGHT,
+  scrollAreaClass,
+  SIDE_PANE_WIDTH,
+} from './tokens';
 import { useSnoozed } from './useSnoozed';
 import { evaluateFor, useTarget } from './useTarget';
 import { useUpcoming } from './useUpcoming';
@@ -58,6 +63,7 @@ export function CategoryPane({ category, month }: CategoryPaneProps) {
         flex: `0 1 ${SIDE_PANE_WIDTH}px`,
         width: SIDE_PANE_WIDTH,
         minWidth: 300,
+        marginTop: PLAN_TAB_ROW_HEIGHT,
         // The pane scrolls on its own, like YNAB's.
         overflowY: 'auto',
         paddingBottom: 24,

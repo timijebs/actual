@@ -25,6 +25,8 @@ export type TransactionEntity = {
   reconciled?: boolean;
   tombstone?: boolean;
   forceUpcoming?: boolean;
+  /** GuapWise: on a scheduled (preview) transaction, the category its rules set. */
+  previewCategory?: CategoryEntity['id'];
   schedule?: ScheduleEntity['id'];
   subtransactions?: TransactionEntity[];
   _unmatched?: boolean;

@@ -111,6 +111,7 @@ export function usePreviewTransactions({
           const withDefaults = newTrans.map(t => ({
             ...t,
             category: t.schedule != null ? statuses.get(t.schedule) : undefined,
+            previewCategory: t.category,
             schedule: t.schedule,
             sort_order:
               t.schedule != null
