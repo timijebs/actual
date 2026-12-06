@@ -67,7 +67,9 @@ type PlanTableProps = {
   onPickCategory: (categoryId: string, isAdditive: boolean) => void;
   /** The month Assign and the side cards work on. */
   activeMonth: string;
-  onActivateMonth: (month: string) => void;
+  /** Months picked for Quick fill (both, in two-month view). */
+  activeMonths?: string[];
+  onActivateMonth: (month: string, isAdditive: boolean) => void;
   /** The filter chips, on the line where each month's tab sticks up. */
   filterBar: ReactNode;
   /** Category group, Undo, Redo and the rest, just above Category. */
@@ -324,6 +326,7 @@ export function PlanTable({
   onSelect,
   onPickCategory,
   activeMonth,
+  activeMonths = [activeMonth],
   onActivateMonth,
   filterBar,
 }: PlanTableProps) {
@@ -558,7 +561,7 @@ export function PlanTable({
               if (months.length === 1) {
                 return <div aria-hidden="true" />;
               }
-              const isActive = month === activeMonth;
+              const isActive = activeMonths.includes(month);
               return (
                 <div
                   style={{
@@ -575,11 +578,17 @@ export function PlanTable({
                 >
                   <button
                     type="button"
-                    aria-pressed={month === activeMonth}
-                    title={t('Make {{month}} the month Assign works on', {
-                      month: monthUtils.format(month, 'MMMM'),
-                    })}
-                    onClick={() => onActivateMonth(month)}
+                    aria-pressed={isActive}
+                    title={t(
+                      'Make {{month}} the month Assign works on. Ctrl-click to pick both months for Quick fill.',
+                      { month: monthUtils.format(month, 'MMMM') },
+                    )}
+                    onClick={event =>
+                      onActivateMonth(
+                        month,
+                        event.ctrlKey || event.metaKey || event.shiftKey,
+                      )
+                    }
                     className={css({
                       flex: 1,
                       padding: 0,

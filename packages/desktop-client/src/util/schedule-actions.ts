@@ -3,11 +3,13 @@ import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
 import { getUpcomingDays } from '@actual-app/core/shared/schedules';
 import type {
+  RecurConfig,
   RuleActionEntity,
   RuleConditionEntity,
   ScheduleEntity,
   TransactionEntity,
 } from '@actual-app/core/types/models';
+import { addDays, addMonths, addWeeks, addYears } from 'date-fns';
 
 export function isFutureTransaction(transaction: TransactionEntity): boolean {
   const today = monthUtils.currentDay();
@@ -29,11 +31,72 @@ export function calculateFutureTransactionInfo(
   return { isBeyondWindow, daysUntilTransaction, upcomingDays };
 }
 
+/** GuapWise: how often a transaction repeats, as YNAB offers it. */
+export type RepeatChoice =
+  | 'never'
+  | 'weekly'
+  | 'every-other-week'
+  | 'every-4-weeks'
+  | 'monthly'
+  | 'every-other-month'
+  | 'every-3-months'
+  | 'twice-a-year'
+  | 'yearly';
+
+const REPEATS: Record<
+  Exclude<RepeatChoice, 'never'>,
+  { frequency: RecurConfig['frequency']; interval: number }
+> = {
+  weekly: { frequency: 'weekly', interval: 1 },
+  'every-other-week': { frequency: 'weekly', interval: 2 },
+  'every-4-weeks': { frequency: 'weekly', interval: 4 },
+  monthly: { frequency: 'monthly', interval: 1 },
+  'every-other-month': { frequency: 'monthly', interval: 2 },
+  'every-3-months': { frequency: 'monthly', interval: 3 },
+  'twice-a-year': { frequency: 'monthly', interval: 6 },
+  yearly: { frequency: 'yearly', interval: 1 },
+};
+
+/** The date `steps` repeats after `date`. */
+export function nextRepeatDate(
+  date: string,
+  repeat: Exclude<RepeatChoice, 'never'>,
+  steps = 1,
+): string {
+  const { frequency, interval } = REPEATS[repeat];
+  const parsed = monthUtils.parseDate(date);
+  const n = interval * steps;
+  return monthUtils.dayFromDate(
+    frequency === 'weekly'
+      ? addWeeks(parsed, n)
+      : frequency === 'yearly'
+        ? addYears(parsed, n)
+        : frequency === 'daily'
+          ? addDays(parsed, n)
+          : addMonths(parsed, n),
+  );
+}
+
 export async function createSingleTimeScheduleFromTransaction(
   transaction: TransactionEntity,
+  /** GuapWise: a repeating schedule from `start` instead of a single date. */
+  repeat?: { choice: Exclude<RepeatChoice, 'never'>; start: string },
 ): Promise<ScheduleEntity['id']> {
   const conditions: RuleConditionEntity[] = [
-    { op: 'is', field: 'date', value: transaction.date },
+    repeat
+      ? {
+          op: 'isapprox',
+          field: 'date',
+          value: {
+            start: repeat.start,
+            ...REPEATS[repeat.choice],
+            patterns: [],
+            skipWeekend: false,
+            weekendSolveMode: 'after',
+            endMode: 'never',
+          } satisfies RecurConfig,
+        }
+      : { op: 'is', field: 'date', value: transaction.date },
   ];
 
   const actions: RuleActionEntity[] = [];
@@ -125,7 +188,9 @@ export async function createSingleTimeScheduleFromTransaction(
 
   const formattedDate = monthUtils.format(transaction.date, 'MMM dd, yyyy');
   const timestamp = Date.now();
-  const scheduleName = `Auto-created future transaction (${formattedDate}) - ${timestamp}`;
+  const scheduleName = repeat
+    ? `${transaction.notes || 'Repeating transaction'} - ${timestamp}`
+    : `Auto-created future transaction (${formattedDate}) - ${timestamp}`;
 
   const scheduleId = await send('schedule/create', {
     conditions,

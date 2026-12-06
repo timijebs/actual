@@ -1028,9 +1028,11 @@ describe('Transactions', () => {
       .querySelector('[data-highlighted]');
     expect(highlighted).toBeNull();
 
-    await userEvent.keyboard('[ArrowDown][ArrowDown][ArrowDown][ArrowDown]');
+    await userEvent.keyboard(
+      '[ArrowDown][ArrowDown][ArrowDown][ArrowDown][ArrowDown]',
+    );
 
-    // The right item should be highlighted (incoming money is listed first)
+    // The right item should be highlighted (New category, then incoming money, come first)
     highlighted = screen
       .getByTestId('autocomplete')
       .querySelector('[data-highlighted]');

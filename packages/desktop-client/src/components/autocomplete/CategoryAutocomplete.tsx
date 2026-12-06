@@ -86,7 +86,32 @@ function CategoryList({
         };
   const categoryItems = items
     .map((item, index) => ({ ...item, highlightedIndex: index }))
-    .filter(item => item.id !== 'split');
+    .filter(item => !SPECIAL_ITEMS.includes(item.id));
+  // GuapWise: "New category" on top, "Payment/Transfer" beside Split.
+  const special = (id: string) => {
+    const index = items.findIndex(item => item.id === id);
+    if (index === -1) {
+      return null;
+    }
+    const { onClick, ...rest } = getItemProps
+      ? getItemProps({ item: items[index] })
+      : {};
+    return (
+      <PickerButton
+        key={id}
+        {...rest}
+        onClick={onClick}
+        highlighted={index === highlightedIndex}
+        isWide={id === 'new-category'}
+      >
+        {id === 'new-category' ? (
+          <Trans>+ New category</Trans>
+        ) : (
+          <Trans>Payment/Transfer</Trans>
+        )}
+      </PickerButton>
+    );
+  };
 
   // Rendered where it shows: Downshift numbers the items in the order
   // getItemProps is called.
@@ -106,9 +131,12 @@ function CategoryList({
         ...(inflowFirst && {
           style: {
             justifyContent: 'center',
-            margin: '6px 8px 8px',
+            flex: 1,
             borderRadius: 8,
             fontSize: 13,
+            padding: '7px 10px',
+            whiteSpace: 'nowrap',
+            cursor: 'pointer',
             border: `1px solid ${theme.tableBorder}`,
           },
         }),
@@ -126,6 +154,7 @@ function CategoryList({
         }}
       >
         {!inflowFirst && renderSplitButton()}
+        {inflowFirst && special('new-category')}
         {categoryItems.map((item, index) => {
           const group = item.group;
 
@@ -167,7 +196,12 @@ function CategoryList({
           );
         })}
       </View>
-      {inflowFirst && renderSplitButton()}
+      {inflowFirst && (
+        <View style={{ flexDirection: 'row', gap: 8, padding: '6px 8px 8px' }}>
+          {special('transfer')}
+          <View style={{ flex: 1 }}>{renderSplitButton()}</View>
+        </View>
+      )}
       {footer}
     </View>
   );
@@ -241,9 +275,15 @@ export function CategoryAutocomplete({
                 group,
               })),
           ),
-        inflowFirst ? [] : split,
+        inflowFirst
+          ? [{ id: 'new-category', name: '' } as CategoryAutocompleteItem]
+          : split,
       )
-      .concat(inflowFirst ? split : []);
+      .concat(
+        inflowFirst
+          ? [{ id: 'transfer', name: '' } as CategoryAutocompleteItem, ...split]
+          : [],
+      );
 
     if (!showHiddenCategories) {
       return allSuggestions.filter(
@@ -271,11 +311,12 @@ export function CategoryAutocomplete({
       getHighlightedIndex={suggestions => {
         if (suggestions.length === 0) {
           return null;
-        } else if (suggestions[0].id === 'split') {
-          // Highlight the first category since the split option is at index 0.
-          return suggestions.length > 1 ? 1 : null;
         }
-        return 0;
+        // Highlight the first category, not a button.
+        const index = suggestions.findIndex(
+          item => !SPECIAL_ITEMS.includes(item.id),
+        );
+        return index === -1 ? null : index;
       }}
       filterSuggestions={filterCategorySuggestions}
       suggestions={categorySuggestions}
@@ -440,8 +481,8 @@ function CategoryItem({
           color: highlighted
             ? theme.menuAutoCompleteItemTextHover
             : theme.menuAutoCompleteItemText,
-          padding: 4,
-          paddingLeft: 20,
+          // GuapWise: room between the amounts and the list's edges.
+          padding: '5px 14px 5px 22px',
           borderRadius: embedded ? 4 : 0,
           border: 'none',
           font: 'inherit',
@@ -505,4 +546,46 @@ function isStartingBalances(name: string) {
 /** The income category money lands in when it isn't assigned yet. */
 function isUnassignedCategory(item: CategoryAutocompleteItem) {
   return !!item.group?.is_income && item.name.trim().toLowerCase() === 'income';
+}
+
+/** Picker entries that are buttons rather than categories. */
+const SPECIAL_ITEMS = ['split', 'new-category', 'transfer'];
+
+function PickerButton({
+  highlighted,
+  isWide,
+  children,
+  ...props
+}: ComponentPropsWithoutRef<typeof View> & {
+  highlighted?: boolean;
+  isWide?: boolean;
+}) {
+  return (
+    <View
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+      role="button"
+      style={{
+        flex: isWide ? undefined : 1,
+        // Inside the scrolling list it keeps its height.
+        flexShrink: 0,
+        justifyContent: 'center',
+        whiteSpace: 'nowrap',
+        margin: isWide ? '2px 8px 6px' : 0,
+        padding: '7px 10px',
+        borderRadius: 8,
+        border: `1px solid ${theme.tableBorder}`,
+        alignItems: 'center',
+        fontSize: 13,
+        fontWeight: 500,
+        cursor: 'pointer',
+        color: theme.noticeTextMenu,
+        backgroundColor: highlighted
+          ? theme.menuAutoCompleteBackgroundHover
+          : 'transparent',
+      }}
+      {...props}
+    >
+      {children}
+    </View>
+  );
 }

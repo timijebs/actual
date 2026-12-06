@@ -43,15 +43,19 @@ function RuleButton({ ruleCount, focused, onEdit, onClick }: RuleButtonProps) {
       plain
     >
       <CellButton
+        // GuapWise: quiet until a payee has rules, so the list stays calm.
         style={{
-          borderRadius: 4,
-          padding: '3px 6px',
-          backgroundColor: theme.noticeBackground,
-          border: '1px solid ' + theme.noticeBackground,
-          color: theme.noticeTextDark,
+          borderRadius: 8,
+          padding: '3px 8px',
+          backgroundColor: ruleCount > 0 ? theme.pillBackground : 'transparent',
+          border: '1px solid ' + theme.pillBorder,
+          color: ruleCount > 0 ? theme.pageText : theme.pageTextSubdued,
           fontSize: 12,
           cursor: 'pointer',
-          ':hover': { backgroundColor: theme.noticeBackgroundLight },
+          ':hover': {
+            backgroundColor: theme.pillBackground,
+            color: theme.pageText,
+          },
         }}
         onEdit={onEdit}
         onSelect={onClick}

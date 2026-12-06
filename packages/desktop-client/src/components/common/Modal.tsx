@@ -40,6 +40,45 @@ import { useDispatch } from '#redux';
 
 export const MODAL_Z_INDEX = 3000;
 
+/**
+ * GuapWise: small pickers open as a pop-up where the user clicked, like
+ * YNAB, instead of a window over a dimmed screen.
+ */
+const POP_UP_MODALS = new Set([
+  'category-autocomplete',
+  'category-group-autocomplete',
+  'payee-autocomplete',
+  'account-autocomplete',
+  'account-group-autocomplete',
+  'edit-field',
+  'new-category',
+  'new-category-group',
+]);
+const POP_UP_WIDTH = 340;
+let lastPointer: { x: number; y: number } | null = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'pointerdown',
+    event => {
+      lastPointer = { x: event.clientX, y: event.clientY };
+    },
+    true,
+  );
+}
+
+/** Where a pop-up opens: under the click, kept inside the window. */
+function popUpPlacement(point: { x: number; y: number }): CSSProperties {
+  const margin = 16;
+  const left = Math.max(
+    margin,
+    Math.min(point.x - 24, window.innerWidth - POP_UP_WIDTH - margin),
+  );
+  // In the lower part of the window it opens upwards.
+  return point.y > window.innerHeight * 0.55
+    ? { position: 'fixed', left, bottom: window.innerHeight - point.y + 12 }
+    : { position: 'fixed', left, top: point.y + 12 };
+}
+
 const mobileSheetContainerStyle: CSSProperties = {
   minWidth: '100%',
   maxWidth: '100%',
@@ -163,6 +202,11 @@ export const Modal = ({
   const prefersReducedMotion = useReducedMotion();
   const isAnimatedSheet = isSheet && !prefersReducedMotion;
   const [isOpen, setIsOpen] = useState(true);
+  const [popUpAt] = useState(() =>
+    !isNarrowWidth && POP_UP_MODALS.has(name) && lastPointer
+      ? { ...lastPointer }
+      : null,
+  );
   const isClosingRef = useRef(false);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -220,11 +264,13 @@ export const Modal = ({
           inset: 0,
           zIndex: MODAL_Z_INDEX,
           fontSize: 14,
-          ...getOverlayBackgroundStyle({
-            isNarrowWidth,
-            isTopModal: isActive(name),
-            isDirectlyBelowTopModal,
-          }),
+          ...(popUpAt
+            ? {}
+            : getOverlayBackgroundStyle({
+                isNarrowWidth,
+                isTopModal: isActive(name),
+                isDirectlyBelowTopModal,
+              })),
           ...style,
         }}
         {...props}
@@ -256,7 +302,11 @@ export const Modal = ({
             ref={sheetRef}
             className={isAnimatedSheet ? mobileSheetModalClassName : undefined}
             // Auto margins never push an oversized modal above the container.
-            style={{ marginTop: 'auto', marginBottom: isSheet ? 0 : 'auto' }}
+            style={
+              popUpAt
+                ? popUpPlacement(popUpAt)
+                : { marginTop: 'auto', marginBottom: isSheet ? 0 : 'auto' }
+            }
           >
             {modalProps => (
               <Dialog
@@ -292,6 +342,16 @@ export const Modal = ({
                     ...styles.shadowLarge,
                     ...(isSheet && mobileSheetContainerStyle),
                     ...containerProps?.style,
+                    ...(popUpAt && {
+                      width: POP_UP_WIDTH,
+                      minWidth: POP_UP_WIDTH,
+                      maxWidth: POP_UP_WIDTH,
+                      padding: '10px 12px 12px',
+                      borderRadius: 14,
+                      [`@media (min-width: ${tokens.breakpoint_small})`]: {
+                        minWidth: POP_UP_WIDTH,
+                      },
+                    }),
                   }}
                 >
                   {isSheet && <View style={mobileSheetHandleStyle} />}

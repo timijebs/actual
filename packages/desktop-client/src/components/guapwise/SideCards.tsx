@@ -21,16 +21,25 @@ type SideCardsProps = {
   month: string;
   selected: string[];
   onClearSelection: () => void;
+  /** Two-month view: both months, to Quick fill them together. */
+  months?: string[];
+  isBothMonths?: boolean;
+  onToggleBothMonths?: () => void;
 };
 
 export function SideCards({
   month,
   selected,
   onClearSelection,
+  months = [month],
+  isBothMonths = false,
+  onToggleBothMonths,
 }: SideCardsProps) {
   const { t } = useTranslation();
   const format = useFormat();
   const preview = useAutoAssignPreview(month, selected);
+  const fillMonths = isBothMonths && months.length > 1 ? months : [month];
+  const fillPreview = useAutoAssignPreview(month, selected, fillMonths);
   const hasSelection = selected.length > 0;
   const totalBudgeted =
     useEnvelopeSheetValue(envelopeBudget.totalBudgeted) ?? 0;
@@ -130,8 +139,29 @@ export function SideCards({
         title={hasSelection ? t('Quick fill selected') : t('Quick fill')}
         icon={<BoltIcon />}
         tone="quick"
+        action={
+          months.length > 1 && onToggleBothMonths ? (
+            <BothMonthsToggle
+              isOn={isBothMonths}
+              onToggle={onToggleBothMonths}
+            />
+          ) : undefined
+        }
       >
-        <AutoAssignList month={month} preview={preview} selected={selected} />
+        {isBothMonths && months.length > 1 && (
+          <p style={{ margin: 0, fontSize: 13, color: gw.muted }}>
+            <Trans>
+              Fills {{ first: monthUtils.format(months[0], 'MMMM') }}, then{' '}
+              {{ second: monthUtils.format(months[1], 'MMMM') }}.
+            </Trans>
+          </p>
+        )}
+        <AutoAssignList
+          month={month}
+          months={fillMonths}
+          preview={fillPreview}
+          selected={selected}
+        />
       </Card>
 
       {/* Like YNAB, only from this month on: past months have nothing
@@ -465,5 +495,37 @@ export function BoltIcon() {
     >
       <path d="M13 2L4 14h7l-1 8 9-12h-7z" />
     </svg>
+  );
+}
+
+/** Two-month view: Quick fill one month, or both together. */
+function BothMonthsToggle({
+  isOn,
+  onToggle,
+}: {
+  isOn: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={isOn}
+      onClick={onToggle}
+      className={css({
+        marginLeft: 'auto',
+        padding: '3px 10px',
+        borderRadius: 999,
+        border: `1px solid ${isOn ? gw.gold : gw.quickLine}`,
+        background: isOn ? gw.goldSoft : 'transparent',
+        color: isOn ? gw.gold : gw.muted,
+        font: 'inherit',
+        fontSize: 12,
+        fontWeight: 600,
+        cursor: 'pointer',
+        '&:hover': { color: isOn ? gw.gold : gw.text },
+      })}
+    >
+      <Trans>Both months</Trans>
+    </button>
   );
 }

@@ -4,6 +4,7 @@ import {
   forwardRef,
   memo,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -20,6 +21,7 @@ import type {
 } from 'react';
 import { DragPreview } from 'react-aria';
 import type { DragPreviewRenderer } from 'react-aria';
+import { createPortal } from 'react-dom';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -88,11 +90,16 @@ import { CategoryAutocomplete } from '#components/autocomplete/CategoryAutocompl
 import { PayeeAutocomplete } from '#components/autocomplete/PayeeAutocomplete';
 import { TagAutocomplete } from '#components/autocomplete/TagAutocomplete';
 import { TransferDirectionIcon } from '#components/common/TransferDirectionIcon';
+import { NewCategoryPopover } from '#components/guapwise/NewCategoryPopover';
 import {
   FieldPlaceholder,
   newTransactionFieldsClass,
 } from '#components/guapwise/NewTransactionFields';
 import { PayInNNote } from '#components/guapwise/PayInNNote';
+import {
+  NewTransactionRepeatContext,
+  RepeatPicker,
+} from '#components/guapwise/RepeatPicker';
 import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTransactionPopover';
 import { getStatusProps } from '#components/schedules/StatusBadge';
 import type { StatusTypes } from '#components/schedules/StatusBadge';
@@ -104,6 +111,7 @@ import {
   DeleteCell,
   Field,
   InputCell,
+  openSelectionMenuAt,
   Row,
   SelectCell,
   Table,
@@ -151,7 +159,9 @@ import {
   calculateFutureTransactionInfo,
   createSingleTimeScheduleFromTransaction,
   isFutureTransaction,
+  nextRepeatDate,
 } from '#util/schedule-actions';
+import type { RepeatChoice } from '#util/schedule-actions';
 
 import {
   isTransactionTableColumnAvailableInChildRows,
@@ -1163,6 +1173,13 @@ const Transaction = memo(function Transaction({
   const dispatch = useDispatch();
   const dispatchSelected = useSelectedDispatch();
   const triggerRef = useRef(null);
+  // GuapWise: the category picker's "New category" pop-up.
+  const [isNewCategoryOpen, setIsNewCategoryOpen] = useState(false);
+  // "New category" opens under the category field it was picked from. The
+  // field changes as its picker closes, so the spot is kept instead.
+  const newCategoryAnchor = useRef<HTMLDivElement | null>(null);
+  const [newCategorySpot, setNewCategorySpot] = useState({ x: 0, y: 0 });
+  const newRepeat = useContext(NewTransactionRepeatContext);
 
   const [prevShowZero, setPrevShowZero] = useState(showZeroInDeposit);
   const [prevTransaction, setPrevTransaction] = useState(originalTransaction);
@@ -1602,8 +1619,32 @@ const Transaction = memo(function Transaction({
     dropPos && isValidDropTarget && !isBeingDragged,
   );
 
+  const canSelectOnClick =
+    showSelection && !isPreview && !isChild && !isTemporaryId(transaction.id);
+
+  // GuapWise: a right-click selects the transaction (unless it's already
+  // part of the selection) and opens the selection bar's full menu there.
+  useEffect(() => {
+    const row = triggerRef.current as HTMLElement | null;
+    if (!row || !canSelectOnClick) {
+      return;
+    }
+    const onContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+      if (!selected) {
+        dispatchSelected({ type: 'select-none' });
+        dispatchSelected({ type: 'select', id: transaction.id });
+      }
+      const point = { x: e.clientX, y: e.clientY };
+      setTimeout(() => openSelectionMenuAt(point), 0);
+    };
+    row.addEventListener('contextmenu', onContextMenu);
+    return () => row.removeEventListener('contextmenu', onContextMenu);
+  }, [canSelectOnClick, selected, dispatchSelected, transaction.id]);
+
   useTransactionRowContextActions({
     rowRef: triggerRef,
+    enabled: !canSelectOnClick,
     transaction,
     getTransaction: id => allTransactions?.find(t => t.id === id),
     onDelete: ids => onBatchDelete?.(ids),
@@ -1631,8 +1672,6 @@ const Transaction = memo(function Transaction({
   // GuapWise: a click anywhere on a transaction selects it (like YNAB), so
   // the action bar comes up. Shift adds a range, Ctrl/Cmd toggles the row.
   // A click on a row that is already selected edits the field as before.
-  const canSelectOnClick =
-    showSelection && !isPreview && !isChild && !isTemporaryId(transaction.id);
   function onRowClickCapture(e: ReactMouseEvent<HTMLDivElement>) {
     if (!canSelectOnClick || selected || focusedField) {
       return;
@@ -1758,6 +1797,17 @@ const Transaction = memo(function Transaction({
                   subtransactions?.some(t => t.transfer_id)
                     ? setSyncTransferDate
                     : undefined
+                }
+                // GuapWise: a transaction being added can repeat, like YNAB.
+                calendarFooter={
+                  newRepeat &&
+                  !isChild &&
+                  isTemporaryId(transaction.id) && (
+                    <RepeatPicker
+                      value={newRepeat.value}
+                      onChange={newRepeat.onChange}
+                    />
+                  )
                 }
                 // GuapWise: turn a saved transaction into a schedule from
                 // its date, like YNAB's repeat option.
@@ -2114,6 +2164,18 @@ const Transaction = memo(function Transaction({
             onUpdate={async value => {
               if (value === 'split') {
                 onSplit(transaction.id);
+              } else if (value === 'new-category') {
+                const row = triggerRef.current as HTMLElement | null;
+                const field =
+                  row?.querySelector('[data-testid="category"]') ?? row;
+                const rect = field?.getBoundingClientRect();
+                if (rect) {
+                  setNewCategorySpot({ x: rect.left + 16, y: rect.bottom });
+                }
+                setIsNewCategoryOpen(true);
+              } else if (value === 'transfer') {
+                // A transfer is picked as the payee: the other account.
+                onEdit(transaction.id, 'payee');
               } else {
                 onUpdate('category', value);
               }
@@ -2305,6 +2367,29 @@ const Transaction = memo(function Transaction({
       }}
     >
       <DropHighlight pos={showDropHighlight ? dropPos : null} />
+      {isNewCategoryOpen &&
+        createPortal(
+          <div
+            ref={newCategoryAnchor}
+            style={{
+              position: 'fixed',
+              left: newCategorySpot.x,
+              top: newCategorySpot.y,
+              width: 0,
+              height: 0,
+              pointerEvents: 'none',
+            }}
+          />,
+          document.body,
+        )}
+      {isNewCategoryOpen && (
+        <NewCategoryPopover
+          triggerRef={newCategoryAnchor}
+          isOpen
+          onOpenChange={setIsNewCategoryOpen}
+          onCreated={categoryId => onUpdate('category', categoryId)}
+        />
+      )}
       <Row
         ref={rowRef}
         {...dragProps}
@@ -3591,6 +3676,12 @@ export const TransactionTable = forwardRef(
       getFieldsTableTransaction,
     );
     const shouldSchedule = useRef(false);
+    // GuapWise: how often the transaction being added repeats.
+    const [newRepeat, setNewRepeat] = useState<RepeatChoice>('never');
+    const repeatContext = useMemo(
+      () => ({ value: newRepeat, onChange: setNewRepeat }),
+      [newRepeat],
+    );
     const shouldAdd = useRef(false);
     const shouldAddAndClose = useRef(false);
     const pendingConvertToSchedule = useRef<null | {
@@ -3628,6 +3719,7 @@ export const TransactionTable = forwardRef(
     if (prevIsAdding !== props.isAdding) {
       if (!prevIsAdding && props.isAdding) {
         clearedFields.current.clear();
+        setNewRepeat('never');
         setNewTransactions(
           makeTemporaryTransactions(
             props.currentAccountId,
@@ -3650,9 +3742,54 @@ export const TransactionTable = forwardRef(
         );
         newNavigator.onEdit('temp', 'account');
       } else {
-        const transactions = latestState.current.newTransactions;
+        let transactions = latestState.current.newTransactions;
+        if (newRepeat !== 'never' && transactions[0]) {
+          // GuapWise: a repeating transaction becomes a schedule. One dated
+          // today or earlier is also added now; the schedule starts at the
+          // next repeat.
+          const tx = transactions[0];
+          const subs = tx.is_parent
+            ? transactions.filter(t => t.parent_id === tx.id)
+            : null;
+          const grouped = subs ? groupTransaction([tx, ...subs]) : tx;
+          const isDue = tx.date <= monthUtils.currentDay();
+          const start = isDue ? nextRepeatDate(tx.date, newRepeat) : tx.date;
+          void createSingleTimeScheduleFromTransaction(grouped, {
+            choice: newRepeat,
+            start,
+          }).then(() =>
+            dispatch(
+              addNotification({
+                notification: {
+                  type: 'message',
+                  message: t('Repeats from {{date}}', {
+                    date: monthUtils.format(start, 'd MMM yyyy'),
+                  }),
+                },
+              }),
+            ),
+          );
+          setNewRepeat('never');
+          if (!isDue) {
+            // Only the schedule: nothing to add today.
+            transactions = [];
+          }
+        }
 
-        if (shouldAddAndClose.current) {
+        if (transactions.length === 0) {
+          clearedFields.current.clear();
+          setNewTransactions(
+            makeTemporaryTransactions(
+              props.currentAccountId,
+              props.currentCategoryId,
+            ),
+          );
+          if (shouldAddAndClose.current) {
+            props.onCloseAddTransaction();
+          } else {
+            newNavigator.onEdit('temp', 'date');
+          }
+        } else if (shouldAddAndClose.current) {
           props.onAdd(transactions);
           props.onCloseAddTransaction();
         } else {
@@ -4328,51 +4465,53 @@ export const TransactionTable = forwardRef(
 
     return (
       <DisplayPayeeProvider transactions={displayPayeeTransactions}>
-        <SchedulesProvider query={allSchedulesQuery}>
-          <TransactionTableInner
-            tableRef={mergedRef}
-            listContainerRef={listContainerRef}
-            {...props}
-            columns={visibleColumns}
-            transactions={transactionsWithExpandedSplits}
-            transactionMap={transactionMap}
-            transactionsByParent={transactionsByParent}
-            transferAccountsByTransaction={transferAccountsByTransaction}
-            selectedItems={selectedItems}
-            isExpanded={splitsExpanded.isExpanded}
-            onSave={onSave}
-            onDelete={onDelete}
-            onBatchDelete={onBatchDelete}
-            onBatchDuplicate={onBatchDuplicate}
-            onBatchLinkSchedule={onBatchLinkSchedule}
-            onBatchUnlinkSchedule={onBatchUnlinkSchedule}
-            onCreateRule={onCreateRule}
-            onScheduleAction={onScheduleAction}
-            onMakeAsNonSplitTransactions={onMakeAsNonSplitTransactions}
-            onSplit={onSplit}
-            onCheckNewEnter={onCheckNewEnter}
-            onCheckEnter={onCheckEnter}
-            onScheduleTemporary={onScheduleTemporary}
-            onAddTemporary={onAddTemporary}
-            onAddAndCloseTemporary={onAddAndCloseTemporary}
-            onAddSplit={onAddSplit}
-            onDistributeRemainder={onDistributeRemainder}
-            onCloseAddTransaction={onCloseAddTransaction}
-            onToggleSplit={onToggleSplit}
-            newTransactions={newTransactions ?? []}
-            tableNavigator={tableNavigator}
-            newNavigator={newNavigator}
-            showSelection={props.showSelection}
-            allowSplitTransaction={props.allowSplitTransaction}
-            showHiddenCategories={showHiddenCategories}
-            canDrag={canDrag}
-            draggedId={draggedId}
-            draggedParentId={draggedParentId}
-            draggedDate={draggedDate}
-            onDragChange={onDragChange}
-            onDrop={onDrop}
-          />
-        </SchedulesProvider>
+        <NewTransactionRepeatContext.Provider value={repeatContext}>
+          <SchedulesProvider query={allSchedulesQuery}>
+            <TransactionTableInner
+              tableRef={mergedRef}
+              listContainerRef={listContainerRef}
+              {...props}
+              columns={visibleColumns}
+              transactions={transactionsWithExpandedSplits}
+              transactionMap={transactionMap}
+              transactionsByParent={transactionsByParent}
+              transferAccountsByTransaction={transferAccountsByTransaction}
+              selectedItems={selectedItems}
+              isExpanded={splitsExpanded.isExpanded}
+              onSave={onSave}
+              onDelete={onDelete}
+              onBatchDelete={onBatchDelete}
+              onBatchDuplicate={onBatchDuplicate}
+              onBatchLinkSchedule={onBatchLinkSchedule}
+              onBatchUnlinkSchedule={onBatchUnlinkSchedule}
+              onCreateRule={onCreateRule}
+              onScheduleAction={onScheduleAction}
+              onMakeAsNonSplitTransactions={onMakeAsNonSplitTransactions}
+              onSplit={onSplit}
+              onCheckNewEnter={onCheckNewEnter}
+              onCheckEnter={onCheckEnter}
+              onScheduleTemporary={onScheduleTemporary}
+              onAddTemporary={onAddTemporary}
+              onAddAndCloseTemporary={onAddAndCloseTemporary}
+              onAddSplit={onAddSplit}
+              onDistributeRemainder={onDistributeRemainder}
+              onCloseAddTransaction={onCloseAddTransaction}
+              onToggleSplit={onToggleSplit}
+              newTransactions={newTransactions ?? []}
+              tableNavigator={tableNavigator}
+              newNavigator={newNavigator}
+              showSelection={props.showSelection}
+              allowSplitTransaction={props.allowSplitTransaction}
+              showHiddenCategories={showHiddenCategories}
+              canDrag={canDrag}
+              draggedId={draggedId}
+              draggedParentId={draggedParentId}
+              draggedDate={draggedDate}
+              onDragChange={onDragChange}
+              onDrop={onDrop}
+            />
+          </SchedulesProvider>
+        </NewTransactionRepeatContext.Provider>
       </DisplayPayeeProvider>
     );
   },

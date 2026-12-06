@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode, RefObject } from 'react';
 import { Dialog, Modal, ModalOverlay } from 'react-aria-components';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -67,8 +67,6 @@ function TypePicker({
   const labels = useAccountTypeLabels();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const options = switchableTypes(type);
-  const families = [...new Set(options.map(familyOf))];
 
   return (
     <>
@@ -84,74 +82,143 @@ function TypePicker({
         {labels.types[type]}
         <ChevronDownIcon />
       </button>
-      <GwPopover
+      <AccountTypePopover
         triggerRef={triggerRef}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
-        placement="bottom start"
-        width={280}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
-            <Trans>Account type</Trans>
-          </h3>
-          {families.map(family => (
-            <div
-              key={family}
-              role="group"
-              aria-label={labels.families[family]}
-              style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
-            >
-              <span style={{ fontSize: 12, fontWeight: 600, color: gw.muted }}>
-                {labels.families[family]}
-              </span>
-              {options
-                .filter(option => familyOf(option) === family)
-                .map(option => (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={option === type}
-                    onClick={() => {
-                      onChange(option);
-                      setIsOpen(false);
-                    }}
-                    className={css({
-                      padding: '5px 10px',
-                      borderRadius: 8,
-                      border: 0,
-                      background: option === type ? gw.goldSoft : 'transparent',
-                      color: option === type ? gw.gold : gw.text,
-                      font: 'inherit',
-                      fontSize: 14,
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                      '&:hover': { background: gw.tile },
-                    })}
-                  >
-                    {labels.types[option]}
-                  </button>
-                ))}
-            </div>
-          ))}
-          <span style={{ fontSize: 12, color: gw.muted }}>
-            {familyOf(type) === 'budget' ? (
-              <Trans>
-                Budget accounts can switch between these types. To track an
-                account outside the budget, add it as a loan or tracking
-                account.
-              </Trans>
-            ) : (
-              <Trans>
-                Loans and tracking accounts can switch between these types, for
-                example a debt tracked as a liability can become a loan.
-              </Trans>
-            )}
-          </span>
-        </div>
-      </GwPopover>
+        type={type}
+        onChange={onChange}
+      />
     </>
   );
+}
+
+type AccountTypePopoverProps = {
+  triggerRef: RefObject<HTMLElement | null>;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  type: AccountType;
+  onChange: (type: AccountType) => void;
+  placement?: ComponentProps<typeof GwPopover>['placement'];
+};
+
+/** The pop-up that changes an account's type. */
+export function AccountTypePopover({
+  triggerRef,
+  isOpen,
+  onOpenChange,
+  type,
+  onChange,
+  placement = 'bottom start',
+}: AccountTypePopoverProps) {
+  const labels = useAccountTypeLabels();
+  const options = switchableTypes(type);
+  const families = [...new Set(options.map(familyOf))];
+
+  return (
+    <GwPopover
+      triggerRef={triggerRef}
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      placement={placement}
+      width={280}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
+          <Trans>Account type</Trans>
+        </h3>
+        {families.map(family => (
+          <div
+            key={family}
+            role="group"
+            aria-label={labels.families[family]}
+            style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
+          >
+            <span style={{ fontSize: 12, fontWeight: 600, color: gw.muted }}>
+              {labels.families[family]}
+            </span>
+            {options
+              .filter(option => familyOf(option) === family)
+              .map(option => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={option === type}
+                  onClick={() => {
+                    onChange(option);
+                    onOpenChange(false);
+                  }}
+                  className={css({
+                    padding: '5px 10px',
+                    borderRadius: 8,
+                    border: 0,
+                    background: option === type ? gw.goldSoft : 'transparent',
+                    color: option === type ? gw.gold : gw.text,
+                    font: 'inherit',
+                    fontSize: 14,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    '&:hover': { background: gw.tile },
+                  })}
+                >
+                  {labels.types[option]}
+                </button>
+              ))}
+          </div>
+        ))}
+        <span style={{ fontSize: 12, color: gw.muted }}>
+          {familyOf(type) === 'budget' ? (
+            <Trans>
+              Budget accounts can switch between these types. To track an
+              account outside the budget, add it as a loan or tracking account.
+            </Trans>
+          ) : (
+            <Trans>
+              Loans and tracking accounts can switch between these types, for
+              example a debt tracked as a liability can become a loan.
+            </Trans>
+          )}
+        </span>
+      </div>
+    </GwPopover>
+  );
+}
+
+/** The sidebar's right-click "Change account type" pop-up. */
+export function AccountTypeMenu({
+  account,
+  triggerRef,
+  onClose,
+}: {
+  account: AccountEntity;
+  triggerRef: RefObject<HTMLElement | null>;
+  onClose: () => void;
+}) {
+  const [type, setType] = useAccountType(account);
+  return (
+    <AccountTypePopover
+      triggerRef={triggerRef}
+      isOpen
+      onOpenChange={isOpen => {
+        if (!isOpen) {
+          onClose();
+        }
+      }}
+      type={type}
+      onChange={setType}
+      placement="right"
+    />
+  );
+}
+
+/** An account's type, saved or worked out from its balance. */
+export function useAccountType(account: AccountEntity) {
+  const balance =
+    useSheetValue<'account', 'balance'>(accountBalance(account.id)) ?? 0;
+  const [savedType, setSavedType] = useSyncedPref(
+    `guapwise-account-type-${account.id}`,
+  );
+  return [accountTypeOf(account, savedType, balance), setSavedType] as const;
 }
 
 const smallButtonClass = css({

@@ -33,6 +33,8 @@ export const newTransactionFieldsClass = css({
     },
     // The field being typed in has its own outline.
     '&:focus-within::after': { display: 'none' },
+    // Room between the text and the box's edges.
+    '&:not(:focus-within) > div': { paddingLeft: 12, paddingRight: 12 },
   },
 });
 
@@ -44,7 +46,7 @@ export function FieldPlaceholder({ children }: { children: ReactNode }) {
         color: gw.muted,
         fontStyle: 'normal',
         fontWeight: 400,
-        opacity: 0.7,
+        opacity: 0.45,
       }}
     >
       {children}

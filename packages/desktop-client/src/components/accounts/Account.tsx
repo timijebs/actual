@@ -62,6 +62,7 @@ import { SchedulesProvider } from '#hooks/useCachedSchedules';
 import { useCategories } from '#hooks/useCategories';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useFormat } from '#hooks/useFormat';
+import { useGlobalPref } from '#hooks/useGlobalPref';
 import { useLocalPref } from '#hooks/useLocalPref';
 import { usePayees } from '#hooks/usePayees';
 import { getSchedulesQuery } from '#hooks/useSchedules';
@@ -2235,6 +2236,13 @@ function isViewDates(condition: ConditionEntity) {
 export function Account() {
   const params = useParams();
   const location = useLocation();
+
+  // GuapWise: an account screen opens with the sidebar pinned, however it
+  // was reached (the sidebar, an activity, a search...).
+  const [, setFloatingSidebar] = useGlobalPref('floatingSidebar');
+  useEffect(() => {
+    setFloatingSidebar(false);
+  }, [params.id, setFloatingSidebar]);
 
   const { data: { grouped: categoryGroups } = { grouped: [] } } =
     useCategories();

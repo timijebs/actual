@@ -38,7 +38,8 @@ export function CategoryAutocompleteModal({
   const { isNarrowWidth } = useResponsive();
 
   const defaultAutocompleteProps = {
-    containerProps: { style: { height: isNarrowWidth ? '90vh' : 275 } },
+    // GuapWise: on desktop it's a pop-up, tall enough to scan the list.
+    containerProps: { style: { height: isNarrowWidth ? '90vh' : 340 } },
   };
 
   return (
@@ -50,7 +51,7 @@ export function CategoryAutocompleteModal({
         style: {
           height: isNarrowWidth
             ? 'calc(var(--visual-viewport-height) * 0.85)'
-            : 275,
+            : 440,
           backgroundColor: theme.menuAutoCompleteBackground,
         },
       }}
