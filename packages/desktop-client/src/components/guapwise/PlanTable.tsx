@@ -217,10 +217,16 @@ function MonthBlock({
       style={{
         ...edgeStyle(edge),
         display: 'grid',
-        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+        // Two months: Activity gives up some width so Available keeps
+        // clear of the card's edge.
+        gridTemplateColumns: isTight
+          ? 'minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.1fr)'
+          : 'repeat(3, minmax(0, 1fr))',
         alignItems: 'center',
         columnGap: isTight ? 6 : 12,
-        padding: isTight ? '0 16px' : `0 ${INSET + 18}px 0 18px`,
+        padding: isTight
+          ? `0 ${INSET + 12}px 0 12px`
+          : `0 ${INSET + 18}px 0 18px`,
         fontSize: isTight ? 14 : undefined,
         // Numbers line up on their right edge in every column, like a
         // ledger, from the header down.
@@ -1173,6 +1179,10 @@ function CategoryRow({
   } else if (snoozed) {
     hint = t('Paused');
     hintColour = gw.lilac;
+  } else if (numbers.target?.eventually) {
+    hint = t('{{amount}} needed eventually', {
+      amount: format(numbers.target.eventually, 'financial'),
+    });
   } else if (upcoming.length > 0 && numbers.target == null) {
     // Bills scheduled for later this month, so they don't surprise. With a
     // target, its status says more.

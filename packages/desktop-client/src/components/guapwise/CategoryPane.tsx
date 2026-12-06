@@ -266,6 +266,22 @@ function TargetCard({
             <Banner tone="quiet">
               <Trans>Paused for this month</Trans>
             </Banner>
+          ) : result.eventually ? (
+            <Banner tone="quiet">
+              <PrivacyFilter>
+                <span>
+                  <Trans>
+                    {
+                      {
+                        amount: format(result.eventually, 'financial'),
+                      } as TransObjectLiteral
+                    }{' '}
+                    needed eventually. Nothing is asked for each month, so add
+                    money whenever you can.
+                  </Trans>
+                </span>
+              </PrivacyFilter>
+            </Banner>
           ) : isMet ? (
             <Banner tone="good">
               <Trans>Target reached</Trans>
@@ -316,16 +332,27 @@ function TargetCard({
               />
             </>
           )}
-          <Line
-            label={t('Needed this month')}
-            value={format(result.amount, 'financial')}
-          />
-          <Line
-            label={t('Put in so far')}
-            value={format(Math.min(result.funded, result.amount), 'financial')}
-          />
+          {result.eventually == null && (
+            <>
+              <Line
+                label={t('Needed this month')}
+                value={format(result.amount, 'financial')}
+              />
+              <Line
+                label={t('Put in so far')}
+                value={format(
+                  Math.min(result.funded, result.amount),
+                  'financial',
+                )}
+              />
+            </>
+          )}
           <Divider />
-          <Line label={t('To go')} value={format(need, 'financial')} isBold />
+          <Line
+            label={t('To go')}
+            value={format(result.eventually ?? need, 'financial')}
+            isBold
+          />
           <PaneButton onPress={() => setIsEditing(true)}>
             <Trans>Edit target</Trans>
           </PaneButton>

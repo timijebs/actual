@@ -44,6 +44,11 @@ function EnvelopePlan() {
   const [startMonthPref, setStartMonthPref] = useLocalPref('budget.startMonth');
   const [maxMonthsPref, setMaxMonthsPref] = useGlobalPref('maxMonths');
   const [, setFloatingSidebar] = useGlobalPref('floatingSidebar');
+  // Ibk's preference: the Budget opens with the sidebar unpinned (account
+  // screens pin it again).
+  useEffect(() => {
+    setFloatingSidebar(true);
+  }, [setFloatingSidebar]);
   const [collapsedPref, setCollapsedPref] = useLocalPref('budget.collapsed');
   const [filter, setFilter] = useState<PlanFilter>('all');
   const [isCompact, setIsCompact] = useState(readCompactView);

@@ -58,6 +58,11 @@ export type TargetResult = {
   dueDay: number | null;
   /** For a dated target: the month it's due ("2027-10"). */
   dueMonth: string | null;
+  /**
+   * A balance with no date: what's still missing, "needed eventually". It
+   * asks for nothing in any month, so Quick fill leaves it alone.
+   */
+  eventually: number | null;
 };
 
 function percent(part: number, whole: number) {
@@ -123,6 +128,7 @@ export function evaluateTarget(
       isBalance: false,
       dueDay: null,
       dueMonth: null,
+      eventually: null,
       ...extra,
     };
   };
@@ -130,12 +136,13 @@ export function evaluateTarget(
   const dated = target.cadence === 'yearly' || target.due != null;
   if (!dated) {
     if (target.mode === 'balance') {
-      // A balance to reach, with no date: ask for all of what's missing.
-      const missing = Math.max(0, amount - carriedIn);
+      // A balance to reach, with no date: like YNAB, nothing is asked for
+      // in any month; it's just "needed eventually".
       return {
-        ...finish(missing, Math.max(0, budgeted)),
+        ...finish(0, Math.max(0, budgeted)),
         progress: percent(balance, amount),
         isBalance: true,
+        eventually: Math.max(0, amount - Math.max(0, balance)),
       };
     }
     const perMonth =
