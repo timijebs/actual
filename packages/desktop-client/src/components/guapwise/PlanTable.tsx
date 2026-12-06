@@ -1860,16 +1860,7 @@ export function PlanToolbar({
         whiteSpace: 'nowrap',
       }}
     >
-      <ToolbarButton onPress={onUndo}>
-        <UndoIcon />
-        <Trans>Undo</Trans>
-      </ToolbarButton>
-      <ToolbarButton onPress={onRedo}>
-        <span style={{ display: 'flex', transform: 'scaleX(-1)' }}>
-          <UndoIcon />
-        </span>
-        <Trans>Redo</Trans>
-      </ToolbarButton>
+      <UndoRedoButtons onUndo={onUndo} onRedo={onRedo} />
       <RecentMoves month={activeMonth} />
       <ToolbarButton
         onPress={onToggleCompact}
@@ -1881,6 +1872,33 @@ export function PlanToolbar({
         </span>
       </ToolbarButton>
     </div>
+  );
+}
+
+/**
+ * Undo and Redo. The history is shared by the whole app, so a change made on
+ * the Budget can be undone from an account and the other way round.
+ */
+export function UndoRedoButtons({
+  onUndo,
+  onRedo,
+}: {
+  onUndo: () => void;
+  onRedo: () => void;
+}) {
+  return (
+    <>
+      <ToolbarButton onPress={onUndo}>
+        <UndoIcon />
+        <Trans>Undo</Trans>
+      </ToolbarButton>
+      <ToolbarButton onPress={onRedo}>
+        <span style={{ display: 'flex', transform: 'scaleX(-1)' }}>
+          <UndoIcon />
+        </span>
+        <Trans>Redo</Trans>
+      </ToolbarButton>
+    </>
   );
 }
 

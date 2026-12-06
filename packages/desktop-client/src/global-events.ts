@@ -139,16 +139,9 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
         } else {
           store.dispatch(closeModal());
 
-          if (
-            window.location.href.replace(window.location.origin, '') !==
-            tagged.url
-          ) {
-            void window.__navigate(tagged.url);
-            // This stops propagation of the undo event, which is
-            // important because if we are changing URLs any existing
-            // undo listeners on the current page don't need to be run
-            return true;
-          }
+          // GuapWise: Undo is one history for the whole app (like YNAB), so
+          // undoing stays on the current screen instead of jumping to where
+          // the change was made.
         }
       });
     }
