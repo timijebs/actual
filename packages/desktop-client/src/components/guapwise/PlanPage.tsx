@@ -5,11 +5,7 @@ import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 import { useQuery } from '@tanstack/react-query';
 
-import {
-  budgetBoundsQueries,
-  useBudgetActions,
-  useCreateCategoryGroupMutation,
-} from '#budget';
+import { budgetBoundsQueries, useBudgetActions } from '#budget';
 import { Budget } from '#components/budget';
 import { prewarmAllMonths } from '#components/budget/util';
 import { useCategories } from '#hooks/useCategories';
@@ -19,8 +15,6 @@ import { useNavigate } from '#hooks/useNavigate';
 import { SheetNameProvider } from '#hooks/useSheetName';
 import { useSpreadsheet } from '#hooks/useSpreadsheet';
 import { useSyncedPref } from '#hooks/useSyncedPref';
-import { pushModal } from '#modals/modalsSlice';
-import { useDispatch } from '#redux';
 import { redo, undo } from '#undo';
 
 import { CategoryPane } from './CategoryPane';
@@ -44,7 +38,6 @@ export function PlanPage() {
 
 function EnvelopePlan() {
   const { t } = useTranslation();
-  const dispatch = useDispatch();
   const navigate = useNavigate();
   const spreadsheet = useSpreadsheet();
   const currentMonth = monthUtils.currentMonth();
@@ -62,7 +55,6 @@ function EnvelopePlan() {
   const { data: bounds } = useQuery(budgetBoundsQueries.bounds());
   const { data: categories } = useCategories();
   const applyBudgetAction = useBudgetActions();
-  const createCategoryGroup = useCreateCategoryGroupMutation();
 
   const monthCount = Math.min(2, Math.max(1, maxMonthsPref || 1));
   const collapsed = collapsedPref ?? [];
@@ -128,22 +120,6 @@ function EnvelopePlan() {
         ],
       },
     });
-  };
-
-  const onAddGroup = () => {
-    dispatch(
-      pushModal({
-        modal: {
-          name: 'new-category-group',
-          options: {
-            onValidate: name => (!name ? t('Name is required.') : null),
-            onSubmit: async name => {
-              createCategoryGroup.mutate({ name });
-            },
-          },
-        },
-      }),
-    );
   };
 
   const filters: Array<[PlanFilter, string]> = [
@@ -305,7 +281,6 @@ function EnvelopePlan() {
               activeMonth={activeMonth}
               onActivateMonth={setActiveMonthChoice}
               filterBar={filterBar}
-              onAddGroup={onAddGroup}
             />
             {/* The side pane, with the Budget's actions in the strip above
                 it, level with the filters. */}

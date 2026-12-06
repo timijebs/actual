@@ -27,7 +27,11 @@ import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { ActivityPopover } from './ActivityPopover';
-import { AddCategoryButton, EditNameMenu } from './EditNameMenu';
+import {
+  AddCategoryButton,
+  AddGroupButton,
+  EditNameMenu,
+} from './EditNameMenu';
 import { GwPopover } from './GwPopover';
 import { HiddenCategories } from './HiddenCategories';
 import { MoveMoney } from './MoveMoney';
@@ -67,8 +71,6 @@ type PlanTableProps = {
   /** The filter chips, on the line where each month's tab sticks up. */
   filterBar: ReactNode;
   /** Category group, Undo, Redo and the rest, just above Category. */
-  /** Adds a category group; sits at the end of the Category heading. */
-  onAddGroup: () => void;
 };
 
 /** Space between the two cards in two-month view. */
@@ -95,6 +97,8 @@ const GROUP_ROW_HEIGHT = 38;
 /** The column headings are a row like any other. */
 const HEADER_ROW_HEIGHT = ROW_HEIGHT;
 const TAB_ROW_HEIGHT = PLAN_TAB_ROW_HEIGHT;
+/** A month's tab: as tall as a filter chip plus the space under it. */
+const TAB_HEIGHT = 36;
 
 /**
  * Like the tables in Reflect, row lines and row colours stop a little short
@@ -141,8 +145,9 @@ const cellClass = css({
     zIndex: -1,
     bottom: 0,
     height: 1,
-    left: 'var(--gw-inset-l)',
-    right: 'var(--gw-inset-r)',
+    // The line stops where a highlighted row's rounded corner begins.
+    left: 'calc(var(--gw-inset-l) + var(--gw-radius-l))',
+    right: 'calc(var(--gw-inset-r) + var(--gw-radius-r))',
     background: `var(--gw-row-line, ${gw.line})`,
   },
   // The Assigned calculator opens over the rows below.
@@ -321,7 +326,6 @@ export function PlanTable({
   activeMonth,
   onActivateMonth,
   filterBar,
-  onAddGroup,
 }: PlanTableProps) {
   const { t } = useTranslation();
   const columns = gridColumns(months.length);
@@ -489,13 +493,12 @@ export function PlanTable({
             boxShadow: `0 0 10px ${gw.goldGlow}`,
           },
           // Selected rows next to each other read as one rounded block:
-          // no line and no rounded corners where they touch.
+          // no rounded corners where they touch, but the row lines stay.
           [`& [role="row"][aria-selected="true"]:has(+ [role="row"][aria-selected="true"]),
             & [role="rowgroup"]:has(+ [role="rowgroup"] > [role="row"]:first-child[aria-selected="true"]) > [role="row"][aria-selected="true"]:last-child`]:
             {
               '--gw-join-bl': '0px',
               '--gw-join-br': '0px',
-              '& > *': { '--gw-row-line': 'transparent' },
             },
           [`& [role="row"][aria-selected="true"] + [role="row"][aria-selected="true"],
             & [role="rowgroup"]:has(> [role="row"]:last-child[aria-selected="true"]) + [role="rowgroup"] > [role="row"]:first-child[aria-selected="true"]`]:
@@ -554,13 +557,31 @@ export function PlanTable({
               return (
                 <div
                   style={{
-                    alignSelf: 'stretch',
+                    // The tab's top is level with the filter chips' top.
+                    alignSelf: 'end',
+                    height: TAB_HEIGHT,
                     display: 'flex',
                     alignItems: 'center',
-                    padding: '6px 10px 0',
+                    padding: '4px 10px 6px',
                     background: gw.surface,
                     borderRadius: `${CARD_RADIUS}px ${CARD_RADIUS}px 0 0`,
                   }}
+                  className={css({
+                    position: 'relative',
+                    // A soft gold rule between the month's name and its
+                    // column headings.
+                    '&::after': {
+                      content: '""',
+                      position: 'absolute',
+                      left: 14,
+                      right: 14,
+                      bottom: 0,
+                      height: 2,
+                      borderRadius: 2,
+                      background: gw.goldRule,
+                      boxShadow: `0 0 10px ${gw.goldGlow}`,
+                    },
+                  })}
                 >
                   <button
                     type="button"
@@ -575,7 +596,7 @@ export function PlanTable({
                     onClick={() => onActivateMonth(month)}
                     className={css({
                       flex: 1,
-                      height: 30,
+                      height: 26,
                       padding: 0,
                       borderRadius: 8,
                       border: 0,
@@ -647,10 +668,7 @@ export function PlanTable({
                 textTransform: 'none',
               }}
             >
-              <ToolbarButton primary onPress={onAddGroup}>
-                <PlusIcon />
-                <Trans>Category group</Trans>
-              </ToolbarButton>
+              <AddGroupButton />
             </span>
           </CategoryCell>
           <MonthCells months={months}>

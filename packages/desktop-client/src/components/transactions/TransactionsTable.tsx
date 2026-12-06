@@ -798,9 +798,18 @@ function PayeeCell({
       valueStyle={valueStyle}
       exposed={focused}
       onExpose={name => {
-        // GuapWise: a scheduled transaction opens its schedule to edit.
+        // GuapWise: a scheduled transaction opens its own editor.
         if (isPreview) {
-          if (transaction.schedule) onNavigateToSchedule(transaction.schedule);
+          if (transaction.schedule) {
+            dispatch(
+              pushModal({
+                modal: {
+                  name: 'guapwise-scheduled-transaction',
+                  options: { id: transaction.schedule },
+                },
+              }),
+            );
+          }
           return;
         }
         onEdit(id, name);
@@ -1396,10 +1405,19 @@ const Transaction = memo(function Transaction({
   const previewStatus = forceUpcoming ? 'upcoming' : categoryId;
 
   // GuapWise: like YNAB, a scheduled transaction shows the category it will
-  // land in, and clicking any of its fields opens its schedule to edit.
+  // land in, and clicking any of its fields opens it in its own editor.
   const onExposeField = (name: string) => {
     if (isPreview) {
-      if (transaction.schedule) onNavigateToSchedule(transaction.schedule);
+      if (transaction.schedule) {
+        dispatch(
+          pushModal({
+            modal: {
+              name: 'guapwise-scheduled-transaction',
+              options: { id: transaction.schedule },
+            },
+          }),
+        );
+      }
       return;
     }
     onEdit(id, name);

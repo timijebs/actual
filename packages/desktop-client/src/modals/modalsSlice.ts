@@ -352,6 +352,10 @@ export type Modal =
       };
     }
   | {
+      name: 'guapwise-scheduled-transaction';
+      options: { id: string };
+    }
+  | {
       name: 'schedule-edit';
       options: { id?: string; transaction?: TransactionEntity } | null;
     }
