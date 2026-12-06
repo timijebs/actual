@@ -23,6 +23,7 @@ import { PlanTable, PlanToolbar } from './PlanTable';
 import type { PlanFilter } from './planUtils';
 import { SideCards } from './SideCards';
 import { gw, PLAN_TAB_ROW_HEIGHT, SIDE_PANE_WIDTH } from './tokens';
+import { useSidebarOnOpen } from './useSidebarOnOpen';
 
 /**
  * GuapWise Plan screen: a YNAB-style layout over Actual's envelope budget.
@@ -44,11 +45,8 @@ function EnvelopePlan() {
   const [startMonthPref, setStartMonthPref] = useLocalPref('budget.startMonth');
   const [maxMonthsPref, setMaxMonthsPref] = useGlobalPref('maxMonths');
   const [, setFloatingSidebar] = useGlobalPref('floatingSidebar');
-  // Ibk's preference: the Budget opens with the sidebar unpinned (account
-  // screens pin it again).
-  useEffect(() => {
-    setFloatingSidebar(true);
-  }, [setFloatingSidebar]);
+  // Pins or hides the sidebar on opening, as chosen in Settings.
+  useSidebarOnOpen('budget');
   const [collapsedPref, setCollapsedPref] = useLocalPref('budget.collapsed');
   const [filter, setFilter] = useState<PlanFilter>('all');
   const [isCompact, setIsCompact] = useState(readCompactView);
@@ -301,6 +299,9 @@ function EnvelopePlan() {
                     key={selectedCategory.id}
                     category={selectedCategory}
                     month={activeMonth}
+                    months={months}
+                    isBothMonths={isBothMonths && months.length > 1}
+                    onToggleBothMonths={() => setIsBothMonths(!isBothMonths)}
                   />
                 ) : (
                   <SideCards

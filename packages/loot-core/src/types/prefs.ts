@@ -78,7 +78,10 @@ export type SyncedPrefs = Partial<
     | `guapwise-account-type-${string}`
     | `guapwise-target-${string}`
     // GuapWise: a Pay in N plan (JSON), keyed by its schedule id.
-    | `guapwise-payinn-${string}`,
+    | `guapwise-payinn-${string}`
+    // GuapWise: what a screen does with the sidebar when it opens
+    // ('pinned' | 'hidden' | 'keep'), keyed by screen.
+    | `guapwise-sidebar-${string}`,
     string
   >
 >;

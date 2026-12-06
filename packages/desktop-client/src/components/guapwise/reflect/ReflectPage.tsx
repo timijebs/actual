@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -6,8 +6,8 @@ import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 
 import { gw } from '#components/guapwise/tokens';
+import { useSidebarOnOpen } from '#components/guapwise/useSidebarOnOpen';
 import { useAccounts } from '#hooks/useAccounts';
-import { useGlobalPref } from '#hooks/useGlobalPref';
 
 import { isReflectTab, rangeMonths, REFLECT_TABS } from './reflectData';
 import type { ReflectTab } from './reflectData';
@@ -36,11 +36,8 @@ export function ReflectPage() {
   const { data: accounts = [] } = useAccounts();
   const { grouped } = useCategoryMeta();
   const [accountIds, setAccountIds] = useState<string[] | null>(null);
-  // Like account screens, Insights opens with the sidebar pinned.
-  const [, setFloatingSidebar] = useGlobalPref('floatingSidebar');
-  useEffect(() => {
-    setFloatingSidebar(false);
-  }, [setFloatingSidebar]);
+  // Pins or hides the sidebar on opening, as chosen in Settings.
+  useSidebarOnOpen('insights');
   const [categoryIds, setCategoryIds] = useState<string[] | null>(null);
 
   const tabParam = params.get('tab');

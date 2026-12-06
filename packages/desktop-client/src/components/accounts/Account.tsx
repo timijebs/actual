@@ -49,6 +49,7 @@ import { markAccountRead } from '#accounts/accountsSlice';
 import * as reconciliation from '#accounts/reconciliation';
 import { FeatureErrorFallback } from '#components/FeatureErrorFallback';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
+import { useSidebarOnOpen } from '#components/guapwise/useSidebarOnOpen';
 import type { ViewRange, ViewSettings } from '#components/guapwise/ViewOptions';
 import type {
   TransactionTableColumn,
@@ -62,7 +63,6 @@ import { SchedulesProvider } from '#hooks/useCachedSchedules';
 import { useCategories } from '#hooks/useCategories';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useFormat } from '#hooks/useFormat';
-import { useGlobalPref } from '#hooks/useGlobalPref';
 import { useLocalPref } from '#hooks/useLocalPref';
 import { usePayees } from '#hooks/usePayees';
 import { getSchedulesQuery } from '#hooks/useSchedules';
@@ -2237,12 +2237,9 @@ export function Account() {
   const params = useParams();
   const location = useLocation();
 
-  // GuapWise: an account screen opens with the sidebar pinned, however it
-  // was reached (the sidebar, an activity, a search...).
-  const [, setFloatingSidebar] = useGlobalPref('floatingSidebar');
-  useEffect(() => {
-    setFloatingSidebar(false);
-  }, [params.id, setFloatingSidebar]);
+  // GuapWise: however an account screen is reached, it pins or hides the
+  // sidebar as chosen in Settings.
+  useSidebarOnOpen('accounts', params.id);
 
   const { data: { grouped: categoryGroups } = { grouped: [] } } =
     useCategories();

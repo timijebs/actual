@@ -148,14 +148,7 @@ export function SideCards({
           ) : undefined
         }
       >
-        {isBothMonths && months.length > 1 && (
-          <p style={{ margin: 0, fontSize: 13, color: gw.muted }}>
-            <Trans>
-              Fills {{ first: monthUtils.format(months[0], 'MMMM') }}, then{' '}
-              {{ second: monthUtils.format(months[1], 'MMMM') }}.
-            </Trans>
-          </p>
-        )}
+        {isBothMonths && months.length > 1 && <FillsNote months={months} />}
         <AutoAssignList
           month={month}
           months={fillMonths}
@@ -498,8 +491,20 @@ export function BoltIcon() {
   );
 }
 
+/** Says which months Quick fill fills, in order. */
+export function FillsNote({ months }: { months: string[] }) {
+  return (
+    <p style={{ margin: 0, fontSize: 13, color: gw.muted }}>
+      <Trans>
+        Fills {{ first: monthUtils.format(months[0], 'MMMM') }}, then{' '}
+        {{ second: monthUtils.format(months[1], 'MMMM') }}.
+      </Trans>
+    </p>
+  );
+}
+
 /** Two-month view: Quick fill one month, or both together. */
-function BothMonthsToggle({
+export function BothMonthsToggle({
   isOn,
   onToggle,
 }: {

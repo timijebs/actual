@@ -23,7 +23,14 @@ import { NoteEditor } from './NoteEditor';
 import { availablePill, CheckIcon, sumAmounts } from './PlanTable';
 import { describeCategory, splitEmoji } from './planUtils';
 import type { CategoryNumbers } from './planUtils';
-import { BoltIcon, Card, Divider, Line } from './SideCards';
+import {
+  BoltIcon,
+  BothMonthsToggle,
+  Card,
+  Divider,
+  FillsNote,
+  Line,
+} from './SideCards';
 import {
   describeTarget,
   describeTargetMode,
@@ -38,15 +45,27 @@ import type { Upcoming } from './useUpcoming';
 type CategoryPaneProps = {
   category: CategoryEntity;
   month: string;
+  /** Two-month view: both months, to Quick fill them together. */
+  months?: string[];
+  isBothMonths?: boolean;
+  onToggleBothMonths?: () => void;
 };
 
 /**
  * The right-hand pane for one selected category, laid out like YNAB:
  * its available balance, its target, Auto-Assign just for it, and notes.
  */
-export function CategoryPane({ category, month }: CategoryPaneProps) {
+export function CategoryPane({
+  category,
+  month,
+  months = [month],
+  isBothMonths = false,
+  onToggleBothMonths,
+}: CategoryPaneProps) {
   const { t } = useTranslation();
-  const preview = useAutoAssignPreview(month, [category.id]);
+  // With both months on, Quick fill counts and fills both, in order.
+  const fillMonths = isBothMonths && months.length > 1 ? months : [month];
+  const preview = useAutoAssignPreview(month, [category.id], fillMonths);
   const { emoji, label } = splitEmoji(category.name);
 
   return (
@@ -84,9 +103,23 @@ export function CategoryPane({ category, month }: CategoryPaneProps) {
       </header>
       <BalanceCard category={category} month={month} />
       <TargetCard category={category} month={month} label={label} />
-      <Card title={t('Quick fill')} icon={<BoltIcon />} tone="quick">
+      <Card
+        title={t('Quick fill')}
+        icon={<BoltIcon />}
+        tone="quick"
+        action={
+          months.length > 1 && onToggleBothMonths ? (
+            <BothMonthsToggle
+              isOn={isBothMonths}
+              onToggle={onToggleBothMonths}
+            />
+          ) : undefined
+        }
+      >
+        {fillMonths.length > 1 && <FillsNote months={fillMonths} />}
         <AutoAssignList
           month={month}
+          months={fillMonths}
           preview={preview}
           selected={[category.id]}
         />
