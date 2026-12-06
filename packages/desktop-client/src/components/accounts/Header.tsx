@@ -41,6 +41,7 @@ import { Search } from '#components/common/Search';
 import { FilterButton } from '#components/filters/FiltersMenu';
 import { FiltersStack } from '#components/filters/FiltersStack';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
+import { UndoRedoButtons } from '#components/guapwise/PlanTable';
 import { ViewOptions } from '#components/guapwise/ViewOptions';
 import type { ViewRange, ViewSettings } from '#components/guapwise/ViewOptions';
 import { NotesButton } from '#components/NotesButton';
@@ -52,6 +53,7 @@ import { useLocalPref } from '#hooks/useLocalPref';
 import { useSplitsExpanded } from '#hooks/useSplitsExpanded';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
+import { redo, undo } from '#undo';
 
 import type { TableRef } from './Account';
 import { Balances } from './Balance';
@@ -384,6 +386,9 @@ export function AccountHeader({
             <FilterButton onApply={onApplyFilter} />
           </View>
           <View style={{ flex: 1 }} />
+
+          {/* GuapWise: the same Undo/Redo as the Budget, one shared history. */}
+          <UndoRedoButtons onUndo={undo} onRedo={redo} />
 
           {/* GuapWise: every register has View, All accounts included. */}
           <ViewOptions
