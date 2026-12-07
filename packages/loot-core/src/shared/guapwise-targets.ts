@@ -21,12 +21,24 @@ export type GwTarget = {
   mode: TargetMode;
   /** Weekly: 0 = Sunday … 6 = Saturday. */
   weekday?: number;
+  /** Weekly: every so many weeks; 1 (or none) is every week. */
+  every?: number;
+  /**
+   * Weekly, every 2 weeks or more: one of the days it's due ("2026-12-11"),
+   * which tells the weeks it falls in apart from the weeks it skips.
+   */
+  anchor?: string | null;
   /** Monthly: the day it's due; null means the end of the month. */
   day?: number | null;
   /** Yearly and custom: the date it's due ("2027-10-31"); null for none. */
   due?: string | null;
   /** Custom: start again after the due date, every so many months or years. */
   repeat?: { every: number; unit: 'month' | 'year' } | null;
+  /**
+   * Refill: the most it asks for in one month, integer cents, so a big
+   * top-up is spread over several months. Null or none: no limit.
+   */
+  cap?: number | null;
 };
 
 export type TargetMonth = {
@@ -46,6 +58,11 @@ export type TargetMonth = {
 export type TargetResult = {
   /** What the target asks for in this month, in total. */
   amount: number;
+  /**
+   * What the target costs in a month, for What my month costs. The same as
+   * `amount`, except for a refill with a monthly limit: never more than it.
+   */
+  cost: number;
   /** How much of that is in. */
   funded: number;
   /** Still to assign this month (0 when snoozed). */
@@ -97,12 +114,69 @@ function addMonthsToDate(date: string, months: number) {
   return `${nextMonth}-${String(day).padStart(2, '0')}`;
 }
 
+/** How many weeks apart a weekly target's days are (1: every week). */
+function weeksApart(target: GwTarget) {
+  return Math.max(1, Math.round(target.every ?? 1));
+}
+
+/** The day of the week a weekly target falls on. */
+function weekdayOf(target: GwTarget) {
+  if (weeksApart(target) > 1 && target.anchor) {
+    return monthUtils.parseDate(target.anchor).getDay();
+  }
+  return target.weekday ?? 0;
+}
+
+/** Whether `date` is one of the weeks an every-N-weeks target falls in. */
+function isOnWeek(target: GwTarget, date: string) {
+  const every = weeksApart(target);
+  if (every === 1 || !target.anchor) return true;
+  const weeks = Math.round(
+    monthUtils.differenceInCalendarDays(date, target.anchor) / 7,
+  );
+  return ((weeks % every) + every) % every === 0;
+}
+
+/**
+ * The days in `month` a weekly target is due: every chosen weekday, or for
+ * "every 2 weeks" and up, only the weeks that line up with its anchor.
+ */
+export function weeklyDates(target: GwTarget, month: string): string[] {
+  const first = monthUtils.firstDayOfMonth(month);
+  const last = monthUtils.lastDayOfMonth(month);
+  const offset =
+    (weekdayOf(target) - monthUtils.parseDate(first).getDay() + 7) % 7;
+  const dates: string[] = [];
+  for (
+    let date = monthUtils.addDays(first, offset);
+    date <= last;
+    date = monthUtils.addDays(date, 7)
+  ) {
+    if (isOnWeek(target, date)) dates.push(date);
+  }
+  return dates;
+}
+
+/** A weekly target's next day on or after `from` ("2026-12-06"). */
+export function nextWeeklyDate(target: GwTarget, from: string): string {
+  const offset =
+    (weekdayOf(target) - monthUtils.parseDate(from).getDay() + 7) % 7;
+  let date = monthUtils.addDays(from, offset);
+  for (let i = 0; i < weeksApart(target) && !isOnWeek(target, date); i++) {
+    date = monthUtils.addDays(date, 7);
+  }
+  return date;
+}
+
 /**
  * What a target asks for in one month, with YNAB's rules:
- * - Weekly: the amount once for every chosen weekday in the month.
+ * - Weekly: the amount once for every chosen weekday in the month, or every
+ *   2nd, 3rd… one for a target that skips weeks.
  * - Monthly: the amount every month. "Refill" counts what's already there,
  *   but only up to the current month: a future month expects this month's
  *   money to be spent first, so it asks for the full amount again.
+ * - Refill with a monthly limit: tops up by no more than the limit in one
+ *   month, so a big gap is closed over several months.
  * - By a date: what's left to reach the amount, spread over the months
  *   until it's due. A balance target counts what's already saved.
  */
@@ -122,6 +196,7 @@ export function evaluateTarget(
     const need = isSnoozed ? 0 : Math.max(0, total - funded);
     return {
       amount: total,
+      cost: total,
       funded,
       need,
       progress: percent(funded, total),
@@ -147,10 +222,14 @@ export function evaluateTarget(
     }
     const perMonth =
       target.cadence === 'weekly'
-        ? amount * monthUtils.countDayOfWeekInMonth(month, target.weekday ?? 0)
+        ? amount * weeklyDates(target, month).length
         : amount;
-    const already =
-      target.mode === 'refill' && !isFuture ? Math.min(carriedIn, perMonth) : 0;
+    const isRefill = target.mode === 'refill';
+    const already = isRefill && !isFuture ? Math.min(carriedIn, perMonth) : 0;
+    const cap =
+      isRefill && target.cap != null && target.cap > 0 ? target.cap : null;
+    // With a limit, the month only aims as high as the limit can take it.
+    const level = cap == null ? perMonth : Math.min(perMonth, already + cap);
     const dueDay =
       target.cadence === 'monthly'
         ? Math.min(
@@ -158,7 +237,10 @@ export function evaluateTarget(
             monthUtils.getDay(monthUtils.lastDayOfMonth(month)),
           )
         : null;
-    return finish(perMonth, already + Math.max(0, budgeted), { dueDay });
+    return finish(level, already + Math.max(0, budgeted), {
+      dueDay,
+      cost: cap == null ? perMonth : Math.min(perMonth, cap),
+    });
   }
 
   const due = nextDueDate(target, month);
@@ -212,6 +294,9 @@ export function readTarget(value: string | null | undefined): GwTarget | null {
       return null;
     }
     const weekday = field('weekday');
+    const weeks = field('every');
+    const anchor = field('anchor');
+    const cap = field('cap');
     const day = field('day');
     const due = field('due');
     const repeat = field('repeat');
@@ -229,6 +314,15 @@ export function readTarget(value: string | null | undefined): GwTarget | null {
         typeof weekday === 'number' && weekday >= 0 && weekday <= 6
           ? weekday
           : undefined,
+      every:
+        typeof weeks === 'number' && weeks >= 1 && weeks <= 52
+          ? Math.round(weeks)
+          : undefined,
+      anchor: typeof anchor === 'string' && DATE.test(anchor) ? anchor : null,
+      cap:
+        typeof cap === 'number' && Number.isFinite(cap) && cap > 0
+          ? Math.round(cap)
+          : null,
       day: typeof day === 'number' && day >= 1 && day <= 31 ? day : null,
       due: typeof due === 'string' && DATE.test(due) ? due : null,
       repeat:
@@ -248,7 +342,7 @@ type TemplateLike = {
   directive?: string;
   amount?: number;
   monthly?: number | null;
-  limit?: { amount: number; period: string } | null;
+  limit?: { amount: number; period?: string } | null;
   period?: { period: string; amount: number };
   starting?: string;
   month?: string;
@@ -272,6 +366,20 @@ export function targetFromTemplates(
     Math.round((units ?? 0) * 100);
   switch (template.type) {
     case 'simple':
+      // "50 a month, up to 300": top up to 300, at most 50 a month.
+      if (
+        template.monthly != null &&
+        template.limit &&
+        (template.limit.period ?? 'monthly') === 'monthly'
+      ) {
+        return {
+          cadence: 'monthly',
+          amount: cents(template.limit.amount),
+          mode: 'refill',
+          day: null,
+          cap: cents(template.monthly),
+        };
+      }
       if (template.monthly != null) {
         return {
           cadence: 'monthly',
@@ -289,16 +397,21 @@ export function targetFromTemplates(
         };
       }
       return null;
-    case 'periodic':
+    case 'periodic': {
       if (template.period?.period !== 'week') return null;
+      const every = Math.max(1, Math.round(template.period.amount ?? 1));
+      const starting =
+        template.starting && DATE.test(template.starting)
+          ? template.starting
+          : null;
       return {
         cadence: 'weekly',
         amount: cents(template.amount),
         mode: 'set-aside',
-        weekday: template.starting
-          ? monthUtils.parseDate(template.starting).getDay()
-          : 0,
+        weekday: starting ? monthUtils.parseDate(starting).getDay() : 0,
+        ...(every > 1 && starting ? { every, anchor: starting } : {}),
       };
+    }
     case 'by': {
       if (!template.month || !MONTH.test(template.month)) return null;
       const due = monthUtils.lastDayOfMonth(template.month);

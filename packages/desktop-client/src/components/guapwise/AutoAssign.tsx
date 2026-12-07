@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { send } from '@actual-app/core/platform/client/connection';
+import { q } from '@actual-app/core/shared/query';
 import { css } from '@emotion/css';
 
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
+import { useQuery } from '#hooks/useQuery';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { gw } from './tokens';
@@ -24,6 +26,8 @@ export type AutoAssignOption =
 
 export type AutoAssignPreview = Record<AutoAssignOption, number> & {
   targets: number;
+  /** Scheduled bills in the month, in categories with no target. */
+  bills: number;
   assigned: number;
   activity: number;
   available: number;
@@ -33,7 +37,7 @@ export type AutoAssignPreview = Record<AutoAssignOption, number> & {
 /**
  * Totals behind each Auto-Assign option for a month, for the selected
  * categories or all of them. Refreshes whenever the month's assigned, spent
- * or ready-to-assign totals change.
+ * or ready-to-assign totals change, or a scheduled transaction does.
  */
 export function useAutoAssignPreview(
   month: string,
@@ -47,6 +51,21 @@ export function useAutoAssignPreview(
   const { ids: snoozedIds } = useSnoozed(month);
   const snoozedKey = snoozedIds.join(',');
   const targetsVersion = useTargetsVersion();
+  // Scheduled bills count for categories without a target.
+  const { data: schedules } = useQuery<{
+    id: string;
+    next_date: string;
+    _amount: unknown;
+  }>(
+    () =>
+      q('schedules')
+        .filter({ completed: false })
+        .select(['id', 'next_date', '_amount']),
+    [],
+  );
+  const schedulesKey = (schedules ?? [])
+    .map(each => `${each.id}:${each.next_date}:${JSON.stringify(each._amount)}`)
+    .join('|');
   const [preview, setPreview] = useState<AutoAssignPreview | null>(null);
   const selectionKey = categoryIds.join(',');
   const monthsKey = months.join(',');
@@ -69,6 +88,7 @@ export function useAutoAssignPreview(
     };
   }, [
     monthsKey,
+    schedulesKey,
     selectionKey,
     snoozedKey,
     targetsVersion,

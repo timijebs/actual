@@ -168,8 +168,9 @@ export function SideCards({
 }
 
 /**
- * Like YNAB's "Cost to Be Me": what this month's targets add up to. It
- * shares the summary card, as in YNAB.
+ * Like YNAB's "Cost to Be Me": what this month's targets add up to, plus
+ * the scheduled bills of categories that have no target. It shares the
+ * summary card, as in YNAB.
  */
 function CostToBeMe({
   month,
@@ -191,15 +192,32 @@ function CostToBeMe({
         })}
         value={preview ? format(preview.targets, 'financial') : '…'}
       />
+      {preview && preview.bills > 0 && (
+        <>
+          <Line
+            label={t('Bills without a target')}
+            value={format(preview.bills, 'financial')}
+          />
+          <Line
+            label={t('In total')}
+            value={format(preview.targets + preview.bills, 'financial')}
+            isBold
+          />
+        </>
+      )}
       {month === monthUtils.currentMonth() && (
         <NextMonthTargets month={monthUtils.addMonths(month, 1)} />
       )}
       {preview && preview.underfunded > 0 && (
         <span style={{ fontSize: 13, color: gw.gold, fontWeight: 500 }}>
           <PrivacyFilter>
-            {t('{{amount}} still to go across your targets', {
-              amount: format(preview.underfunded, 'financial'),
-            })}
+            {preview.bills > 0
+              ? t('{{amount}} still to go across your targets and bills', {
+                  amount: format(preview.underfunded, 'financial'),
+                })
+              : t('{{amount}} still to go across your targets', {
+                  amount: format(preview.underfunded, 'financial'),
+                })}
           </PrivacyFilter>
         </span>
       )}
@@ -207,18 +225,23 @@ function CostToBeMe({
   );
 }
 
-/** Next month's targets, so a bigger month ahead doesn't surprise. */
+/** Next month's costs, so a bigger month ahead doesn't surprise. */
 function NextMonthTargets({ month }: { month: string }) {
   const { t } = useTranslation();
   const format = useFormat();
   const preview = useAutoAssignPreview(month, []);
+  const name = monthUtils.format(month, 'MMMM');
   return (
     <SheetNameProvider name={monthUtils.sheetForMonth(month)}>
       <Line
-        label={t("{{month}}'s targets", {
-          month: monthUtils.format(month, 'MMMM'),
-        })}
-        value={preview ? format(preview.targets, 'financial') : '…'}
+        label={
+          preview && preview.bills > 0
+            ? t("{{month}}'s targets and bills", { month: name })
+            : t("{{month}}'s targets", { month: name })
+        }
+        value={
+          preview ? format(preview.targets + preview.bills, 'financial') : '…'
+        }
         isMuted
       />
     </SheetNameProvider>
@@ -274,14 +297,13 @@ function FutureMonthLine({ month }: { month: string }) {
   if (totalBudgeted === 0) return null;
   // What's assigned in that month, set against that month's targets.
   const assigned = -totalBudgeted;
+  const costs = preview ? preview.targets + preview.bills : 0;
   const progress =
-    preview && preview.targets > 0
+    costs > 0
       ? Math.min(
           100,
           // Any amount assigned shows at least a sliver.
-          assigned > 0
-            ? Math.max(1, Math.round((assigned / preview.targets) * 100))
-            : 0,
+          assigned > 0 ? Math.max(1, Math.round((assigned / costs) * 100)) : 0,
         )
       : 100;
   return (

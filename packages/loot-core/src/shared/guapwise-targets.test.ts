@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   evaluateTarget,
   nextDueDate,
+  nextWeeklyDate,
   readTarget,
   targetFromTemplates,
+  weeklyDates,
 } from './guapwise-targets';
 import type { GwTarget } from './guapwise-targets';
 
@@ -97,6 +99,112 @@ describe('evaluateTarget', () => {
     expect(evaluateTarget(weekly, month({})).amount).toBe(5000);
   });
 
+  it('counts only every other week for a two-weekly target', () => {
+    const payday: GwTarget = {
+      cadence: 'weekly',
+      amount: 5000,
+      mode: 'set-aside',
+      weekday: 5,
+      every: 2,
+      anchor: '2026-12-11',
+    };
+    // Fridays in December 2026: 4, 11, 18, 25. Every other one from the 11th.
+    expect(weeklyDates(payday, '2026-12')).toEqual([
+      '2026-12-11',
+      '2026-12-25',
+    ]);
+    expect(evaluateTarget(payday, month({})).amount).toBe(10000);
+    // The pattern runs back in time as well as forward.
+    expect(weeklyDates(payday, '2026-11')).toEqual([
+      '2026-11-13',
+      '2026-11-27',
+    ]);
+    // January 2027: 8 and 22; a month with three of them happens too.
+    expect(weeklyDates(payday, '2027-01')).toEqual([
+      '2027-01-08',
+      '2027-01-22',
+    ]);
+    expect(weeklyDates({ ...payday, anchor: '2027-01-01' }, '2027-01')).toEqual(
+      ['2027-01-01', '2027-01-15', '2027-01-29'],
+    );
+    expect(nextWeeklyDate(payday, '2026-12-12')).toBe('2026-12-25');
+    expect(nextWeeklyDate(payday, '2026-12-11')).toBe('2026-12-11');
+  });
+
+  it('spaces a four-weekly target four weeks apart', () => {
+    const fourWeekly: GwTarget = {
+      cadence: 'weekly',
+      amount: 2000,
+      mode: 'set-aside',
+      weekday: 1,
+      every: 4,
+      anchor: '2026-12-07',
+    };
+    expect(weeklyDates(fourWeekly, '2026-12')).toEqual(['2026-12-07']);
+    expect(weeklyDates(fourWeekly, '2027-01')).toEqual(['2027-01-04']);
+    expect(weeklyDates(fourWeekly, '2027-02')).toEqual(['2027-02-01']);
+    expect(weeklyDates(fourWeekly, '2027-03')).toEqual([
+      '2027-03-01',
+      '2027-03-29',
+    ]);
+  });
+
+  it('tops a refill up by no more than its monthly limit', () => {
+    const clothes: GwTarget = {
+      cadence: 'monthly',
+      amount: 30000,
+      mode: 'refill',
+      day: null,
+      cap: 10000,
+    };
+    // Empty: only the limit is asked for this month.
+    const empty = evaluateTarget(clothes, month({}));
+    expect(empty.amount).toBe(10000);
+    expect(empty.need).toBe(10000);
+    expect(empty.cost).toBe(10000);
+    // Nearly full: only the gap.
+    const nearlyFull = evaluateTarget(
+      clothes,
+      month({ carried: 25000, balance: 25000 }),
+    );
+    expect(nearlyFull.amount).toBe(30000);
+    expect(nearlyFull.need).toBe(5000);
+    expect(nearlyFull.progress).toBe(83);
+    // Half way: the limit again, and what's assigned counts.
+    const halfWay = evaluateTarget(
+      clothes,
+      month({ carried: 15000, budgeted: 4000, balance: 19000 }),
+    );
+    expect(halfWay.amount).toBe(25000);
+    expect(halfWay.need).toBe(6000);
+    // Full: nothing.
+    expect(
+      evaluateTarget(clothes, month({ carried: 32000, balance: 32000 })).need,
+    ).toBe(0);
+    // A future month expects this month's money to be spent first.
+    expect(
+      evaluateTarget(
+        clothes,
+        month({ month: '2027-01', carried: 25000, balance: 25000 }),
+      ).need,
+    ).toBe(10000);
+  });
+
+  it('ignores a limit on a target that adds the full amount', () => {
+    const result = evaluateTarget(
+      {
+        cadence: 'monthly',
+        amount: 30000,
+        mode: 'set-aside',
+        day: null,
+        cap: 10000,
+      },
+      month({}),
+    );
+    expect(result.need).toBe(30000);
+    expect(result.cost).toBe(30000);
+  });
+
   it('starts a yearly target over after its date', () => {
     const insurance: GwTarget = {
       cadence: 'yearly',
@@ -125,6 +233,24 @@ describe('readTarget', () => {
       ),
     ).toMatchObject({ cadence: 'custom', amount: 350000, due: '2027-10-31' });
   });
+
+  it('reads every-N-weeks and a refill limit', () => {
+    expect(
+      readTarget(
+        '{"cadence":"weekly","amount":5000,"mode":"set-aside","weekday":5,"every":2,"anchor":"2026-12-11"}',
+      ),
+    ).toMatchObject({ every: 2, anchor: '2026-12-11' });
+    expect(
+      readTarget(
+        '{"cadence":"monthly","amount":30000,"mode":"refill","cap":10000}',
+      ),
+    ).toMatchObject({ mode: 'refill', cap: 10000 });
+    expect(
+      readTarget(
+        '{"cadence":"monthly","amount":30000,"mode":"refill","cap":-5,"every":0,"anchor":"soon"}',
+      ),
+    ).toMatchObject({ cap: null, every: undefined, anchor: null });
+  });
 });
 
 describe('targetFromTemplates', () => {
@@ -145,6 +271,34 @@ describe('targetFromTemplates', () => {
       mode: 'balance',
       amount: 350000,
       due: '2027-10-31',
+    });
+  });
+
+  it('reads "up to" and every-N-weeks templates', () => {
+    const upTo = {
+      type: 'simple',
+      directive: 'template',
+      monthly: 50,
+      limit: { amount: 300, hold: false, period: 'monthly' },
+    };
+    const twoWeekly = {
+      type: 'periodic',
+      directive: 'template',
+      amount: 25,
+      period: { period: 'week', amount: 2 },
+      starting: '2026-12-11',
+    };
+    expect(targetFromTemplates([upTo])).toMatchObject({
+      mode: 'refill',
+      amount: 30000,
+      cap: 5000,
+    });
+    expect(targetFromTemplates([twoWeekly])).toMatchObject({
+      cadence: 'weekly',
+      amount: 2500,
+      weekday: 5,
+      every: 2,
+      anchor: '2026-12-11',
     });
   });
 });

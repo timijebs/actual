@@ -1,0 +1,109 @@
+// GuapWise: scheduled bills in the Budget's totals.
+//
+// A category with no target still knows what is coming: its scheduled
+// transactions. The Budget's rows already turn gold when what's available
+// won't cover the bills still to come this month; this works out the same
+// numbers here, so Needs money and Quick fill ask for that gap, and What my
+// month costs counts the month's bills. A category with a target leaves it
+// to the target, so nothing is counted twice.
+import { aqlQuery } from '#server/aql';
+import * as db from '#server/db';
+import { runRules } from '#server/transactions/transaction-rules';
+import * as monthUtils from '#shared/months';
+import { q } from '#shared/query';
+import {
+  extractScheduleConds,
+  getOccurrencesBetween,
+  getScheduledAmount,
+  scheduleIsRecurring,
+} from '#shared/schedules';
+import type { ScheduleEntity } from '#types/models';
+
+export type ScheduledBills = {
+  /**
+   * Still to come in the month, from today on, in integer cents: the same
+   * as the Budget's upcoming transactions. Spending is negative.
+   */
+  upcoming: number;
+  /** Every scheduled date in the month, paid or not. Spending is negative. */
+  month: number;
+};
+
+/**
+ * Each category's scheduled transactions in `month`, by the category they
+ * will land in: each one runs through the budget's rules, as when it posts.
+ */
+export async function getScheduledBills(
+  month: string,
+): Promise<Map<string, ScheduledBills>> {
+  const bills = new Map<string, ScheduledBills>();
+  const { data } = await aqlQuery(
+    q('schedules').filter({ completed: false }).select('*'),
+  );
+  const schedules = data as ScheduleEntity[];
+  if (schedules.length === 0) return bills;
+
+  const monthStart = monthUtils.firstDayOfMonth(month);
+  const monthEnd = monthUtils.lastDayOfMonth(month);
+  const today = monthUtils.currentDay();
+  const upcomingFrom = today > monthStart ? today : monthStart;
+  const accounts = new Map(
+    (await db.getAccounts()).map(account => [account.id, account]),
+  );
+
+  for (const schedule of schedules) {
+    const dates = new Set<string>();
+    if (schedule.next_date >= monthStart && schedule.next_date <= monthEnd) {
+      dates.add(schedule.next_date);
+    }
+    const { date: dateCond } = extractScheduleConds(schedule._conditions);
+    if (dateCond && scheduleIsRecurring(dateCond)) {
+      for (const date of getOccurrencesBetween(
+        dateCond,
+        monthStart,
+        monthUtils.addDays(monthEnd, 1),
+      )) {
+        dates.add(date);
+      }
+    }
+    for (const date of dates) {
+      const transaction = await runRules(
+        {
+          id: `upcoming/${schedule.id}/${date}`,
+          payee: schedule._payee,
+          account: schedule._account,
+          amount: getScheduledAmount(schedule._amount),
+          date,
+          schedule: schedule.id,
+        },
+        accounts,
+      );
+      const category: unknown = transaction?.category;
+      const amount: unknown = transaction?.amount;
+      if (typeof category !== 'string' || typeof amount !== 'number') continue;
+      const entry = bills.get(category) ?? { upcoming: 0, month: 0 };
+      entry.month += amount;
+      // Like the Budget's rows: nothing before today, or before the
+      // schedule's next date, is still to come.
+      if (date >= upcomingFrom && date >= schedule.next_date) {
+        entry.upcoming += amount;
+      }
+      bills.set(category, entry);
+    }
+  }
+  return bills;
+}
+
+/**
+ * What a category with no target asks for because of its bills: the
+ * part of this month's upcoming bills that what's available won't cover.
+ */
+export function billsNeed(bills: ScheduledBills | undefined, balance: number) {
+  if (!bills || bills.upcoming >= 0) return 0;
+  return Math.max(0, -bills.upcoming - Math.max(0, balance));
+}
+
+/** The month's scheduled spending in a category, as a positive amount. */
+export function billsCost(bills: ScheduledBills | undefined) {
+  return bills ? Math.max(0, -bills.month) : 0;
+}

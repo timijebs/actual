@@ -15,6 +15,12 @@ import type { GwTarget } from '#shared/guapwise-targets';
 import * as monthUtils from '#shared/months';
 
 import { setBudget } from './actions';
+import {
+  billsCost,
+  billsNeed,
+  getScheduledBills,
+} from './guapwise-scheduled-bills';
+import type { ScheduledBills } from './guapwise-scheduled-bills';
 
 export const AUTO_ASSIGN_OPTIONS = [
   'underfunded',
@@ -31,6 +37,8 @@ export type AutoAssignOption = (typeof AUTO_ASSIGN_OPTIONS)[number];
 export type AutoAssignPreview = Record<AutoAssignOption, number> & {
   /** Sum of every category's target for the month ("Cost to be me"). */
   targets: number;
+  /** Scheduled bills in the month, in categories with no target. */
+  bills: number;
   /** Month totals for the same categories, for the selection summary. */
   assigned: number;
   activity: number;
@@ -119,6 +127,7 @@ function targetsForCategory(
   id: string,
   isSnoozed: boolean,
   target: GwTarget | undefined,
+  bills: ScheduledBills | undefined,
 ) {
   const sheetName = monthUtils.sheetForMonth(month);
   const budgeted = num(sheetName, `budget-${id}`);
@@ -146,8 +155,13 @@ function targetsForCategory(
   const average = (values: number[]) =>
     Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
-  // A snoozed target asks for nothing this month, as in YNAB.
-  const need = evaluated?.need ?? 0;
+  // A snoozed target asks for nothing this month, as in YNAB. With no
+  // target, the bills still to come that the balance won't cover.
+  const need = evaluated
+    ? evaluated.need
+    : isSnoozed
+      ? 0
+      : billsNeed(bills, leftover);
 
   return {
     budgeted,
@@ -155,7 +169,8 @@ function targetsForCategory(
     balance: leftover,
     // What rolled in from last month: available = carried + assigned + spent.
     carried: leftover - budgeted - spent,
-    goal: evaluated?.amount ?? 0,
+    goal: evaluated?.cost ?? 0,
+    bills: evaluated ? 0 : billsCost(bills),
     values: {
       underfunded: budgeted + need,
       'assigned-last-month': num(prev, `budget-${id}`),
@@ -178,6 +193,7 @@ export async function previewAutoAssign({
   const ids = await getExpenseCategoryIds(categoryIds);
   const snoozed = await getSnoozedIds(month);
   const targets = await getTargets();
+  const bills = await getScheduledBills(month);
   const totals: AutoAssignPreview = {
     underfunded: 0,
     'assigned-last-month': 0,
@@ -187,15 +203,30 @@ export async function previewAutoAssign({
     'reset-available': 0,
     'reset-assigned': 0,
     targets: 0,
+    bills: 0,
     assigned: 0,
     activity: 0,
     available: 0,
     leftover: 0,
   };
   for (const id of ids) {
-    const { budgeted, spent, balance, carried, goal, values } =
-      targetsForCategory(month, id, snoozed.has(id), targets.get(id));
+    const {
+      budgeted,
+      spent,
+      balance,
+      carried,
+      goal,
+      bills: billTotal,
+      values,
+    } = targetsForCategory(
+      month,
+      id,
+      snoozed.has(id),
+      targets.get(id),
+      bills.get(id),
+    );
     totals.targets += goal;
+    totals.bills += billTotal;
     totals.assigned += budgeted;
     totals.activity += spent;
     totals.available += balance;
@@ -228,6 +259,10 @@ export async function applyAutoAssign({
   const ids = await getExpenseCategoryIds(categoryIds);
   const snoozed = await getSnoozedIds(month);
   const targets = await getTargets();
+  const bills =
+    option === 'underfunded'
+      ? await getScheduledBills(month)
+      : new Map<string, ScheduledBills>();
   await batchMessages(async () => {
     for (const id of ids) {
       const { budgeted, values } = targetsForCategory(
@@ -235,6 +270,7 @@ export async function applyAutoAssign({
         id,
         snoozed.has(id),
         targets.get(id),
+        bills.get(id),
       );
       const amount = values[option];
       if (amount !== budgeted) {

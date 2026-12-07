@@ -178,7 +178,11 @@ function BalanceCard({
   const { budgeted, spent, balance } = numbers;
   const upcoming = useUpcoming(month).get(category.id) ?? [];
   const upcomingTotal = sumAmounts(upcoming);
-  const { status, progress, snoozed } = describeCategory(numbers);
+  const { status, progress, snoozed, need, forBills } = describeCategory({
+    ...numbers,
+    bills: upcomingTotal,
+  });
+  const applyBudgetAction = useBudgetActions();
   // The same pill as the category's row in the Budget.
   const pill = availablePill({
     status,
@@ -226,6 +230,17 @@ function BalanceCard({
           items={upcoming}
           total={upcomingTotal}
           balance={balance}
+          onCover={
+            forBills
+              ? () =>
+                  applyBudgetAction.mutate({
+                    month,
+                    type: 'budget-amount',
+                    args: { category: category.id, amount: budgeted + need },
+                  })
+              : undefined
+          }
+          coverAmount={need}
         />
       )}
     </Card>
@@ -496,11 +511,16 @@ function UpcomingBox({
   items,
   total,
   balance,
+  onCover,
+  coverAmount,
 }: {
   category: CategoryEntity;
   items: Upcoming[];
   total: number;
   balance: number;
+  /** No target: assigns what the bills still need. */
+  onCover?: () => void;
+  coverAmount: number;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -567,6 +587,15 @@ function UpcomingBox({
           <PrivacyFilter>{format(after, 'financial')}</PrivacyFilter>
         </span>
       </div>
+      {onCover && (
+        <PaneButton isPrimary onPress={onCover}>
+          <PrivacyFilter>
+            {t('Assign {{amount}} for these', {
+              amount: format(coverAmount, 'financial'),
+            })}
+          </PrivacyFilter>
+        </PaneButton>
+      )}
       <GwPopover
         triggerRef={triggerRef}
         isOpen={isOpen}
