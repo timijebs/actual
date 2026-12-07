@@ -22,6 +22,7 @@ describe('describeCategory', () => {
   };
   const target = (amount: number, funded: number) => ({
     amount,
+    cost: amount,
     funded,
     need: Math.max(0, amount - funded),
     progress: Math.round((funded / amount) * 100),
@@ -77,6 +78,35 @@ describe('describeCategory', () => {
 
   it('treats an untouched category as empty', () => {
     expect(describeCategory(base).status).toBe('empty');
+  });
+
+  it('asks a category without a target for its uncovered bills', () => {
+    const result = describeCategory({
+      ...base,
+      budgeted: 500,
+      balance: 500,
+      bills: -2000,
+    });
+    expect(result.status).toBe('underfunded');
+    expect(result.need).toBe(1500);
+    expect(result.forBills).toBe(true);
+    expect(result.progress).toBe(25);
+    expect(
+      describeCategory({ ...base, budgeted: 2000, balance: 2000, bills: -2000 })
+        .status,
+    ).toBe('funded');
+  });
+
+  it('leaves bills to the target when there is one', () => {
+    const result = describeCategory({
+      ...base,
+      budgeted: 2000,
+      balance: 2000,
+      target: target(2000, 2000),
+      bills: -5000,
+    });
+    expect(result.status).toBe('funded');
+    expect(result.forBills).toBe(false);
   });
 });
 

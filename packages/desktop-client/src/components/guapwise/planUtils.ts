@@ -33,19 +33,30 @@ export type CategoryNumbers = {
   target: TargetResult | null;
   /** The target is snoozed this month: it asks for nothing. */
   isSnoozed?: boolean;
+  /**
+   * Scheduled transactions still to come this month, integer cents
+   * (spending is negative). A category without a target asks for them.
+   */
+  bills?: number;
 };
 
-/** Status, bar fill and hint for one category in one month, YNAB style. */
+/**
+ * Status, bar fill and hint for one category in one month, YNAB style. A
+ * category with no target still needs money for scheduled bills that what's
+ * available won't cover (`forBills`); with a target, the target decides.
+ */
 export function describeCategory({
   budgeted,
   spent,
   balance,
   target,
   isSnoozed,
+  bills = 0,
 }: CategoryNumbers) {
   const hasTarget = target != null && target.amount > 0;
   const snoozed = target != null && isSnoozed === true;
   const outflow = Math.max(0, -spent);
+  const forBills = false;
 
   if (balance < 0) {
     return {
@@ -54,6 +65,7 @@ export function describeCategory({
       need: 0,
       outflow,
       snoozed,
+      forBills,
     };
   }
 
@@ -64,6 +76,19 @@ export function describeCategory({
       need: target.need,
       outflow,
       snoozed,
+      forBills,
+    };
+  }
+
+  const billGap = target == null && isSnoozed !== true ? -bills - balance : 0;
+  if (billGap > 0) {
+    return {
+      status: 'underfunded' as CategoryStatus,
+      progress: Math.max(0, Math.min(99, Math.round((balance / -bills) * 100))),
+      need: billGap,
+      outflow,
+      snoozed,
+      forBills: true,
     };
   }
 
@@ -74,6 +99,7 @@ export function describeCategory({
       need: 0,
       outflow,
       snoozed,
+      forBills,
     };
   }
 
@@ -90,6 +116,7 @@ export function describeCategory({
     need: 0,
     outflow,
     snoozed,
+    forBills,
   };
 }
 

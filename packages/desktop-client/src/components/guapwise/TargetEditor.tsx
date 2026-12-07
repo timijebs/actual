@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { nextWeeklyDate } from '@actual-app/core/shared/guapwise-targets';
 import type {
   GwTarget,
   TargetMode,
@@ -24,6 +25,13 @@ type Draft = {
   mode: TargetMode;
   /** Weekly: 0 = Sunday … 6 = Saturday. */
   weekday: number;
+  /** Weekly: every so many weeks. */
+  weeks: number;
+  /** Weekly, every 2 weeks or more: the next day it's due. */
+  nextDate: string;
+  /** Refill: limit what it asks for in one month. */
+  hasCap: boolean;
+  cap: string;
   /** Monthly: the day it's due; null means the last day. */
   day: number | null;
   /** Yearly and custom: the month and day it's due. */
@@ -36,6 +44,21 @@ type Draft = {
 };
 
 const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
+const WEEK_CHOICES = [1, 2, 3, 4, 5, 6, 8];
+
+/**
+ * The days an every-N-weeks target could next fall on: the next `weeks`
+ * days that are on `weekday`, from today. Picking one picks the weeks.
+ */
+function nextDays(weekday: number, weeks: number) {
+  const first = nextWeeklyDate(
+    { cadence: 'weekly', amount: 0, mode: 'set-aside', weekday },
+    monthUtils.currentDay(),
+  );
+  return Array.from({ length: weeks }, (_, index) =>
+    monthUtils.addDays(first, index * 7),
+  );
+}
 
 function emptyDraft(month: string): Draft {
   return {
@@ -43,6 +66,10 @@ function emptyDraft(month: string): Draft {
     amount: '',
     mode: 'set-aside',
     weekday: 5,
+    weeks: 1,
+    nextDate: nextDays(5, 1)[0],
+    hasCap: false,
+    cap: '',
     day: null,
     dueMonth: monthUtils.addMonths(month, 11),
     dueDay: null,
@@ -60,12 +87,24 @@ function draftFromTarget(
 ): Draft {
   const draft = emptyDraft(month);
   if (!target) return draft;
+  const weeks = target.cadence === 'weekly' ? (target.every ?? 1) : 1;
+  const nextDate =
+    weeks > 1 && target.anchor
+      ? nextWeeklyDate(target, monthUtils.currentDay())
+      : nextDays(target.weekday ?? draft.weekday, 1)[0];
   return {
     ...draft,
     cadence: target.cadence,
     amount: toText(target.amount),
     mode: target.mode,
-    weekday: target.weekday ?? draft.weekday,
+    weekday:
+      weeks > 1 && target.anchor
+        ? monthUtils.parseDate(nextDate).getDay()
+        : (target.weekday ?? draft.weekday),
+    weeks,
+    nextDate,
+    hasCap: target.mode === 'refill' && target.cap != null,
+    cap: target.cap != null ? toText(target.cap) : '',
     day: target.day ?? null,
     dueMonth: target.due
       ? monthUtils.monthFromDate(target.due)
@@ -86,21 +125,34 @@ function dueDate(month: string, day: number | null) {
   return `${month}-${String(clamped).padStart(2, '0')}`;
 }
 
-function targetFromDraft(draft: Draft, amount: number): GwTarget {
+function targetFromDraft(
+  draft: Draft,
+  amount: number,
+  cap: number | null,
+): GwTarget {
+  const mode = draft.mode === 'refill' ? 'refill' : 'set-aside';
+  // Only a refill can be held to a monthly limit.
+  const limit =
+    mode === 'refill' && draft.hasCap && cap != null && cap > 0 ? { cap } : {};
   switch (draft.cadence) {
     case 'weekly':
       return {
         cadence: 'weekly',
         amount,
-        mode: draft.mode === 'refill' ? 'refill' : 'set-aside',
+        mode,
         weekday: draft.weekday,
+        ...(draft.weeks > 1
+          ? { every: draft.weeks, anchor: draft.nextDate }
+          : {}),
+        ...limit,
       };
     case 'monthly':
       return {
         cadence: 'monthly',
         amount,
-        mode: draft.mode === 'refill' ? 'refill' : 'set-aside',
+        mode,
         day: draft.day,
+        ...limit,
       };
     case 'yearly':
       return {
@@ -145,12 +197,41 @@ export function describeTarget(
 ) {
   const amount = format(target.amount, 'financial');
   switch (target.cadence) {
-    case 'weekly':
+    case 'weekly': {
+      const weeks = target.every ?? 1;
+      if (weeks > 1 && target.anchor) {
+        const next = nextWeeklyDate(target, monthUtils.currentDay());
+        const weekday = t(WEEKDAYS[monthUtils.parseDate(next).getDay()]);
+        const date = monthUtils.format(next, 'd MMM');
+        return weeks === 2
+          ? t('{{amount}} every other {{weekday}}, next on {{date}}', {
+              amount,
+              weekday,
+              date,
+            })
+          : t(
+              '{{amount}} every {{weeks}} weeks on {{weekday}}, next on {{date}}',
+              {
+                amount,
+                weeks,
+                weekday,
+                date,
+              },
+            );
+      }
       return t('{{amount}} every {{weekday}}', {
         amount,
         weekday: t(WEEKDAYS[target.weekday ?? 0]),
       });
+    }
     case 'monthly':
+      // A refill held to a monthly limit: the amount is a level to reach.
+      if (target.mode === 'refill' && target.cap != null) {
+        return t('Up to {{amount}}, adding {{cap}} a month at most', {
+          amount,
+          cap: format(target.cap, 'financial'),
+        });
+      }
       return target.day
         ? t('{{amount}} each month, by the {{day}}', {
             amount,
@@ -227,7 +308,12 @@ export function TargetEditor({
     setDraft(current => ({ ...current, ...change }));
 
   const cents = format.fromEdit(draft.amount, 0) ?? 0;
-  const canSave = cents > 0 && !isSaving;
+  const capCents = format.fromEdit(draft.cap, 0) ?? 0;
+  const usesCap =
+    draft.mode === 'refill' &&
+    draft.hasCap &&
+    (draft.cadence === 'weekly' || draft.cadence === 'monthly');
+  const canSave = cents > 0 && (!usesCap || capCents > 0) && !isSaving;
   const thisYear = Number(monthUtils.currentMonth().slice(0, 4));
 
   const save = async (next: GwTarget | null) => {
@@ -272,7 +358,9 @@ export function TargetEditor({
     <form
       onSubmit={event => {
         event.preventDefault();
-        if (canSave) void save(targetFromDraft(draft, cents));
+        if (canSave) {
+          void save(targetFromDraft(draft, cents, usesCap ? capCents : null));
+        }
       }}
       style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
     >
@@ -337,14 +425,58 @@ export function TargetEditor({
 
       {draft.cadence === 'weekly' && (
         <Field label={t('Every')}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <select
+              aria-label={t('How many weeks apart')}
+              value={draft.weeks}
+              onChange={event => {
+                const weeks = Number(event.target.value);
+                // Keep the next day if it's still one of the choices.
+                const choices = nextDays(draft.weekday, weeks);
+                update({
+                  weeks,
+                  nextDate: choices.includes(draft.nextDate)
+                    ? draft.nextDate
+                    : choices[0],
+                });
+              }}
+              className={inputClass}
+            >
+              {WEEK_CHOICES.map(weeks => (
+                <option key={weeks} value={weeks}>
+                  {weeks === 1 ? t('Week') : t('{{weeks}} weeks', { weeks })}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label={t('Day of the week')}
+              value={draft.weekday}
+              onChange={event => {
+                const weekday = Number(event.target.value);
+                update({ weekday, nextDate: nextDays(weekday, 1)[0] });
+              }}
+              className={inputClass}
+            >
+              {WEEKDAYS.map((name, index) => (
+                <option key={name} value={index}>
+                  {t('on {{weekday}}', { weekday: t(name) })}
+                </option>
+              ))}
+            </select>
+          </div>
+        </Field>
+      )}
+
+      {draft.cadence === 'weekly' && draft.weeks > 1 && (
+        <Field label={t('Next one on')}>
           <select
-            value={draft.weekday}
-            onChange={event => update({ weekday: Number(event.target.value) })}
+            value={draft.nextDate}
+            onChange={event => update({ nextDate: event.target.value })}
             className={inputClass}
           >
-            {WEEKDAYS.map((name, index) => (
-              <option key={name} value={index}>
-                {t(name)}
+            {nextDays(draft.weekday, draft.weeks).map(date => (
+              <option key={date} value={date}>
+                {monthUtils.format(date, 'EEEE d MMMM')}
               </option>
             ))}
           </select>
@@ -402,6 +534,29 @@ export function TargetEditor({
           </select>
         </Field>
       )}
+
+      {(draft.cadence === 'weekly' || draft.cadence === 'monthly') &&
+        draft.mode === 'refill' && (
+          <label style={checkRow}>
+            <input
+              type="checkbox"
+              checked={draft.hasCap}
+              onChange={event => update({ hasCap: event.target.checked })}
+            />
+            <Trans>No more than</Trans>
+            <input
+              inputMode="decimal"
+              aria-label={t('Most to put in a month')}
+              value={draft.cap}
+              placeholder="0.00"
+              disabled={!draft.hasCap}
+              onChange={event => update({ cap: event.target.value })}
+              className={inputClass}
+              style={{ width: 110 }}
+            />
+            <Trans>a month</Trans>
+          </label>
+        )}
 
       {draft.cadence === 'custom' && (
         <>
@@ -533,6 +688,8 @@ const checkRow = {
   gap: 8,
   fontSize: 14,
   color: gw.text,
+  // Ticked boxes in GuapWise's gold, not the browser's blue.
+  accentColor: gw.gold,
 } as const;
 
 export function Field({

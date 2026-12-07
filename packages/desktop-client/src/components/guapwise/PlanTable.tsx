@@ -1152,10 +1152,13 @@ function CategoryRow({
 }: CategoryRowProps) {
   const { t } = useTranslation();
   const format = useFormat();
-  const numbers = useCategoryNumbers(category.id, activeMonth);
-  const snooze = useSnoozed(activeMonth);
   const upcoming = plan.upcoming.get(activeMonth)?.get(category.id) ?? [];
-  const { status, progress, need, outflow, snoozed } =
+  const numbers = {
+    ...useCategoryNumbers(category.id, activeMonth),
+    bills: sumAmounts(upcoming),
+  };
+  const snooze = useSnoozed(activeMonth);
+  const { status, progress, need, outflow, snoozed, forBills } =
     describeCategory(numbers);
 
   if (!matchesFilter(filter, status, numbers)) {
@@ -1168,7 +1171,18 @@ function CategoryRow({
 
   let hint: string | null = null;
   let hintColour: string = gw.muted;
-  if (status === 'underfunded') {
+  if (status === 'underfunded' && forBills) {
+    // No target, but this month's scheduled bills aren't covered yet.
+    hint =
+      numbers.balance > 0
+        ? t('{{amount}} more for upcoming bills', {
+            amount: format(need, 'financial'),
+          })
+        : t('Needs {{amount}} for upcoming bills', {
+            amount: format(need, 'financial'),
+          });
+    hintColour = gw.gold;
+  } else if (status === 'underfunded') {
     hint = targetHint(t, format(need, 'financial'), numbers, activeMonth);
     hintColour = gw.gold;
   } else if (status === 'overspent') {
@@ -1482,9 +1496,12 @@ function CategoryMonthCells({
 }: CategoryMonthCellsProps) {
   const { t } = useTranslation();
   const format = useFormat();
-  const numbers = useCategoryNumbers(category.id, month);
-  const { status, progress, snoozed } = describeCategory(numbers);
   const upcoming = plan.upcoming.get(month)?.get(category.id) ?? [];
+  const numbers = {
+    ...useCategoryNumbers(category.id, month),
+    bills: sumAmounts(upcoming),
+  };
+  const { status, progress, snoozed } = describeCategory(numbers);
   const pill = availablePill({
     status,
     balance: numbers.balance,
