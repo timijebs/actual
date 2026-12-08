@@ -1,0 +1,68 @@
+name: GuapWise checks
+
+# Fast checks on every pull request, so a thread never has to re-run them by
+# hand: formatting + lint, type check, and unit tests for the packages the PR
+# touched. One job on GitHub's standard free runner (this repo is public, so
+# the minutes are free). Deliberately NOT here: Playwright/e2e, builds, VRT.
+#
+# Keep this lean and on `ubuntu-24.04`. The upstream workflows use `depot-*`
+# runners that do not exist in this fork, and every run of them ended in a
+# "startup failure" email.
+on:
+  pull_request:
+    branches: [master]
+    paths-ignore:
+      - '**/*.md'
+      - '**/*.png'
+      - 'upcoming-release-notes/**'
+      - 'packages/docs/**'
+
+permissions:
+  contents: read
+
+# A new push replaces the previous run, so a PR sends at most one result per push.
+concurrency:
+  group: guapwise-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          # Whole history (small), so the tests can find what the PR changed.
+          fetch-depth: 0
+      - name: Set up environment
+        uses: ./.github/actions/setup
+        with:
+          download-translations: 'false'
+
+      # Each check runs even if an earlier one failed, so one run shows every
+      # problem instead of one per push.
+      - name: Lint and formatting
+        run: yarn lint
+      - name: Type check
+        if: ${{ !cancelled() }}
+        run: yarn typecheck
+      - name: Unit tests (touched packages)
+        if: ${{ !cancelled() }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # Shared config changed: anything could be affected, run everything.
+          if git diff --name-only "origin/$BASE_REF...HEAD" \
+            | grep -qE '^(package\.json|yarn\.lock|lage\.config\.js|vitest\.config\.ts|tsconfig.*\.json|\.nvmrc|\.yarnrc\.yml)$'; then
+            echo "Shared config changed: running all unit tests"
+            yarn test
+          else
+            # Only packages changed since the base branch, plus the packages
+            # that depend on them. Files at the repo root (workflows, notes,
+            # CLAUDE.md) are ignored, or lage would treat them as touching
+            # every package. Nothing to run is fine.
+            yarn lage test --since "origin/$BASE_REF" --continue --allow-no-target-runs \
+              --ignore ".github/**" "*.md" ".claude/**" ".agents/**" "upcoming-release-notes/**"
+          fi

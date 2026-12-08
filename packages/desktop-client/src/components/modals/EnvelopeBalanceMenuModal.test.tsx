@@ -65,9 +65,13 @@ function renderModal({
   const onFundGoal = vi.fn<(amount: number) => void>();
   const client = createTestQueryClient();
   const store = configureTestAppStore({ queryClient: client });
-  if (isGoalTemplatesEnabled) {
-    store.dispatch(mergeSyncedPrefs({ 'flags.goalTemplatesEnabled': 'true' }));
-  }
+  // GuapWise turns goal templates on by default, so "disabled" must be set
+  // explicitly instead of left to the flag's default.
+  store.dispatch(
+    mergeSyncedPrefs({
+      'flags.goalTemplatesEnabled': isGoalTemplatesEnabled ? 'true' : 'false',
+    }),
+  );
   initServer({
     'get-categories': async () => ({ grouped: [], list: [category] }),
     query: async () => ({ data: [], dependencies: [] }),
