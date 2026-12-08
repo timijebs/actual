@@ -61,6 +61,16 @@ export function appendMessages(messages, oldData) {
   }
 }
 
+/** The undo history as it stands, to put back later. */
+export function getUndoHistory() {
+  return { history: MESSAGE_HISTORY, cursor: CURSOR };
+}
+
+export function setUndoHistory(saved: ReturnType<typeof getUndoHistory>) {
+  MESSAGE_HISTORY = saved.history;
+  CURSOR = saved.cursor;
+}
+
 export function clearUndo() {
   MESSAGE_HISTORY = [{ type: 'marker' }];
   CURSOR = 0;

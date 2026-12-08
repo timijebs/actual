@@ -111,12 +111,18 @@ function isCacheDirty(mainDb: Database, cacheDb: Database): boolean {
 export async function loadSpreadsheet(
   db,
   onSheetChange?,
+  {
+    sameDbCache = false,
+  }: {
+    /** Keeps the cache in the main database on every platform. */
+    sameDbCache?: boolean;
+  } = {},
 ): Promise<Spreadsheet> {
   const cacheEnabled = process.env.NODE_ENV !== 'test';
   const mainDb = db.getDatabase();
   let cacheDb;
 
-  if (!Platform.isBrowser && cacheEnabled) {
+  if (!Platform.isBrowser && cacheEnabled && !sameDbCache) {
     // Desktop apps use a separate database for the cache. This is because it is
     // much more likely to directly work with files on desktop, and this makes
     // it a lot clearer what the true filesize of the main db is (and avoid
@@ -136,6 +142,15 @@ export async function loadSpreadsheet(
   } else {
     // All other platforms use the same database for cache
     cacheDb = mainDb;
+    if (sameDbCache && cacheEnabled) {
+      sqlite.execQuery(
+        cacheDb,
+        `
+        CREATE TABLE IF NOT EXISTS kvcache (key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE IF NOT EXISTS kvcache_key (id INTEGER PRIMARY KEY, key REAL)
+      `,
+      );
+    }
   }
 
   let sheet;
@@ -207,10 +222,13 @@ export function clearCache(): void {
   }
 }
 
-export async function reloadSpreadsheet(db): Promise<Spreadsheet> {
+export async function reloadSpreadsheet(
+  db,
+  options?: { sameDbCache?: boolean },
+): Promise<Spreadsheet> {
   if (globalSheet) {
     unloadSpreadsheet();
-    return loadSpreadsheet(db, globalOnChange);
+    return loadSpreadsheet(db, globalOnChange, options);
   }
 }
 

@@ -197,6 +197,8 @@ export type GlobalPrefsJson = Partial<{
   notifyWhenUpdateIsAvailable?: GlobalPrefs['notifyWhenUpdateIsAvailable'];
   lastSeenNewsDate?: GlobalPrefs['lastSeenNewsDate'];
   showNewsFeed?: GlobalPrefs['showNewsFeed'];
+  // GuapWise: unfinished forecasts, a JSON map of budget id to forecast
+  'guapwise-forecast-drafts'?: string;
 }>;
 
 export type AuthMethods = 'password' | 'openid';

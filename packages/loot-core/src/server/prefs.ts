@@ -20,6 +20,18 @@ export type UpcomingScheduledTransactionLength =
   (typeof UPCOMING_SCHEDULED_TRANSACTION_LENGTHS)[number];
 
 let prefs: MetadataPrefs = null;
+// While a GuapWise forecast is open, preference changes stay in memory:
+// nothing may write to the real budget's files
+let writesPaused = false;
+
+export function pausePrefsWrites(paused: boolean): void {
+  writesPaused = paused;
+}
+
+/** Puts back preferences kept from before a forecast. */
+export function restorePrefs(saved: MetadataPrefs): void {
+  prefs = saved;
+}
 
 export async function loadPrefs(id?: string): Promise<MetadataPrefs> {
   if (process.env.NODE_ENV === 'test' && !id) {
@@ -72,7 +84,7 @@ export async function savePrefs(
     }
   }
 
-  if (process.env.NODE_ENV !== 'test') {
+  if (process.env.NODE_ENV !== 'test' && !writesPaused) {
     const prefsPath = fs.join(fs.getBudgetDir(prefs.id), 'metadata.json');
     await fs.writeFile(prefsPath, JSON.stringify(prefs));
   }

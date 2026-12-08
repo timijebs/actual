@@ -42,6 +42,10 @@ import { AriaRouterProvider } from './common/AriaRouterProvider';
 import { DevelopmentTopBar } from './DevelopmentTopBar';
 import { FatalError } from './FatalError';
 import { FinancesApp } from './FinancesApp';
+import {
+  resetForecastStore,
+  useForecast,
+} from './guapwise/forecast/forecastStore';
 import { ManagementApp } from './manager/ManagementApp';
 import { Modals } from './Modals';
 import { SidebarProvider } from './sidebar/SidebarProvider';
@@ -157,7 +161,17 @@ function AppInner() {
     }
   }, [dispatch, t, userData?.tokenExpired]);
 
-  return budgetId ? <FinancesApp /> : <ManagementApp />;
+  // A GuapWise forecast switch reloads every screen from the budget the
+  // engine now works on
+  const { epoch: forecastEpoch } = useForecast();
+  // Closing the budget ends its forecast, and with it the forecast colours
+  useEffect(() => {
+    if (!budgetId) {
+      resetForecastStore();
+    }
+  }, [budgetId]);
+
+  return budgetId ? <FinancesApp key={forecastEpoch} /> : <ManagementApp />;
 }
 
 function ErrorFallback({ error }: FallbackProps) {

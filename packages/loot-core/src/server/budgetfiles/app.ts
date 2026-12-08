@@ -20,6 +20,10 @@ import * as budget from '#server/budget/base';
 import * as cloudStorage from '#server/cloud-storage';
 import * as db from '#server/db';
 import * as mappings from '#server/db/mappings';
+import {
+  discardForecastIfActive,
+  isForecastActive,
+} from '#server/forecast/guapwise-forecast';
 import { resetFormulaPreferencesCache } from '#server/formulas/bootstrap';
 import { handleBudgetImport } from '#server/importers';
 import type { ImportableBudgetType } from '#server/importers';
@@ -328,6 +332,9 @@ async function createDemoBudget() {
 }
 
 async function closeBudget() {
+  // An open GuapWise forecast is thrown away first, so the real budget
+  // is the one that closes
+  await discardForecastIfActive();
   await stopFullSync();
   try {
     return await unloadBudget();
@@ -601,6 +608,10 @@ async function importBudget({
 }
 
 async function exportBudget() {
+  // While a GuapWise forecast is open, the engine works on a pretend copy
+  if (isForecastActive()) {
+    return { error: 'internal-error' as const };
+  }
   try {
     const exported = await cloudStorage.exportBuffer();
     return {

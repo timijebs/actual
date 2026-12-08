@@ -31,6 +31,7 @@ import { EnableBankingCallback } from './EnableBankingCallback';
 import { FeatureErrorFallback } from './FeatureErrorFallback';
 import { GlobalKeys } from './GlobalKeys';
 import { PlanPage } from './guapwise/PlanPage';
+import { SlimRail } from './guapwise/SlimRail';
 import { MobileBankSyncAccountEditPage } from './mobile/banksync/MobileBankSyncAccountEditPage';
 import { MobileNavTabs } from './mobile/MobileNavTabs';
 import { TransactionEdit } from './mobile/transactions/TransactionEdit';
@@ -225,6 +226,7 @@ export function FinancesApp() {
             flex: 1,
           }}
         >
+          <SlimRail />
           <FloatableSidebar />
 
           <View
