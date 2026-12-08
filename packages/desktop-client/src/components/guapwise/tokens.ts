@@ -3,39 +3,63 @@ import { css } from '@emotion/css';
 /* oxlint-disable actual/no-color-literals, actual/no-raw-color-variables, actual/theme-token-roles -- GuapWise defines its own fixed dark palette here, in one place. */
 
 /**
+ * The colours that change in forecast mode: page, surfaces, lines and
+ * text. Aubergine is everyday GuapWise; in a forecast the same steps turn
+ * deep midnight blue, so no screen can be mistaken for the real budget.
+ * Gold, green and red stay the same in both.
+ */
+const shifting = {
+  page: ['#181020', '#0E1424'],
+  sidebar: ['#110A17', '#090E1B'],
+  surface: ['#221729', '#151D33'],
+  surfaceRaised: ['#2C1F35', '#1C2640'],
+  tile: ['#3A2A47', '#27334F'],
+  tileHover: ['#46345A', '#31405F'],
+  line: ['#3E2E4A', '#2A3653'],
+  text: ['#F5EEF6', '#EEF2FA'],
+  muted: ['#BBABC2', '#A7B2C9'],
+  goldSoft: ['#3D2E1F', '#2F2D22'],
+  rowHover: ['#2A1E33', '#1A2340'],
+  quickCard: ['#1B1222', '#111A2D'],
+  quickLine: ['#33253F', '#24304A'],
+  quickTile: ['#2B1F3A', '#1C2843'],
+  quickTileHover: ['#38284B', '#263552'],
+  rowSelected: ['#2C1F36', '#1D2742'],
+  backdrop: ['rgba(8, 4, 12, 0.6)', 'rgba(3, 6, 14, 0.6)'],
+  lilac: ['#C79BFF', '#9FB4FF'],
+  lilacSoft: ['rgba(199, 155, 255, 0.14)', 'rgba(159, 180, 255, 0.14)'],
+  zero: ['#3E3348', '#313B52'],
+  // Scheduled transactions in registers: a violet-blue tint apart from
+  // real rows, with a lilac edge
+  scheduledRow: ['#2A2447', '#1B2748'],
+  scheduledRowHover: ['#322B55', '#233256'],
+  onZero: ['#9C8EA8', '#8D99B2'],
+} as const;
+
+type ShiftingName = keyof typeof shifting;
+
+function cssName(name: string) {
+  return '--gw-' + name.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
+}
+
+const shiftingVars = Object.fromEntries(
+  Object.keys(shifting).map(name => [name, `var(${cssName(name)})`]),
+) as { [K in ShiftingName]: string };
+
+/**
  * GuapWise "Aubergine Gold" palette. Dark only.
  * Every GuapWise screen reads its colours from here.
  */
 export const gw = {
-  page: '#181020',
-  sidebar: '#110A17',
-  surface: '#221729',
-  surfaceRaised: '#2C1F35',
-  tile: '#3A2A47',
-  tileHover: '#46345A',
-  line: '#3E2E4A',
-  text: '#F5EEF6',
-  muted: '#BBABC2',
+  ...shiftingVars,
   gold: '#DDB02E',
   onGold: '#2A1C00',
-  goldSoft: '#3D2E1F',
   goldHover: '#E8C04F',
-  rowHover: '#2A1E33',
-  // Quick fill's card: a deeper plum, with lilac tiles.
-  quickCard: '#1B1222',
-  quickLine: '#33253F',
-  quickTile: '#2B1F3A',
-  quickTileHover: '#38284B',
-  rowSelected: '#2C1F36',
   /** The gold rule under the Budget's column headings, and its glow. */
   goldRule: 'rgba(221, 176, 46, 0.55)',
   goldGlow: 'rgba(221, 176, 46, 0.25)',
-  /** Dims the page behind a dialog. */
-  backdrop: 'rgba(8, 4, 12, 0.6)',
   monthTint: 'rgba(0, 0, 0, 0.22)',
   monthTintSoft: 'rgba(255, 255, 255, 0.035)',
-  lilac: '#C79BFF',
-  lilacSoft: 'rgba(199, 155, 255, 0.14)',
   green: '#77BA21',
   greenSoft: 'rgba(119, 186, 33, 0.14)',
   onGreen: '#0E1505',
@@ -47,13 +71,44 @@ export const gw = {
   onRed: '#2E0509',
   // YNAB's overspent red: white text sits on it.
   overspent: '#BF2E3B',
-  zero: '#3E3348',
-  // Empty pills are quiet: grey on grey, like YNAB.
-  onZero: '#9C8EA8',
   white: '#FFFFFF',
   shadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
   font: "'Inter Variable', system-ui, sans-serif",
 } as const;
+
+/** How long the colours take to fade when forecast mode switches. */
+const FORECAST_FADE = '450ms';
+
+/**
+ * The shifting colours as registered properties, so a switch fades them
+ * smoothly on every screen at once.
+ */
+const forecastPaletteCss = [
+  ...Object.entries(shifting).map(
+    ([name, [everyday]]) =>
+      `@property ${cssName(name)} { syntax: '<color>'; inherits: true; initial-value: ${everyday}; }`,
+  ),
+  `:root {\n${Object.entries(shifting)
+    .map(([name, [everyday]]) => `  ${cssName(name)}: ${everyday};`)
+    .join('\n')}\n  transition: ${Object.keys(shifting)
+    .map(name => `${cssName(name)} ${FORECAST_FADE} ease`)
+    .join(', ')};\n}`,
+  `:root[data-gw-forecast] {\n${Object.entries(shifting)
+    .map(([name, [, forecast]]) => `  ${cssName(name)}: ${forecast};`)
+    .join('\n')}\n}`,
+  // A thin gold thread along the top of every screen in a forecast
+  `:root[data-gw-forecast] body::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, ${gw.gold} 30%, ${gw.goldHover} 50%, ${gw.gold} 70%, transparent);
+  pointer-events: none;
+  z-index: 10000;
+}`,
+].join('\n');
 
 /**
  * Calm, distinct colours for chart slices and series, readable on the dark
@@ -76,7 +131,8 @@ export const gwChart = [
  * Maps Actual's own theme tokens onto the GuapWise palette, so the screens
  * GuapWise has not redesigned yet (accounts, reports, settings) match.
  */
-export const guapwiseThemeCss = `* {
+export const guapwiseThemeCss = `${forecastPaletteCss}
+* {
   scrollbar-width: none;
 }
 *::-webkit-scrollbar {

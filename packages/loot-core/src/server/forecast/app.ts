@@ -1,5 +1,9 @@
+import * as connection from '#platform/server/connection';
 import { createApp } from '#server/app';
 import * as db from '#server/db';
+import { app as mainApp } from '#server/main-app';
+import { mutator } from '#server/mutators';
+import { undoable } from '#server/undo';
 import type { RuleConditionEntity } from '#types/models';
 import type { ForecastResult, ForecastSource } from '#types/models/forecast';
 
@@ -24,6 +28,7 @@ import {
   getPostedScheduleTransactions,
 } from './forecast-schedules';
 import { projectTrackingBudgetForecast } from './forecast-tracking-budget';
+import * as gwForecast from './guapwise-forecast';
 
 export type ForecastRequestParams = {
   accountIds?: string[];
@@ -183,8 +188,57 @@ export type ForecastHandlers = {
     includeAccountlessSchedules?: boolean;
     source?: ForecastSource;
   }) => Promise<ForecastResult>;
+  'guapwise/forecast-start': typeof gwForecast.startForecast;
+  'guapwise/forecast-stop': typeof gwForecast.stopForecast;
+  'guapwise/forecast-status': typeof gwForecast.getForecastStatus;
+  'guapwise/forecast-add-inflow': typeof gwForecast.addInflow;
+  'guapwise/forecast-update-inflow': typeof gwForecast.updateInflow;
+  'guapwise/forecast-list': typeof gwForecast.listSavedForecasts;
+  'guapwise/forecast-update-saved': typeof gwForecast.updateSavedForecast;
+  'guapwise/forecast-has-draft': typeof gwForecast.hasForecastDraft;
+  'guapwise/forecast-discard-draft': typeof gwForecast.discardForecastDraft;
 };
 
 export const app = createApp<ForecastHandlers>();
 
+/** Registers and the sidebar reload after expected money changes. */
+function refreshesRegisters<Args, Result>(
+  fn: (args: Args) => Promise<Result>,
+): (args: Args) => Promise<Result> {
+  return async (args: Args) => {
+    const result = await fn(args);
+    connection.send('sync-event', {
+      type: 'success',
+      tables: ['transactions', 'accounts', 'payees'],
+    });
+    return result;
+  };
+}
+
 app.method('forecast/generate', generateForecast);
+app.method('guapwise/forecast-start', gwForecast.startForecast);
+app.method('guapwise/forecast-stop', gwForecast.stopForecast);
+app.method('guapwise/forecast-status', gwForecast.getForecastStatus);
+app.method(
+  'guapwise/forecast-add-inflow',
+  mutator(undoable(refreshesRegisters(gwForecast.addInflow))),
+);
+app.method(
+  'guapwise/forecast-update-inflow',
+  mutator(undoable(refreshesRegisters(gwForecast.updateInflow))),
+);
+app.method('guapwise/forecast-list', gwForecast.listSavedForecasts);
+app.method(
+  'guapwise/forecast-update-saved',
+  mutator(gwForecast.updateSavedForecast),
+);
+app.method('guapwise/forecast-has-draft', gwForecast.hasForecastDraft);
+app.method('guapwise/forecast-discard-draft', gwForecast.discardForecastDraft);
+
+// An open forecast keeps a copy of itself outside the budget after every
+// change, so a crash can offer it back
+mainApp.events.on('sync', event => {
+  if (event.type === 'applied' && gwForecast.isForecastActive()) {
+    void gwForecast.saveDraftSoon();
+  }
+});

@@ -14,6 +14,11 @@ import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
+import {
+  ExpectedMoneyCard,
+  ForecastSwitch,
+  ForecastTag,
+} from './forecast/ForecastControls';
 import { GwPopover } from './GwPopover';
 import { ManualAssign } from './ManualAssign';
 import { NoteEditor } from './NoteEditor';
@@ -53,57 +58,68 @@ export function PlanHeader({
     <header
       style={{
         display: 'grid',
-        gridTemplateColumns: '1fr auto 1fr',
+        gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
         alignItems: 'center',
         gap: 16,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <SidebarMenuButton />
-        <RoundButton
-          label={t('Previous month')}
-          isDisabled={!canGoBack}
-          onPress={() => onChangeMonth(monthUtils.subMonths(month, 1))}
-        >
-          <ArrowIcon direction="left" />
-        </RoundButton>
-        <div style={{ padding: '0 6px' }}>
-          <MonthPicker
-            month={month}
-            monthCount={monthCount}
-            bounds={bounds}
-            onChangeMonth={onChangeMonth}
-          />
-          <MonthNote month={activeMonth} showMonth={monthCount > 1} />
-        </div>
-        <RoundButton
-          label={t('Next month')}
-          isDisabled={!canGoForward}
-          onPress={() => onChangeMonth(monthUtils.addMonths(month, 1))}
-        >
-          <ArrowIcon direction="right" />
-        </RoundButton>
-        {month !== monthUtils.currentMonth() && (
-          <button
-            type="button"
-            onClick={() => onChangeMonth(monthUtils.currentMonth())}
-            className={css({
-              marginLeft: 6,
-              minHeight: 32,
-              padding: '0 10px',
-              borderRadius: 8,
-              border: `1px solid ${gw.line}`,
-              background: 'transparent',
-              color: gw.lilac,
-              font: 'inherit',
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: 'pointer',
-            })}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          minWidth: 0,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <SidebarMenuButton />
+          <RoundButton
+            label={t('Previous month')}
+            isDisabled={!canGoBack}
+            onPress={() => onChangeMonth(monthUtils.subMonths(month, 1))}
           >
-            <Trans>Today</Trans>
-          </button>
-        )}
+            <ArrowIcon direction="left" />
+          </RoundButton>
+          <div style={{ padding: '0 6px' }}>
+            <MonthPicker
+              month={month}
+              monthCount={monthCount}
+              bounds={bounds}
+              onChangeMonth={onChangeMonth}
+            />
+            <MonthNote month={activeMonth} showMonth={monthCount > 1} />
+          </div>
+          <RoundButton
+            label={t('Next month')}
+            isDisabled={!canGoForward}
+            onPress={() => onChangeMonth(monthUtils.addMonths(month, 1))}
+          >
+            <ArrowIcon direction="right" />
+          </RoundButton>
+          {month !== monthUtils.currentMonth() && (
+            <button
+              type="button"
+              onClick={() => onChangeMonth(monthUtils.currentMonth())}
+              className={css({
+                marginLeft: 6,
+                minHeight: 32,
+                padding: '0 10px',
+                borderRadius: 8,
+                border: `1px solid ${gw.line}`,
+                background: 'transparent',
+                color: gw.lilac,
+                font: 'inherit',
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: 'pointer',
+              })}
+            >
+              <Trans>Today</Trans>
+            </button>
+          )}
+        </div>
+        <ForecastSwitch />
       </div>
 
       {/* Like YNAB, Ready to Assign is one number for the whole budget: what
@@ -129,13 +145,18 @@ export function PlanHeader({
           justifyContent: 'flex-end',
           alignItems: 'center',
           gap: 10,
+          minWidth: 0,
+          // lets the Expected money card adapt to this column's width
+          containerType: 'inline-size',
         }}
       >
+        <ExpectedMoneyCard month={activeMonth} />
         <div
           role="group"
           aria-label={t('Months shown')}
           style={{
             display: 'flex',
+            flexShrink: 0,
             padding: 3,
             borderRadius: 10,
             background: gw.surface,
@@ -167,7 +188,9 @@ export function PlanHeader({
             </button>
           ))}
         </div>
-        <TitlebarActions />
+        <div style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+          <TitlebarActions />
+        </div>
       </div>
     </header>
   );
@@ -225,8 +248,10 @@ function ReadyToAssign({
         borderRadius: 16,
         background,
         color: textColour,
+        position: 'relative',
       }}
     >
+      <ForecastTag />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <span
           style={{

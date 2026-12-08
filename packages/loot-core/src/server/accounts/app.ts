@@ -12,6 +12,7 @@ import {
   PostError,
   TransactionError,
 } from '#server/errors';
+import { isForecastActive } from '#server/forecast/guapwise-forecast';
 import { app as mainApp } from '#server/main-app';
 import { mutator } from '#server/mutators';
 import { del, get, post } from '#server/post';
@@ -1469,6 +1470,16 @@ async function accountsBankSync({
 }: {
   ids: Array<AccountEntity['id']>;
 }): Promise<SyncResponseWithErrors> {
+  // Bank data goes to the real budget only: a GuapWise forecast is a
+  // pretend copy that is thrown away
+  if (isForecastActive()) {
+    return {
+      errors: [],
+      newTransactions: [],
+      matchedTransactions: [],
+      updatedAccounts: [],
+    };
+  }
   const { 'user-id': userId, 'user-key': userKey } =
     await asyncStorage.multiGet(['user-id', 'user-key']);
 
@@ -1545,6 +1556,9 @@ async function simpleFinBatchSync({
 }): Promise<
   Array<{ accountId: AccountEntity['id']; res: SyncResponseWithErrors }>
 > {
+  if (isForecastActive()) {
+    return [];
+  }
   const accounts = db.runQuery<db.DbAccount & { bankId: db.DbBank['bank_id'] }>(
     `SELECT a.*, b.bank_id as bankId FROM accounts a
          LEFT JOIN banks b ON a.bank = b.id

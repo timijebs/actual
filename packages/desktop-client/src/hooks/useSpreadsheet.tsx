@@ -54,6 +54,17 @@ function makeSpreadsheet() {
       observersDisabled = true;
     }
 
+    /**
+     * Forgets every value seen so far, for when the engine starts working
+     * on another copy of the budget (a GuapWise forecast).
+     */
+    clearCaches(): void {
+      LRUValueCache.clear();
+      for (const name of Object.keys(cellCache)) {
+        cellCache[name] = null;
+      }
+    }
+
     enableObservers(): void {
       observersDisabled = false;
     }

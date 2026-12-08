@@ -2452,11 +2452,19 @@ const Transaction = memo(function Transaction({
             ? theme.tableRowBackgroundHighlight
             : backgroundFocus
               ? theme.tableRowBackgroundHover
-              : index % 2 === 0
-                ? theme.tableBackground
-                : theme.tableRowBackgroundAlternate,
+              : isPreview
+                ? // GuapWise: scheduled rows have their own shade
+                  gw.scheduledRow
+                : index % 2 === 0
+                  ? theme.tableBackground
+                  : theme.tableRowBackgroundAlternate,
+          // ...and a lilac edge, so they read as "not posted yet" at a glance
+          ...(isPreview &&
+            !selected && { boxShadow: `inset 3px 0 0 ${gw.lilac}` }),
           ':hover': !(backgroundFocus || selected) && {
-            backgroundColor: theme.tableRowBackgroundHover,
+            backgroundColor: isPreview
+              ? gw.scheduledRowHover
+              : theme.tableRowBackgroundHover,
           },
           '& .hover-visible': {
             opacity: 0,
