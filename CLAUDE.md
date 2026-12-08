@@ -1,2 +1,105 @@
-@AGENTS.md
-@.github/agents/pr-and-commit-rules.md
+# GuapWise (a fork of Actual Budget)
+
+GuapWise is Ibk's budgeting app: Actual Budget's engine with a YNAB-style
+dark "Aubergine Gold" UI on top. TypeScript/React monorepo, Yarn 4, Node 22+.
+This file is the map. `AGENTS.md` is Actual's upstream guide; read it only
+for something not covered here. Ignore the upstream skills in `.claude/skills/`
+(docs, release notes, VRT, proof videos): they are for actualbudget/actual.
+
+## Rules (Ibk's, always)
+
+- **Legal safety:** copy YNAB's layout and flow only. Never its name, logo,
+  slogans, help text, icons, artwork or distinctive labels. Use GuapWise's own
+  words: Unassigned (not Ready to Assign), Quick fill (Auto-Assign), Fund
+  targets / Needs money (Underfunded), Pause (Snooze), Budget (Plan),
+  Insights (Reflect), Buffer days (Age of money), Money moves (Recent moves),
+  What my month costs (Cost to be me), Set aside for later months. Never write
+  "YNAB" in the UI or in marketing ("alternative to YNAB" is fine elsewhere).
+- **Never merge a PR** until Ibk says so. Every PR carries its Vercel preview link.
+- Features are planned with Ibk (text or sketch) before building. Keep threads
+  short, test the main flows, and take only a few key screenshots. One full
+  end-to-end pass with varied data (demo + Ibk's import) before a PR is
+  handed over for merge.
+- UI taste: actions open as small anchored pop-ups (`GwPopover`), not
+  full-screen modals; right-click menus wherever YNAB has them; breathing room
+  inside boxes. Dark only. iPhone layout comes last.
+- Code: new files are type-strict; user-facing text goes through `Trans`;
+  financial numbers use `FinancialText`; colours come from `gw` in
+  `guapwise/tokens.ts`, never literals elsewhere. React Compiler is on, so no
+  manual `useMemo`/`useCallback`. Run yarn only from the repo root.
+- Never create GitHub issues. Start GitHub comments with 🤖.
+
+## Where things live
+
+UI: `packages/desktop-client/src/components/guapwise/` (call it `gw/`). Engine:
+`packages/loot-core/src/{shared,server}/guapwise-*.ts`.
+
+| Feature                            | Files                                                                                                                                                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Budget screen (route `/budget`)    | `gw/PlanPage.tsx` wraps `components/budget`; `PlanHeader`, `PlanTable` (also Undo/Redo buttons), `FilterChips`, `planUtils.ts`, `ViewOptions`                                                            |
+| Selected-category pane, side cards | `CategoryPane`, `SideCards` (What my month costs), `ManualAssign`, `MoveMoney`, `RecentMoves`, `HiddenCategories`, `NoteEditor`, `EditNameMenu`                                                          |
+| Targets                            | `shared/guapwise-targets.ts` (rules + tests), `gw/TargetEditor`, `useTarget`, `useSnoozed`; scheduled bills in `server/budget/guapwise-scheduled-bills.ts`; prefs `guapwise-target-<categoryId>`         |
+| Quick fill                         | `server/budget/guapwise-auto-assign.ts` (handlers in `budget/app.ts`), `gw/AutoAssign`                                                                                                                   |
+| Registers (account screens)        | `components/accounts/{Account,Header}.tsx`, `components/transactions/TransactionsTable.tsx`, `components/table.tsx` (selection, right-click), `gw/ViewOptions`, `NewTransactionFields`, `CategorySelect` |
+| Upcoming / scheduled               | `useUpcoming`, `ScheduledTransactionPopover`, `RepeatPicker`, `hooks/usePreviewTransactions.ts`, `util/schedule-actions.ts`                                                                              |
+| Pay in N                           | `shared/guapwise-pay-in-n.ts`, `server/schedules/guapwise-pay-in-n.ts`, `gw/PayInN`, `PayInNNote`                                                                                                        |
+| Refunds                            | `shared/guapwise-refunds.ts`, `server/schedules/guapwise-refunds.ts`, `gw/Refunds`                                                                                                                       |
+| Loans, account types               | `gw/LoanPlanner`, `loanPlan.ts`, `accountTypes.ts`; pref `guapwise-account-type-<id>`                                                                                                                    |
+| Global undo/redo                   | `#undo` + `loot-core/src/platform/client/undo/index.ts` (history 2000, jumps to the screen of the change)                                                                                                |
+| Insights (route `/reports`)        | `gw/reflect/*` (`reflectData.ts` = maths), mounted in `reports/ReportRouter.tsx`                                                                                                                         |
+| Theme, logo                        | `gw/tokens.ts` (`gw` palette), `GuapwiseThemeStyle`, `GuapwiseLogo`; feature flag defaults in `hooks/useFeatureFlag.ts`                                                                                  |
+| Sidebar, settings                  | `components/sidebar/redesign/*` (the old sidebar files are unused), `settings/SidebarSettings.tsx`; pref `guapwise-sidebar-<screen>`                                                                     |
+| Pop-ups                            | `gw/GwPopover.tsx`, `POP_UP_MODALS` in `components/common/Modal.tsx`                                                                                                                                     |
+| YNAB import                        | `server/importers/ynab5.ts`, `ynab5-targets.ts`                                                                                                                                                          |
+
+Server handlers are named `guapwise/...` (`schedules/app.ts`, `budget/app.ts`).
+Settings live in synced prefs (`guapwise-*` keys, typed in `types/prefs.ts`).
+
+## Run it and look at it (about 1 minute, verified)
+
+```bash
+yarn install                                  # once, about 1 minute
+yarn build:browser --skip-translations        # about 45 s; same build Vercel makes
+PORT=3001 node packages/desktop-client/bin/serve-build.mjs &
+node scripts/guapwise/load-budget.mjs demo shot.png          # demo budget
+node scripts/guapwise/load-budget.mjs ynab \
+  /mnt/project-files/actual-setup/data/ynab-export-2026-12-05.json shot.png   # Ibk's real data
+```
+
+For your own checks, `import { openBudget } from './scripts/guapwise/load-budget.mjs'`
+gives a Playwright `page` already on `/budget`. Rebuild after code changes
+(`yarn start` is the Vite dev server on :3001 but can run out of resources in
+the cloud container). Ibk's YNAB export is a real budget: demo data is the
+second opinion (add targets and schedules to it as needed). The container
+cannot open `*.vercel.app`; look at the app locally instead.
+
+## Checks (the PR workflow runs the same three)
+
+```bash
+yarn lint:fix                  # 10 s (oxfmt + oxlint)
+yarn typecheck                 # about 70 s
+yarn workspace @actual-app/web run test src/components/guapwise     # UI unit tests, seconds
+yarn workspace @actual-app/core run test:node src/shared/guapwise-targets.test.ts   # one engine file
+yarn test                      # everything, about 4 min: only when asked
+```
+
+`.github/workflows/guapwise-checks.yml` runs lint, types and the unit tests of
+the touched packages on every PR (free runner). Read its result instead of
+re-running everything. Only `build-my-server.yml` (master) and that workflow
+are meant to be active; upstream workflows need depot runners that don't exist
+here and spam failure emails, so don't re-enable or add any.
+
+## Pull requests
+
+- Branch from `master`, open a **draft** PR, mark ready when done.
+- Body: start with the attribution lines the session gives you, then the
+  headings of `.github/PULL_REQUEST_TEMPLATE.md`. Leave "Human Summary" empty
+  and every Checklist box unchecked. Put the **Preview link** first under
+  Description, then keep Description + Testing under 150 words. No release
+  notes (`upcoming-release-notes/`) for GuapWise PRs.
+- Preview URL: `https://guapwise-git-<branch>-ibks-projects-93aba98c.vercel.app`
+  with `/` in the branch turned into `-`. Long branches are cut and get a
+  hash (e.g. `guapwise-git-claude-project-threa-0a05e5-...`), so for those read
+  the real URL from Vercel (team `team_aKDEmXDv5oWUzrMcysTX6h2l`, project
+  `prj_aj9R5cALBvDJW4bADqO5LA7XWiTG`, `list_deployments` with the branch).
+- Squash merge only, when Ibk says so.
