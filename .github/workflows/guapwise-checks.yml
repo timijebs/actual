@@ -61,8 +61,8 @@ jobs:
           else
             # Only packages changed since the base branch, plus the packages
             # that depend on them. Files at the repo root (workflows, notes,
-            # CLAUDE.md) are ignored, or lage would treat them as touching
-            # every package. Nothing to run is fine.
+            # CLAUDE.md, scripts) are ignored, or lage would treat them as
+            # touching every package. Nothing to run is fine.
             yarn lage test --since "origin/$BASE_REF" --continue --allow-no-target-runs \
-              --ignore ".github/**" "*.md" ".claude/**" ".agents/**" "upcoming-release-notes/**"
+              --ignore ".github/**" "*.md" ".claude/**" ".agents/**" "upcoming-release-notes/**" "scripts/**"
           fi
