@@ -1,0 +1,46 @@
+name: Go live on my server
+
+# Ibk's server runs ghcr.io/<owner>/actual-server:live and checks that label
+# every few minutes. Merging to master only builds the image (build-my-server.yml
+# makes :latest and :<7-letter commit code>); it does NOT change the server.
+# Press "Run workflow" here to point :live at a build. Press it again with an
+# older commit code to go back to that version.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '"latest" (the newest merged build) or a 7-character commit code of an earlier build'
+        required: true
+        default: latest
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/actual-server
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  go-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check the version name
+        run: |
+          if ! [[ "$VERSION" =~ ^(latest|[0-9a-f]{7})$ ]]; then
+            echo "Version must be 'latest' or a 7-character commit code, got: $VERSION"
+            exit 1
+          fi
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Point the "live" label at that build
+        run: |
+          docker buildx imagetools inspect "$IMAGE:$VERSION" > /dev/null
+          docker buildx imagetools create -t "$IMAGE:live" "$IMAGE:$VERSION"
+          digest=$(docker buildx imagetools inspect "$IMAGE:live" --format '{{.Manifest.Digest}}')
+          echo "Live is now \`$VERSION\` ($digest). The server picks it up within about 5 minutes." >> "$GITHUB_STEP_SUMMARY"

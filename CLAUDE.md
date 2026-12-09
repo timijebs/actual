@@ -89,6 +89,16 @@ re-running everything. Only `build-my-server.yml` (master) and that workflow
 are meant to be active; upstream workflows need depot runners that don't exist
 here and spam failure emails, so don't re-enable or add any.
 
+## Server and going live
+
+Ibk's real server (`https://ibk-budget.duckdns.org`, Oracle, backups nightly)
+runs `ghcr.io/timijebs/actual-server:live`. Merging only builds `:latest` and
+`:<7-letter commit>` (`build-my-server.yml`); it never changes the server. To
+put a build live, run the **Go live on my server** workflow
+(`go-live.yml`, input `latest` or an older commit code to go back). The server
+checks the `:live` label every 5 minutes, backs up, and restarts on the new
+image. Run it only when Ibk says so, never after a merge by default.
+
 ## Pull requests
 
 - Branch from `master`, open a **draft** PR, mark ready when done.
