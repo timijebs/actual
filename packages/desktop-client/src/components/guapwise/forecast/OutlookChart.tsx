@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Outlook } from '@actual-app/core/server/forecast/guapwise-outlook';
@@ -7,7 +6,6 @@ import {
   CartesianGrid,
   Line,
   LineChart,
-  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -72,31 +70,17 @@ export function OutlookChart({
   accountIds,
   view = 'accounts',
   height,
-  compact = false,
 }: {
   outlook: Outlook;
   /** Which accounts to draw; null or left out means all. */
   accountIds?: string[] | null;
-  /** Glance: one line, green above zero and red below, its lowest point marked. */
-  view?: 'accounts' | 'together' | 'glance';
+  view?: 'accounts' | 'together';
   height: number;
-  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const animation = useRechartsAnimation();
   const axisMoney = useAxisMoney();
   const rows = chartRows(outlook, accountIds);
-  const gradientId = `outlook-split-${useId().replace(/:/g, '')}`;
-  const totals = rows.map(row => row.total);
-  const top = Math.max(0, ...totals);
-  const bottom = Math.min(0, ...totals);
-  const lowestRow = rows.reduce<OutlookChartRow | null>(
-    (low, row) => (!low || row.total < low.total ? row : low),
-    null,
-  );
-  // Where zero sits on the line, from its top (0) to its bottom (1)
-  const zeroAt = top === bottom ? 1 : top / (top - bottom);
-  const hasRange = Math.max(...totals) !== Math.min(...totals);
   const accounts = outlook.accounts.filter(
     account => !accountIds || accountIds.includes(account.id),
   );
@@ -109,7 +93,7 @@ export function OutlookChart({
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={rows}
-          margin={{ top: 8, right: 12, left: compact ? 0 : 4, bottom: 0 }}
+          margin={{ top: 8, right: 12, left: 4, bottom: 0 }}
         >
           <CartesianGrid vertical={false} stroke={gw.line} />
           <XAxis
@@ -123,16 +107,11 @@ export function OutlookChart({
             tickLine={false}
           />
           <YAxis
-            hide={view === 'glance'}
-            domain={[
-              (min: number) => Math.min(min, 0),
-              (max: number) => Math.max(max, 0),
-            ]}
             tickFormatter={axisMoney}
             tick={axisTick}
             axisLine={false}
             tickLine={false}
-            width={compact ? 58 : 84}
+            width={84}
           />
           <ReferenceLine
             y={0}
@@ -150,7 +129,7 @@ export function OutlookChart({
                 <TooltipBox
                   title={monthUtils.format(row.date, 'EEE d MMM yyyy')}
                   rows={
-                    view !== 'accounts'
+                    view === 'together'
                       ? [
                           {
                             label: t('All together'),
@@ -206,39 +185,7 @@ export function OutlookChart({
               );
             }}
           />
-          {view === 'glance' ? (
-            <>
-              <defs>
-                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor={gw.green} />
-                  <stop offset={zeroAt} stopColor={gw.green} />
-                  <stop offset={zeroAt} stopColor={gw.red} />
-                  <stop offset="1" stopColor={gw.red} />
-                </linearGradient>
-              </defs>
-              <Line
-                type="stepAfter"
-                dataKey="total"
-                stroke={
-                  // A flat line has no height for a gradient to follow
-                  hasRange ? `url(#${gradientId})` : top > 0 ? gw.green : gw.red
-                }
-                strokeWidth={3}
-                dot={false}
-                {...animation}
-              />
-              {lowestRow && hasRange && (
-                <ReferenceDot
-                  x={lowestRow.x}
-                  y={lowestRow.total}
-                  r={5}
-                  fill={lowestRow.total < 0 ? gw.red : gw.gold}
-                  stroke={gw.surface}
-                  strokeWidth={2}
-                />
-              )}
-            </>
-          ) : view === 'together' ? (
+          {view === 'together' ? (
             <Line
               type="stepAfter"
               dataKey="total"
@@ -254,7 +201,7 @@ export function OutlookChart({
                 type="stepAfter"
                 dataKey={account.id}
                 stroke={colors.get(account.id)}
-                strokeWidth={compact ? 2 : 2.5}
+                strokeWidth={2.5}
                 strokeDasharray={isExpectedAccount(account) ? '5 4' : undefined}
                 dot={false}
                 {...animation}

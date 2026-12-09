@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 
 import * as monthUtils from '@actual-app/core/shared/months';
-import { css } from '@emotion/css';
 
 import { Money, Segmented } from '#components/guapwise/reflect/ReflectParts';
 import { gw } from '#components/guapwise/tokens';
@@ -35,37 +34,13 @@ export function useOutlookMonths(): [number, (months: number) => void] {
   return [months, setMonths];
 }
 
-const EVERYDAY_KEY = 'guapwise-outlook-everyday';
-
-/** Whether everyday spending is counted: a per-device choice, on at first. */
-export function useOutlookEveryday(): [boolean, (on: boolean) => void] {
-  const [on, setOnState] = useState(() => {
-    try {
-      return window.localStorage.getItem(EVERYDAY_KEY) !== 'off';
-    } catch {
-      return true;
-    }
-  });
-  const setOn = (next: boolean) => {
-    setOnState(next);
-    try {
-      window.localStorage.setItem(EVERYDAY_KEY, next ? 'on' : 'off');
-    } catch {
-      // Not saving the choice is harmless
-    }
-  };
-  return [on, setOn];
-}
-
 /** 3, 6 or 12 months ahead. */
 export function MonthsAhead({
   value,
   onChange,
-  compact = false,
 }: {
   value: number;
   onChange: (months: number) => void;
-  compact?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -75,23 +50,18 @@ export function MonthsAhead({
       onChange={choice => onChange(Number(choice))}
       options={CHOICES.map(count => [
         String(count),
-        compact ? String(count) : t('{{count}} months', { count }),
+        t('{{count}} months', { count }),
       ])}
     />
   );
 }
 
 /**
- * What the outlook says: whether the money together goes below zero (expected
- * pay counts), when it is lowest, and an account that dips on its own.
+ * What the outlook says, in one sentence: the first account that runs short
+ * (or that none does), where the accounts are lowest, and inside a forecast
+ * whether the money together holds once the expected money is in.
  */
-export function OutlookHeadline({
-  summary,
-  large = false,
-}: {
-  summary: OutlookSummary;
-  large?: boolean;
-}) {
+export function OutlookHeadline({ summary }: { summary: OutlookSummary }) {
   const { t } = useTranslation();
   const format = useFormat();
 
@@ -99,128 +69,53 @@ export function OutlookHeadline({
     return null;
   }
   const date = (day: string) => monthUtils.format(day, 'd MMM');
-  const { together, dip } = summary;
-  const isBelow = together.belowOn !== null;
+  const { dip, lowest, together } = summary;
+  const shown = dip
+    ? dip.account.lowest
+    : { balance: lowest.balance, date: lowest.date };
+  const shownName = dip ? dip.account.name : lowest.account.name;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <span
         style={{
-          fontSize: large ? 20 : 15,
+          fontSize: 15,
           fontWeight: 700,
-          color: isBelow ? gw.red : gw.green,
+          color: dip ? gw.red : gw.green,
         }}
       >
-        {isBelow
-          ? together.isNow
-            ? t('You are below zero today')
-            : t('You run short on {{date}}', {
-                date: date(together.belowOn!),
+        {dip
+          ? dip.isNow
+            ? t('{{account}} is below zero today', {
+                account: dip.account.name,
               })
-          : t('You stay above zero')}
+            : t('{{account}} runs short on {{date}}', {
+                account: dip.account.name,
+                date: date(dip.date),
+              })
+          : t('No account runs short')}
       </span>
       <span style={{ fontSize: 13, color: gw.muted }}>
         <PrivacyFilter>
-          {t('Lowest: {{amount}} on {{date}}', {
-            amount: format(together.lowest.balance, 'financial'),
-            date: date(together.lowest.date),
+          {t('Lowest: {{account}} {{amount}} on {{date}}', {
+            account: shownName,
+            amount: format(shown.balance, 'financial'),
+            date: date(shown.date),
           })}
         </PrivacyFilter>
       </span>
-      {dip && (
+      {together && (
         <span style={{ fontSize: 13, color: gw.muted }}>
-          {dip.isNow
-            ? t('{{account}} on its own is below zero today', {
-                account: dip.account.name,
-              })
-            : t('{{account}} on its own runs short on {{date}}', {
-                account: dip.account.name,
-                date: date(dip.date),
-              })}
+          {together.belowOn === null
+            ? t('With the money you expect, you stay above zero together')
+            : together.isNow
+              ? t('Even with the money you expect, you are below zero today')
+              : t('Even with the money you expect, you run short on {{date}}', {
+                  date: date(together.belowOn),
+                })}
         </span>
       )}
     </div>
-  );
-}
-
-/**
- * The switch for counting everyday spending (the average of the last full
- * months, scheduled bills left out), with what it comes to.
- */
-export function EverydaySwitch({
-  on,
-  onChange,
-  everyday,
-}: {
-  on: boolean;
-  onChange: (on: boolean) => void;
-  everyday: { perMonth: number; months: number } | null | undefined;
-}) {
-  const { t } = useTranslation();
-  const format = useFormat();
-  const note = !on
-    ? t('Not counted')
-    : everyday
-      ? t('About {{amount}} a month, from your last {{months}} months', {
-          amount: format(everyday.perMonth, 'financial'),
-          months: everyday.months,
-        })
-      : t('Not enough history yet');
-
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={t('Count everyday spending')}
-      onClick={() => onChange(!on)}
-      className={css({
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        width: '100%',
-        padding: '8px 10px',
-        borderRadius: 10,
-        border: 0,
-        background: gw.tile,
-        color: gw.text,
-        font: 'inherit',
-        textAlign: 'left',
-        cursor: 'pointer',
-        '&:hover': { background: gw.tileHover },
-      })}
-    >
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>
-          <Trans>Everyday spending</Trans>
-        </span>
-        <span style={{ display: 'block', fontSize: 12, color: gw.muted }}>
-          <PrivacyFilter>{note}</PrivacyFilter>
-        </span>
-      </span>
-      <span
-        aria-hidden
-        style={{
-          flexShrink: 0,
-          width: 34,
-          height: 20,
-          padding: 2,
-          borderRadius: 999,
-          background: on ? gw.gold : gw.line,
-          display: 'flex',
-          justifyContent: on ? 'flex-end' : 'flex-start',
-        }}
-      >
-        <span
-          style={{
-            width: 16,
-            height: 16,
-            borderRadius: 999,
-            background: on ? gw.onGold : gw.muted,
-          }}
-        />
-      </span>
-    </button>
   );
 }
 

@@ -38,12 +38,6 @@ export type Outlook = {
   endDate: string;
   accounts: OutlookAccount[];
   rows: OutlookRow[];
-  /**
-   * Everyday spending that is already taken off the balances: the average of
-   * the last full months (bills that have a schedule left out). Null when it
-   * was not asked for or there is no history to average.
-   */
-  everyday: { perMonth: number; months: number } | null;
 };
 
 export type IncomeSuggestions = {
@@ -89,27 +83,14 @@ async function openOnBudgetAccounts(accountIds?: string[]) {
  * money expected in a forecast. It builds on Actual's balance forecast.
  */
 export async function getOutlook(
-  {
-    months = 6,
-    accountIds,
-    everyday = false,
-  }: { months?: number; accountIds?: string[]; everyday?: boolean },
+  { months = 6, accountIds }: { months?: number; accountIds?: string[] },
   generate: Generate,
 ): Promise<Outlook> {
   const { start, end } = lookAhead(months);
   const accounts = await openOnBudgetAccounts(accountIds);
   if (accounts.length === 0) {
-    return {
-      startDate: start,
-      endDate: end,
-      accounts: [],
-      rows: [],
-      everyday: null,
-    };
+    return { startDate: start, endDate: end, accounts: [], rows: [] };
   }
-  const spending = everyday
-    ? await everydaySpending(accounts.map(account => account.id))
-    : null;
 
   const result = await generate({
     accountIds: accounts.map(account => account.id),
@@ -165,28 +146,27 @@ export async function getOutlook(
   }
 
   const rows: OutlookRow[] = [];
-  // What the accounts hold before everyday spending is taken off
-  const carried: Record<string, number> = {};
   let previous: Record<string, number> = {};
-  const pointDates = [...new Set(points.map(point => point.date))];
-  // With everyday spending the balances change every day, so every day counts
-  const dates = spending
-    ? daysBetween(pointDates[0] ?? start, end)
-    : pointDates;
-  const first = dates[0];
-  const last = dates[dates.length - 1];
-  const firstDay = monthUtils.parseDate(first);
+  const dates = [...new Set(points.map(point => point.date))];
   for (const date of dates) {
+    const balances: Record<string, number> = { ...previous };
     const moves: OutlookMove[] = [];
     for (const point of points.filter(other => other.date === date)) {
-      if (!outlookAccounts.has(point.accountId)) {
+      const account = outlookAccounts.get(point.accountId);
+      if (!account) {
         continue;
       }
-      carried[point.accountId] = adjustedBalance(
-        point.accountId,
-        date,
-        point.balance,
-      );
+      const balance = adjustedBalance(point.accountId, date, point.balance);
+      balances[point.accountId] = balance;
+      if (date === dates[0]) {
+        account.balance = balance;
+      }
+      if (balance < account.lowest.balance) {
+        account.lowest = { date, balance };
+      }
+      if (balance < 0 && account.firstBelowZero == null) {
+        account.firstBelowZero = date;
+      }
       for (const move of point.transactions) {
         if (move.isTransfer && move.amount === 0) {
           continue;
@@ -200,29 +180,9 @@ export async function getOutlook(
         moves.push({ name: null, amount: point.recordedAmount });
       }
     }
-    const daysIn = Math.round(
-      (monthUtils.parseDate(date).getTime() - firstDay.getTime()) / 86_400_000,
-    );
-    const balances: Record<string, number> = {};
-    for (const [accountId, balance] of Object.entries(carried)) {
-      const spent = spending?.perDay[accountId] ?? 0;
-      balances[accountId] = balance - Math.round(spent * daysIn);
-    }
-    for (const [accountId, balance] of Object.entries(balances)) {
-      const account = outlookAccounts.get(accountId)!;
-      if (date === first) {
-        account.balance = balance;
-      }
-      if (balance < account.lowest.balance) {
-        account.lowest = { date, balance };
-      }
-      if (balance < 0 && account.firstBelowZero == null) {
-        account.firstBelowZero = date;
-      }
-    }
     const changed =
-      date === first ||
-      date === last ||
+      date === dates[0] ||
+      date === dates[dates.length - 1] ||
       Object.keys(balances).some(id => balances[id] !== previous[id]);
     if (changed) {
       rows.push({ date, balances, moves });
@@ -241,21 +201,7 @@ export async function getOutlook(
     endDate: end,
     accounts: [...outlookAccounts.values()],
     rows,
-    everyday: spending
-      ? { perMonth: spending.perMonth, months: spending.months }
-      : null,
   };
-}
-
-function daysBetween(from: string, to: string) {
-  const days: string[] = [];
-  const cursor = monthUtils.parseDate(from);
-  const stop = monthUtils.parseDate(to);
-  while (cursor <= stop) {
-    days.push(format(cursor, 'yyyy-MM-dd'));
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return days;
 }
 
 /**
@@ -316,12 +262,12 @@ export async function getIncomeSuggestions(
 }
 
 const FULL_MONTHS = 3;
-const DAYS_IN_A_MONTH = 30.4375;
 
-/** The last full months that have history, up to three. */
-async function lastFullMonths(): Promise<string[]> {
+async function typicalIncome(): Promise<IncomeSuggestions['typical']> {
   const month = today().slice(0, 7);
   const first = monthUtils.subMonths(month, FULL_MONTHS);
+  const expectedAccount = getExpectedAccountId();
+
   const earliest = await db.first<{ date: number | null }>(
     `SELECT MIN(t.date) AS date FROM transactions t
      WHERE t.tombstone = 0 AND t.date > 0`,
@@ -330,114 +276,11 @@ async function lastFullMonths(): Promise<string[]> {
     ? db.fromDateRepr(earliest.date).slice(0, 7)
     : null;
   if (!firstHistoryMonth) {
-    return [];
+    return null;
   }
-  return monthUtils
+  const monthsWithHistory = monthUtils
     .rangeInclusive(first, monthUtils.subMonths(month, 1))
     .filter(candidate => candidate >= firstHistoryMonth);
-}
-
-/** The payees that scheduled bills are matched on. */
-async function scheduledPayees(): Promise<Set<string>> {
-  const rules = await db.all<{ conditions: string | null }>(
-    `SELECT r.conditions FROM schedules s
-     JOIN rules r ON r.id = s.rule
-     WHERE s.tombstone = 0 AND r.tombstone = 0 AND s.completed = 0`,
-  );
-  const payees = new Set<string>();
-  for (const { conditions } of rules) {
-    try {
-      for (const condition of JSON.parse(conditions ?? '[]') as Array<{
-        field?: string;
-        value?: unknown;
-      }>) {
-        // Rules are stored with the database's name for the payee
-        if (
-          (condition.field === 'description' || condition.field === 'payee') &&
-          typeof condition.value === 'string'
-        ) {
-          payees.add(condition.value);
-        }
-      }
-    } catch {
-      // A rule that cannot be read leaves its payee in the average
-    }
-  }
-  return payees;
-}
-
-/**
- * What the person spends in a typical month outside their scheduled bills:
- * the average of the last full months, refunds taken off. Transfers, bills
- * with a schedule (or a scheduled payee), split parents and income are left
- * out.
- */
-async function everydaySpending(accountIds: string[]): Promise<{
-  perMonth: number;
-  perDay: Record<string, number>;
-  months: number;
-} | null> {
-  const months = await lastFullMonths();
-  if (months.length === 0) {
-    return null;
-  }
-  const expectedAccount = getExpectedAccountId();
-  const skipPayees = await scheduledPayees();
-  // Spending is what the categories' activity says: money leaving, less
-  // refunds and paybacks that come back into a spending category.
-  const rows = await db.all<{ acct: string; amount: number; payee: string }>(
-    `SELECT t.acct, t.amount, t.description AS payee
-     FROM transactions t
-     JOIN accounts a ON a.id = t.acct
-     LEFT JOIN categories c ON c.id = t.category
-     LEFT JOIN payees p ON p.id = t.description
-     WHERE t.tombstone = 0 AND a.offbudget = 0
-       AND t.isParent = 0 AND t.schedule IS NULL
-       AND p.transfer_acct IS NULL
-       AND ((t.amount < 0 AND (c.id IS NULL OR c.is_income = 0))
-         OR (t.amount > 0 AND c.is_income = 0))
-       AND t.date >= ? AND t.date <= ?`,
-    [
-      db.toDateRepr(months[0] + '-01'),
-      db.toDateRepr(monthUtils.lastDayOfMonth(months[months.length - 1])),
-    ],
-  );
-  const leaving: Record<string, number> = {};
-  let spent = 0;
-  let net = 0;
-  for (const row of rows) {
-    if (
-      row.acct === expectedAccount ||
-      !accountIds.includes(row.acct) ||
-      (row.payee && skipPayees.has(row.payee))
-    ) {
-      continue;
-    }
-    net += -row.amount;
-    if (row.amount < 0) {
-      leaving[row.acct] = (leaving[row.acct] ?? 0) - row.amount;
-      spent += -row.amount;
-    }
-  }
-  if (net <= 0 || spent <= 0) {
-    return null;
-  }
-  // The net amount, shared out by where the money actually leaves from
-  const perDay: Record<string, number> = {};
-  for (const [account, amount] of Object.entries(leaving)) {
-    perDay[account] =
-      (net * (amount / spent)) / months.length / DAYS_IN_A_MONTH;
-  }
-  return {
-    perMonth: Math.round(net / months.length),
-    perDay,
-    months: months.length,
-  };
-}
-
-async function typicalIncome(): Promise<IncomeSuggestions['typical']> {
-  const expectedAccount = getExpectedAccountId();
-  const monthsWithHistory = await lastFullMonths();
   if (monthsWithHistory.length === 0) {
     return null;
   }

@@ -35,25 +35,19 @@ function useOutlookVersion() {
  * few months. Kept up to date as transactions, schedules and (in a
  * forecast) expected money change.
  */
-export function useOutlook(
-  months: number,
-  accountIds?: string[] | null,
-  everyday = false,
-) {
+export function useOutlook(months: number, accountIds?: string[] | null) {
   const version = useOutlookVersion();
   return useQuery<Outlook>({
     queryKey: [
       'guapwise-outlook',
       months,
       accountIds ? accountIds.join(',') : 'all',
-      everyday,
       version,
     ],
     queryFn: () =>
       send('guapwise/outlook', {
         months,
         accountIds: accountIds ?? undefined,
-        everyday,
       }),
     placeholderData: keepPreviousData,
   });

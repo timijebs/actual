@@ -12,11 +12,9 @@ import {
   summarizeOutlook,
 } from '#components/guapwise/forecast/outlookData';
 import {
-  EverydaySwitch,
   MonthsAhead,
   OutlookHeadline,
   SignedMoney,
-  useOutlookEveryday,
   useOutlookMonths,
 } from '#components/guapwise/forecast/OutlookParts';
 import { useOutlook } from '#components/guapwise/forecast/useOutlook';
@@ -56,8 +54,7 @@ export function Outlook({
 }) {
   const { t } = useTranslation();
   const [view, setView] = useState<'accounts' | 'together'>('accounts');
-  const [everyday, setEveryday] = useOutlookEveryday();
-  const { data: outlook } = useOutlook(months, accountIds, everyday);
+  const { data: outlook } = useOutlook(months, accountIds);
 
   if (!outlook) {
     return (
@@ -121,11 +118,6 @@ export function Outlook({
             />
           </div>
         </div>
-        <EverydaySwitch
-          on={everyday}
-          onChange={setEveryday}
-          everyday={outlook.everyday}
-        />
         <OutlookChart
           outlook={outlook}
           accountIds={accountIds}
@@ -147,6 +139,13 @@ export function Outlook({
                   }))
           }
         />
+        <span style={{ fontSize: 13, color: gw.muted }}>
+          <Trans>
+            Counts your scheduled bills, Pay in N instalments and the money you
+            expect. Spending you haven't scheduled isn't in it, so the real
+            balances will be a little lower.
+          </Trans>
+        </span>
       </Card>
 
       <Card padding={8}>

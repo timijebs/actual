@@ -20,7 +20,6 @@ function outlook(): Outlook {
   return {
     startDate: '2026-12-09',
     endDate: '2027-06-09',
-    everyday: null,
     accounts: [
       account('a', 'Revolut', '2026-12-24', -12060),
       account('b', 'LCL', null, 50000),
@@ -43,25 +42,40 @@ function outlook(): Outlook {
 }
 
 describe('summarizeOutlook', () => {
-  it('judges the money together and names an account that dips alone', () => {
+  it('names the first account that runs short', () => {
     const summary = summarizeOutlook(outlook());
     expect(summary).toMatchObject({
       kind: 'summary',
-      together: { belowOn: null, isNow: false },
       dip: { account: { name: 'Revolut' }, date: '2026-12-24', isNow: false },
-    });
-    // 60,000 today, 37,940 on the 24th, 170,000 with the expected money
-    expect(summary.kind === 'summary' && summary.together.lowest).toEqual({
-      balance: 37940,
-      date: '2026-12-24',
     });
   });
 
-  it('counts expected money in the total', () => {
+  it('says where the accounts are lowest when none runs short', () => {
     const o = outlook();
-    o.rows[2].balances.e = 0; // without it: -50,000 + 20,000 = -30,000
-    const summary = summarizeOutlook(o);
+    o.accounts = [
+      account('a', 'Revolut', null, 8000),
+      account('b', 'LCL', null, 50000),
+    ];
+    expect(summarizeOutlook(o)).toMatchObject({
+      dip: null,
+      lowest: { account: { name: 'Revolut' }, balance: 8000 },
+      together: null,
+    });
+  });
+
+  it('counts the expected money together, only inside a forecast', () => {
+    const summary = summarizeOutlook(outlook());
+    // 60,000 today, 37,940 on the 24th, 170,000 with the expected money
     expect(summary).toMatchObject({
+      together: {
+        belowOn: null,
+        isNow: false,
+        lowest: { balance: 37940, date: '2026-12-24' },
+      },
+    });
+    const without = outlook();
+    without.rows[2].balances.e = 0; // -50,000 + 20,000 = -30,000
+    expect(summarizeOutlook(without)).toMatchObject({
       together: { belowOn: '2027-05-24' },
     });
   });
@@ -69,8 +83,8 @@ describe('summarizeOutlook', () => {
   it('follows the chosen accounts', () => {
     const summary = summarizeOutlook(outlook(), ['a']);
     expect(summary).toMatchObject({
-      together: { belowOn: '2026-12-24' },
       dip: { account: { name: 'Revolut' } },
+      together: null,
     });
   });
 

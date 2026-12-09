@@ -201,7 +201,6 @@ export type ForecastHandlers = {
   'guapwise/outlook': (params: {
     months?: number;
     accountIds?: string[];
-    everyday?: boolean;
   }) => Promise<gwOutlook.Outlook>;
   'guapwise/income-suggestions': () => Promise<gwOutlook.IncomeSuggestions>;
 };
