@@ -63,4 +63,12 @@ export type SyncServerEnableBankingAccount = {
   name: string;
   institution: string;
   balance: number;
+  // Added for GuapWise: what lets a reconnect find the same account again
+  // and tells how long the bank link lasts.
+  iban?: string;
+  identification_hash?: string;
+  /** ISO time when the bank link stops working. */
+  valid_until?: string;
+  /** Two-letter country of the bank. */
+  country?: string;
 };

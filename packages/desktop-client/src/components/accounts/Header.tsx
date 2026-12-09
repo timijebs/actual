@@ -42,6 +42,7 @@ import { Search } from '#components/common/Search';
 import { FilterButton } from '#components/filters/FiltersMenu';
 import { FiltersStack } from '#components/filters/FiltersStack';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
+import { AccountBankStatus } from '#components/guapwise/AccountBankStatus';
 import { PayInNPopover } from '#components/guapwise/PayInN';
 import { UndoRedoButtons } from '#components/guapwise/PlanTable';
 import { gw } from '#components/guapwise/tokens';
@@ -364,8 +365,11 @@ export function AccountHeader({
                     : accountsSyncing.length > 0
                 }
               />{' '}
-              {isServerOffline ? t('Bank Sync Offline') : t('Bank Sync')}
+              {isServerOffline ? t('Bank Sync Offline') : t('Sync now')}
             </Button>
+          )}
+          {canSync && account?.account_id && (
+            <AccountBankStatus account={account} />
           )}
 
           {!showEmptyMessage && (

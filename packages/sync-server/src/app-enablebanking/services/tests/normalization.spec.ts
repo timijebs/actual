@@ -504,6 +504,12 @@ describe('normalizeAccount', () => {
     expect(result.account_id).toBe('07cc67f4-45d6-494b-adac-09b5cbc7e2b5');
   });
 
+  it('should pass on the IBAN and the stable account fingerprint', () => {
+    const result = normalizeAccount(mockSessionAccount);
+    expect(result.iban).toBe('FI0455231152453547');
+    expect(result.identification_hash).toBe('abc123');
+  });
+
   it('should use name when available and aspsp name for institution', () => {
     const result = normalizeAccount(mockSessionAccount, { name: 'Nordea' });
     expect(result.name).toBe('Current Account');

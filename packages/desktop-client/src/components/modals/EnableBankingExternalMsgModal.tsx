@@ -124,6 +124,7 @@ type EnableBankingExternalMsgModalProps = Extract<
 >['options'];
 
 export function EnableBankingExternalMsgModal({
+  preselectedBank,
   onMoveExternal,
   onSuccess,
   onClose,
@@ -143,8 +144,14 @@ export function EnableBankingExternalMsgModal({
   );
 
   const [waiting, setWaiting] = useState<string | null>(null);
-  const [selectedAspsp, setSelectedAspsp] = useState<string>();
-  const [country, setCountry] = useState<string | undefined>(detectedCountry);
+  const [selectedAspsp, setSelectedAspsp] = useState<string | undefined>(
+    preselectedBank
+      ? `${preselectedBank.country}:${preselectedBank.name}`
+      : undefined,
+  );
+  const [country, setCountry] = useState<string | undefined>(
+    preselectedBank?.country ?? detectedCountry,
+  );
   const [psuType, setPsuType] = useState<'personal' | 'business'>('personal');
   const [error, setError] = useState<{
     code: 'unknown' | 'timeout';
@@ -267,98 +274,109 @@ export function EnableBankingExternalMsgModal({
   const renderLinkButton = () => {
     return (
       <View style={{ gap: 10 }}>
-        <FormField>
-          <FormLabel
-            title={t('Choose your country:')}
-            htmlFor="country-field"
-          />
-          <Autocomplete
-            strict
-            highlightFirst
-            suggestions={COUNTRY_OPTIONS}
-            onSelect={value => {
-              setCountry(value);
-              setSelectedAspsp(undefined);
-            }}
-            value={country}
-            inputProps={{
-              id: 'country-field',
-              placeholder: t('(please select)'),
-            }}
-          />
-        </FormField>
-
-        {isBankOptionError ? (
-          <Error>
-            <Trans>
-              Failed loading available banks: Enable Banking access credentials
-              might be misconfigured. Please{' '}
-              <Link
-                variant="text"
-                onClick={onEnableBankingInit}
-                style={{ color: 'inherit', display: 'inline' }}
-              >
-                set them up
-              </Link>{' '}
-              again.
-            </Trans>
-            {bankOptionErrorMessage && (
-              <View style={{ marginTop: 5 }}>
-                {t('Details: {{ message }}', {
-                  message: bankOptionErrorMessage,
-                })}
-              </View>
-            )}
-          </Error>
+        {preselectedBank ? (
+          <Paragraph style={{ fontSize: 15 }}>
+            <Trans>Reconnecting your link with</Trans>{' '}
+            <strong>{preselectedBank.name}</strong>
+          </Paragraph>
         ) : (
-          country &&
-          (isBankOptionsLoading ? (
-            t('Loading banks...')
-          ) : (
-            <>
-              <FormField>
-                <FormLabel
-                  title={t('Choose your bank:')}
-                  htmlFor="bank-field"
-                />
-                <Autocomplete
-                  focused
-                  strict
-                  highlightFirst
-                  suggestions={bankOptions}
-                  onSelect={setSelectedAspsp}
-                  value={selectedAspsp}
-                  inputProps={{
-                    id: 'bank-field',
-                    placeholder: t('(please select)'),
-                  }}
-                />
-              </FormField>
+          <>
+            <FormField>
+              <FormLabel
+                title={t('Choose your country:')}
+                htmlFor="country-field"
+              />
+              <Autocomplete
+                strict
+                highlightFirst
+                suggestions={COUNTRY_OPTIONS}
+                onSelect={value => {
+                  setCountry(value);
+                  setSelectedAspsp(undefined);
+                }}
+                value={country}
+                inputProps={{
+                  id: 'country-field',
+                  placeholder: t('(please select)'),
+                }}
+              />
+            </FormField>
 
-              <FormField>
-                <FormLabel
-                  title={t('Usage type:')}
-                  htmlFor="usage-type-field"
-                />
-                <Autocomplete
-                  strict
-                  highlightFirst
-                  suggestions={[
-                    { id: 'personal', name: t('personal') },
-                    { id: 'business', name: t('business') },
-                  ]}
-                  onSelect={value =>
-                    setPsuType(value === 'business' ? 'business' : 'personal')
-                  }
-                  value={psuType}
-                  inputProps={{
-                    id: 'usage-type-field',
-                    placeholder: t('(please select)'),
-                  }}
-                />
-              </FormField>
-            </>
-          ))
+            {isBankOptionError ? (
+              <Error>
+                <Trans>
+                  Failed loading available banks: Enable Banking access
+                  credentials might be misconfigured. Please{' '}
+                  <Link
+                    variant="text"
+                    onClick={onEnableBankingInit}
+                    style={{ color: 'inherit', display: 'inline' }}
+                  >
+                    set them up
+                  </Link>{' '}
+                  again.
+                </Trans>
+                {bankOptionErrorMessage && (
+                  <View style={{ marginTop: 5 }}>
+                    {t('Details: {{ message }}', {
+                      message: bankOptionErrorMessage,
+                    })}
+                  </View>
+                )}
+              </Error>
+            ) : (
+              country &&
+              (isBankOptionsLoading ? (
+                t('Loading banks...')
+              ) : (
+                <>
+                  <FormField>
+                    <FormLabel
+                      title={t('Choose your bank:')}
+                      htmlFor="bank-field"
+                    />
+                    <Autocomplete
+                      focused
+                      strict
+                      highlightFirst
+                      suggestions={bankOptions}
+                      onSelect={setSelectedAspsp}
+                      value={selectedAspsp}
+                      inputProps={{
+                        id: 'bank-field',
+                        placeholder: t('(please select)'),
+                      }}
+                    />
+                  </FormField>
+
+                  <FormField>
+                    <FormLabel
+                      title={t('Usage type:')}
+                      htmlFor="usage-type-field"
+                    />
+                    <Autocomplete
+                      strict
+                      highlightFirst
+                      suggestions={[
+                        { id: 'personal', name: t('personal') },
+                        { id: 'business', name: t('business') },
+                      ]}
+                      onSelect={value =>
+                        setPsuType(
+                          value === 'business' ? 'business' : 'personal',
+                        )
+                      }
+                      value={psuType}
+                      inputProps={{
+                        id: 'usage-type-field',
+                        placeholder: t('(please select)'),
+                      }}
+                    />
+                  </FormField>
+                </>
+              ))
+            )}
+          </>
         )}
 
         <Warning>
@@ -389,7 +407,7 @@ export function EnableBankingExternalMsgModal({
               flexGrow: 1,
             }}
             onPress={onJump}
-            isDisabled={!selectedAspsp || !country}
+            isDisabled={!selectedAspsp || !country || isBankOptionsLoading}
           >
             <Trans>Link bank in browser</Trans> &rarr;
           </Button>

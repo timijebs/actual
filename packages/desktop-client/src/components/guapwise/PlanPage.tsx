@@ -16,6 +16,7 @@ import { useSpreadsheet } from '#hooks/useSpreadsheet';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { redo, undo } from '#undo';
 
+import { BankLinkBanner } from './BankLinkBanner';
 import { CategoryPane } from './CategoryPane';
 import { FilterChips } from './FilterChips';
 import { ImportCheckCard } from './ImportCheckCard';
@@ -189,6 +190,8 @@ function EnvelopePlan() {
               if (count > 1) setFloatingSidebar(true);
             }}
           />
+
+          <BankLinkBanner />
 
           <div
             style={{

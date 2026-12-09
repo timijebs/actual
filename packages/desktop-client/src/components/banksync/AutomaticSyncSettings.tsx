@@ -10,7 +10,10 @@ import { theme } from '@actual-app/components/theme';
 import { spacing } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
 
-import { MIN_CUSTOM_INTERVAL_MINUTES } from '#hooks/useAutomaticBankSync';
+import {
+  DEFAULT_SYNC_INTERVAL_MINUTES,
+  MIN_CUSTOM_INTERVAL_MINUTES,
+} from '#hooks/useAutomaticBankSync';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 
 import {
@@ -26,7 +29,7 @@ export function AutomaticSyncSettings() {
   const { t } = useTranslation();
   const [interval, setIntervalPref] = useSyncedPref('bank-sync-interval');
 
-  const currentInterval = interval || '0';
+  const currentInterval = interval || String(DEFAULT_SYNC_INTERVAL_MINUTES);
 
   // Set when the user explicitly picks "Custom interval". Kept separate from
   // the derivation below so choosing Custom while the interval happens to
@@ -45,6 +48,7 @@ export function AutomaticSyncSettings() {
 
   const intervals: Array<[string, string]> = [
     ['0', t('Never')],
+    ['15', t('Every 15 minutes')],
     ['720', t('Every 12 hours')],
     ['1440', t('Every day')],
     ['10080', t('Every week')],

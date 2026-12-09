@@ -51,12 +51,16 @@ export type EnableBankingSessionAccount = {
   name?: string;
   currency?: string;
   uid: string;
+  /** Stays the same when the same account is linked again, unlike `uid`. */
+  identification_hash?: string;
 };
 
 export type EnableBankingSession = {
   session_id: string;
   accounts: EnableBankingSessionAccount[];
   aspsp?: { name?: string; country?: string };
+  /** What the user approved: how long the bank link keeps working. */
+  access?: { valid_until?: string };
 };
 
 type EnableBankingAspsp = {
@@ -96,6 +100,8 @@ type NormalizedAccount = {
   institution: string;
   currency?: string;
   iban?: string;
+  /** Stays the same when the same account is linked again, unlike `uid`. */
+  identification_hash?: string;
 };
 
 // --- PSU headers ---
@@ -333,6 +339,7 @@ export function normalizeAccount(
     institution: aspsp?.name || account.account_servicer?.name || 'Unknown',
     currency: account.currency,
     iban: account.account_id?.iban,
+    identification_hash: account.identification_hash,
   };
 }
 

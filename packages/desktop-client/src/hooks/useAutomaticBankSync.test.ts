@@ -15,6 +15,8 @@ import {
 const mutate = vi.fn();
 const syncBudget = vi.fn();
 const setLastAutomaticRun = vi.fn();
+// What the user chose in Settings; unset until they choose.
+const chosen = vi.hoisted(() => ({ interval: '60' as string | undefined }));
 
 vi.mock('@actual-app/core/platform/client/connection', () => ({
   send: vi.fn(),
@@ -31,7 +33,9 @@ vi.mock('#hooks/useAccounts', () => ({ useAccounts: vi.fn() }));
 vi.mock('#hooks/useLocalPref', () => ({
   useLocalPref: () => [undefined, setLastAutomaticRun],
 }));
-vi.mock('#hooks/useSyncedPref', () => ({ useSyncedPref: () => ['60'] }));
+vi.mock('#hooks/useSyncedPref', () => ({
+  useSyncedPref: () => [chosen.interval],
+}));
 vi.mock('#hooks/useSyncServerStatus', () => ({
   useSyncServerStatus: vi.fn(),
 }));
@@ -254,8 +258,57 @@ describe('useAutomaticBankSync', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    chosen.interval = '60';
     vi.mocked(useSyncServerStatus).mockReturnValue('online');
     syncBudget.mockResolvedValue({});
+  });
+
+  it('syncs quietly', async () => {
+    mockAccounts([account()]);
+    renderHook(() => useAutomaticBankSync());
+    await waitFor(() => expect(mutate).toHaveBeenCalledWith({ silent: true }));
+  });
+
+  it('syncs every 15 minutes until another interval is chosen', async () => {
+    chosen.interval = undefined;
+    mockAccounts([account({ last_sync: String(Date.now() - 20 * MINUTE) })]);
+    renderHook(() => useAutomaticBankSync());
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not sync an account that synced less than 15 minutes ago', async () => {
+    chosen.interval = undefined;
+    mockAccounts([account({ last_sync: String(Date.now() - 5 * MINUTE) })]);
+    renderHook(() => useAutomaticBankSync());
+    await settle();
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('stays off when the user chose Never', async () => {
+    chosen.interval = '0';
+    mockAccounts([account()]);
+    renderHook(() => useAutomaticBankSync());
+    await settle();
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('syncs when the user comes back after more than 5 minutes', async () => {
+    // The chosen interval is an hour, but coming back catches up sooner.
+    mockAccounts([account({ last_sync: String(Date.now() - 10 * MINUTE) })]);
+    renderHook(() => useAutomaticBankSync());
+    await settle();
+    expect(mutate).not.toHaveBeenCalled();
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not sync again when the user returns within 5 minutes', async () => {
+    mockAccounts([account({ last_sync: String(Date.now() - 2 * MINUTE) })]);
+    renderHook(() => useAutomaticBankSync());
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    expect(mutate).not.toHaveBeenCalled();
   });
 
   it('syncs as soon as the accounts finish loading', async () => {

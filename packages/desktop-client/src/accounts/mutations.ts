@@ -15,6 +15,7 @@ import type {
 } from '@actual-app/core/types/models';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { v4 as uuidv4 } from 'uuid';
 
 import { sync } from '#app/appSlice';
@@ -591,6 +592,8 @@ export function useLinkAccountEnableBankingMutation() {
 
 type SyncAccountsPayload = {
   id?: AccountEntity['id'] | undefined;
+  /** No summary note afterwards, for syncs the user did not ask for. */
+  silent?: boolean | undefined;
 };
 
 export function useSyncAccountsMutation() {
@@ -602,7 +605,7 @@ export function useSyncAccountsMutation() {
   const store = useStore();
 
   return useMutation({
-    mutationFn: async ({ id }: SyncAccountsPayload) => {
+    mutationFn: async ({ id, silent = false }: SyncAccountsPayload) => {
       const {
         account: { accountsSyncing = [] },
       } = store.getState();
@@ -644,6 +647,7 @@ export function useSyncAccountsMutation() {
           .map(({ id }) => id);
       }
 
+      const syncedIds = [...accountIdsToSync];
       dispatch(setAccountsSyncing({ ids: accountIdsToSync }));
 
       const simpleFinAccounts = accounts.filter(
@@ -722,6 +726,26 @@ export function useSyncAccountsMutation() {
       // Reset the sync state back to empty (fallback in case something breaks
       // in the logic above)
       dispatch(setAccountsSyncing({ ids: [] }));
+
+      // GuapWise: say what a sync you asked for found. Failures already
+      // showed their own message.
+      const { failedAccounts } = store.getState().account;
+      const hadFailure = syncedIds.some(syncedId => syncedId in failedAccounts);
+      if (!silent && syncedIds.length > 0 && !hadFailure) {
+        dispatch(
+          addNotification({
+            notification: {
+              type: 'message',
+              message: describeSyncResult(
+                newTransactions.length,
+                matchedTransactions.length,
+                t,
+              ),
+              timeout: 4000,
+            },
+          }),
+        );
+      }
       return isSyncSuccess;
     },
     onSuccess: () => invalidateQueries(queryClient),
@@ -734,6 +758,20 @@ export function useSyncAccountsMutation() {
       );
     },
   });
+}
+
+/** "4 new, 1 matched", or a note that nothing was missing. */
+function describeSyncResult(
+  newCount: number,
+  matchedCount: number,
+  t: TFunction,
+) {
+  const parts: string[] = [];
+  if (newCount > 0) parts.push(t('{{count}} new', { count: newCount }));
+  if (matchedCount > 0) {
+    parts.push(t('{{count}} matched', { count: matchedCount }));
+  }
+  return parts.length > 0 ? parts.join(', ') : t('Everything is up to date');
 }
 
 function handleSyncResponse(
@@ -800,6 +838,7 @@ function handleSyncResponse(
 
 type SyncAndDownloadPayload = {
   id?: AccountEntity['id'];
+  silent?: boolean;
 };
 
 export function useSyncAndDownloadMutation() {
@@ -810,7 +849,7 @@ export function useSyncAndDownloadMutation() {
   const syncAccounts = useSyncAccountsMutation();
 
   return useMutation({
-    mutationFn: async ({ id }: SyncAndDownloadPayload) => {
+    mutationFn: async ({ id, silent }: SyncAndDownloadPayload) => {
       // It is *critical* that we sync first because of transaction
       // reconciliation. We want to get all transactions that other
       // clients have already made, so that imported transactions can be
@@ -821,7 +860,7 @@ export function useSyncAndDownloadMutation() {
         return { error: syncState.error };
       }
 
-      const hasDownloaded = await syncAccounts.mutateAsync({ id });
+      const hasDownloaded = await syncAccounts.mutateAsync({ id, silent });
 
       if (hasDownloaded) {
         // Sync again afterwards if new transactions were created

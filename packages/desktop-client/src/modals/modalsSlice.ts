@@ -159,6 +159,8 @@ export type Modal =
   | {
       name: 'enablebanking-external-msg';
       options: {
+        // GuapWise: the bank to reconnect, so there is nothing to pick.
+        preselectedBank?: { name: string; country: string } | undefined;
         onMoveExternal: (arg: {
           aspspId: string;
           country: string;

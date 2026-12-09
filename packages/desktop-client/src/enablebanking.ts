@@ -1,4 +1,6 @@
-import { sendCatch } from '@actual-app/core/platform/client/connection';
+import { send, sendCatch } from '@actual-app/core/platform/client/connection';
+import { matchReconnectedAccounts } from '@actual-app/core/shared/guapwise-bank-link';
+import type { BankLinkInfo } from '@actual-app/core/shared/guapwise-bank-link';
 import * as Platform from '@actual-app/core/shared/platform';
 import type {
   AccountEntity,
@@ -6,15 +8,18 @@ import type {
 } from '@actual-app/core/types/models';
 import { t } from 'i18next';
 
-import { pushModal } from '#modals/modalsSlice';
+import { closeModal, pushModal } from '#modals/modalsSlice';
+import { addNotification } from '#notifications/notificationsSlice';
 import type { AppDispatch } from '#redux/store';
 
 function _authorize(
   dispatch: AppDispatch,
   {
+    preselectedBank,
     onSuccess,
     onClose,
   }: {
+    preselectedBank?: { name: string; country: string } | undefined;
     onSuccess: (data: {
       accounts: SyncServerEnableBankingAccount[];
     }) => Promise<void>;
@@ -26,6 +31,7 @@ function _authorize(
       modal: {
         name: 'enablebanking-external-msg',
         options: {
+          preselectedBank,
           onMoveExternal: async ({
             aspspId,
             country,
@@ -128,12 +134,56 @@ function _authorize(
   );
 }
 
+/** What a reconnect needs to know: which bank, and which accounts are on it. */
+export type ReconnectBank = {
+  bank: { name: string; country: string };
+  /** The budget accounts that were linked through this bank. */
+  accountIds: string[];
+  /** What is remembered about every linked account's bank link. */
+  links: Record<string, BankLinkInfo>;
+};
+
 export async function authorizeBank(
   dispatch: AppDispatch,
   upgradingAccountId?: AccountEntity['id'],
+  reconnect?: ReconnectBank,
 ) {
   _authorize(dispatch, {
+    preselectedBank: reconnect?.bank,
     onSuccess: async data => {
+      if (reconnect) {
+        // GuapWise: when every account finds its old partner, renew them all
+        // without asking anything.
+        const { pairs, complete } = matchReconnectedAccounts(
+          data.accounts,
+          reconnect.links,
+          reconnect.accountIds,
+        );
+        if (complete) {
+          for (const { external, accountId } of pairs) {
+            await send('enablebanking-accounts-link', {
+              externalAccount: external,
+              upgradingId: accountId,
+            });
+          }
+          dispatch(closeModal());
+          dispatch(
+            addNotification({
+              notification: {
+                type: 'message',
+                message: t(
+                  '{{bank}} is reconnected. New transactions will keep arriving.',
+                  {
+                    bank: reconnect.bank.name,
+                  },
+                ),
+              },
+            }),
+          );
+          return;
+        }
+      }
+
       dispatch(
         pushModal({
           modal: {

@@ -115,6 +115,60 @@ describe('computeInitialLinkState', () => {
   });
 });
 
+describe('computeInitialLinkState with remembered bank links', () => {
+  const link = (iban: string) => ({
+    validUntil: '2027-03-09T12:00:00.000Z',
+    institution: 'LCL',
+    country: 'FR',
+    iban,
+    hash: null,
+    linkedAt: '2026-12-09T12:00:00.000Z',
+  });
+
+  it('pairs a renewed bank link with each account by IBAN, even with several accounts', () => {
+    const localAccounts = [
+      makeLocalAccount({ id: 'current', account_id: 'old-1' }),
+      makeLocalAccount({ id: 'savings', account_id: 'old-2' }),
+    ];
+    const externalAccounts = [
+      { ...makeExternalAccount('new-a'), iban: 'FR-SAVINGS' },
+      { ...makeExternalAccount('new-b'), iban: 'FR-CURRENT' },
+    ];
+
+    const { initiallyChosenAccounts, initialDraftLinkAccounts } =
+      computeInitialLinkState(localAccounts, externalAccounts, 'current', {
+        current: link('FR-CURRENT'),
+        savings: link('FR-SAVINGS'),
+      });
+
+    expect(initiallyChosenAccounts).toEqual({
+      'new-a': 'savings',
+      'new-b': 'current',
+    });
+    expect(initialDraftLinkAccounts.get('new-a')).toBe('linking');
+    expect(initialDraftLinkAccounts.get('new-b')).toBe('linking');
+  });
+
+  it('leaves an account alone when its IBAN was never seen', () => {
+    const localAccounts = [
+      makeLocalAccount({ id: 'current', account_id: 'old-1' }),
+    ];
+    const externalAccounts = [
+      { ...makeExternalAccount('new-a'), iban: 'FR-OTHER' },
+      makeExternalAccount('new-b'),
+    ];
+
+    const { initiallyChosenAccounts } = computeInitialLinkState(
+      localAccounts,
+      externalAccounts,
+      undefined,
+      { current: link('FR-CURRENT') },
+    );
+
+    expect(initiallyChosenAccounts).toEqual({ 'old-1': 'current' });
+  });
+});
+
 describe('getSelectableAccountOptions', () => {
   it('allows relinking stale accounts from the same sync provider', () => {
     const staleSimpleFinAccount = makeLocalAccount({
