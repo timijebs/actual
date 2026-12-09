@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   evaluateTarget,
+  isTargetActive,
   nextDueDate,
   nextWeeklyDate,
   readTarget,
@@ -250,6 +251,49 @@ describe('readTarget', () => {
         '{"cadence":"monthly","amount":30000,"mode":"refill","cap":-5,"every":0,"anchor":"soon"}',
       ),
     ).toMatchObject({ cap: null, every: undefined, anchor: null });
+  });
+});
+
+describe('a target that starts in a later month', () => {
+  const laundry: GwTarget = {
+    cadence: 'monthly',
+    amount: 5000,
+    mode: 'set-aside',
+    from: '2027-01',
+  };
+
+  it('does not apply before its first month', () => {
+    expect(isTargetActive(laundry, '2026-12')).toBe(false);
+    expect(isTargetActive(laundry, '2026-01')).toBe(false);
+  });
+
+  it('applies from its first month on', () => {
+    expect(isTargetActive(laundry, '2027-01')).toBe(true);
+    expect(isTargetActive(laundry, '2027-02')).toBe(true);
+    expect(isTargetActive(laundry, '2028-06')).toBe(true);
+  });
+
+  it('applies to every month when it has no start', () => {
+    const always: GwTarget = { ...laundry, from: null };
+    expect(isTargetActive(always, '2020-01')).toBe(true);
+    expect(isTargetActive({ ...laundry, from: undefined }, '2026-12')).toBe(
+      true,
+    );
+    expect(isTargetActive(null, '2026-12')).toBe(false);
+  });
+
+  it('keeps the start when read back, and drops a broken one', () => {
+    const saved = JSON.stringify(laundry);
+    expect(readTarget(saved)?.from).toBe('2027-01');
+    expect(
+      readTarget(
+        '{"cadence":"monthly","amount":5000,"mode":"set-aside","from":"soon"}',
+      )?.from,
+    ).toBeNull();
+    expect(
+      readTarget('{"cadence":"monthly","amount":5000,"mode":"set-aside"}')
+        ?.from,
+    ).toBeNull();
   });
 });
 

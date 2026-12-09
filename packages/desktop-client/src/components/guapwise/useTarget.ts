@@ -1,6 +1,7 @@
 import { send } from '@actual-app/core/platform/client/connection';
 import {
   evaluateTarget,
+  isTargetActive,
   readTarget,
   targetFromTemplates,
 } from '@actual-app/core/shared/guapwise-targets';
@@ -87,7 +88,8 @@ export function evaluateFor(
     isSnoozed?: boolean;
   },
 ): TargetResult | null {
-  if (!target) return null;
+  // Before its first month a target asks for nothing, like having none.
+  if (!target || !isTargetActive(target, month)) return null;
   return evaluateTarget(target, {
     month,
     currentMonth: monthUtils.currentMonth(),

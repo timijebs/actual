@@ -1,4 +1,4 @@
-import { ynabGoalToTemplates } from './ynab5-targets';
+import { ynabGoalToTarget, ynabGoalToTemplates } from './ynab5-targets';
 
 const none = {
   goal_needs_whole_amount: null,
@@ -125,5 +125,46 @@ describe('ynabGoalToTemplates', () => {
     expect(
       ynabGoalToTemplates({ ...none, goal_type: 'DEBT', goal_target: 5000 }),
     ).toEqual([]);
+  });
+});
+
+describe('ynabGoalToTarget start month', () => {
+  const monthly = {
+    ...none,
+    goal_type: 'NEED' as const,
+    goal_target: 50000,
+    goal_needs_whole_amount: true,
+    goal_cadence: 1,
+    goal_cadence_frequency: 1,
+  };
+
+  it('starts a target in the month YNAB created it', () => {
+    // Set in January while it is still December: nothing before January.
+    expect(
+      ynabGoalToTarget(
+        { ...monthly, goal_creation_month: '2027-01-01' },
+        '2026-12',
+      ),
+    ).toMatchObject({ cadence: 'monthly', amount: 5000, from: '2027-01' });
+  });
+
+  it('leaves the start open when YNAB gives no creation month', () => {
+    const target = ynabGoalToTarget(monthly, '2026-12');
+    expect(target).toMatchObject({ cadence: 'monthly', amount: 5000 });
+    expect(target?.from).toBeUndefined();
+  });
+
+  it('gives nothing for a category without a target', () => {
+    expect(
+      ynabGoalToTarget(
+        {
+          ...none,
+          goal_type: null,
+          goal_target: 0,
+          goal_creation_month: '2027-01-01',
+        },
+        '2026-12',
+      ),
+    ).toBeNull();
   });
 });

@@ -39,6 +39,11 @@ export type GwTarget = {
    * top-up is spread over several months. Null or none: no limit.
    */
   cap?: number | null;
+  /**
+   * The first month the target applies ("2027-01"). Earlier months have no
+   * target at all, as if it did not exist yet. Null or none: every month.
+   */
+  from?: string | null;
 };
 
 export type TargetMonth = {
@@ -81,6 +86,14 @@ export type TargetResult = {
    */
   eventually: number | null;
 };
+
+/** Whether the target already applies in `month` (it starts at `from`). */
+export function isTargetActive(
+  target: Pick<GwTarget, 'from'> | null | undefined,
+  month: string,
+): boolean {
+  return target != null && (!target.from || month >= target.from);
+}
 
 function percent(part: number, whole: number) {
   if (whole <= 0) return 100;
@@ -297,6 +310,7 @@ export function readTarget(value: string | null | undefined): GwTarget | null {
     const weeks = field('every');
     const anchor = field('anchor');
     const cap = field('cap');
+    const from = field('from');
     const day = field('day');
     const due = field('due');
     const repeat = field('repeat');
@@ -323,6 +337,7 @@ export function readTarget(value: string | null | undefined): GwTarget | null {
         typeof cap === 'number' && Number.isFinite(cap) && cap > 0
           ? Math.round(cap)
           : null,
+      from: typeof from === 'string' && MONTH.test(from) ? from : null,
       day: typeof day === 'number' && day >= 1 && day <= 31 ? day : null,
       due: typeof due === 'string' && DATE.test(due) ? due : null,
       repeat:
