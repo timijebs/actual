@@ -12,9 +12,11 @@ import {
   summarizeOutlook,
 } from '#components/guapwise/forecast/outlookData';
 import {
+  EverydaySwitch,
   MonthsAhead,
   OutlookHeadline,
   SignedMoney,
+  useOutlookEveryday,
   useOutlookMonths,
 } from '#components/guapwise/forecast/OutlookParts';
 import { useOutlook } from '#components/guapwise/forecast/useOutlook';
@@ -54,7 +56,8 @@ export function Outlook({
 }) {
   const { t } = useTranslation();
   const [view, setView] = useState<'accounts' | 'together'>('accounts');
-  const { data: outlook } = useOutlook(months, accountIds);
+  const [everyday, setEveryday] = useOutlookEveryday();
+  const { data: outlook } = useOutlook(months, accountIds, everyday);
 
   if (!outlook) {
     return (
@@ -118,6 +121,11 @@ export function Outlook({
             />
           </div>
         </div>
+        <EverydaySwitch
+          on={everyday}
+          onChange={setEveryday}
+          everyday={outlook.everyday}
+        />
         <OutlookChart
           outlook={outlook}
           accountIds={accountIds}

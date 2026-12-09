@@ -224,3 +224,110 @@ describe('income suggestions', () => {
     expect(ideas.typical?.amount).toBe(310000);
   });
 });
+
+describe('everyday spending', () => {
+  async function addSpending() {
+    await runMutator(async () => {
+      const spendingGroup = await db.insertCategoryGroup({ name: 'Usual' });
+      const food = await db.insertCategory({
+        name: 'Food',
+        cat_group: spendingGroup,
+      });
+      const shop = await db.insertPayee({ name: 'Carrefour' });
+      const music = await db.insertPayee({ name: 'Spotify' });
+      const other = await db.insertAccount({
+        name: 'Mortgage 2',
+        offbudget: 1,
+      });
+      // 600, 900 and 1,200 spent in the last three full months
+      for (const [date, amount] of [
+        ['2026-09-10', -60000],
+        ['2026-10-10', -90000],
+        ['2026-11-10', -120000],
+      ] as const) {
+        await db.insertTransaction({
+          account: bank,
+          amount,
+          payee: shop,
+          category: food,
+          date,
+        });
+      }
+      // A bill that has a schedule, an off-budget purchase and a transfer
+      // are not everyday spending
+      await db.insertTransaction({
+        account: bank,
+        amount: -1000,
+        payee: music,
+        category: food,
+        date: '2026-11-03',
+      });
+      await db.insertTransaction({
+        account: other,
+        amount: -99900,
+        payee: shop,
+        date: '2026-11-04',
+      });
+      await db.insertTransaction({
+        account: bank,
+        amount: -50000,
+        payee: shop,
+        category: food,
+        date: '2026-11-05',
+        schedule: rent,
+      });
+    });
+    await createSchedule({
+      conditions: [
+        { op: 'is', field: 'account', value: bank },
+        {
+          op: 'is',
+          field: 'payee',
+          value: (await db.getPayees()).find(p => p.name === 'Spotify')!.id,
+        },
+        { op: 'is', field: 'amount', value: -1000 },
+        {
+          op: 'is',
+          field: 'date',
+          value: { start: '2026-12-03', frequency: 'monthly' },
+        },
+      ] satisfies RuleConditionEntity[],
+    });
+  }
+
+  it('averages the last full months, leaving out bills and other accounts', async () => {
+    await addSpending();
+    const outlook = await getOutlook(
+      { months: 3, everyday: true },
+      generateForecast,
+    );
+    expect(outlook.everyday).toEqual({ perMonth: 90000, months: 3 });
+  });
+
+  it('takes it off the balance day by day', async () => {
+    await addSpending();
+    const plain = await getOutlook({ months: 3 }, generateForecast);
+    const withSpending = await getOutlook(
+      { months: 3, everyday: true },
+      generateForecast,
+    );
+    const id = plain.accounts[0].id;
+    const at = (outlook: typeof plain, date: string) =>
+      outlook.rows.find(row => row.date === date)!.balances[id];
+    // 23 days after the 8th: 90,000 a month is about 2,957 a day
+    const gap = at(plain, '2026-12-31') - at(withSpending, '2026-12-31');
+    expect(Math.abs(gap - 68006)).toBeLessThanOrEqual(2);
+    expect(at(withSpending, '2026-12-08')).toBe(at(plain, '2026-12-08'));
+    expect(withSpending.rows.length).toBeGreaterThan(plain.rows.length);
+  });
+
+  it('is off unless asked for, and empty without history', async () => {
+    const outlook = await getOutlook({ months: 1 }, generateForecast);
+    expect(outlook.everyday).toBeNull();
+    const none = await getOutlook(
+      { months: 1, everyday: true },
+      generateForecast,
+    );
+    expect(none.everyday).toBeNull();
+  });
+});

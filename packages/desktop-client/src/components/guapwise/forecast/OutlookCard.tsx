@@ -2,34 +2,38 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import { css } from '@emotion/css';
 
-import { LegendChips } from '#components/guapwise/reflect/ReflectParts';
 import { Card } from '#components/guapwise/SideCards';
 import { gw } from '#components/guapwise/tokens';
 import { useNavigate } from '#hooks/useNavigate';
 
-import { OutlookChart, outlookColors } from './OutlookChart';
+import { OutlookChart } from './OutlookChart';
 import { summarizeOutlook } from './outlookData';
-import { MonthsAhead, OutlookHeadline, useOutlookMonths } from './OutlookParts';
+import {
+  EverydaySwitch,
+  MonthsAhead,
+  OutlookHeadline,
+  useOutlookEveryday,
+  useOutlookMonths,
+} from './OutlookParts';
 import { useOutlook } from './useOutlook';
 
 /**
- * Forecast side pane: when each account runs low, with the money you
- * expect already in. Catches a cash crunch the categories do not show.
+ * Forecast side pane, readable at a glance: "will I run short?". One
+ * sentence, one line for all the money together (expected pay and everyday
+ * spending counted), and the lowest point marked on it.
  */
 export function OutlookCard() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [months, setMonths] = useOutlookMonths();
-  const { data: outlook } = useOutlook(months);
+  const [everyday, setEveryday] = useOutlookEveryday();
+  const { data: outlook } = useOutlook(months, null, everyday);
 
   return (
-    <Card title={t('Balance outlook')}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <MonthsAhead value={months} onChange={setMonths} compact />
-        <span style={{ fontSize: 13, color: gw.muted }}>
-          {t('months ahead')}
-        </span>
-      </div>
+    <Card
+      title={t('Will I run short?')}
+      action={<MonthsAhead value={months} onChange={setMonths} compact />}
+    >
       {outlook ? (
         outlook.accounts.length === 0 ? (
           <span style={{ fontSize: 13, color: gw.muted }}>
@@ -37,14 +41,27 @@ export function OutlookCard() {
           </span>
         ) : (
           <>
-            <OutlookHeadline summary={summarizeOutlook(outlook)} />
-            <OutlookChart outlook={outlook} height={150} compact />
-            <LegendChips
-              items={outlook.accounts.map(account => ({
-                label: account.name,
-                color: outlookColors(outlook).get(account.id) ?? gw.muted,
-                kind: 'line' as const,
-              }))}
+            <OutlookHeadline summary={summarizeOutlook(outlook)} large />
+            <OutlookChart
+              outlook={outlook}
+              view="glance"
+              height={130}
+              compact
+            />
+            {!outlook.rows.some(row =>
+              row.moves.some(move => move.amount > 0),
+            ) && (
+              <span style={{ fontSize: 13, color: gw.muted }}>
+                <Trans>
+                  No money is expected in this period, so the line can only go
+                  down. Add your pay as expected money above.
+                </Trans>
+              </span>
+            )}
+            <EverydaySwitch
+              on={everyday}
+              onChange={setEveryday}
+              everyday={outlook.everyday}
             />
             <button
               type="button"
@@ -62,7 +79,7 @@ export function OutlookCard() {
                 '&:hover': { textDecoration: 'underline' },
               })}
             >
-              <Trans>See the full outlook</Trans>
+              <Trans>See each account</Trans>
             </button>
           </>
         )

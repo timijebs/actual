@@ -20,6 +20,7 @@ function outlook(): Outlook {
   return {
     startDate: '2026-12-09',
     endDate: '2027-06-09',
+    everyday: null,
     accounts: [
       account('a', 'Revolut', '2026-12-24', -12060),
       account('b', 'LCL', null, 50000),
