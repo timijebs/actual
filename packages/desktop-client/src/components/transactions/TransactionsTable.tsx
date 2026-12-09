@@ -104,6 +104,7 @@ import {
 } from '#components/guapwise/RepeatPicker';
 import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTransactionPopover';
 import { gw } from '#components/guapwise/tokens';
+import { askForTransfers } from '#components/guapwise/transferPick';
 import { getStatusProps } from '#components/schedules/StatusBadge';
 import type { StatusTypes } from '#components/schedules/StatusBadge';
 import { DateSelect } from '#components/select/DateSelect';
@@ -962,6 +963,7 @@ function PayeeCell({
         <PayeeAutocomplete
           payees={payees}
           accounts={accounts}
+          transferRequestId={transaction.id}
           value={payee?.id ?? null}
           shouldSaveFromKey={shouldSaveFromKey}
           inputProps={{
@@ -2221,6 +2223,7 @@ const Transaction = memo(function Transaction({
                 setIsNewCategoryOpen(true);
               } else if (value === 'transfer') {
                 // A transfer is picked as the payee: the other account.
+                askForTransfers(transaction.id);
                 onEdit(transaction.id, 'payee');
               } else {
                 onUpdate('category', value);
@@ -3139,8 +3142,15 @@ function TransactionTableInner({
   }, [isAddingPrev, props.isAdding, newNavigator]);
 
   // GuapWise: like YNAB, scheduled transactions sit in their own section at
-  // the top, under a heading that folds them away.
-  const [isScheduledOpen, setIsScheduledOpen] = useState(true);
+  // the top, under a heading that folds them away. It starts folded, and opens
+  // by itself when a scheduled transaction is the one being pointed at.
+  const [isScheduledOpen, setIsScheduledOpen] = useState(false);
+  const focusedId = props.focusedTransactionId;
+  useEffect(() => {
+    if (focusedId != null && isPreviewId(focusedId)) {
+      setIsScheduledOpen(true);
+    }
+  }, [focusedId]);
 
   // Don't render reconciled transactions if we're hiding them.
   const { transactionsToRender, scheduledCount } = useMemo(() => {

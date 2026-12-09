@@ -17,6 +17,7 @@ import { app as accountsApp } from './app';
 import {
   addTransactions,
   compareFuzzyMatchCandidates,
+  getAccountSyncStartDate,
   reconcileTransactions,
   simpleFinBatchSync,
 } from './sync';
@@ -774,6 +775,76 @@ describe('Account sync', () => {
       expect(notYetImported.imported_id).toBe('new-import-id');
     },
   );
+  test('bank sync skips 0.00 entries', async () => {
+    const { id } = await prepareDatabase();
+
+    const result = await reconcileTransactions(
+      id,
+      [
+        {
+          transactionId: 'check-1',
+          transactionAmount: { amount: '0.00' },
+          date: '2024-04-05',
+          payeeName: 'Card check',
+          booked: true,
+        },
+        {
+          transactionId: 'real-1',
+          transactionAmount: { amount: '-4.50' },
+          date: '2024-04-05',
+          payeeName: 'Bakery',
+          booked: true,
+        },
+      ],
+      { isBankSyncAccount: true, strictIdChecking: false },
+    );
+
+    expect(result.added).toHaveLength(1);
+    expect((await getAllTransactions()).map(t => t.amount)).toEqual([-450]);
+  });
+
+  test("first bank sync after a YNAB import starts at the end of YNAB's own import", async () => {
+    const { id } = await prepareDatabase();
+    // The oldest transaction and a manual one on 2017-10-14 don't count: only
+    // what YNAB's bank import brought (its ids start with "YNAB:").
+    await db.insertTransaction({
+      account: id,
+      amount: -100,
+      date: '2017-01-01',
+    });
+    await db.insertTransaction({
+      account: id,
+      amount: -250,
+      date: '2017-10-10',
+      imported_id: 'YNAB:P:-250:2017-10-10:1',
+    });
+    await db.insertTransaction({
+      account: id,
+      amount: -300,
+      date: '2017-10-14',
+    });
+
+    expect(await getAccountSyncStartDate(id)).toBe('2017-10-08');
+  });
+
+  test('bank sync start date is unchanged without a YNAB import', async () => {
+    const { id } = await prepareDatabase();
+    await db.insertTransaction({
+      account: id,
+      amount: -100,
+      date: '2017-01-01',
+    });
+    await db.insertTransaction({
+      account: id,
+      amount: -250,
+      date: '2017-10-10',
+      imported_id: 'bank-id-1',
+    });
+
+    // 89 days before 2017-10-15
+    expect(await getAccountSyncStartDate(id)).toBe('2017-07-18');
+  });
+
   test('bank sync does not fuzzy-match children of an exactly matched split', async () => {
     const { id } = await prepareDatabase();
 

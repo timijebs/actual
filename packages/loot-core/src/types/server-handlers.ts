@@ -3,6 +3,7 @@ import type { QueryState } from '#shared/query';
 export type ServerHandlers = {
   undo: () => Promise<void>;
   redo: () => Promise<void>;
+  'undo-availability': () => Promise<{ canUndo: boolean; canRedo: boolean }>;
 
   'make-filters-from-conditions': (arg: {
     conditions: unknown;

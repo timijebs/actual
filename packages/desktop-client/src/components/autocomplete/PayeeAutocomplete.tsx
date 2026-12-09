@@ -32,6 +32,7 @@ import type {
 import { css, cx } from '@emotion/css';
 import { byLengthAsc, byStartAsc, Fzf } from 'fzf';
 
+import { takeTransferRequest } from '#components/guapwise/transferPick';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCommonPayees } from '#hooks/useCommonPayees';
 import { useLocationPermission } from '#hooks/useLocationPermission';
@@ -364,6 +365,8 @@ export type PayeeAutocompleteProps = ComponentProps<
   accounts?: AccountEntity[];
   payees?: PayeeEntity[];
   nearbyPayees?: NearbyPayeeEntity[];
+  /** GuapWise: open on the transfer accounts when this transaction asked for them. */
+  transferRequestId?: string;
 };
 
 export function PayeeAutocomplete({
@@ -372,6 +375,7 @@ export function PayeeAutocomplete({
   showInactivePayees = false,
   showMakeTransfer = true,
   showManagePayees = false,
+  transferRequestId,
   clearOnBlur = true,
   closeOnBlur,
   embedded,
@@ -408,7 +412,9 @@ export function PayeeAutocomplete({
     accounts = cachedAccounts;
   }
 
-  const [focusTransferPayees, setFocusTransferPayees] = useState(false);
+  const [focusTransferPayees, setFocusTransferPayees] = useState(
+    () => transferRequestId != null && takeTransferRequest(transferRequestId),
+  );
   const [rawPayee, setRawPayee] = useState('');
   const hasPayeeInput = !!rawPayee;
   const payeeSuggestions: PayeeAutocompleteItem[] = useMemo(() => {

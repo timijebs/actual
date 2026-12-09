@@ -12,6 +12,7 @@ import type { RecurConfig, RecurPattern, RuleEntity } from '#types/models';
 
 import { runImportSteps } from './progress';
 import type { ImportTick } from './progress';
+import { saveImportCheck } from './ynab5-check';
 import { ynabGoalToTarget } from './ynab5-targets';
 import type {
   Budget,
@@ -350,7 +351,7 @@ async function importAccountType(account: YnabAccount, id: string) {
   }
 }
 
-async function importCategories(
+export async function importCategories(
   data: Budget,
   entityIdMap: Map<string, string>,
   tick: ImportTick,
@@ -442,6 +443,11 @@ async function importCategories(
     }
   }
 
+  // GuapWise: YNAB can file a hidden category under its own "Hidden Categories"
+  // group (with the group it came from in original_category_group_id). Those
+  // are put back in their real group, hidden, once every group exists.
+  const hiddenGroupCategories: Budget['categories'] = [];
+
   for (const group of data.category_groups) {
     if (!group.deleted) {
       let groupId: string;
@@ -493,6 +499,9 @@ async function importCategories(
               break;
             default: {
               if (!groupId) {
+                if (equalsIgnoreCase(group.name, 'Hidden Categories')) {
+                  hiddenGroupCategories.push(cat);
+                }
                 break;
               }
               const createdCategory = await createCategoryWithUniqueName({
@@ -512,6 +521,32 @@ async function importCategories(
           }
         }
       }
+    }
+  }
+
+  let fallbackGroupId: string | undefined;
+  for (const cat of hiddenGroupCategories) {
+    let groupId = entityIdMap.get(cat.original_category_group_id ?? '');
+    if (!groupId) {
+      // Its first group is gone: keep it in a group of its own.
+      fallbackGroupId ??= (
+        await createCategoryGroupWithUniqueName({
+          name: 'Hidden categories',
+          is_income: false,
+          hidden: true,
+        })
+      ).id;
+      groupId = fallbackGroupId;
+    }
+    const createdCategory = await createCategoryWithUniqueName({
+      name: cat.name,
+      group_id: groupId,
+      hidden: true,
+    });
+    entityIdMap.set(cat.id, createdCategory.id);
+    tick();
+    if (cat.note) {
+      void send('notes-save', { id: createdCategory.id, note: cat.note });
     }
   }
 }
@@ -1319,6 +1354,15 @@ export async function doImport(data: Budget) {
       },
     },
   ]);
+}
+
+/**
+ * GuapWise: runs once the import is finished and the budget is loaded; it
+ * compares the result with the numbers in the export for the Import check
+ * card.
+ */
+export async function afterImport(data: Budget) {
+  await saveImportCheck(data);
 }
 
 /**

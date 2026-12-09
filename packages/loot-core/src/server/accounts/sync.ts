@@ -87,7 +87,21 @@ async function getAccountOldestTransaction(id): Promise<TransactionEntity> {
   ).data?.[0];
 }
 
-async function getAccountSyncStartDate(id) {
+/**
+ * GuapWise: the date of the newest transaction that YNAB's own bank import
+ * brought in (its import ids start with "YNAB:"), or null.
+ */
+async function getYnabImportCutoff(id): Promise<string | null> {
+  const row = await db.first<{ date: number }>(
+    `SELECT date FROM v_transactions
+     WHERE account = ? AND imported_id LIKE 'YNAB:%' AND date <= ?
+     ORDER BY date DESC LIMIT 1`,
+    [id, db.toDateRepr(monthUtils.currentDay())],
+  );
+  return row ? db.fromDateRepr(row.date) : null;
+}
+
+export async function getAccountSyncStartDate(id) {
   // Many GoCardless integrations do not support getting more than 90 days
   // worth of data, so make that the earliest possible limit.
   // 89 days ago until today inclusive is 90 days.
@@ -96,6 +110,13 @@ async function getAccountSyncStartDate(id) {
   const oldestTransaction = await getAccountOldestTransaction(id);
 
   if (oldestTransaction) dates.push(oldestTransaction.date);
+
+  // GuapWise: an account that came over from YNAB already has everything the
+  // bank sent up to YNAB's last import, including what was rejected there.
+  // Start two days before it (late bookings), not 90 days back, so those
+  // rejected entries don't come back.
+  const ynabCutoff = await getYnabImportCutoff(id);
+  if (ynabCutoff) dates.push(monthUtils.subDays(ynabCutoff, 2));
 
   return monthUtils.dayFromDate(
     dateFns.max(dates.map(d => monthUtils.parseDate(d))),
@@ -554,6 +575,10 @@ async function normalizeBankSyncTransactions(transactions, acctId) {
     if (!trans.amount) {
       trans.amount = trans.transactionAmount.amount;
     }
+
+    // GuapWise: banks send 0.00 entries (card checks, verifications). They
+    // carry no money, so they are not worth a row in the register.
+    if (amountToInteger(trans.amount) === 0) continue;
 
     const mapping = mappings.get(trans.amount <= 0 ? 'payment' : 'deposit');
 

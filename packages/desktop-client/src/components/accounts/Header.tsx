@@ -9,6 +9,7 @@ import { AnimatedLoading } from '@actual-app/components/icons/AnimatedLoading';
 import {
   SvgAdd,
   SvgDotsHorizontalTriple,
+  SvgLink,
 } from '@actual-app/components/icons/v1';
 import {
   SvgArrowsExpand3,
@@ -43,6 +44,7 @@ import { FiltersStack } from '#components/filters/FiltersStack';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
 import { PayInNPopover } from '#components/guapwise/PayInN';
 import { UndoRedoButtons } from '#components/guapwise/PlanTable';
+import { gw } from '#components/guapwise/tokens';
 import { ViewOptions } from '#components/guapwise/ViewOptions';
 import type { ViewRange, ViewSettings } from '#components/guapwise/ViewOptions';
 import { NotesButton } from '#components/NotesButton';
@@ -372,6 +374,23 @@ export function AccountHeader({
               <Trans>Add transaction</Trans>
             </Button>
           )}
+          {account &&
+            !account.closed &&
+            !account.account_id &&
+            syncServerStatus === 'online' && (
+              <Button
+                aria-label={t('Link bank')}
+                onPress={() => onMenuSelect('link')}
+                style={{
+                  color: gw.gold,
+                  borderColor: gw.gold,
+                  backgroundColor: 'transparent',
+                }}
+              >
+                <SvgLink width={13} height={13} style={{ marginRight: 5 }} />
+                <Trans>Link bank</Trans>
+              </Button>
+            )}
           {account && !account.closed && !account.offbudget && (
             <PayInNButton account={account} />
           )}
