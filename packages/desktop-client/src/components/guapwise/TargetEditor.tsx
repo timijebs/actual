@@ -41,6 +41,8 @@ type Draft = {
   repeats: boolean;
   repeatEvery: number;
   repeatUnit: 'month' | 'year';
+  /** The first month it applies; null: every month, as it always did. */
+  from: string | null;
 };
 
 const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
@@ -77,6 +79,8 @@ function emptyDraft(month: string): Draft {
     repeats: false,
     repeatEvery: 1,
     repeatUnit: 'month',
+    // A new target starts in the month it's made in.
+    from: month,
   };
 }
 
@@ -114,6 +118,7 @@ function draftFromTarget(
     repeats: target.repeat != null,
     repeatEvery: target.repeat?.every ?? 1,
     repeatUnit: target.repeat?.unit ?? 'month',
+    from: target.from ?? null,
   };
 }
 
@@ -126,6 +131,15 @@ function dueDate(month: string, day: number | null) {
 }
 
 function targetFromDraft(
+  draft: Draft,
+  amount: number,
+  cap: number | null,
+): GwTarget {
+  const target = targetWithoutStart(draft, amount, cap);
+  return draft.from ? { ...target, from: draft.from } : target;
+}
+
+function targetWithoutStart(
   draft: Draft,
   amount: number,
   cap: number | null,
@@ -646,6 +660,18 @@ export function TargetEditor({
           )}
         </>
       )}
+
+      <Field label={t('Starts in')}>
+        <MonthPicker
+          month={draft.from ?? month}
+          fromYear={thisYear - 3}
+          toYear={thisYear + 5}
+          onChange={from => update({ from })}
+        />
+        <span style={{ fontSize: 12, color: gw.muted }}>
+          <Trans>Months before this have no target.</Trans>
+        </span>
+      </Field>
 
       <div style={{ display: 'flex', gap: 8 }}>
         <EditorButton isPrimary isDisabled={!canSave} type="submit">

@@ -137,6 +137,7 @@ type YnabGoal = Pick<
   | 'goal_cadence_frequency'
   | 'goal_day'
   | 'goal_target_month'
+  | 'goal_creation_month'
 >;
 
 /** A day in `month`, or its last day when the month is shorter. */
@@ -155,6 +156,19 @@ function dayInMonth(month: string, day: number | null | undefined) {
 export function ynabGoalToTarget(
   category: YnabGoal,
   currentMonth = monthUtils.currentMonth(),
+): GwTarget | null {
+  const target = ynabGoalToTargetFrom(category, currentMonth);
+  // A target set in a later month (say January, while it's still December)
+  // has no effect before it: it starts in the month YNAB made it.
+  const created = category.goal_creation_month;
+  return target && created
+    ? { ...target, from: monthUtils.monthFromDate(created) }
+    : target;
+}
+
+function ynabGoalToTargetFrom(
+  category: YnabGoal,
+  currentMonth: string,
 ): GwTarget | null {
   const { goal_type: type, goal_target: target } = category;
   if (!type || target == null || target <= 0) return null;

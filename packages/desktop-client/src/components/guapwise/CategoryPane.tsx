@@ -294,6 +294,26 @@ function TargetCard({
           </PaneButton>
         </>
       )}
+      {!isEditing && target && !result && (
+        <>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <span style={{ fontWeight: 600, fontSize: 14 }}>
+              <PrivacyFilter>{describeTarget(t, format, target)}</PrivacyFilter>
+            </span>
+            <span style={{ fontSize: 13, color: gw.muted }}>
+              {describeTargetMode(t, target)}
+            </span>
+          </div>
+          <Banner tone="quiet">
+            {t('This target starts in {{month}}. Until then there is none.', {
+              month: monthUtils.format(target.from ?? month, 'MMMM yyyy'),
+            })}
+          </Banner>
+          <PaneButton onPress={() => setIsEditing(true)}>
+            <Trans>Edit target</Trans>
+          </PaneButton>
+        </>
+      )}
       {!isEditing && target && result && (
         <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>

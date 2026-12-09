@@ -8,6 +8,7 @@ import * as sheet from '#server/sheet';
 import { batchMessages } from '#server/sync';
 import {
   evaluateTarget,
+  isTargetActive,
   readTarget,
   targetFromTemplates,
 } from '#shared/guapwise-targets';
@@ -133,16 +134,19 @@ function targetsForCategory(
   const budgeted = num(sheetName, `budget-${id}`);
   const leftover = num(sheetName, `leftover-${id}`);
   const spent = num(sheetName, `sum-amount-${id}`);
-  const evaluated = target
-    ? evaluateTarget(target, {
-        month,
-        currentMonth: monthUtils.currentMonth(),
-        budgeted,
-        carried: leftover - budgeted - spent,
-        balance: leftover,
-        isSnoozed,
-      })
-    : null;
+  // A target that starts in a later month asks for nothing yet, and leaves
+  // the category to its scheduled bills like one without a target.
+  const evaluated =
+    target && isTargetActive(target, month)
+      ? evaluateTarget(target, {
+          month,
+          currentMonth: monthUtils.currentMonth(),
+          budgeted,
+          carried: leftover - budgeted - spent,
+          balance: leftover,
+          isSnoozed,
+        })
+      : null;
 
   const prevMonths = Array.from({ length: AVERAGE_MONTHS }, (_, i) =>
     monthUtils.sheetForMonth(monthUtils.subMonths(month, i + 1)),
