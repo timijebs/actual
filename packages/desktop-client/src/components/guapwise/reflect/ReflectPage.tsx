@@ -18,6 +18,7 @@ import {
   rangeText,
 } from './ReflectFilters';
 import { AgeOfMoney, IncomeExpense, NetWorth } from './ReflectMoney';
+import { Outlook, OutlookMonths, useOutlookMonths } from './ReflectOutlook';
 import { SpendingBreakdown, SpendingTrends } from './ReflectSpending';
 import { useCategoryMeta, useEarliestMonth } from './useReflectData';
 import type { ReflectFilters } from './useReflectData';
@@ -39,6 +40,7 @@ export function ReflectPage() {
   // Pins or hides the sidebar on opening, as chosen in Settings.
   useSidebarOnOpen('insights');
   const [categoryIds, setCategoryIds] = useState<string[] | null>(null);
+  const [outlookMonths, setOutlookMonths] = useOutlookMonths();
 
   const tabParam = params.get('tab');
   const tab: ReflectTab = isReflectTab(tabParam) ? tabParam : 'breakdown';
@@ -84,6 +86,7 @@ export function ReflectPage() {
     'net-worth': t('Net worth'),
     'income-expense': t('Money in and out'),
     'age-of-money': t('Buffer days'),
+    outlook: t('Outlook'),
   };
 
   return (
@@ -171,18 +174,22 @@ export function ReflectPage() {
           aria-label={t('Filters')}
           style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
         >
-          <DateStepper
-            start={start}
-            end={end}
-            currentMonth={currentMonth}
-            earliestMonth={earliestMonth}
-            onChange={(from, to) =>
-              setRanges(current => ({
-                ...current,
-                [tab]: { start: from, end: to },
-              }))
-            }
-          />
+          {tab === 'outlook' ? (
+            <OutlookMonths months={outlookMonths} onChange={setOutlookMonths} />
+          ) : (
+            <DateStepper
+              start={start}
+              end={end}
+              currentMonth={currentMonth}
+              earliestMonth={earliestMonth}
+              onChange={(from, to) =>
+                setRanges(current => ({
+                  ...current,
+                  [tab]: { start: from, end: to },
+                }))
+              }
+            />
+          )}
           {USES_CATEGORIES.includes(tab) && (
             <CategoriesFilter
               groups={grouped}
@@ -233,6 +240,9 @@ export function ReflectPage() {
           )}
           {tab === 'age-of-money' && (
             <AgeOfMoney filters={filters} rangeLabel={rangeLabel} />
+          )}
+          {tab === 'outlook' && (
+            <Outlook accountIds={accountIds} months={outlookMonths} />
           )}
         </div>
       </main>

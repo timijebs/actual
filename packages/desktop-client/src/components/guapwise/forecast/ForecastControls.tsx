@@ -24,6 +24,11 @@ import {
   useForecast,
   useForecastSwitch,
 } from './forecastStore';
+import {
+  IncomeIdeasButton,
+  IncomeIdeasSections,
+  useIncomeIdeas,
+} from './IncomeIdeas';
 
 function readAmount(text: string) {
   const amount = currencyToAmount(text.trim());
@@ -450,7 +455,9 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
         // right never wrap
         minWidth: 0,
         flex: '0 1 auto',
+        overflow: 'hidden',
       }}
+      title={t('Expected money')}
     >
       <form
         onSubmit={event => void add(event)}
@@ -462,34 +469,67 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
           minWidth: 76,
         }}
       >
-        <input
-          aria-label={t('Expected money')}
-          placeholder={t('Expected money')}
-          value={text}
-          onChange={event => setText(event.target.value)}
-          inputMode="decimal"
+        <div
           className={css({
+            position: 'relative',
+            display: 'flex',
             width: 134,
             minWidth: 42,
             flexShrink: 1,
-            minHeight: 30,
-            padding: '0 10px',
-            textOverflow: 'ellipsis',
-            borderRadius: 8,
-            border: 0,
-            background: 'transparent',
-            color: gw.text,
-            font: 'inherit',
-            fontSize: 13,
-            fontVariantNumeric: 'tabular-nums',
-            '&::placeholder': { color: gw.muted },
-            '&:focus': { outline: 'none', background: gw.surfaceRaised },
-            '@container (max-width: 600px)': {
-              padding: '0 8px',
-              '&::placeholder': { color: gw.muted, fontSize: 12 },
-            },
           })}
-        />
+        >
+          <input
+            aria-label={t('Expected money')}
+            value={text}
+            onChange={event => setText(event.target.value)}
+            inputMode="decimal"
+            className={css({
+              width: '100%',
+              minWidth: 0,
+              minHeight: 30,
+              padding: '0 10px',
+              borderRadius: 8,
+              border: 0,
+              background: 'transparent',
+              color: gw.text,
+              font: 'inherit',
+              fontSize: 13,
+              fontVariantNumeric: 'tabular-nums',
+              '&:focus': { outline: 'none', background: gw.surfaceRaised },
+              '@container (max-width: 600px)': { padding: '0 8px' },
+            })}
+          />
+          {text === '' && (
+            <span
+              aria-hidden
+              className={css({
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                padding: '0 10px',
+                color: gw.muted,
+                fontSize: 13,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                pointerEvents: 'none',
+                '& .short': { display: 'none' },
+                // A narrow header has room for a number only: the card's
+                // tooltip says what it is
+                '@container (max-width: 600px)': {
+                  padding: '0 8px',
+                  '& .full': { display: 'none' },
+                  '& .short': { display: 'inline' },
+                },
+              })}
+            >
+              <span className="full">
+                <Trans>Expected money</Trans>
+              </span>
+              <span className="short">0.00</span>
+            </span>
+          )}
+        </div>
         <button
           type="submit"
           aria-label={t('Add expected money')}
@@ -510,6 +550,7 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
           <PlusIcon />
         </button>
       </form>
+      <IncomeIdeasButton date={date} hideWhenNarrow={count > 0} />
       {count > 0 && (
         <button
           ref={chipRef}
@@ -580,7 +621,11 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
         width={380}
         maxHeight={460}
       >
-        <InflowList inflows={status.inflows} total={status.inflowTotal} />
+        <InflowList
+          inflows={status.inflows}
+          total={status.inflowTotal}
+          date={date}
+        />
       </GwPopover>
     </div>
   );
@@ -589,11 +634,14 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
 function InflowList({
   inflows,
   total,
+  date,
 }: {
   inflows: ForecastInflow[];
   total: number;
+  date: string;
 }) {
   const format = useFormat();
+  const ideas = useIncomeIdeas();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div
@@ -620,6 +668,19 @@ function InflowList({
       {inflows.map(inflow => (
         <InflowRow key={inflow.id} inflow={inflow} />
       ))}
+      {ideas && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            paddingTop: 10,
+            borderTop: `1px solid ${gw.line}`,
+          }}
+        >
+          <IncomeIdeasSections ideas={ideas} date={date} />
+        </div>
+      )}
     </div>
   );
 }

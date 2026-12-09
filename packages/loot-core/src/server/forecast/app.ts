@@ -29,6 +29,7 @@ import {
 } from './forecast-schedules';
 import { projectTrackingBudgetForecast } from './forecast-tracking-budget';
 import * as gwForecast from './guapwise-forecast';
+import * as gwOutlook from './guapwise-outlook';
 
 export type ForecastRequestParams = {
   accountIds?: string[];
@@ -197,6 +198,11 @@ export type ForecastHandlers = {
   'guapwise/forecast-update-saved': typeof gwForecast.updateSavedForecast;
   'guapwise/forecast-has-draft': typeof gwForecast.hasForecastDraft;
   'guapwise/forecast-discard-draft': typeof gwForecast.discardForecastDraft;
+  'guapwise/outlook': (params: {
+    months?: number;
+    accountIds?: string[];
+  }) => Promise<gwOutlook.Outlook>;
+  'guapwise/income-suggestions': () => Promise<gwOutlook.IncomeSuggestions>;
 };
 
 export const app = createApp<ForecastHandlers>();
@@ -234,6 +240,12 @@ app.method(
 );
 app.method('guapwise/forecast-has-draft', gwForecast.hasForecastDraft);
 app.method('guapwise/forecast-discard-draft', gwForecast.discardForecastDraft);
+app.method('guapwise/outlook', params =>
+  gwOutlook.getOutlook(params, generateForecast),
+);
+app.method('guapwise/income-suggestions', () =>
+  gwOutlook.getIncomeSuggestions(generateForecast),
+);
 
 // An open forecast keeps a copy of itself outside the budget after every
 // change, so a crash can offer it back
