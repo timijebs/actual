@@ -19,6 +19,7 @@ import { redo, undo } from '#undo';
 import { BankLinkBanner } from './BankLinkBanner';
 import { CategoryPane } from './CategoryPane';
 import { FilterChips } from './FilterChips';
+import { ImportCheckCard } from './ImportCheckCard';
 import { PlanHeader } from './PlanHeader';
 import { PlanTable, PlanToolbar } from './PlanTable';
 import type { PlanFilter } from './planUtils';
@@ -170,6 +171,8 @@ function EnvelopePlan() {
             minWidth: 0,
           }}
         >
+          <ImportCheckCard />
+
           <PlanHeader
             month={month}
             activeMonth={activeMonth}

@@ -74,6 +74,9 @@ export type SyncedPrefs = Partial<
     // GuapWise: comma-separated ids of categories whose target is snoozed
     // for that month (key suffix is the month, e.g. 2026-12).
     | `guapwise-snoozed-${string}`
+    // GuapWise: what the check after a YNAB import found (JSON); cleared
+    // when the card on the Budget screen is dismissed.
+    | 'guapwise-import-check'
     | `guapwise-loan-${string}`
     | `guapwise-account-type-${string}`
     | `guapwise-target-${string}`

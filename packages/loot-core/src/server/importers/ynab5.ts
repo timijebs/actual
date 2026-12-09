@@ -12,6 +12,7 @@ import type { RecurConfig, RecurPattern, RuleEntity } from '#types/models';
 
 import { runImportSteps } from './progress';
 import type { ImportTick } from './progress';
+import { saveImportCheck } from './ynab5-check';
 import { ynabGoalToTarget } from './ynab5-targets';
 import type {
   Budget,
@@ -1353,6 +1354,15 @@ export async function doImport(data: Budget) {
       },
     },
   ]);
+}
+
+/**
+ * GuapWise: runs once the import is finished and the budget is loaded; it
+ * compares the result with the numbers in the export for the Import check
+ * card.
+ */
+export async function afterImport(data: Budget) {
+  await saveImportCheck(data);
 }
 
 /**
