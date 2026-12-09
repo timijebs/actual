@@ -14,7 +14,10 @@ import type { AccountEntity } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
 
 import { useReopenAccountMutation, useUpdateAccountMutation } from '#accounts';
-import { isAccountFailedSync } from '#accounts/syncStatus';
+import {
+  useBankAccountStatus,
+  useBankText,
+} from '#components/guapwise/useBankStatus';
 import { useContextMenu } from '#hooks/useContextMenu';
 import { useUpdatedAccounts } from '#hooks/useUpdatedAccounts';
 import { openAccountCloseModal, pushModal } from '#modals/modalsSlice';
@@ -41,7 +44,6 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const location = useLocation();
-  const syncingAccountIds = useSelector(state => state.account.accountsSyncing);
   const updatedAccounts = useUpdatedAccounts();
   const isUpdated = !isClosed && updatedAccounts.includes(account.id);
   const [isEditing, setIsEditing] = useTreeItemEditing(
@@ -104,17 +106,26 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
     ],
   });
 
+  const bankText = useBankText();
+  const { status: bankStatus, link: bankLink } = useBankAccountStatus(account);
   let status: SyncDotStatus | null = null;
-  if (!isClosed && account.bank) {
-    if (isAccountFailedSync(account)) {
-      status = 'error';
-    } else if (syncingAccountIds.includes(account.id)) {
+  if (!isClosed) {
+    if (bankStatus.kind === 'syncing') {
       status = 'pending';
-    } else {
+    } else if (bankStatus.kind === 'soon') {
+      status = 'soon';
+    } else if (bankStatus.kind === 'stopped' || bankStatus.kind === 'error') {
+      status = 'error';
+    } else if (bankStatus.kind === 'synced') {
       status = 'synced';
     }
   }
-  const statusLabel = useSyncDotLabel(status);
+  const statusTitle =
+    status == null || status === 'pending'
+      ? undefined
+      : bankText.tooltip(account, bankStatus, bankLink);
+  const dotLabel = useSyncDotLabel(status);
+  const statusLabel = statusTitle ?? dotLabel;
 
   return (
     <TreeItem
@@ -217,7 +228,9 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
                   alignItems: 'center',
                 }}
               >
-                {status != null && <SyncDot status={status} />}
+                {status != null && (
+                  <SyncDot status={status} title={statusTitle} />
+                )}
               </View>
               <DragHandle />
             </View>

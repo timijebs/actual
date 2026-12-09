@@ -1,5 +1,6 @@
 import { sendCatch } from '@actual-app/core/platform/client/connection';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 
 import { TestProviders } from '#mocks';
@@ -67,4 +68,41 @@ it('shows the reason when the request for the bank list fails', async () => {
   expect(
     await screen.findByText('Details: network-failure'),
   ).toBeInTheDocument();
+});
+
+it('goes straight to the bank being reconnected', async () => {
+  vi.mocked(sendCatch).mockResolvedValue({
+    data: {
+      aspsps: [
+        { name: 'Revolut', country: 'FR' },
+        { name: 'LCL', country: 'FR', maximum_consent_validity: 15552000 },
+      ],
+    },
+    error: undefined,
+  });
+  const onMoveExternal = vi.fn().mockResolvedValue({ error: 'timeout' });
+
+  render(
+    <TestProviders>
+      <EnableBankingExternalMsgModal
+        preselectedBank={{ name: 'LCL', country: 'FR' }}
+        onMoveExternal={onMoveExternal}
+        onSuccess={vi.fn()}
+        onClose={vi.fn()}
+      />
+    </TestProviders>,
+  );
+
+  const findLink = () =>
+    screen.getByRole('button', { name: /Link bank in browser/ });
+  await waitFor(() => expect(findLink()).toBeEnabled());
+  await userEvent.click(findLink());
+
+  expect(onMoveExternal).toHaveBeenCalledWith(
+    expect.objectContaining({
+      aspspId: 'LCL',
+      country: 'FR',
+      maxConsentValidity: 15552000,
+    }),
+  );
 });

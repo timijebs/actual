@@ -12,7 +12,7 @@ import type { AccountEntity } from '@actual-app/core/types/models';
 import { useUnlinkAccountMutation } from '#accounts';
 import { getFailedSyncError, isAccountFailedSync } from '#accounts/syncStatus';
 import { Link } from '#components/common/Link';
-import { authorizeBank as authorizeEnableBanking } from '#enablebanking';
+import { useReconnectBank } from '#components/guapwise/useBankStatus';
 import { authorizeBank as authorizeGoCardless } from '#gocardless';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCurrentAccess } from '#hooks/useCurrentAccess';
@@ -112,6 +112,7 @@ export function AccountSyncCheck() {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef(null);
   const { getErrorMessage } = useErrorMessage();
+  const reconnectBank = useReconnectBank();
 
   const reauth = useCallback(
     (acc: AccountEntity) => {
@@ -119,13 +120,14 @@ export function AccountSyncCheck() {
 
       if (acc.account_id) {
         if (acc.account_sync_source === 'enableBanking') {
-          void authorizeEnableBanking(dispatch);
+          // GuapWise: the bank is already chosen and accounts pair by IBAN.
+          reconnectBank(acc.id);
         } else if (acc.account_sync_source === 'goCardless') {
           void authorizeGoCardless(dispatch);
         }
       }
     },
-    [dispatch],
+    [dispatch, reconnectBank],
   );
 
   const unlinkAccount = useUnlinkAccountMutation();

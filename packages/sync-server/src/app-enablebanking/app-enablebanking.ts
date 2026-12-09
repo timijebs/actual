@@ -125,6 +125,9 @@ async function buildSessionResult(
         ...normalized,
         balance: preferredBalance ? preferredBalance.balanceAmount.amount : 0,
         balances,
+        // When the bank link stops working and has to be approved again.
+        valid_until: session.access?.valid_until,
+        country: session.aspsp?.country,
       };
     }),
   );
@@ -133,6 +136,7 @@ async function buildSessionResult(
     session_id: session.session_id,
     accounts: accountsWithBalances,
     aspsp: session.aspsp,
+    valid_until: session.access?.valid_until,
   };
 }
 

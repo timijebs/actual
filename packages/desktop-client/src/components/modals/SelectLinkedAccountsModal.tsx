@@ -11,6 +11,8 @@ import { theme } from '@actual-app/components/theme';
 import { spacing } from '@actual-app/components/tokens';
 import { Tooltip } from '@actual-app/components/tooltip';
 import { View } from '@actual-app/components/view';
+import { findLinkedAccountId } from '@actual-app/core/shared/guapwise-bank-link';
+import type { BankLinkInfo } from '@actual-app/core/shared/guapwise-bank-link';
 import { currentDay, subDays } from '@actual-app/core/shared/months';
 import {
   amountToInteger,
@@ -40,6 +42,7 @@ import { Autocomplete } from '#components/autocomplete/Autocomplete';
 import type { AutocompleteItem } from '#components/autocomplete/Autocomplete';
 import { Modal, ModalCloseButton, ModalHeader } from '#components/common/Modal';
 import { FinancialText } from '#components/FinancialText';
+import { useBankLinks } from '#components/guapwise/useBankStatus';
 import { CalculatorAmountInput } from '#components/mobile/transactions/CalculatorAmountInput';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { Cell, Field, Row, Table, TableHeader } from '#components/table';
@@ -132,6 +135,8 @@ export function computeInitialLinkState(
   localAccounts: AccountEntity[],
   externalAccounts: ExternalAccount[],
   upgradingAccountId: string | undefined,
+  // GuapWise: what was remembered when each account was last linked.
+  links: Record<string, BankLinkInfo> = {},
 ): {
   initialDraftLinkAccounts: Map<string, 'linking' | 'unlinking'>;
   initiallyChosenAccounts: Record<string, string>;
@@ -149,6 +154,35 @@ export function computeInitialLinkState(
       .filter(acc => acc.account_id)
       .map(acc => [acc.account_id, acc.id]),
   );
+
+  // GuapWise: a renewed bank link gives every account a new id, but the IBAN
+  // stays, so each account finds its old partner.
+  const taken = new Set(
+    Object.entries(initiallyChosenAccounts)
+      .filter(([externalId]) => externalAccountIds.has(externalId))
+      .map(([, localId]) => localId),
+  );
+  for (const account of externalAccounts) {
+    if (initiallyChosenAccounts[account.account_id] != null) continue;
+    const partnerId = findLinkedAccountId(
+      'iban' in account ? account : {},
+      links,
+      taken,
+    );
+    if (partnerId && localAccounts.some(local => local.id === partnerId)) {
+      // The partner's old id is gone from the bank, so let go of it.
+      for (const [externalId, localId] of Object.entries(
+        initiallyChosenAccounts,
+      )) {
+        if (localId === partnerId && !externalAccountIds.has(externalId)) {
+          delete initiallyChosenAccounts[externalId];
+        }
+      }
+      initiallyChosenAccounts[account.account_id] = partnerId;
+      initialDraftLinkAccounts.set(account.account_id, 'linking');
+      taken.add(partnerId);
+    }
+  }
 
   const unmatchedExternalAccounts = externalAccounts.filter(
     account => initiallyChosenAccounts[account.account_id] == null,
@@ -258,17 +292,20 @@ export function SelectLinkedAccountsModal({
   const dispatch = useDispatch();
   const { data: allAccounts = [] } = useAccounts();
   const localAccounts = allAccounts.filter(a => a.closed === 0);
+  const bankLinks = useBankLinks();
   const { initialDraftLinkAccounts, initiallyChosenAccounts } = useMemo(
     () =>
       computeInitialLinkState(
         localAccounts,
         propsWithSortedExternalAccounts.externalAccounts,
         upgradingAccountId,
+        bankLinks,
       ),
     [
       localAccounts,
       propsWithSortedExternalAccounts.externalAccounts,
       upgradingAccountId,
+      bankLinks,
     ],
   );
 

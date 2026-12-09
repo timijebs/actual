@@ -21,6 +21,11 @@ import { getServer } from '#server/server-config';
 import { batchMessages } from '#server/sync';
 import { undoable, withUndo } from '#server/undo';
 import { isNonProductionEnvironment } from '#shared/environment';
+import {
+  bankLinkPrefKey,
+  buildBankLink,
+  serializeBankLink,
+} from '#shared/guapwise-bank-link';
 import { dayFromDate } from '#shared/months';
 import * as monthUtils from '#shared/months';
 import { amountToInteger } from '#shared/util';
@@ -535,6 +540,13 @@ async function linkEnableBankingAccount({
     throw new Error('id was not assigned in linkEnableBankingAccount');
   }
 
+  // GuapWise: remember when this bank link stops working and how to find the
+  // account again when the link is renewed.
+  await db.update('preferences', {
+    id: bankLinkPrefKey(id),
+    value: serializeBankLink(buildBankLink(externalAccount, new Date())),
+  });
+
   const syncRes = await bankSync.syncAccount(
     undefined,
     undefined,
@@ -549,7 +561,8 @@ async function linkEnableBankingAccount({
 
   connection.send('sync-event', {
     type: 'success',
-    tables: ['transactions', 'accounts'],
+    // GuapWise: 'prefs' so the screens learn about the new link record.
+    tables: ['transactions', 'accounts', 'prefs'],
   });
 
   return 'ok';
@@ -1762,6 +1775,15 @@ async function unlinkAccount({ id }: { id: AccountEntity['id'] }) {
     account_sync_source: null,
     bank_sync_status: null,
   });
+
+  // GuapWise: nothing left to warn about once the account is unlinked.
+  const linkPref = await db.first<{ id: string }>(
+    'SELECT id FROM preferences WHERE id = ?',
+    [bankLinkPrefKey(id)],
+  );
+  if (linkPref) {
+    await db.update('preferences', { id: linkPref.id, value: '' });
+  }
 
   if (isGoCardless === false) {
     return;

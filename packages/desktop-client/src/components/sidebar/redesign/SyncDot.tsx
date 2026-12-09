@@ -4,7 +4,9 @@ import { theme } from '@actual-app/components/theme';
 import { radius } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
 
-export type SyncDotStatus = 'synced' | 'error' | 'pending';
+import { gw } from '#components/guapwise/tokens';
+
+export type SyncDotStatus = 'synced' | 'error' | 'pending' | 'soon';
 
 export function useSyncDotLabel(status: SyncDotStatus | null): string | null {
   const { t } = useTranslation();
@@ -13,6 +15,7 @@ export function useSyncDotLabel(status: SyncDotStatus | null): string | null {
     synced: t('Synced'),
     error: t('Sync error'),
     pending: t('Syncing'),
+    soon: t('Reconnect soon'),
   };
 
   return status == null ? null : labels[status];
@@ -20,14 +23,18 @@ export function useSyncDotLabel(status: SyncDotStatus | null): string | null {
 
 type SyncDotProps = {
   status: SyncDotStatus;
+  /** Hover text; the plain status word when left out. */
+  title?: string | undefined;
 };
 
 /**
- * GuapWise: a tick for a synced account, like YNAB; a "!" when the last
- * sync failed and a small dot while it is syncing.
+ * GuapWise: a tick for a synced account, a gold "!" when its bank link
+ * runs out soon, a red "!" when the last sync failed or the link stopped,
+ * and a small dot while it is syncing.
  */
-export function SyncDot({ status }: SyncDotProps) {
-  const label = useSyncDotLabel(status);
+export function SyncDot({ status, title }: SyncDotProps) {
+  const statusLabel = useSyncDotLabel(status);
+  const label = title ?? statusLabel;
 
   if (status === 'pending') {
     return (
@@ -61,7 +68,9 @@ export function SyncDot({ status }: SyncDotProps) {
           color:
             status === 'synced'
               ? theme.sidebarTextPositive
-              : theme.sidebarTextFailed,
+              : status === 'soon'
+                ? gw.gold
+                : theme.sidebarTextFailed,
         }}
       >
         {status === 'synced' ? (

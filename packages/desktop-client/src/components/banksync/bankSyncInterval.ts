@@ -18,7 +18,7 @@ const MINUTES_PER_UNIT: Record<BankSyncIntervalUnit, number> = {
 };
 
 /** Interval values (in minutes) offered as presets in the dropdown. */
-export const PRESET_INTERVAL_MINUTES = ['0', '720', '1440', '10080'];
+export const PRESET_INTERVAL_MINUTES = ['0', '15', '720', '1440', '10080'];
 
 export function isPresetInterval(minutes: string) {
   return PRESET_INTERVAL_MINUTES.includes(minutes);

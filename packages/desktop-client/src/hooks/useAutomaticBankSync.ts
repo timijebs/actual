@@ -29,6 +29,18 @@ const MINUTE_MS = 60 * 1000;
  */
 export const MIN_CUSTOM_INTERVAL_MINUTES = 15;
 
+/**
+ * GuapWise: syncs run this often while the app is open, until the user picks
+ * another interval (or "Never") in Settings.
+ */
+export const DEFAULT_SYNC_INTERVAL_MINUTES = 15;
+
+/**
+ * GuapWise: coming back to the app syncs when the oldest sync is at least
+ * this old, so switching between tabs does not ask the bank every time.
+ */
+const RETURN_MIN_GAP_MS = 5 * MINUTE_MS;
+
 /** Converts the `bank-sync-interval` preference (in minutes) to milliseconds. */
 export function parseBankSyncInterval(interval: string | undefined) {
   const minutes = parseInt(interval ?? '0', 10);
@@ -117,17 +129,19 @@ export function useAutomaticBankSync() {
   const syncAndDownload = useSyncAndDownloadMutation();
   const serverStatus = useSyncServerStatus();
 
-  const intervalMs = parseBankSyncInterval(interval);
+  const intervalMs = parseBankSyncInterval(
+    interval || String(DEFAULT_SYNC_INTERVAL_MINUTES),
+  );
 
   const dispatch = useDispatch();
   const isChecking = useRef(false);
 
-  const maybeSync = useEffectEvent(async () => {
+  const maybeSync = useEffectEvent(async (gapMs: number = intervalMs) => {
     const now = Date.now();
     const isDue = (candidates: AccountEntity[]) =>
       isAutomaticSyncDue({
         now,
-        intervalMs,
+        intervalMs: gapMs,
         lastAutomaticRun,
         accounts: candidates,
         isServerOnline: serverStatus === 'online',
@@ -155,7 +169,7 @@ export function useAutomaticBankSync() {
       }
 
       setLastAutomaticRun(now);
-      syncAndDownload.mutate({});
+      syncAndDownload.mutate({ silent: true });
     } catch {
       setLastAutomaticRun(now);
     } finally {
@@ -178,7 +192,20 @@ export function useAutomaticBankSync() {
 
     void maybeSync();
 
-    const timer = setInterval(maybeSync, CHECK_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [isReady]);
+    const timer = setInterval(() => void maybeSync(), CHECK_INTERVAL_MS);
+
+    // Timers of a tab in the background run rarely, so sync as soon as the
+    // user comes back instead of waiting for the next tick.
+    function onVisible() {
+      if (document.visibilityState === 'visible') {
+        void maybeSync(Math.min(intervalMs, RETURN_MIN_GAP_MS));
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [isReady, intervalMs]);
 }
