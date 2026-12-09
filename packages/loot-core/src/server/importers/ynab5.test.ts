@@ -4,12 +4,13 @@ import { send } from '#server/main-app';
 
 import {
   getBudgetName,
+  importCategories,
   importPayees,
   importScheduledTransactions,
   importTransactions,
   parseFile,
 } from './ynab5';
-import type { Payee, Transaction } from './ynab5-types';
+import type { Budget, Payee, Transaction } from './ynab5-types';
 
 vi.mock('#server/main-app', () => ({
   send: vi.fn(),
@@ -277,5 +278,87 @@ describe('ynab5 parseFile', () => {
     const data = parseFile(toBuffer({ name: 'Bare', accounts: [] }));
 
     expect(data.name).toBe('Bare');
+  });
+});
+
+describe('importCategories', () => {
+  type Call = { name: string; args: Record<string, unknown> };
+
+  function mockCreation() {
+    const calls: Call[] = [];
+    vi.mocked(send).mockImplementation((async (
+      name: string,
+      args: Record<string, unknown>,
+    ) => {
+      calls.push({ name, args });
+      if (name === 'api/categories-get') {
+        return [{ id: 'income-cat', name: 'Income' }];
+      }
+      if (name === 'api/category-group-create') {
+        return `group:${(args.group as { name: string }).name}`;
+      }
+      if (name === 'api/category-create') {
+        return `cat:${(args.category as { name: string }).name}`;
+      }
+      return undefined;
+    }) as never);
+    return calls;
+  }
+
+  function makeBudget(hiddenOriginalGroupId: string | null): Budget {
+    return {
+      category_groups: [
+        { id: 'g-hidden', name: 'Hidden Categories', hidden: false },
+        { id: 'g-needs', name: 'Needs', hidden: false },
+      ],
+      categories: [
+        {
+          id: 'c-old',
+          name: 'Old gym',
+          category_group_id: 'g-hidden',
+          original_category_group_id: hiddenOriginalGroupId,
+          hidden: true,
+          note: 'Cancelled',
+        },
+        {
+          id: 'c-rent',
+          name: 'Rent',
+          category_group_id: 'g-needs',
+          hidden: false,
+        },
+      ],
+    } as unknown as Budget;
+  }
+
+  it("puts a category from YNAB's Hidden Categories group back in its own group, hidden", async () => {
+    const calls = mockCreation();
+    const entityIdMap = new Map<string, string>();
+    await importCategories(makeBudget('g-needs'), entityIdMap, vi.fn());
+
+    const created = calls
+      .filter(call => call.name === 'api/category-create')
+      .map(call => call.args.category);
+    expect(created).toContainEqual({
+      name: 'Old gym',
+      group_id: 'group:Needs',
+      hidden: true,
+    });
+    expect(entityIdMap.get('c-old')).toBe('cat:Old gym');
+    expect(calls).toContainEqual({
+      name: 'notes-save',
+      args: { id: 'cat:Old gym', note: 'Cancelled' },
+    });
+  });
+
+  it('keeps it in a group of its own when its first group is gone', async () => {
+    const calls = mockCreation();
+    const entityIdMap = new Map<string, string>();
+    await importCategories(makeBudget('g-deleted'), entityIdMap, vi.fn());
+
+    const groups = calls
+      .filter(call => call.name === 'api/category-group-create')
+      .map(call => (call.args.group as { name: string }).name);
+    expect(groups).toContain('Hidden categories');
+    expect(entityIdMap.get('c-old')).toBe('cat:Old gym');
   });
 });

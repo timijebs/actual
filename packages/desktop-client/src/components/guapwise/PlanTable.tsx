@@ -46,6 +46,7 @@ import {
 } from './tokens';
 import { useSnoozed } from './useSnoozed';
 import { evaluateFor, useTarget } from './useTarget';
+import { useUndoAvailability } from './useUndoAvailability';
 import { useUpcoming } from './useUpcoming';
 import type { Upcoming } from './useUpcoming';
 
@@ -1861,6 +1862,8 @@ type ToolbarButtonProps = {
   /** Shown as a tooltip and read out when the button shows only its icon. */
   label?: string;
   style?: CSSProperties;
+  /** Greyed out and not pressable, for Undo with nothing to undo. */
+  isDisabled?: boolean;
   onPress: () => void;
 };
 
@@ -1923,13 +1926,14 @@ export function UndoRedoButtons({
   onUndo: () => void;
   onRedo: () => void;
 }) {
+  const { canUndo, canRedo } = useUndoAvailability();
   return (
     <>
-      <ToolbarButton onPress={onUndo}>
+      <ToolbarButton onPress={onUndo} isDisabled={!canUndo}>
         <UndoIcon />
         <Trans>Undo</Trans>
       </ToolbarButton>
-      <ToolbarButton onPress={onRedo}>
+      <ToolbarButton onPress={onRedo} isDisabled={!canRedo}>
         <span style={{ display: 'flex', transform: 'scaleX(-1)' }}>
           <UndoIcon />
         </span>
@@ -1944,12 +1948,14 @@ function ToolbarButton({
   primary,
   label,
   style,
+  isDisabled,
   onPress,
 }: ToolbarButtonProps) {
   return (
     <button
       type="button"
       onClick={onPress}
+      disabled={isDisabled}
       aria-label={label}
       title={label}
       style={style}
@@ -1968,6 +1974,11 @@ function ToolbarButton({
         fontWeight: 500,
         cursor: 'pointer',
         '&:hover': { background: gw.tile },
+        '&:disabled': {
+          opacity: 0.35,
+          cursor: 'default',
+          background: 'transparent',
+        },
       })}
     >
       {children}

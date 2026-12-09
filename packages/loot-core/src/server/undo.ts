@@ -71,6 +71,16 @@ export function setUndoHistory(saved: ReturnType<typeof getUndoHistory>) {
   CURSOR = saved.cursor;
 }
 
+/** Whether there is anything to undo or redo right now (for the buttons). */
+export function getUndoAvailability() {
+  const hasChanges = (entries: typeof MESSAGE_HISTORY) =>
+    entries.some(entry => entry.type === 'messages');
+  return {
+    canUndo: hasChanges(MESSAGE_HISTORY.slice(0, CURSOR + 1)),
+    canRedo: hasChanges(MESSAGE_HISTORY.slice(CURSOR + 1)),
+  };
+}
+
 export function clearUndo() {
   MESSAGE_HISTORY = [{ type: 'marker' }];
   CURSOR = 0;

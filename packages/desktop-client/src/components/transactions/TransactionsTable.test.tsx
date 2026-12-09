@@ -518,9 +518,11 @@ describe('Transactions', () => {
       reconciled: false,
     };
 
+    // The scheduled section starts folded; pointing at one opens it.
     const { container } = renderTransactions({
       transactions: [previewTransaction],
       isAdding: false,
+      focusedTransactionId: previewTransaction.id,
     });
 
     await waitFor(() => {
@@ -592,6 +594,7 @@ describe('Transactions', () => {
     const { container } = renderTransactions({
       transactions: [previewParent, ...previewChildren],
       isAdding: false,
+      focusedTransactionId: previewParentId,
     });
 
     // The preview parent row should show the same computed payee a real,
