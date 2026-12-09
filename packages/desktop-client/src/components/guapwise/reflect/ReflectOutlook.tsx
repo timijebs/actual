@@ -98,7 +98,7 @@ export function Outlook({
             alignItems: 'flex-end',
           }}
         >
-          <OutlookHeadline summary={summarizeOutlook(outlook)} />
+          <OutlookHeadline summary={summarizeOutlook(outlook, accountIds)} />
           <Stat label={t('Today')} value={<Money value={now} />} />
           <Stat
             label={t('On {{date}}', { date: endText })}

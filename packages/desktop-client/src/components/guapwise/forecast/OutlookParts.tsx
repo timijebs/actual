@@ -58,7 +58,10 @@ export function MonthsAhead({
   );
 }
 
-/** One sentence on the outlook: the first dip below zero, or the lowest point. */
+/**
+ * What the outlook says: whether the money together goes below zero (expected
+ * pay counts), when it is lowest, and an account that dips on its own.
+ */
 export function OutlookHeadline({ summary }: { summary: OutlookSummary }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -67,8 +70,8 @@ export function OutlookHeadline({ summary }: { summary: OutlookSummary }) {
     return null;
   }
   const date = (day: string) => monthUtils.format(day, 'd MMM');
-  const lowest = summary.account?.lowest;
-  const isBelow = summary.kind === 'below';
+  const { together, dip } = summary;
+  const isBelow = together.belowOn !== null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -80,25 +83,31 @@ export function OutlookHeadline({ summary }: { summary: OutlookSummary }) {
         }}
       >
         {isBelow
-          ? summary.isNow
-            ? t('{{account}} is below zero today', {
-                account: summary.account.name,
+          ? together.isNow
+            ? t('Your money together is below zero today')
+            : t('Your money together goes below zero on {{date}}', {
+                date: date(together.belowOn!),
               })
-            : t('{{account}} goes below zero on {{date}}', {
-                account: summary.account.name,
-                date: date(summary.date),
-              })
-          : t('No account goes below zero')}
+          : t('Your money together stays above zero')}
       </span>
-      {summary.account && lowest && (
+      <span style={{ fontSize: 13, color: gw.muted }}>
+        <PrivacyFilter>
+          {t('Lowest: {{amount}} on {{date}}', {
+            amount: format(together.lowest.balance, 'financial'),
+            date: date(together.lowest.date),
+          })}
+        </PrivacyFilter>
+      </span>
+      {dip && (
         <span style={{ fontSize: 13, color: gw.muted }}>
-          <PrivacyFilter>
-            {t('Lowest: {{account}} {{amount}} on {{date}}', {
-              account: summary.account.name,
-              amount: format(lowest.balance, 'financial'),
-              date: date(lowest.date),
-            })}
-          </PrivacyFilter>
+          {dip.isNow
+            ? t('{{account}} on its own is below zero today', {
+                account: dip.account.name,
+              })
+            : t('{{account}} on its own goes below zero on {{date}}', {
+                account: dip.account.name,
+                date: date(dip.date),
+              })}
         </span>
       )}
     </div>
