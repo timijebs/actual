@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { View } from '@actual-app/components/view';
 
+import { blockSidebarPeek } from '#components/sidebar/peekGuard';
 import { useSidebar } from '#components/sidebar/SidebarProvider';
 import { SidebarShell } from '#components/sidebar/SidebarShell';
 import { ToggleButton } from '#components/sidebar/ToggleButton';
@@ -21,6 +22,12 @@ export function SidebarRedesign() {
     useGlobalPref('floatingSidebar');
 
   const onFloat = () => {
+    // Hiding slides the sidebar away into the slim rail, even when it was
+    // peeked open earlier and left marked as open.
+    if (!isFloating) {
+      blockSidebarPeek();
+      sidebar.setHidden(true);
+    }
     setFloatingSidebarPref(!isFloating);
   };
 

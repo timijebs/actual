@@ -7,6 +7,7 @@ import { useDebounceCallback } from 'usehooks-ts';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useGlobalPref } from '#hooks/useGlobalPref';
 
+import { isSidebarPeekBlocked } from './peekGuard';
 import { SidebarRedesign } from './redesign/SidebarRedesign';
 import { Sidebar } from './Sidebar';
 import { useSidebar } from './SidebarProvider';
@@ -49,6 +50,7 @@ export function FloatableSidebar() {
       onMouseOver={
         sidebarShouldFloat
           ? e => {
+              if (isSidebarPeekBlocked()) return;
               debouncedHideSidebar.cancel();
               e.stopPropagation();
               sidebar.setHidden(false);
