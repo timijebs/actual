@@ -26,6 +26,8 @@ type SideCardsProps = {
   months?: string[];
   isBothMonths?: boolean;
   onToggleBothMonths?: () => void;
+  /** A card above the others, such as the balance outlook in a forecast. */
+  extraTop?: ReactNode;
 };
 
 export function SideCards({
@@ -35,6 +37,7 @@ export function SideCards({
   months = [month],
   isBothMonths = false,
   onToggleBothMonths,
+  extraTop,
 }: SideCardsProps) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -64,6 +67,7 @@ export function SideCards({
         gap: 12,
       }}
     >
+      {extraTop}
       {hasSelection ? (
         <Card
           title={t('{{count}} categories selected', { count: selected.length })}

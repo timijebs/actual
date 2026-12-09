@@ -43,6 +43,8 @@
     "#components/guapwise/planUtils": "./src/components/guapwise/planUtils.ts",
     "#components/guapwise/tokens": "./src/components/guapwise/tokens.ts",
     "#components/guapwise/useSidebarOnOpen": "./src/components/guapwise/useSidebarOnOpen.ts",
+    "#components/guapwise/forecast/outlookData": "./src/components/guapwise/forecast/outlookData.ts",
+    "#components/guapwise/forecast/useOutlook": "./src/components/guapwise/forecast/useOutlook.ts",
     "#components/banksync": "./src/components/banksync/index.tsx",
     "#components/banksync/bankSyncErrors": "./src/components/banksync/bankSyncErrors.ts",
     "#components/banksync/bankSyncUtils": "./src/components/banksync/bankSyncUtils.ts",

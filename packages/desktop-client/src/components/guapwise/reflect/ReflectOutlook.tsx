@@ -1,0 +1,187 @@
+import { useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
+
+import * as monthUtils from '@actual-app/core/shared/months';
+
+import {
+  OutlookChart,
+  outlookColors,
+} from '#components/guapwise/forecast/OutlookChart';
+import {
+  isExpectedAccount,
+  summarizeOutlook,
+} from '#components/guapwise/forecast/outlookData';
+import {
+  MonthsAhead,
+  OutlookHeadline,
+  SignedMoney,
+  useOutlookMonths,
+} from '#components/guapwise/forecast/OutlookParts';
+import { useOutlook } from '#components/guapwise/forecast/useOutlook';
+import { gw } from '#components/guapwise/tokens';
+
+import {
+  Card,
+  ChartMessage,
+  LegendChips,
+  Money,
+  Segmented,
+  Stat,
+} from './ReflectParts';
+import { ReflectTable } from './ReflectTable';
+
+/** The chart's "months ahead" control, shown in place of the date range. */
+export function OutlookMonths({
+  months,
+  onChange,
+}: {
+  months: number;
+  onChange: (months: number) => void;
+}) {
+  return <MonthsAhead value={months} onChange={onChange} />;
+}
+
+/**
+ * Where each account's balance is headed: scheduled bills, Pay in N
+ * instalments and (inside a forecast) the money you expect.
+ */
+export function Outlook({
+  accountIds,
+  months,
+}: {
+  accountIds: string[] | null;
+  months: number;
+}) {
+  const { t } = useTranslation();
+  const [view, setView] = useState<'accounts' | 'together'>('accounts');
+  const { data: outlook } = useOutlook(months, accountIds);
+
+  if (!outlook) {
+    return (
+      <Card>
+        <ChartMessage>
+          <Trans>Loading…</Trans>
+        </ChartMessage>
+      </Card>
+    );
+  }
+  if (outlook.accounts.length === 0) {
+    return (
+      <Card>
+        <ChartMessage>
+          <Trans>No accounts to follow yet.</Trans>
+        </ChartMessage>
+      </Card>
+    );
+  }
+
+  const colors = outlookColors(outlook);
+  const first = outlook.rows[0];
+  const last = outlook.rows[outlook.rows.length - 1];
+  const sum = (balances: Record<string, number> | undefined) =>
+    outlook.accounts.reduce(
+      (total, account) => total + (balances?.[account.id] ?? 0),
+      0,
+    );
+  const now = sum(first?.balances);
+  const end = sum(last?.balances);
+  const endText = monthUtils.format(outlook.endDate, 'd MMM yyyy');
+
+  return (
+    <>
+      <Card>
+        <div
+          style={{
+            display: 'flex',
+            gap: 40,
+            flexWrap: 'wrap',
+            alignItems: 'flex-end',
+          }}
+        >
+          <OutlookHeadline summary={summarizeOutlook(outlook)} />
+          <Stat label={t('Today')} value={<Money value={now} />} />
+          <Stat
+            label={t('On {{date}}', { date: endText })}
+            value={<Money value={end} />}
+            tone={end < now ? 'bad' : 'good'}
+            note={<SignedMoney value={end - now} />}
+          />
+          <div style={{ marginLeft: 'auto' }}>
+            <Segmented
+              label={t('Show')}
+              value={view}
+              onChange={setView}
+              options={[
+                ['accounts', t('Each account')],
+                ['together', t('All together')],
+              ]}
+            />
+          </div>
+        </div>
+        <OutlookChart
+          outlook={outlook}
+          accountIds={accountIds}
+          view={view}
+          height={400}
+        />
+        <LegendChips
+          items={
+            view === 'together'
+              ? [{ label: t('All together'), color: gw.gold, kind: 'line' }]
+              : outlook.accounts
+                  .filter(
+                    account => !accountIds || accountIds.includes(account.id),
+                  )
+                  .map(account => ({
+                    label: account.name,
+                    color: colors.get(account.id) ?? gw.muted,
+                    kind: 'line' as const,
+                  }))
+          }
+        />
+      </Card>
+
+      <Card padding={8}>
+        <ReflectTable
+          headers={[
+            t('Account'),
+            t('Today'),
+            t('Lowest'),
+            t('Lowest on'),
+            t('On {{date}}', { date: endText }),
+          ]}
+          lines={outlook.accounts
+            .filter(account => !accountIds || accountIds.includes(account.id))
+            .map(account => ({
+              key: account.id,
+              kind: 'flat' as const,
+              label: (
+                <strong
+                  style={{
+                    color: isExpectedAccount(account) ? gw.gold : undefined,
+                  }}
+                >
+                  {account.name}
+                </strong>
+              ),
+              cells: [
+                <Money key="n" value={account.balance} />,
+                <span
+                  key="l"
+                  style={{
+                    color: account.lowest.balance < 0 ? gw.red : undefined,
+                  }}
+                >
+                  <Money value={account.lowest.balance} />
+                </span>,
+                monthUtils.format(account.lowest.date, 'd MMM'),
+                <Money key="e" value={last?.balances[account.id] ?? 0} />,
+              ],
+            }))}
+        />
+      </Card>
+    </>
+  );
+}
+
+export { useOutlookMonths };

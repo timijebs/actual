@@ -262,9 +262,11 @@ export function LegendChips({
 export function TooltipBox({
   title,
   rows,
+  footer,
 }: {
   title: ReactNode;
   rows: Array<{ label: ReactNode; value: number; color?: string }>;
+  footer?: ReactNode;
 }) {
   return (
     <div
@@ -306,6 +308,7 @@ export function TooltipBox({
           </span>
         </div>
       ))}
+      {footer}
     </div>
   );
 }

@@ -5,7 +5,8 @@ export type ReflectTab =
   | 'trends'
   | 'net-worth'
   | 'income-expense'
-  | 'age-of-money';
+  | 'age-of-money'
+  | 'outlook';
 
 export const REFLECT_TABS: ReflectTab[] = [
   'breakdown',
@@ -13,6 +14,7 @@ export const REFLECT_TABS: ReflectTab[] = [
   'net-worth',
   'income-expense',
   'age-of-money',
+  'outlook',
 ];
 
 export function isReflectTab(value: string | null): value is ReflectTab {

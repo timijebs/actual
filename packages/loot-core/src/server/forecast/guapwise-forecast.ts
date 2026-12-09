@@ -45,6 +45,12 @@ export type ForecastInflow = {
   accountName: string;
   /** A real transaction that looks like this money arriving. */
   arrived: ForecastArrival | null;
+  /**
+   * Set when the money was added from a scheduled inflow: the balance
+   * outlook then leaves that schedule's next occurrence out, so the same
+   * pay is not counted twice.
+   */
+  scheduleId: string | null;
 };
 
 export type ForecastArrival = {
@@ -64,6 +70,7 @@ export type ForecastRecipe = {
     date: string;
     label: string;
     accountId: string | null;
+    scheduleId?: string | null;
   }>;
   budgets: Array<{ month: string; category: string; amount: number }>;
   buffered: Array<{ month: string; amount: number }>;
@@ -99,6 +106,8 @@ type ForecastState = {
   /** The Expected money account in the copy, made on first use. */
   accountId: string | null;
   arrivals: Record<string, ForecastArrival>;
+  /** Inflow id -> the scheduled inflow it was added from. */
+  scheduleLinks: Record<string, string>;
 };
 
 let state: ForecastState | null = null;
@@ -210,6 +219,7 @@ async function openCopy({
     expectedIds: [],
     accountId: null,
     arrivals: {},
+    scheduleLinks: {},
   };
 
   try {
@@ -363,11 +373,13 @@ export async function addInflow({
   date,
   label,
   accountId = null,
+  scheduleId = null,
 }: {
   amount: number;
   date?: string;
   label?: string;
   accountId?: string | null;
+  scheduleId?: string | null;
 }): Promise<ForecastStatus | { error: string }> {
   if (!state) {
     return { error: 'not-in-forecast' };
@@ -395,8 +407,21 @@ export async function addInflow({
     });
   });
   state.expectedIds.push(id);
+  if (scheduleId) {
+    state.scheduleLinks[id] = scheduleId;
+  }
   await saveDraftSoon();
   return getForecastStatus();
+}
+
+/** The Expected money account of the open forecast, if it has one yet. */
+export function getExpectedAccountId(): string | null {
+  return state?.accountId ?? null;
+}
+
+/** Scheduled inflows that expected money was added from, one per inflow. */
+export function getScheduleLinks(): string[] {
+  return state ? Object.values(state.scheduleLinks) : [];
 }
 
 /** Changes or removes money added with `addInflow`. */
@@ -422,6 +447,7 @@ export async function updateInflow({
     await batchUpdateTransactions({ deleted: [{ id }] });
     state.expectedIds = state.expectedIds.filter(other => other !== id);
     delete state.arrivals[id];
+    delete state.scheduleLinks[id];
   } else {
     const change: Record<string, unknown> = { id };
     if (amount != null && Number.isFinite(amount) && amount !== 0) {
@@ -486,6 +512,7 @@ export async function getForecastStatus(): Promise<ForecastStatus> {
         accountId: row.acct === state.accountId ? null : row.acct,
         accountName: row.accountName ?? EXPECTED_MONEY_ACCOUNT,
         arrived: state.arrivals[row.id] ?? null,
+        scheduleId: state.scheduleLinks[row.id] ?? null,
       });
     }
   }
@@ -559,6 +586,7 @@ export async function buildRecipe(name: string): Promise<ForecastRecipe> {
     date: inflow.date,
     label: inflow.label,
     accountId: inflow.accountId,
+    scheduleId: inflow.scheduleId,
   }));
 
   // Pretend spending: transactions made in the forecast, in accounts the
@@ -636,6 +664,7 @@ async function replayRecipe(recipe: ForecastRecipe) {
         inflow.accountId && accounts.has(inflow.accountId)
           ? inflow.accountId
           : null,
+      scheduleId: inflow.scheduleId ?? null,
     });
   }
 

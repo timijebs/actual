@@ -18,6 +18,8 @@ import { redo, undo } from '#undo';
 
 import { CategoryPane } from './CategoryPane';
 import { FilterChips } from './FilterChips';
+import { useForecast } from './forecast/forecastStore';
+import { OutlookCard } from './forecast/OutlookCard';
 import { PlanHeader } from './PlanHeader';
 import { PlanTable, PlanToolbar } from './PlanTable';
 import type { PlanFilter } from './planUtils';
@@ -39,6 +41,7 @@ export function PlanPage() {
 
 function EnvelopePlan() {
   const { t } = useTranslation();
+  const forecast = useForecast();
   const navigate = useNavigate();
   const spreadsheet = useSpreadsheet();
   const currentMonth = monthUtils.currentMonth();
@@ -311,6 +314,7 @@ function EnvelopePlan() {
                     months={months}
                     isBothMonths={isBothMonths && months.length > 1}
                     onToggleBothMonths={() => setIsBothMonths(!isBothMonths)}
+                    extraTop={forecast.status.active ? <OutlookCard /> : null}
                   />
                 )}
               </SheetNameProvider>
