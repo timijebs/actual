@@ -239,7 +239,8 @@ describe('everyday spending', () => {
         name: 'Mortgage 2',
         offbudget: 1,
       });
-      // 600, 900 and 1,200 spent in the last three full months
+      // 600, 900 and 1,200 spent in the last three full months, and a 300
+      // refund in a spending category
       for (const [date, amount] of [
         ['2026-09-10', -60000],
         ['2026-10-10', -90000],
@@ -253,6 +254,13 @@ describe('everyday spending', () => {
           date,
         });
       }
+      await db.insertTransaction({
+        account: bank,
+        amount: 30000,
+        payee: shop,
+        category: food,
+        date: '2026-10-12',
+      });
       // A bill that has a schedule, an off-budget purchase and a transfer
       // are not everyday spending
       await db.insertTransaction({
@@ -301,7 +309,7 @@ describe('everyday spending', () => {
       { months: 3, everyday: true },
       generateForecast,
     );
-    expect(outlook.everyday).toEqual({ perMonth: 90000, months: 3 });
+    expect(outlook.everyday).toEqual({ perMonth: 80000, months: 3 });
   });
 
   it('takes it off the balance day by day', async () => {
@@ -314,9 +322,9 @@ describe('everyday spending', () => {
     const id = plain.accounts[0].id;
     const at = (outlook: typeof plain, date: string) =>
       outlook.rows.find(row => row.date === date)!.balances[id];
-    // 23 days after the 8th: 90,000 a month is about 2,957 a day
+    // 23 days after the 8th: 80,000 a month is about 2,628 a day
     const gap = at(plain, '2026-12-31') - at(withSpending, '2026-12-31');
-    expect(Math.abs(gap - 68006)).toBeLessThanOrEqual(2);
+    expect(Math.abs(gap - 60452)).toBeLessThanOrEqual(2);
     expect(at(withSpending, '2026-12-08')).toBe(at(plain, '2026-12-08'));
     expect(withSpending.rows.length).toBeGreaterThan(plain.rows.length);
   });

@@ -368,8 +368,9 @@ async function scheduledPayees(): Promise<Set<string>> {
 
 /**
  * What the person spends in a typical month outside their scheduled bills:
- * the average of the last full months, per account. Transfers, bills with a
- * schedule (or a scheduled payee), split parents and income are left out.
+ * the average of the last full months, refunds taken off. Transfers, bills
+ * with a schedule (or a scheduled payee), split parents and income are left
+ * out.
  */
 async function everydaySpending(accountIds: string[]): Promise<{
   perMonth: number;
@@ -382,24 +383,28 @@ async function everydaySpending(accountIds: string[]): Promise<{
   }
   const expectedAccount = getExpectedAccountId();
   const skipPayees = await scheduledPayees();
+  // Spending is what the categories' activity says: money leaving, less
+  // refunds and paybacks that come back into a spending category.
   const rows = await db.all<{ acct: string; amount: number; payee: string }>(
     `SELECT t.acct, t.amount, t.description AS payee
      FROM transactions t
      JOIN accounts a ON a.id = t.acct
      LEFT JOIN categories c ON c.id = t.category
      LEFT JOIN payees p ON p.id = t.description
-     WHERE t.tombstone = 0 AND a.offbudget = 0 AND t.amount < 0
+     WHERE t.tombstone = 0 AND a.offbudget = 0
        AND t.isParent = 0 AND t.schedule IS NULL
-       AND (c.id IS NULL OR c.is_income = 0)
        AND p.transfer_acct IS NULL
+       AND ((t.amount < 0 AND (c.id IS NULL OR c.is_income = 0))
+         OR (t.amount > 0 AND c.is_income = 0))
        AND t.date >= ? AND t.date <= ?`,
     [
       db.toDateRepr(months[0] + '-01'),
       db.toDateRepr(monthUtils.lastDayOfMonth(months[months.length - 1])),
     ],
   );
-  const perDay: Record<string, number> = {};
-  let total = 0;
+  const leaving: Record<string, number> = {};
+  let spent = 0;
+  let net = 0;
   for (const row of rows) {
     if (
       row.acct === expectedAccount ||
@@ -408,15 +413,23 @@ async function everydaySpending(accountIds: string[]): Promise<{
     ) {
       continue;
     }
-    perDay[row.acct] =
-      (perDay[row.acct] ?? 0) + -row.amount / months.length / DAYS_IN_A_MONTH;
-    total += -row.amount;
+    net += -row.amount;
+    if (row.amount < 0) {
+      leaving[row.acct] = (leaving[row.acct] ?? 0) - row.amount;
+      spent += -row.amount;
+    }
   }
-  if (total <= 0) {
+  if (net <= 0 || spent <= 0) {
     return null;
   }
+  // The net amount, shared out by where the money actually leaves from
+  const perDay: Record<string, number> = {};
+  for (const [account, amount] of Object.entries(leaving)) {
+    perDay[account] =
+      (net * (amount / spent)) / months.length / DAYS_IN_A_MONTH;
+  }
   return {
-    perMonth: Math.round(total / months.length),
+    perMonth: Math.round(net / months.length),
     perDay,
     months: months.length,
   };
