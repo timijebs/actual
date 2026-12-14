@@ -275,7 +275,7 @@ type AccountInternalProps = {
   onSetTransfer: ReturnType<typeof useTransactionBatchActions>['onSetTransfer'];
   onReopenAccount: (id: AccountEntity['id']) => void;
   onUpdateAccount: (account: AccountEntity) => void;
-  onUnlinkAccount: (id: AccountEntity['id']) => void;
+  onUnlinkAccount: (id: AccountEntity['id'], removeImported?: boolean) => void;
   onSyncAndDownload: (accountId?: AccountEntity['id']) => void;
   onCreatePayee: (name: PayeeEntity['name']) => Promise<PayeeEntity['id']>;
 };
@@ -951,8 +951,8 @@ class AccountInternal extends PureComponent<
               options: {
                 accountName: account.name,
                 isViewBankSyncSettings: false,
-                onUnlink: () => {
-                  this.props.onUnlinkAccount(accountId);
+                onUnlink: removeImported => {
+                  this.props.onUnlinkAccount(accountId, removeImported);
                 },
               },
             },
@@ -2292,7 +2292,8 @@ export function Account() {
     updateAccount({ account });
 
   const { mutate: unlinkAccount } = useUnlinkAccountMutation();
-  const onUnlinkAccount = (id: AccountEntity['id']) => unlinkAccount({ id });
+  const onUnlinkAccount = (id: AccountEntity['id'], removeImported?: boolean) =>
+    unlinkAccount({ id, removeImported });
 
   const { mutate: syncAndDownload } = useSyncAndDownloadMutation();
   const onSyncAndDownload = (id?: AccountEntity['id']) =>

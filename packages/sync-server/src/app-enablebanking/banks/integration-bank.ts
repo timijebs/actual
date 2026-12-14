@@ -13,11 +13,21 @@ const IntegrationBank: IEnableBankingBank = {
       : tx;
     const transactionId =
       effectiveTx.entry_reference || effectiveTx.transaction_id || '';
-    const bookingDate =
-      effectiveTx.booking_date ||
-      effectiveTx.value_date ||
-      effectiveTx.transaction_date ||
-      '';
+    // GuapWise: a pending (not yet booked) transaction may carry an old
+    // booking date from the bank; the day it happened is the transaction or
+    // value date, so those win until it is booked.
+    const isPending = ['PDNG', 'HOLD', 'SCHD'].includes(
+      effectiveTx.status ?? '',
+    );
+    const bookingDate = isPending
+      ? effectiveTx.transaction_date ||
+        effectiveTx.value_date ||
+        effectiveTx.booking_date ||
+        ''
+      : effectiveTx.booking_date ||
+        effectiveTx.value_date ||
+        effectiveTx.transaction_date ||
+        '';
     const valueDate = effectiveTx.value_date;
 
     let payeeName = '';

@@ -347,6 +347,8 @@ export function useImportTransactionsMutation() {
 
 type UnlinkAccountPayload = {
   id: AccountEntity['id'];
+  /** GuapWise: also delete the transactions the bank link imported. */
+  removeImported?: boolean;
 };
 
 export function useUnlinkAccountMutation() {
@@ -355,8 +357,8 @@ export function useUnlinkAccountMutation() {
   const { t } = useTranslation();
 
   return useMutation({
-    mutationFn: async ({ id }: UnlinkAccountPayload) => {
-      await send('account-unlink', { id });
+    mutationFn: async ({ id, removeImported }: UnlinkAccountPayload) => {
+      await send('account-unlink', { id, removeImported });
     },
     onSuccess: (_, { id }) => {
       invalidateQueries(queryClient);
@@ -572,6 +574,11 @@ export function useLinkAccountEnableBankingMutation() {
         startingDate,
         startingBalance,
       });
+      // GuapWise: pull the first transactions right away instead of waiting
+      // for Sync now, when linking an existing account.
+      if (upgradingId) {
+        await send('accounts-bank-sync', { ids: [upgradingId] });
+      }
     },
     onSuccess: () => {
       invalidateQueries(queryClient);
