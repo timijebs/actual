@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import * as monthUtils from '@actual-app/core/shared/months';
@@ -46,7 +46,9 @@ function EnvelopePlan() {
   const currentMonth = monthUtils.currentMonth();
   const [startMonthPref, setStartMonthPref] = useLocalPref('budget.startMonth');
   const [maxMonthsPref, setMaxMonthsPref] = useGlobalPref('maxMonths');
-  const [, setFloatingSidebar] = useGlobalPref('floatingSidebar');
+  const [floatingSidebar, setFloatingSidebar] =
+    useGlobalPref('floatingSidebar');
+  const pinnedBeforeTwoMonths = useRef(false);
   // Pins or hides the sidebar on opening, as chosen in Settings.
   useSidebarOnOpen('budget');
   const [collapsedPref, setCollapsedPref] = useLocalPref('budget.collapsed');
@@ -186,8 +188,15 @@ function EnvelopePlan() {
             onChangeMonth={setStartMonthPref}
             onChangeMonthCount={count => {
               setMaxMonthsPref(count);
-              // Two months need the width, so the sidebar tucks away.
-              if (count > 1) setFloatingSidebar(true);
+              // Two months need the width, so the sidebar tucks away; going
+              // back to one month brings it back if it was pinned before.
+              if (count > 1) {
+                pinnedBeforeTwoMonths.current = floatingSidebar === false;
+                setFloatingSidebar(true);
+              } else if (pinnedBeforeTwoMonths.current) {
+                pinnedBeforeTwoMonths.current = false;
+                setFloatingSidebar(false);
+              }
             }}
           />
 
