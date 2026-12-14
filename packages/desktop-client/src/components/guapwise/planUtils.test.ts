@@ -80,6 +80,16 @@ describe('describeCategory', () => {
     expect(describeCategory(base).status).toBe('empty');
   });
 
+  it('greys a category with nothing left and no target, even after spending', () => {
+    const result = describeCategory({
+      ...base,
+      budgeted: 1000,
+      spent: -1000,
+      balance: 0,
+    });
+    expect(result.status).toBe('empty');
+  });
+
   it('asks a category without a target for its uncovered bills', () => {
     const result = describeCategory({
       ...base,

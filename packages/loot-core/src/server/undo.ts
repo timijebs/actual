@@ -22,7 +22,8 @@ let MESSAGE_HISTORY: Array<MarkerMessage | MessagesMessage> = [
   { type: 'marker' },
 ];
 let CURSOR = 0;
-const HISTORY_SIZE = 20;
+// GuapWise: no practical cap, so undo reaches back through the whole session.
+const HISTORY_SIZE = 100000;
 
 export type UndoState = {
   messages: Message[];

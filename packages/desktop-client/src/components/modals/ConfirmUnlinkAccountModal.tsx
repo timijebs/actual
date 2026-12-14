@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
@@ -20,6 +20,7 @@ export function ConfirmUnlinkAccountModal({
   onUnlink,
 }: ConfirmUnlinkAccountModalProps) {
   const { t } = useTranslation();
+  const [removeImported, setRemoveImported] = useState(false);
 
   return (
     <Modal
@@ -49,6 +50,23 @@ export function ConfirmUnlinkAccountModal({
                   )}
             </Paragraph>
 
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                marginBottom: 15,
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={removeImported}
+                onChange={e => setRemoveImported(e.target.checked)}
+              />
+              <Trans>Also remove the transactions this link imported</Trans>
+            </label>
+
             <View
               style={{
                 flexDirection: 'row',
@@ -62,7 +80,7 @@ export function ConfirmUnlinkAccountModal({
                 <Button
                   variant="primary"
                   onPress={() => {
-                    onUnlink();
+                    onUnlink(removeImported);
                     state.close();
                   }}
                 >

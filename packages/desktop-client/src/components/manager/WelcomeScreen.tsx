@@ -121,7 +121,14 @@ export function WelcomeScreen() {
           style={buttonStyle}
           onPress={() => dispatch(createBudget({}))}
         >
-          <Trans>Start budgeting</Trans>
+          <Trans>Start a new budget</Trans>
+        </Button>
+        <Button
+          variant="primary"
+          style={buttonStyle}
+          onPress={() => dispatch(pushModal({ modal: { name: 'import' } }))}
+        >
+          <Trans>Import my budget</Trans>
         </Button>
         <Button
           style={buttonStyle}
@@ -148,16 +155,6 @@ export function WelcomeScreen() {
           marginTop: 10,
         }}
       >
-        <Text style={{ color: theme.pageTextLight }}>
-          <Trans>Coming from another budgeting app?</Trans>
-        </Text>
-        <Button
-          variant="bare"
-          style={{ color: theme.pageTextLink }}
-          onPress={() => dispatch(pushModal({ modal: { name: 'import' } }))}
-        >
-          <Trans>Import my budget</Trans>
-        </Button>
         <Paragraph
           style={{
             color: theme.pageTextLight,

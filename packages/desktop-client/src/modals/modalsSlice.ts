@@ -710,7 +710,7 @@ export type Modal =
       options: {
         accountName: string;
         isViewBankSyncSettings: boolean;
-        onUnlink: () => void;
+        onUnlink: (removeImported: boolean) => void;
       };
     }
   | {

@@ -120,6 +120,25 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
       void Promise.all(promises).then(() => {
         undo.setUndoState('undoEvent', undoState);
 
+        // GuapWise: an undone or redone budget amount brings its month on screen.
+        const budgetRow = undoState.messages.find(
+          message =>
+            (message.dataset === 'zero_budgets' ||
+              message.dataset === 'reflect_budgets') &&
+            /^\d{6}-/.test(String(message.row)),
+        );
+        if (budgetRow) {
+          const id = String(budgetRow.row);
+          const budgetId = store.getState().prefs.local?.id;
+          const key = `${budgetId}-budget.startMonth`;
+          localStorage.setItem(
+            key,
+            JSON.stringify(`${id.slice(0, 4)}-${id.slice(4, 6)}`),
+          );
+          // Same-window writes don't notify the hook that reads it.
+          window.dispatchEvent(new StorageEvent('storage', { key }));
+        }
+
         // If a modal has been tagged, open it instead of navigating
         if (tagged.openModal) {
           // The undo store keeps modals as an opaque structural shape; re-narrow

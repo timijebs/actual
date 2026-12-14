@@ -1747,7 +1747,13 @@ async function importTransactions({
   }
 }
 
-async function unlinkAccount({ id }: { id: AccountEntity['id'] }) {
+async function unlinkAccount({
+  id,
+  removeImported,
+}: {
+  id: AccountEntity['id'];
+  removeImported?: boolean;
+}) {
   const accRow = await db.first<db.DbAccount>(
     'SELECT * FROM accounts WHERE id = ?',
     [id],
@@ -1764,6 +1770,20 @@ async function unlinkAccount({ id }: { id: AccountEntity['id'] }) {
   }
 
   const isGoCardless = accRow.account_sync_source === 'goCardless';
+
+  // GuapWise: optionally delete what the bank link brought in. Transactions
+  // from YNAB's import (ids start with "YNAB:") and typed-in ones stay.
+  if (removeImported) {
+    const imported = await db.all<{ id: string }>(
+      `SELECT id FROM v_transactions_internal_alive
+       WHERE account = ? AND imported_id IS NOT NULL
+         AND imported_id NOT LIKE 'YNAB:%'`,
+      [id],
+    );
+    for (const { id: transactionId } of imported) {
+      await db.deleteTransaction({ id: transactionId });
+    }
+  }
 
   await db.updateAccount({
     id,

@@ -267,6 +267,10 @@ function TargetCard({
   const isSnoozed = snooze.ids.includes(category.id);
   const need = result?.need ?? 0;
   const isMet = result != null && (need === 0 || isSnoozed);
+  // Assign never pushes Unassigned below zero: with less than the target asks
+  // for, it puts in just what is there.
+  const unassigned = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
+  const give = Math.min(need, Math.max(0, unassigned));
 
   return (
     <Card title={t('Target')}>
@@ -379,12 +383,20 @@ function TargetCard({
                     type: 'budget-amount',
                     args: {
                       category: category.id,
-                      amount: numbers.budgeted + need,
+                      amount: numbers.budgeted + give,
                     },
                   })
                 }
               >
-                <Trans>Assign</Trans>
+                {give < need ? (
+                  <PrivacyFilter>
+                    {t('Assign only {{amount}} (all that is unassigned)', {
+                      amount: format(give, 'financial'),
+                    })}
+                  </PrivacyFilter>
+                ) : (
+                  <Trans>Assign</Trans>
+                )}
               </PaneButton>
             </Banner>
           )}

@@ -92,7 +92,9 @@ export function describeCategory({
     };
   }
 
-  if (budgeted === 0 && balance === 0) {
+  // Nothing left and nothing asked for (no target, or paused): grey, even
+  // when money was assigned and all spent.
+  if (balance === 0 && (budgeted === 0 || !hasTarget || snoozed)) {
     return {
       status: 'empty' as CategoryStatus,
       progress: target?.isBalance ? target.progress : 0,

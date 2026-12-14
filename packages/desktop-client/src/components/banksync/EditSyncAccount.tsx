@@ -180,9 +180,9 @@ export function EditSyncAccount({ account }: EditSyncAccountProps) {
           options: {
             accountName: account.name,
             isViewBankSyncSettings: true,
-            onUnlink: () => {
+            onUnlink: removeImported => {
               unlinkAccount.mutate(
-                { id: account.id },
+                { id: account.id, removeImported },
                 {
                   onSuccess: close,
                 },
