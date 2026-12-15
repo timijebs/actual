@@ -17,6 +17,7 @@ import { useSyncedPref } from '#hooks/useSyncedPref';
 import { redo, undo } from '#undo';
 
 import { BankLinkBanner } from './BankLinkBanner';
+import { CarryOverCard } from './CarryOverCard';
 import { CategoryPane } from './CategoryPane';
 import { FilterChips } from './FilterChips';
 import { ImportCheckCard } from './ImportCheckCard';
@@ -174,6 +175,7 @@ function EnvelopePlan() {
           }}
         >
           <ImportCheckCard />
+          <CarryOverCard />
 
           <PlanHeader
             month={month}

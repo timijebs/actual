@@ -77,6 +77,9 @@ export type SyncedPrefs = Partial<
     // GuapWise: what the check after a YNAB import found (JSON); cleared
     // when the card on the Budget screen is dismissed.
     | 'guapwise-import-check'
+    // GuapWise: 'true' once the "bring over from my old budget" card was
+    // used or put away.
+    | 'guapwise-carry-over-done'
     | `guapwise-loan-${string}`
     | `guapwise-account-type-${string}`
     | `guapwise-target-${string}`

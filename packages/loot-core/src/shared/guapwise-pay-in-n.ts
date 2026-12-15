@@ -47,6 +47,9 @@ export type PayInNPlanStatus = {
   nextDate: string | null;
   nextAmount: number | null;
   completed: boolean;
+  /** Whether the plan's schedule is closed (it can lag behind the payments). */
+  scheduleCompleted: boolean;
+  scheduleNextDate: string | null;
 };
 
 /**

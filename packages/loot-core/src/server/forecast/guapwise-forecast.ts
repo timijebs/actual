@@ -81,12 +81,20 @@ export type ForecastRecipe = {
     payeeName: string;
     category: string | null;
     notes: string | null;
+    /**
+     * A transfer: the other account (null: Expected money). Only one side
+     * is kept; the other is made again with it.
+     */
+    transferTo?: string | null;
   }>;
+  /** What the person wrote about this forecast. */
+  notes?: string;
 };
 
 export type ForecastStatus = {
   active: boolean;
   name: string | null;
+  notes?: string;
   savedId: string | null;
   inflows: ForecastInflow[];
   inflowTotal: number;
@@ -101,6 +109,7 @@ type ForecastState = {
   prefsSnapshot: ReturnType<typeof prefs.getPrefs>;
   undoSnapshot: ReturnType<typeof getUndoHistory>;
   name: string | null;
+  notes: string;
   savedId: string | null;
   expectedIds: string[];
   /** The Expected money account in the copy, made on first use. */
@@ -189,9 +198,11 @@ async function readBudgetBytes(realDb: Database): Promise<Uint8Array> {
 
 async function openCopy({
   name,
+  notes,
   savedId,
 }: {
   name: string | null;
+  notes: string;
   savedId: string | null;
 }) {
   const realDb = db.getDatabase();
@@ -215,6 +226,7 @@ async function openCopy({
     prefsSnapshot,
     undoSnapshot,
     name,
+    notes,
     savedId,
     expectedIds: [],
     accountId: null,
@@ -274,6 +286,7 @@ export function startForecast({
 
     await openCopy({
       name: recipe?.name ?? null,
+      notes: recipe?.notes ?? '',
       savedId: savedId ?? recipe?.id ?? null,
     });
 
@@ -293,7 +306,7 @@ export function startForecast({
  */
 export function stopForecast({
   save,
-}: { save?: { name: string } | null } = {}): Promise<{
+}: { save?: { name: string; notes?: string } | null } = {}): Promise<{
   savedId: string | null;
   switchMs: number;
 }> {
@@ -305,10 +318,23 @@ export function stopForecast({
 
     let recipe: ForecastRecipe | null = null;
     if (save) {
+      if (save.notes !== undefined && state) {
+        state.notes = save.notes;
+      }
       recipe = await buildRecipe(save.name);
     }
+    const keptPrefs = changedKeptPrefs();
     await closeCopy();
     await clearDraft();
+
+    // Targets set in a forecast are kept, as if set in the real budget.
+    if (keptPrefs.length > 0) {
+      await batchMessages(async () => {
+        for (const pref of keptPrefs) {
+          await db.update('preferences', pref);
+        }
+      });
+    }
 
     if (recipe) {
       await db.update('preferences', {
@@ -322,6 +348,33 @@ export function stopForecast({
     void scheduleFullSync();
     return { savedId: recipe?.id ?? null, switchMs: lastSwitchMs };
   });
+}
+
+/**
+ * Settings changed in the forecast that are not part of the pretend money:
+ * targets. They are kept when the forecast closes, so a target set in a
+ * forecast is set for real too.
+ */
+const KEPT_PREF_PREFIXES = ['guapwise-target-'];
+
+function changedKeptPrefs(): Array<{ id: string; value: string }> {
+  if (!state) {
+    return [];
+  }
+  const where = KEPT_PREF_PREFIXES.map(() => 'id LIKE ?').join(' OR ');
+  const params = KEPT_PREF_PREFIXES.map(prefix => prefix + '%');
+  const real = new Map(
+    realRows<{ id: string; value: string | null }>(
+      `SELECT id, value FROM preferences WHERE ${where}`,
+      params,
+    ).map(row => [row.id, row.value ?? '']),
+  );
+  return copyRows<{ id: string; value: string | null }>(
+    `SELECT id, value FROM preferences WHERE ${where}`,
+    params,
+  )
+    .map(row => ({ id: row.id, value: row.value ?? '' }))
+    .filter(row => real.get(row.id) !== row.value);
 }
 
 /** Closes an open forecast without saving, before the budget closes. */
@@ -346,8 +399,27 @@ async function ensureExpectedAccount(): Promise<string> {
   if (!state) {
     throw new Error('Forecast mode is off');
   }
-  if (state.accountId) {
-    return state.accountId;
+  // Undo can take the account away again; then a live one is found or made.
+  const alive = state.accountId
+    ? copyRows<{ id: string }>(
+        'SELECT id FROM accounts WHERE id = ? AND tombstone = 0',
+        [state.accountId],
+      )[0]
+    : null;
+  if (alive) {
+    return alive.id;
+  }
+  const pretend = pretendAccountIds();
+  const existing = pretend.length
+    ? copyRows<{ id: string }>(
+        `SELECT id FROM accounts WHERE tombstone = 0 AND name = ?
+           AND id IN (${pretend.map(() => '?').join(',')}) LIMIT 1`,
+        [EXPECTED_MONEY_ACCOUNT, ...pretend],
+      )[0]
+    : null;
+  if (existing) {
+    state.accountId = existing.id;
+    return existing.id;
   }
   const id = await db.insertAccount({
     name: EXPECTED_MONEY_ACCOUNT,
@@ -374,12 +446,15 @@ export async function addInflow({
   label,
   accountId = null,
   scheduleId = null,
+  keepSign = false,
 }: {
   amount: number;
   date?: string;
   label?: string;
   accountId?: string | null;
   scheduleId?: string | null;
+  /** Replaying a saved forecast: money taken out of Expected money stays out. */
+  keepSign?: boolean;
 }): Promise<ForecastStatus | { error: string }> {
   if (!state) {
     return { error: 'not-in-forecast' };
@@ -396,7 +471,7 @@ export async function addInflow({
         {
           id,
           account,
-          amount: Math.round(Math.abs(amount)),
+          amount: Math.round(keepSign ? amount : Math.abs(amount)),
           date: date ?? monthUtils.currentDay(),
           payee,
           category: categoryForIncome() ?? undefined,
@@ -412,6 +487,48 @@ export async function addInflow({
   }
   await saveDraftSoon();
   return getForecastStatus();
+}
+
+/** Accounts that exist only in the forecast: Expected money. */
+function pretendAccountIds(): string[] {
+  if (!state) {
+    return [];
+  }
+  const real = new Set(
+    realRows<{ id: string }>('SELECT id FROM accounts').map(row => row.id),
+  );
+  return copyRows<{ id: string }>('SELECT id FROM accounts WHERE tombstone = 0')
+    .map(row => row.id)
+    .filter(id => !real.has(id));
+}
+
+/**
+ * The expected money in the forecast, read from the copy itself so undo and
+ * redo can never lose any: everything in Expected money (except transfers
+ * out of it, kept with the other side), and money added with `addInflow`
+ * that was put straight into a real account.
+ */
+function inflowIds(): string[] {
+  if (!state) {
+    return [];
+  }
+  const pretend = pretendAccountIds();
+  const ids = state.expectedIds;
+  if (pretend.length === 0 && ids.length === 0) {
+    return [];
+  }
+  const inPretend = pretend.length
+    ? `t.acct IN (${pretend.map(() => '?').join(',')})`
+    : '0';
+  const inIds = ids.length ? `t.id IN (${ids.map(() => '?').join(',')})` : '0';
+  return copyRows<{ id: string }>(
+    `SELECT t.id FROM transactions t
+     LEFT JOIN payee_mapping pm ON pm.id = t.description
+     LEFT JOIN payees p ON p.id = pm.targetId
+     WHERE t.tombstone = 0 AND COALESCE(t.isChild, 0) = 0
+       AND ((${inPretend} AND p.transfer_acct IS NULL) OR ${inIds})`,
+    [...pretend, ...ids],
+  ).map(row => row.id);
 }
 
 /** The Expected money account of the open forecast, if it has one yet. */
@@ -440,7 +557,7 @@ export async function updateInflow({
   accountId?: string | null;
   remove?: boolean;
 }): Promise<ForecastStatus | { error: string }> {
-  if (!state || !state.expectedIds.includes(id)) {
+  if (!state || !inflowIds().includes(id)) {
     return { error: 'not-found' };
   }
   if (remove) {
@@ -483,7 +600,9 @@ export async function getForecastStatus(): Promise<ForecastStatus> {
     };
   }
   const inflows: ForecastInflow[] = [];
-  if (state.expectedIds.length > 0) {
+  const ids = inflowIds();
+  const pretend = new Set(pretendAccountIds());
+  if (ids.length > 0) {
     const rows = await db.all<{
       id: string;
       amount: number;
@@ -497,11 +616,9 @@ export async function getForecastStatus(): Promise<ForecastStatus> {
        FROM transactions t
        LEFT JOIN accounts a ON a.id = t.acct
        LEFT JOIN payees p ON p.id = t.description
-       WHERE t.tombstone = 0 AND t.id IN (${state.expectedIds
-         .map(() => '?')
-         .join(',')})
+       WHERE t.tombstone = 0 AND t.id IN (${ids.map(() => '?').join(',')})
        ORDER BY t.date, t.sort_order`,
-      state.expectedIds,
+      ids,
     );
     for (const row of rows) {
       inflows.push({
@@ -509,7 +626,7 @@ export async function getForecastStatus(): Promise<ForecastStatus> {
         amount: row.amount,
         date: db.fromDateRepr(row.date),
         label: row.payeeName || EXPECTED_MONEY_ACCOUNT,
-        accountId: row.acct === state.accountId ? null : row.acct,
+        accountId: pretend.has(row.acct) ? null : row.acct,
         accountName: row.accountName ?? EXPECTED_MONEY_ACCOUNT,
         arrived: state.arrivals[row.id] ?? null,
         scheduleId: state.scheduleLinks[row.id] ?? null,
@@ -519,6 +636,7 @@ export async function getForecastStatus(): Promise<ForecastStatus> {
   return {
     active: true,
     name: state.name,
+    notes: state.notes,
     savedId: state.savedId,
     inflows,
     inflowTotal: inflows.reduce((sum, inflow) => sum + inflow.amount, 0),
@@ -599,38 +717,57 @@ export async function buildRecipe(name: string): Promise<ForecastRecipe> {
       row => row.id,
     ),
   );
+  const inflowSet = new Set(status.inflows.map(inflow => inflow.id));
   const transactions = copyRows<{
     id: string;
     acct: string;
     date: number;
     amount: number;
     payeeName: string | null;
+    transferAcct: string | null;
     category: string | null;
     notes: string | null;
   }>(
     `SELECT t.id, t.acct, t.date, t.amount, p.name AS payeeName,
-            t.category, t.notes
-     FROM transactions t LEFT JOIN payees p ON p.id = t.description
+            p.transfer_acct AS transferAcct, t.category, t.notes
+     FROM transactions t
+     LEFT JOIN payee_mapping pm ON pm.id = t.description
+     LEFT JOIN payees p ON p.id = pm.targetId
      WHERE t.tombstone = 0 AND t.isChild = 0 AND t.isParent = 0`,
   )
     .filter(
       row =>
         !realIds.has(row.id) &&
-        !current.expectedIds.includes(row.id) &&
-        realAccounts.has(row.acct),
+        !inflowSet.has(row.id) &&
+        realAccounts.has(row.acct) &&
+        // A transfer between two real accounts is kept once, from the side
+        // the money leaves; the other side is made again with it.
+        !(
+          row.transferAcct &&
+          realAccounts.has(row.transferAcct) &&
+          row.amount > 0
+        ),
     )
     .map(row => ({
       accountId: row.acct,
       date: db.fromDateRepr(row.date),
       amount: row.amount,
-      payeeName: row.payeeName ?? '',
+      payeeName: row.transferAcct ? '' : (row.payeeName ?? ''),
       category: row.category,
       notes: row.notes,
+      ...(row.transferAcct
+        ? {
+            transferTo: realAccounts.has(row.transferAcct)
+              ? row.transferAcct
+              : null,
+          }
+        : {}),
     }));
 
   return {
     id: current.savedId ?? uuid(),
     name,
+    notes: current.notes,
     savedAt: new Date().toISOString(),
     inflows,
     budgets,
@@ -657,6 +794,7 @@ async function replayRecipe(recipe: ForecastRecipe) {
 
   for (const inflow of recipe.inflows) {
     await addInflow({
+      keepSign: true,
       amount: inflow.amount,
       date: inflow.date,
       label: inflow.label,
@@ -688,12 +826,28 @@ async function replayRecipe(recipe: ForecastRecipe) {
     if (!accounts.has(row.accountId)) {
       continue;
     }
+    let payee = row.payeeName ? await payeeIdFor(row.payeeName) : undefined;
+    if (row.transferTo !== undefined) {
+      const other =
+        row.transferTo && accounts.has(row.transferTo)
+          ? row.transferTo
+          : row.transferTo
+            ? null
+            : await ensureExpectedAccount();
+      const transferPayee = other
+        ? copyRows<{ id: string }>(
+            'SELECT id FROM payees WHERE transfer_acct = ? AND tombstone = 0',
+            [other],
+          )[0]
+        : null;
+      payee = transferPayee?.id ?? payee;
+    }
     added.push({
       id: uuid(),
       account: row.accountId,
       date: row.date,
       amount: row.amount,
-      payee: row.payeeName ? await payeeIdFor(row.payeeName) : undefined,
+      payee,
       category:
         row.category && categories.has(row.category) ? row.category : undefined,
       notes: row.notes ?? undefined,
@@ -716,7 +870,7 @@ function findArrivals() {
     return;
   }
   const current = state;
-  for (const id of current.expectedIds) {
+  for (const id of inflowIds()) {
     const inflow = copyRows<{ amount: number; date: number }>(
       'SELECT amount, date FROM transactions WHERE id = ? AND tombstone = 0',
       [id],
@@ -773,20 +927,30 @@ async function readSavedForecast(id: string): Promise<ForecastRecipe | null> {
 
 /** Saved forecasts, newest first. */
 export async function listSavedForecasts(): Promise<
-  Array<{ id: string; name: string; savedAt: string }>
+  Array<{ id: string; name: string; notes: string; savedAt: string }>
 > {
   const rows = realRows<{ id: string; value: string }>(
     `SELECT id, value FROM preferences WHERE id LIKE ?`,
     [SAVED_FORECAST_PREFIX + '%'],
   );
-  const list: Array<{ id: string; name: string; savedAt: string }> = [];
+  const list: Array<{
+    id: string;
+    name: string;
+    notes: string;
+    savedAt: string;
+  }> = [];
   for (const row of rows) {
     if (!row.value) {
       continue;
     }
     try {
       const recipe = JSON.parse(row.value) as ForecastRecipe;
-      list.push({ id: recipe.id, name: recipe.name, savedAt: recipe.savedAt });
+      list.push({
+        id: recipe.id,
+        name: recipe.name,
+        notes: recipe.notes ?? '',
+        savedAt: recipe.savedAt,
+      });
     } catch {
       // Not a forecast
     }
@@ -798,10 +962,12 @@ export async function listSavedForecasts(): Promise<
 export async function updateSavedForecast({
   id,
   name,
+  notes,
   remove,
 }: {
   id: string;
   name?: string;
+  notes?: string;
   remove?: boolean;
 }): Promise<{ error?: string }> {
   if (state) {
@@ -815,7 +981,11 @@ export async function updateSavedForecast({
     id: SAVED_FORECAST_PREFIX + id,
     value: remove
       ? ''
-      : JSON.stringify({ ...recipe, name: name ?? recipe.name }),
+      : JSON.stringify({
+          ...recipe,
+          name: name ?? recipe.name,
+          notes: notes ?? recipe.notes ?? '',
+        }),
   });
   return {};
 }

@@ -6,6 +6,10 @@ import {
   nextDueDate,
   nextWeeklyDate,
   readTarget,
+  readTargets,
+  replaceTarget,
+  serializeTargets,
+  targetForMonth,
   targetFromTemplates,
   weeklyDates,
 } from './guapwise-targets';
@@ -344,5 +348,97 @@ describe('targetFromTemplates', () => {
       every: 2,
       anchor: '2026-12-11',
     });
+  });
+});
+
+describe('a one-off date that has passed', () => {
+  const laundry: GwTarget = {
+    cadence: 'custom',
+    amount: 5000,
+    mode: 'set-aside',
+    due: '2027-01-05',
+    repeat: null,
+    from: '2027-01',
+  };
+
+  it('asks for it in its month', () => {
+    const result = evaluateTarget(
+      laundry,
+      month({ month: '2027-01', currentMonth: '2026-12' }),
+    );
+    expect(result.need).toBe(5000);
+    expect(result.overdue ?? null).toBeNull();
+  });
+
+  it('is not "reached" the month after, with nothing set aside', () => {
+    const result = evaluateTarget(
+      laundry,
+      month({ month: '2027-02', currentMonth: '2026-12' }),
+    );
+    expect(result.need).toBe(0);
+    expect(result.overdue).toBe('2027-01-05');
+    expect(result.progress).toBe(0);
+  });
+
+  it('starts over when it repeats', () => {
+    const repeating: GwTarget = {
+      ...laundry,
+      repeat: { every: 4, unit: 'month' },
+    };
+    const result = evaluateTarget(
+      repeating,
+      month({ month: '2027-02', currentMonth: '2026-12' }),
+    );
+    expect(result.overdue ?? null).toBeNull();
+    expect(result.dueMonth).toBe('2027-05');
+    expect(result.need).toBe(1250);
+  });
+});
+
+describe('targets that change from a month on', () => {
+  const before: GwTarget = {
+    cadence: 'monthly',
+    amount: 3000,
+    mode: 'set-aside',
+    from: null,
+  };
+  const after: GwTarget = {
+    cadence: 'monthly',
+    amount: 5000,
+    mode: 'set-aside',
+    from: '2027-03',
+  };
+
+  it('uses each target from its month until the next one', () => {
+    const targets = [after, before];
+    expect(targetForMonth(targets, '2027-02')).toBe(before);
+    expect(targetForMonth(targets, '2027-03')).toBe(after);
+    expect(targetForMonth(targets, '2028-01')).toBe(after);
+    expect(targetForMonth([after], '2027-02')).toBeNull();
+  });
+
+  it('saves one target as before, and several as a list', () => {
+    expect(readTarget(serializeTargets([before]))).toEqual(
+      readTargets(serializeTargets([before]))[0],
+    );
+    const both = readTargets(serializeTargets([after, before]));
+    expect(both.map(target => target.amount)).toEqual([3000, 5000]);
+    expect(serializeTargets([])).toBe('');
+    expect(readTargets('')).toEqual([]);
+  });
+
+  it('adds, edits and deletes one target without touching the others', () => {
+    const added = replaceTarget([before], null, after);
+    expect(added.map(target => target.amount)).toEqual([3000, 5000]);
+    const edited = replaceTarget(added, added[1], { ...after, amount: 6000 });
+    expect(edited.map(target => target.amount)).toEqual([3000, 6000]);
+    const deleted = replaceTarget(edited, edited[0], null);
+    expect(deleted.map(target => target.amount)).toEqual([6000]);
+    // Moving a target onto another's month replaces that one
+    const moved = replaceTarget(added, added[0], {
+      ...before,
+      from: '2027-03',
+    });
+    expect(moved.map(target => target.amount)).toEqual([3000]);
   });
 });

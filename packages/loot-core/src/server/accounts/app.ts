@@ -46,6 +46,7 @@ import type {
   TransactionEntity,
 } from '#types/models';
 
+import * as carryOver from './guapwise-carry-over';
 import * as link from './link';
 import { getStartingBalancePayee } from './payees';
 import * as bankSync from './sync';
@@ -68,6 +69,8 @@ export type AccountHandlers = {
   'pluggyai-accounts-link': typeof linkPluggyAiAccount;
   'akahu-accounts-link': typeof linkAkahuAccount;
   'enablebanking-accounts-link': typeof linkEnableBankingAccount;
+  'guapwise/carry-over-sources': typeof carryOver.listCarryOverSources;
+  'guapwise/carry-over-apply': typeof carryOver.applyCarryOver;
   'account-create': typeof createAccount;
   'account-close': typeof closeAccount;
   'account-reopen': typeof reopenAccount;
@@ -1867,6 +1870,8 @@ app.method('simplefin-accounts-link', linkSimpleFinAccount);
 app.method('pluggyai-accounts-link', linkPluggyAiAccount);
 app.method('akahu-accounts-link', linkAkahuAccount);
 app.method('enablebanking-accounts-link', linkEnableBankingAccount);
+app.method('guapwise/carry-over-sources', carryOver.listCarryOverSources);
+app.method('guapwise/carry-over-apply', mutator(carryOver.applyCarryOver));
 app.method('account-create', mutator(undoable(createAccount)));
 app.method('account-close', mutator(closeAccount));
 app.method('account-reopen', mutator(undoable(reopenAccount)));

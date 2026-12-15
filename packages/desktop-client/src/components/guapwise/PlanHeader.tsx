@@ -124,9 +124,11 @@ export function PlanHeader({
 
       {/* Like YNAB, Ready to Assign is one number for the whole budget: what
           is left after every month's assignments, past and future. That is
-          the leftover of the budget's last month. */}
+          the leftover of the budget's last month, without overspending from
+          this month on: like YNAB, it only comes out of Unassigned once the
+          month is over (or when covered by hand). */}
       <SheetNameProvider name={monthUtils.sheetForMonth(bounds.end)}>
-        <BudgetLeftover>
+        <BudgetLeftover months={overspendingMonths(bounds.end)}>
           {toBudget => (
             <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
               <ReadyToAssign
@@ -196,13 +198,63 @@ export function PlanHeader({
   );
 }
 
+/**
+ * The months whose "overspent last month" the last month's leftover already
+ * takes off: from the month after this one to the budget's last month.
+ */
+function overspendingMonths(end: string) {
+  const first = monthUtils.addMonths(monthUtils.currentMonth(), 1);
+  return first <= end ? monthUtils.rangeInclusive(first, end) : [];
+}
+
 function BudgetLeftover({
+  months,
   children,
 }: {
+  months: string[];
   children: (toBudget: number) => ReactNode;
 }) {
   const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
-  return children(toBudget);
+  return (
+    <AddBackOverspending months={months}>
+      {overspent => children(toBudget - overspent)}
+    </AddBackOverspending>
+  );
+}
+
+/** Adds up "overspent last month" (zero or less) over `months`. */
+function AddBackOverspending({
+  months,
+  children,
+}: {
+  months: string[];
+  children: (overspent: number) => ReactNode;
+}) {
+  if (months.length === 0) {
+    return children(0);
+  }
+  const [first, ...rest] = months;
+  return (
+    <SheetNameProvider name={monthUtils.sheetForMonth(first)}>
+      <LastMonthOverspent>
+        {overspent => (
+          <AddBackOverspending months={rest}>
+            {more => children(overspent + more)}
+          </AddBackOverspending>
+        )}
+      </LastMonthOverspent>
+    </SheetNameProvider>
+  );
+}
+
+function LastMonthOverspent({
+  children,
+}: {
+  children: (overspent: number) => ReactNode;
+}) {
+  const overspent =
+    useEnvelopeSheetValue(envelopeBudget.lastMonthOverspent) ?? 0;
+  return children(overspent);
 }
 
 function ReadyToAssign({

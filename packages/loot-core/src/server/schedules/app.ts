@@ -868,6 +868,7 @@ export type SchedulesHandlers = {
   'guapwise/pay-in-n-pay-next': typeof payInN.payNextPayInN;
   'guapwise/pay-in-n-pay-off': typeof payInN.payOffPayInN;
   'guapwise/pay-in-n-add-payment': typeof payInN.addPaymentToPayInN;
+  'guapwise/pay-in-n-add-payment-many': typeof payInN.addPaymentToPayInNPlans;
   'guapwise/pay-in-n-find-payments': typeof payInN.findPayInNPayments;
   // GuapWise: refunds
   'guapwise/refunds-list': typeof refunds.listRefunds;
@@ -915,6 +916,10 @@ app.method(
 app.method(
   'guapwise/pay-in-n-add-payment',
   mutator(undoable(refreshesRegisters(payInN.addPaymentToPayInN))),
+);
+app.method(
+  'guapwise/pay-in-n-add-payment-many',
+  mutator(undoable(refreshesRegisters(payInN.addPaymentToPayInNPlans))),
 );
 app.method('guapwise/refunds-list', refunds.listRefunds);
 app.method('guapwise/refund-info', refunds.getRefundInfo);

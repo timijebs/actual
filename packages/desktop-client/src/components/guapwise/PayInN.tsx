@@ -265,6 +265,32 @@ function PayInNForm({
     }
   };
 
+  // One payment for several plans (the rest of two plans paid at once)
+  const [isMany, setIsMany] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const pickedLeft = openPlans
+    .filter(status => picked.includes(status.id))
+    .reduce((sum, status) => sum + status.leftAmount, 0);
+  const addToPlans = async () => {
+    if (!transaction || picked.length === 0) return;
+    setIsSaving(true);
+    setError(null);
+    try {
+      await send('guapwise/pay-in-n-add-payment-many', {
+        // In the order shown: the plans this payment fits best first
+        ids: openPlans
+          .filter(status => picked.includes(status.id))
+          .map(status => status.id),
+        transactionId: transaction.id,
+      });
+      onCreated?.();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setIsSaving(false);
+    }
+  };
+
   const totalCents = format.fromEdit(total, 0) ?? 0;
 
   // From one payment of a plan already under way, GuapWise looks for the
@@ -459,54 +485,149 @@ function PayInNForm({
           <span style={{ fontSize: 13, fontWeight: 600 }}>
             <Trans>Part of a plan you already have?</Trans>
           </span>
-          {openPlans.map(status => (
-            <button
-              key={status.id}
-              type="button"
-              disabled={isSaving}
-              onClick={() => void addToPlan(status.id)}
-              className={css({
+          {isMany &&
+            openPlans.map(status => (
+              <label
+                key={status.id}
+                className={css({
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '8px 12px',
+                  borderRadius: 10,
+                  border: `1px solid ${picked.includes(status.id) ? gw.gold : gw.line}`,
+                  background: gw.surfaceRaised,
+                  color: gw.text,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                })}
+              >
+                <input
+                  type="checkbox"
+                  checked={picked.includes(status.id)}
+                  onChange={event =>
+                    setPicked(list =>
+                      event.target.checked
+                        ? [...list, status.id]
+                        : list.filter(id => id !== status.id),
+                    )
+                  }
+                  style={{ accentColor: gw.gold }}
+                />
+                <span style={{ flex: 1 }}>
+                  <Trans>
+                    {{ shop: status.plan.shop }} ({{ paid: status.paidCount }}{' '}
+                    of {{ count: status.plan.count }} paid)
+                  </Trans>
+                </span>
+                <span style={{ color: gw.muted, whiteSpace: 'nowrap' }}>
+                  {t('{{amount}} left', {
+                    amount: format(status.leftAmount, 'financial'),
+                  })}
+                </span>
+              </label>
+            ))}
+          {isMany && (
+            <div
+              style={{
                 display: 'flex',
+                alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: 12,
-                padding: '8px 12px',
-                borderRadius: 10,
-                border: `1px solid ${gw.line}`,
-                background: gw.surfaceRaised,
-                color: gw.text,
+                gap: 10,
+              }}
+            >
+              <span style={{ fontSize: 13, color: gw.muted }}>
+                {transaction && picked.length > 1
+                  ? t('{{paid}} paid, {{left}} left on these plans', {
+                      paid: format(-transaction.amount, 'financial'),
+                      left: format(pickedLeft, 'financial'),
+                    })
+                  : t('Tick every plan this payment pays.')}
+              </span>
+              <EditorButton
+                isPrimary
+                isDisabled={isSaving || picked.length < 2}
+                onPress={() => void addToPlans()}
+              >
+                <Trans>Split across plans</Trans>
+              </EditorButton>
+            </div>
+          )}
+          {!isMany &&
+            openPlans.map(status => (
+              <button
+                key={status.id}
+                type="button"
+                disabled={isSaving}
+                onClick={() => void addToPlan(status.id)}
+                className={css({
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  padding: '8px 12px',
+                  borderRadius: 10,
+                  border: `1px solid ${gw.line}`,
+                  background: gw.surfaceRaised,
+                  color: gw.text,
+                  font: 'inherit',
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  '&:hover': { borderColor: gw.gold },
+                })}
+              >
+                <span>
+                  {transaction &&
+                  -transaction.amount + status.plan.count >=
+                    status.leftAmount ? (
+                    <Trans>
+                      Pay off {{ shop: status.plan.shop }} (
+                      {{ paid: status.paidCount }} of{' '}
+                      {{ count: status.plan.count }} paid)
+                    </Trans>
+                  ) : (
+                    <Trans>
+                      Add to {{ shop: status.plan.shop }} (
+                      {{ paid: status.paidCount }} of{' '}
+                      {{ count: status.plan.count }} paid)
+                    </Trans>
+                  )}
+                </span>
+                <span style={{ color: gw.muted, whiteSpace: 'nowrap' }}>
+                  {status.nextAmount != null && status.nextDate
+                    ? t('Next {{amount}} on {{date}}', {
+                        amount: format(status.nextAmount, 'financial'),
+                        date: monthUtils.format(status.nextDate, 'd MMM'),
+                      })
+                    : null}
+                </span>
+              </button>
+            ))}
+          {openPlans.length > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsMany(value => !value);
+                setPicked([]);
+              }}
+              className={css({
+                alignSelf: 'flex-start',
+                border: 'none',
+                background: 'none',
+                padding: 0,
+                color: gw.gold,
                 font: 'inherit',
                 fontSize: 13,
                 cursor: 'pointer',
-                textAlign: 'left',
-                '&:hover': { borderColor: gw.gold },
               })}
             >
-              <span>
-                {transaction &&
-                -transaction.amount + status.plan.count >= status.leftAmount ? (
-                  <Trans>
-                    Pay off {{ shop: status.plan.shop }} (
-                    {{ paid: status.paidCount }} of{' '}
-                    {{ count: status.plan.count }} paid)
-                  </Trans>
-                ) : (
-                  <Trans>
-                    Add to {{ shop: status.plan.shop }} (
-                    {{ paid: status.paidCount }} of{' '}
-                    {{ count: status.plan.count }} paid)
-                  </Trans>
-                )}
-              </span>
-              <span style={{ color: gw.muted, whiteSpace: 'nowrap' }}>
-                {status.nextAmount != null && status.nextDate
-                  ? t('Next {{amount}} on {{date}}', {
-                      amount: format(status.nextAmount, 'financial'),
-                      date: monthUtils.format(status.nextDate, 'd MMM'),
-                    })
-                  : null}
-              </span>
+              {isMany ? (
+                <Trans>It pays one plan</Trans>
+              ) : (
+                <Trans>It pays more than one plan</Trans>
+              )}
             </button>
-          ))}
+          )}
           <span style={{ fontSize: 13, color: gw.muted }}>
             <Trans>Or start a new plan:</Trans>
           </span>

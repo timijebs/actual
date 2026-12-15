@@ -1159,6 +1159,7 @@ async function processBankSyncDownload(
   initialSync = false,
   customStartingBalance?: number,
   customStartingDate?: string,
+  syncStartDate?: string,
 ) {
   // If syncing an account from sync source it must not use strictIdChecking. This allows
   // the fuzzy search to match transactions where the import IDs are different. It is a known quirk
@@ -1286,8 +1287,61 @@ async function processBankSyncDownload(
       await updateAccountBalance(id, currentBalance);
     }
 
+    if (
+      importTransactions &&
+      syncStartDate &&
+      acctRow.account_sync_source === 'enableBanking' &&
+      (await getImportPending(id))
+    ) {
+      await removeDroppedPending(
+        id,
+        transactions,
+        syncStartDate,
+        new Set([...result.added, ...result.updated]),
+      );
+    }
+
     return result;
   });
+}
+
+/**
+ * GuapWise: a pending payment the bank no longer sends was cancelled, or was
+ * booked as a new entry with another amount (a hotel or fuel hold, a card
+ * payment in another currency). Left in place it would count twice, so it is
+ * removed, as YNAB does. Only uncleared entries the bank brought in, inside
+ * the dates just asked for, that are not part of a transfer.
+ */
+async function removeDroppedPending(
+  id: string,
+  transactions: Array<{ transactionId?: string; booked?: boolean }>,
+  syncStartDate: string,
+  touched: Set<string>,
+): Promise<string[]> {
+  const sent = new Set(
+    transactions
+      .map(trans => trans.transactionId)
+      .filter((value): value is string => !!value),
+  );
+  const pending = await db.all<{ id: string; financial_id: string }>(
+    `SELECT id, financial_id FROM transactions
+     WHERE acct = ? AND tombstone = 0 AND COALESCE(cleared, 0) = 0
+       AND COALESCE(reconciled, 0) = 0
+       AND financial_id IS NOT NULL AND financial_id NOT LIKE 'YNAB:%'
+       AND transferred_id IS NULL
+       AND COALESCE(isParent, 0) = 0 AND COALESCE(isChild, 0) = 0
+       AND date >= ?`,
+    [id, db.toDateRepr(syncStartDate)],
+  );
+  const dropped = pending.filter(
+    row => !sent.has(row.financial_id) && !touched.has(row.id),
+  );
+  if (dropped.length > 0) {
+    await batchUpdateTransactions({
+      deleted: dropped.map(row => ({ id: row.id })),
+    });
+  }
+  return dropped.map(row => row.id);
 }
 
 export async function syncAccount(
@@ -1352,6 +1406,7 @@ export async function syncAccount(
     newAccount,
     customStartingBalance,
     customStartingDate,
+    syncStartDate,
   );
 }
 

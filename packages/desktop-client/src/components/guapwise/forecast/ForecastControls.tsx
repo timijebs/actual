@@ -39,7 +39,12 @@ function defaultName() {
   return monthUtils.format(monthUtils.currentDay(), 'd MMM');
 }
 
-type SavedForecast = { id: string; name: string; savedAt: string };
+type SavedForecast = {
+  id: string;
+  name: string;
+  notes: string;
+  savedAt: string;
+};
 
 /**
  * The forecast switch, on the Budget's header row just left of the
@@ -56,6 +61,7 @@ export function ForecastSwitch() {
   const [saved, setSaved] = useState<SavedForecast[]>([]);
   const [hasDraft, setHasDraft] = useState(false);
   const [name, setName] = useState('');
+  const [notes, setNotes] = useState('');
 
   const isOn = status.active;
 
@@ -88,7 +94,12 @@ export function ForecastSwitch() {
     }
     if (isOn) {
       setName(status.name ?? t('Forecast {{date}}', { date: defaultName() }));
+      setNotes(status.notes ?? '');
       setIsLeaving(true);
+    } else if (saved.length > 0 || hasDraft) {
+      // Saved forecasts are offered first, so one isn't missed by starting
+      // a blank forecast.
+      setIsListOpen(true);
     } else {
       void start();
     }
@@ -97,7 +108,9 @@ export function ForecastSwitch() {
   async function leave(save: boolean, event?: FormEvent) {
     event?.preventDefault();
     setIsLeaving(false);
-    await stop(save ? { name: name.trim() || defaultName() } : null);
+    await stop(
+      save ? { name: name.trim() || defaultName(), notes: notes.trim() } : null,
+    );
   }
 
   return (
@@ -207,6 +220,15 @@ export function ForecastSwitch() {
             // oxlint-disable-next-line jsx-a11y/no-autofocus -- the pop-up opens to name the forecast
             autoFocus
           />
+          <textarea
+            aria-label={t('Notes')}
+            placeholder={t('Notes (optional)')}
+            value={notes}
+            onChange={event => setNotes(event.target.value)}
+            rows={2}
+            className={inputClass}
+            style={{ marginTop: 8, paddingTop: 8, resize: 'vertical' }}
+          />
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
             <EditorButton onPress={() => void leave(false)}>
               <Trans>Discard</Trans>
@@ -229,6 +251,10 @@ export function ForecastSwitch() {
         <SavedForecastList
           saved={saved}
           hasDraft={hasDraft}
+          onNew={() => {
+            setIsListOpen(false);
+            void start();
+          }}
           onOpen={options => {
             setIsListOpen(false);
             void start(options);
@@ -246,20 +272,26 @@ export function ForecastSwitch() {
 function SavedForecastList({
   saved,
   hasDraft,
+  onNew,
   onOpen,
   onChange,
 }: {
   saved: SavedForecast[];
   hasDraft: boolean;
+  onNew: () => void;
   onOpen: (options: { savedId?: string; draft?: boolean }) => void;
   onChange: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
+  const [newNotes, setNewNotes] = useState('');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <EditorButton isPrimary onPress={onNew}>
+        <Trans>Start a new forecast</Trans>
+      </EditorButton>
       {hasDraft && (
         <div
           style={{
@@ -311,11 +343,12 @@ function SavedForecastList({
               await send('guapwise/forecast-update-saved', {
                 id: forecast.id,
                 name: newName.trim() || forecast.name,
+                notes: newNotes.trim(),
               });
               setRenaming(null);
               await onChange();
             }}
-            style={{ display: 'flex', gap: 6 }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
           >
             <input
               aria-label={t('Forecast name')}
@@ -325,6 +358,18 @@ function SavedForecastList({
               // oxlint-disable-next-line jsx-a11y/no-autofocus -- renaming starts here
               autoFocus
             />
+            <textarea
+              aria-label={t('Notes')}
+              placeholder={t('Notes (optional)')}
+              value={newNotes}
+              onChange={event => setNewNotes(event.target.value)}
+              rows={2}
+              className={inputClass}
+              style={{ paddingTop: 8, resize: 'vertical' }}
+            />
+            <EditorButton type="submit" isPrimary>
+              <Trans>Save</Trans>
+            </EditorButton>
           </form>
         ) : (
           <div
@@ -368,6 +413,18 @@ function SavedForecastList({
               >
                 {forecast.name}
               </span>
+              {forecast.notes && (
+                <span
+                  style={{
+                    fontSize: 12,
+                    color: gw.text,
+                    whiteSpace: 'pre-wrap',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {forecast.notes}
+                </span>
+              )}
               <span style={{ fontSize: 12, color: gw.muted }}>
                 <Trans>
                   Saved{' '}
@@ -381,9 +438,10 @@ function SavedForecastList({
               </span>
             </button>
             <IconButton
-              label={t('Rename')}
+              label={t('Rename or add notes')}
               onPress={() => {
                 setNewName(forecast.name);
+                setNewNotes(forecast.notes);
                 setRenaming(forecast.id);
               }}
             >
@@ -479,6 +537,10 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
             width: 134,
             minWidth: 42,
             flexShrink: 1,
+            // The hint inside follows the box's own width, so it never shows
+            // cut off ("Expe…") when the header is tight.
+            containerType: 'inline-size',
+            containerName: 'gw-expected',
           })}
         >
           <input
@@ -519,7 +581,7 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
                 '& .short': { display: 'none' },
                 // A narrow header has room for a number only: the card's
                 // tooltip says what it is
-                '@container (max-width: 600px)': {
+                '@container gw-expected (max-width: 118px)': {
                   padding: '0 8px',
                   '& .full': { display: 'none' },
                   '& .short': { display: 'inline' },
@@ -848,7 +910,8 @@ export function ForecastTag() {
     <span
       style={{
         position: 'absolute',
-        top: -9,
+        // Under the card: above it there is no room, and it was cut off.
+        bottom: -9,
         left: '50%',
         transform: 'translateX(-50%)',
         padding: '2px 10px',

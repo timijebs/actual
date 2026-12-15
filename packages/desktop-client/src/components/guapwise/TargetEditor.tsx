@@ -300,14 +300,29 @@ export function describeTargetMode(t: TFunction, target: GwTarget) {
 type TargetEditorProps = {
   categoryId: string;
   month: string;
+  /** All the category's targets over time. */
+  targets: GwTarget[];
+  /** The one being edited; null for a new one. */
   target: GwTarget | null;
   onDone: () => void;
 };
+
+/** The months "Starts in" offers: two years back to three years ahead. */
+function startMonths(month: string, from: string | null) {
+  const current = monthUtils.currentMonth();
+  const first = [current, month, from ?? current].sort()[0];
+  const last = [current, month, from ?? current].sort()[2];
+  return monthUtils.rangeInclusive(
+    monthUtils.subMonths(first, 24),
+    monthUtils.addMonths(last, 36),
+  );
+}
 
 /** The target form: how often, how much, by when, and how to count. */
 export function TargetEditor({
   categoryId,
   month,
+  targets,
   target,
   onDone,
 }: TargetEditorProps) {
@@ -318,6 +333,11 @@ export function TargetEditor({
     draftFromTarget(target, month, cents => format.forEdit(cents)),
   );
   const [isSaving, setIsSaving] = useState(false);
+  // Editing a target in a later month than it starts: change it for every
+  // month, or only from this month on (earlier months keep it as it was).
+  const canChangeFromMonth = target != null && (target.from ?? '') < month;
+  const [scope, setScope] = useState<'all' | 'from-month'>('all');
+  const isFromMonth = canChangeFromMonth && scope === 'from-month';
   const update = (change: Partial<Draft>) =>
     setDraft(current => ({ ...current, ...change }));
 
@@ -332,7 +352,12 @@ export function TargetEditor({
 
   const save = async (next: GwTarget | null) => {
     setIsSaving(true);
-    await saveTarget(categoryId, next);
+    if (isFromMonth && next) {
+      // A new target from this month on; the old one keeps earlier months.
+      await saveTarget(categoryId, targets, null, { ...next, from: month });
+    } else {
+      await saveTarget(categoryId, targets, target, next);
+    }
     setIsSaving(false);
     onDone();
   };
@@ -378,6 +403,50 @@ export function TargetEditor({
       }}
       style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
     >
+      {canChangeFromMonth && (
+        <div
+          role="radiogroup"
+          aria-label={t('Which months')}
+          style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+        >
+          {(
+            [
+              ['all', t('Change it for every month')],
+              [
+                'from-month',
+                t('Change it from {{month}} on', {
+                  month: monthUtils.format(month, 'MMMM yyyy'),
+                }),
+              ],
+            ] as const
+          ).map(([value, label]) => (
+            <label
+              key={value}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                fontSize: 14,
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="radio"
+                name="gw-target-scope"
+                checked={scope === value}
+                onChange={() => setScope(value)}
+                style={{ accentColor: gw.gold }}
+              />
+              {label}
+            </label>
+          ))}
+          {isFromMonth && (
+            <span style={{ fontSize: 12, color: gw.muted }}>
+              <Trans>Earlier months keep the target they have now.</Trans>
+            </span>
+          )}
+        </div>
+      )}
       <div
         role="radiogroup"
         aria-label={t('How often')}
@@ -661,17 +730,26 @@ export function TargetEditor({
         </>
       )}
 
-      <Field label={t('Starts in')}>
-        <MonthPicker
-          month={draft.from ?? month}
-          fromYear={thisYear - 3}
-          toYear={thisYear + 5}
-          onChange={from => update({ from })}
-        />
-        <span style={{ fontSize: 12, color: gw.muted }}>
-          <Trans>Months before this have no target.</Trans>
-        </span>
-      </Field>
+      {!isFromMonth && (
+        <Field label={t('Starts in')}>
+          <select
+            aria-label={t('Starts in')}
+            value={draft.from ?? ''}
+            onChange={event => update({ from: event.target.value || null })}
+            className={inputClass}
+          >
+            <option value="">{t('Every month (no start)')}</option>
+            {startMonths(month, draft.from).map(each => (
+              <option key={each} value={each}>
+                {monthUtils.format(each, 'MMMM yyyy')}
+              </option>
+            ))}
+          </select>
+          <span style={{ fontSize: 12, color: gw.muted }}>
+            <Trans>Months before this have no target.</Trans>
+          </span>
+        </Field>
+      )}
 
       <div style={{ display: 'flex', gap: 8 }}>
         <EditorButton isPrimary isDisabled={!canSave} type="submit">

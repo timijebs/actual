@@ -17,6 +17,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createPayee } from '#server/accounts/payees';
 import { aqlQuery } from '#server/aql';
 import * as db from '#server/db';
+import { runMutator } from '#server/mutators';
 import { batchUpdateTransactions } from '#server/transactions';
 import {
   getRuleIdFromScheduleId,
@@ -633,7 +634,9 @@ async function planStatus(
   // still count as paid.
   const tolerance = plan.count;
   const leftAmount = Math.max(0, plan.total - paidAmount);
-  const completed = !!schedule.completed || leftAmount <= tolerance;
+  // Only the payments decide: when a payment is deleted, the plan opens
+  // again even though its schedule was closed.
+  const completed = leftAmount <= tolerance;
   // Instalments covered by what's been paid: one payment can cover several
   // (paying early) or the whole rest.
   const paidCount = completed
@@ -646,8 +649,11 @@ async function planStatus(
     paidCount,
     paidAmount,
     leftAmount,
-    nextDate:
-      completed || schedule.next_date == null ? null : schedule.next_date,
+    nextDate: completed
+      ? null
+      : (plan.dates[paidCount] ?? schedule.next_date ?? null),
+    scheduleCompleted: !!schedule.completed,
+    scheduleNextDate: schedule.next_date ?? null,
     nextAmount: completed
       ? null
       : Math.min(leftAmount, plan.amounts[paidCount] ?? leftAmount),
@@ -668,21 +674,69 @@ function instalmentsCovered(amounts: number[], paid: number) {
   return covered;
 }
 
+/**
+ * Puts a plan's schedule back in step with its payments: a payment that was
+ * deleted opens the plan again, with the next unpaid instalment due.
+ */
+async function alignSchedule(status: PayInNPlanStatus) {
+  const { id, completed, scheduleCompleted, scheduleNextDate, nextDate } =
+    status;
+  if (completed && !scheduleCompleted) {
+    await updateSchedule({ schedule: { id, completed: true } });
+    return true;
+  }
+  if (!completed && (scheduleCompleted || scheduleNextDate !== nextDate)) {
+    if (scheduleCompleted) {
+      await updateSchedule({ schedule: { id, completed: false } });
+    }
+    const row = await db.first<{ id: string; base_next_date_ts: number }>(
+      'SELECT id, base_next_date_ts FROM schedules_next_date WHERE schedule_id = ?',
+      [id],
+    );
+    if (row && nextDate) {
+      await db.update('schedules_next_date', {
+        id: row.id,
+        local_next_date: db.toDateRepr(nextDate),
+        local_next_date_ts: row.base_next_date_ts,
+      });
+    }
+    return true;
+  }
+  return false;
+}
+
 /** Every plan that still has instalments to pay. */
 export async function listPayInNPlans(): Promise<PayInNPlanStatus[]> {
   const rows = await db.all<{ id: string; value: string | null }>(
     `SELECT id, value FROM preferences WHERE id LIKE '${PLAN_PREF}%'`,
   );
   const plans: PayInNPlanStatus[] = [];
+  const outOfStep: PayInNPlanStatus[] = [];
   for (const row of rows) {
     const plan = readPayInNPlan(row.value);
     if (!plan) {
       continue;
     }
     const status = await planStatus(row.id.slice(PLAN_PREF.length), plan);
-    if (status && !status.completed) {
+    if (!status) {
+      continue;
+    }
+    if (
+      status.completed !== status.scheduleCompleted ||
+      (!status.completed && status.scheduleNextDate !== status.nextDate)
+    ) {
+      outOfStep.push(status);
+    }
+    if (!status.completed) {
       plans.push(status);
     }
+  }
+  if (outOfStep.length > 0) {
+    await runMutator(async () => {
+      for (const status of outOfStep) {
+        await alignSchedule(status);
+      }
+    });
   }
   return plans.sort((a, b) =>
     (a.nextDate ?? '').localeCompare(b.nextDate ?? ''),
@@ -807,6 +861,113 @@ export async function addPaymentToPayInN({
   } else {
     for (let i = 0; i < covered; i++) {
       await skipNextDate({ id });
+    }
+  }
+}
+
+/**
+ * One payment from the bank that pays several plans at once (for example
+ * the rest of two Klarna plans in one go). The payment is split, one part
+ * per plan: each plan gets what it has left, in the order given, and the
+ * last one gets whatever remains.
+ */
+export async function addPaymentToPayInNPlans({
+  ids,
+  transactionId,
+}: {
+  ids: string[];
+  transactionId: string;
+}) {
+  if (ids.length === 1) {
+    return addPaymentToPayInN({ id: ids[0], transactionId });
+  }
+  if (ids.length === 0) {
+    throw new Error('Pick the plans this payment pays');
+  }
+  const payment = await db.getTransaction(transactionId);
+  if (!payment || payment.amount >= 0) {
+    throw new Error('Pick a payment going out');
+  }
+  if (payment.transfer_id || payment.schedule || payment.is_parent) {
+    throw new Error('This payment already belongs somewhere else');
+  }
+  const statuses: PayInNPlanStatus[] = [];
+  for (const id of ids) {
+    const status = await loadOpenPlan(id);
+    if (status.plan.bankAccount !== payment.account) {
+      throw new Error('The plan is paid from another account');
+    }
+    statuses.push(status);
+  }
+
+  let left = -payment.amount;
+  const parts = statuses.map((status, index) => {
+    const isLast = index === statuses.length - 1;
+    const share = isLast ? left : Math.min(left, status.leftAmount);
+    left -= share;
+    return { status, share };
+  });
+  if (parts.some(part => part.share <= 0)) {
+    throw new Error(
+      'This payment is smaller than the plans need. Pick fewer plans.',
+    );
+  }
+
+  const children: TransactionEntity[] = [];
+  for (const { status, share } of parts) {
+    const { plan, id } = status;
+    const paysOff = share + plan.count >= status.leftAmount;
+    const covered = paysOff
+      ? plan.count - status.paidCount
+      : Math.max(
+          1,
+          instalmentsCovered(
+            plan.amounts.slice(status.paidCount),
+            share + plan.count,
+          ),
+        );
+    const first = status.paidCount + 1;
+    const last = status.paidCount + covered;
+    children.push({
+      id: uuidv4(),
+      account: payment.account,
+      date: payment.date,
+      amount: -share,
+      payee: await transferPayeeFor(plan.payLaterAccount),
+      category: plan.category ?? undefined,
+      notes: paysOff
+        ? `${payInNNote(plan)} · paid off`
+        : last > first
+          ? `${payInNNote(plan)} · ${first}-${last}/${plan.count}`
+          : payInNNote(plan, first),
+      schedule: id,
+      cleared: payment.cleared,
+      parent_id: payment.id,
+      is_child: true,
+    } as TransactionEntity);
+  }
+
+  await batchUpdateTransactions({
+    detectOrphanPayees: false,
+    updated: [{ id: payment.id, is_parent: true, category: undefined }],
+    added: children,
+  });
+
+  for (const { status, share } of parts) {
+    const { plan, id } = status;
+    if (share + plan.count >= status.leftAmount) {
+      await updateSchedule({ schedule: { id, completed: true } });
+    } else {
+      const covered = Math.max(
+        1,
+        instalmentsCovered(
+          plan.amounts.slice(status.paidCount),
+          share + plan.count,
+        ),
+      );
+      for (let i = 0; i < covered; i++) {
+        await skipNextDate({ id });
+      }
     }
   }
 }

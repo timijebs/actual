@@ -1,5 +1,6 @@
 // @ts-strict-ignore
 import * as db from '#server/db';
+import * as monthUtils from '#shared/months';
 
 import { runRules } from './transaction-rules';
 
@@ -44,6 +45,43 @@ async function clearCategory(transaction, transferAcct) {
   return false;
 }
 
+/**
+ * GuapWise: the other half of a transfer when the bank already brought it
+ * into the other account: the opposite amount within a week, not a transfer
+ * or split yet. The closest date wins. Only bank entries, as in YNAB: a
+ * pretend or hand-made entry is never taken over.
+ */
+async function findTransferCounterpart(transaction, transferredAccount) {
+  if (!transaction.amount || !transaction.date || !transaction.id) {
+    return null;
+  }
+  const from = db.toDateRepr(monthUtils.subDays(transaction.date, 7));
+  const to = db.toDateRepr(monthUtils.addDays(transaction.date, 7));
+  return db.first<{ id: string }>(
+    `SELECT t.id FROM transactions t
+     LEFT JOIN payee_mapping pm ON pm.id = t.description
+     LEFT JOIN payees p ON p.id = pm.targetId
+     WHERE t.acct = ? AND t.tombstone = 0 AND t.id != ?
+       AND t.amount = ? AND t.date BETWEEN ? AND ?
+       AND t.transferred_id IS NULL AND t.financial_id IS NOT NULL
+       AND COALESCE(t.isParent, 0) = 0 AND COALESCE(t.isChild, 0) = 0
+       AND COALESCE(t.starting_balance_flag, 0) = 0
+       AND p.transfer_acct IS NULL
+     ORDER BY ABS(julianday(substr(t.date, 1, 4) || '-' || substr(t.date, 5, 2)
+                  || '-' || substr(t.date, 7, 2)) - julianday(?)),
+              t.sort_order DESC
+     LIMIT 1`,
+    [
+      transferredAccount,
+      transaction.id,
+      -transaction.amount,
+      from,
+      to,
+      transaction.date,
+    ],
+  );
+}
+
 export async function addTransfer(transaction, transferredAccount) {
   if (transaction.is_parent) {
     // For split transactions, we should create transfers using child transactions.
@@ -57,6 +95,34 @@ export async function addTransfer(transaction, transferredAccount) {
     'SELECT id FROM payees WHERE transfer_acct = ?',
     [transaction.account],
   );
+
+  // GuapWise: when the other side is already there (for example the bank
+  // brought in both halves of a transfer between two linked accounts), link
+  // to it instead of adding a second copy, like YNAB matches transfers.
+  const counterpart = await findTransferCounterpart(
+    transaction,
+    transferredAccount,
+  );
+  if (counterpart) {
+    await db.updateTransaction({
+      id: counterpart.id,
+      payee: fromPayee,
+      transfer_id: transaction.id,
+    });
+    await db.updateTransaction({
+      id: transaction.id,
+      transfer_id: counterpart.id,
+    });
+    const categoryCleared = await clearCategory(
+      { ...transaction, transfer_id: counterpart.id },
+      transferredAccount,
+    );
+    return {
+      id: transaction.id,
+      transfer_id: counterpart.id,
+      ...(categoryCleared ? { category: null } : {}),
+    };
+  }
 
   const transferTransaction = {
     account: transferredAccount,
