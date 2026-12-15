@@ -63,17 +63,19 @@ export function FloatableSidebar() {
       }
       style={{
         position: sidebarShouldFloat ? 'absolute' : undefined,
-        top: 8,
+        // GuapWise: floating, it is the rail grown wider, so it fills the
+        // same full height instead of hovering as an inset card.
+        top: sidebarShouldFloat ? 0 : 8,
         // If not floating, the -50 takes into account the transform below
-        bottom: sidebarShouldFloat ? 8 : -50,
+        bottom: sidebarShouldFloat ? 0 : -50,
         zIndex: 1001,
-        borderRadius: sidebarShouldFloat ? '0 6px 6px 0' : 0,
+        borderRadius: 0,
         overflow: 'hidden',
         boxShadow:
           !sidebarShouldFloat || sidebar.hidden
             ? 'none'
             : // oxlint-disable-next-line actual/no-color-literals
-              '0 15px 30px 0 rgba(0,0,0,0.25), 0 3px 15px 0 rgba(0,0,0,.5)',
+              '6px 0 18px -4px rgba(0,0,0,0.45)',
         transform: `translateY(${!sidebarShouldFloat ? -8 : 0}px)`,
         // GuapWise: opening widens the slim rail: the sidebar starts as wide
         // as the rail, and its right edge (the rail's line) travels out.
