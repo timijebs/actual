@@ -78,7 +78,8 @@ export function SlimRail() {
         flexDirection: 'column',
         alignItems: 'center',
         background: gw.sidebar,
-        borderRight: `1px solid ${gw.line}`,
+        // The line goes while the full sidebar is open over the rail.
+        borderRight: `1px solid ${sidebar.hidden ? gw.line : 'transparent'}`,
         // Beneath the floating sidebar, which opens over it
         zIndex: 1,
       })}
