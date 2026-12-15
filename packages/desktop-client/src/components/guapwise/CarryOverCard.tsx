@@ -12,6 +12,7 @@ import { useSyncedPref } from '#hooks/useSyncedPref';
 import { loadPrefs } from '#prefs/prefsSlice';
 import { useDispatch } from '#redux';
 
+import { errorText } from './errorText';
 import { EditorButton, inputClass } from './TargetEditor';
 import { gw } from './tokens';
 
@@ -92,7 +93,7 @@ export function CarryOverCard() {
       await queryClient.invalidateQueries();
       setResult(
         t(
-          'Done: {{accounts}} bank links and {{forecasts}} saved forecasts brought over. Once everything looks right, you can delete "{{name}}".',
+          'Done. Bank links brought over: {{accounts}}. Saved forecasts brought over: {{forecasts}}. Once everything looks right, you can delete "{{name}}".',
           {
             accounts: outcome.linked.length,
             forecasts: outcome.forecasts,
@@ -105,7 +106,7 @@ export function CarryOverCard() {
         syncAndDownload.mutate({});
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err, t('Something went wrong')));
     }
     setIsSaving(false);
   };
@@ -176,7 +177,7 @@ export function CarryOverCard() {
               >
                 <span>
                   {link.name}
-                  {link.institution && (
+                  {link.institution && link.institution !== link.name && (
                     <span className={css({ color: gw.muted })}>
                       {' '}
                       · {link.institution}
@@ -194,7 +195,9 @@ export function CarryOverCard() {
                   }
                   className={inputClass}
                 >
-                  <option value="">{<Trans>Leave it</Trans>}</option>
+                  <option value="">
+                    <Trans>Leave it</Trans>
+                  </option>
                   {accounts
                     .filter(account => !account.closed)
                     .map(account => (
@@ -207,9 +210,11 @@ export function CarryOverCard() {
             ))}
             {source.forecasts > 0 && (
               <div className={css({ color: gw.muted })}>
-                {t('{{count}} saved forecasts come along too.', {
-                  count: source.forecasts,
-                })}
+                {source.forecasts === 1
+                  ? t('Your saved forecast comes along too.')
+                  : t('{{number}} saved forecasts come along too.', {
+                      number: source.forecasts,
+                    })}
               </div>
             )}
             {error && <div className={css({ color: gw.red })}>{error}</div>}

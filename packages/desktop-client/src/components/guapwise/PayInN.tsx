@@ -31,6 +31,7 @@ import { mergeSyncedPrefs } from '#prefs/prefsSlice';
 import { useDispatch } from '#redux';
 
 import { CategorySelect } from './CategorySelect';
+import { errorText } from './errorText';
 import { GwPopover } from './GwPopover';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw } from './tokens';
@@ -260,7 +261,7 @@ function PayInNForm({
       onCreated?.();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err, t('Something went wrong')));
       setIsSaving(false);
     }
   };
@@ -286,7 +287,7 @@ function PayInNForm({
       onCreated?.();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err, t('Something went wrong')));
       setIsSaving(false);
     }
   };
@@ -431,7 +432,7 @@ function PayInNForm({
       onCreated?.();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err, t('Something went wrong')));
       setIsSaving(false);
     }
   };

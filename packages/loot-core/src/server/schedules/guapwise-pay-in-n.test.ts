@@ -632,4 +632,43 @@ describe('Pay in N', () => {
       new Set([planId, secondId]),
     );
   });
+  it('gives each plan its next instalment from one payment', async () => {
+    const { bank, klarna, category, planId } = await createFromSynced();
+    const other = await db.insertTransaction({
+      account: bank,
+      amount: -3000,
+      payee: klarna,
+      date: '2017-01-01',
+    });
+    const secondId = await runMutator(() =>
+      createPayInNPlan({
+        transactionId: other,
+        shop: 'Amazon',
+        provider: 'Klarna',
+        total: 9000,
+        count: 3,
+        every: 'month',
+        category,
+      }),
+    );
+    await loadRules();
+    // One charge for the next instalment of each: 40 + 30
+    const both = await db.insertTransaction({
+      account: bank,
+      amount: -7000,
+      payee: klarna,
+      date: '2017-01-10',
+    });
+    await runMutator(() =>
+      addPaymentToPayInNPlans({ ids: [planId, secondId], transactionId: both }),
+    );
+
+    const plans = await listPayInNPlans();
+    expect(
+      plans.map(p => [p.paidCount, p.leftAmount]).sort((a, b) => a[1] - b[1]),
+    ).toEqual([
+      [2, 3000],
+      [2, 4000],
+    ]);
+  });
 });

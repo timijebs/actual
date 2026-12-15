@@ -657,7 +657,9 @@ function UpcomingBox({
             '&:hover': { color: gw.gold },
           })}
         >
-          {t('{{count}} upcoming transaction', { count: items.length })}
+          {items.length === 1
+            ? t('1 upcoming transaction')
+            : t('{{number}} upcoming transactions', { number: items.length })}
         </button>
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>
           <PrivacyFilter>{format(total, 'financial')}</PrivacyFilter>

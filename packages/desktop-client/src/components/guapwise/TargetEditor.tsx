@@ -268,16 +268,22 @@ export function describeTarget(
         return t('A balance of {{amount}} by {{date}}', { amount, date });
       }
       if (target.repeat) {
-        return target.repeat.unit === 'year'
-          ? t('{{amount}} by {{date}}, then every {{count}} year', {
+        const every = target.repeat.every;
+        if (target.repeat.unit === 'year') {
+          return every === 1
+            ? t('{{amount}} by {{date}}, then every year', { amount, date })
+            : t('{{amount}} by {{date}}, then every {{every}} years', {
+                amount,
+                date,
+                every,
+              });
+        }
+        return every === 1
+          ? t('{{amount}} by {{date}}, then every month', { amount, date })
+          : t('{{amount}} by {{date}}, then every {{every}} months', {
               amount,
               date,
-              count: target.repeat.every,
-            })
-          : t('{{amount}} by {{date}}, then every {{count}} month', {
-              amount,
-              date,
-              count: target.repeat.every,
+              every,
             });
       }
       return t('{{amount}} by {{date}}', { amount, date });
@@ -681,6 +687,7 @@ export function TargetEditor({
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <MonthPicker
                 month={draft.dueMonth}
+                keepAhead
                 fromYear={thisYear - 1}
                 toYear={thisYear + 40}
                 onChange={dueMonth => update({ dueMonth })}

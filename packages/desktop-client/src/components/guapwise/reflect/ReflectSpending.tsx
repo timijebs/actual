@@ -372,7 +372,9 @@ export function SpendingBreakdown({
               size="small"
               note={
                 frequent
-                  ? t('{{count}} transactions', { count: frequent.count })
+                  ? frequent.count === 1
+                    ? t('1 transaction')
+                    : t('{{number}} transactions', { number: frequent.count })
                   : undefined
               }
             />

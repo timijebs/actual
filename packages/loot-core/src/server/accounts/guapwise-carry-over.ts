@@ -57,11 +57,19 @@ function sameName(a: string | null | undefined, b: string | null | undefined) {
 
 async function openOther(budgetId: string): Promise<Database | null> {
   const path = fs.join(fs.getBudgetDir(budgetId), 'db.sqlite');
-  if (!(await fs.exists(path))) {
+  // Opened where it is, as the app opens a budget: the older browser
+  // storage can't hand out a closed database's file as bytes. Only read.
+  try {
+    return await sqlite.openDatabase(path);
+  } catch {
+    // Fall back to a copy in memory
+  }
+  try {
+    const bytes = await fs.readFile(path, 'binary');
+    return bytes && bytes.length > 0 ? await sqlite.openDatabase(bytes) : null;
+  } catch {
     return null;
   }
-  const bytes = await fs.readFile(path, 'binary');
-  return sqlite.openDatabase(bytes);
 }
 
 function rows<T>(

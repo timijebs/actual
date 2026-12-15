@@ -900,13 +900,33 @@ export async function addPaymentToPayInNPlans({
     statuses.push(status);
   }
 
-  let left = -payment.amount;
-  const parts = statuses.map((status, index) => {
-    const isLast = index === statuses.length - 1;
-    const share = isLast ? left : Math.min(left, status.leftAmount);
-    left -= share;
-    return { status, share };
-  });
+  // Each plan first gets its next instalment (or a fair part of it when the
+  // payment is smaller than all of them together); anything above that pays
+  // the plans off in the order they were picked.
+  const paid = -payment.amount;
+  const nextOf = (status: PayInNPlanStatus) =>
+    Math.min(status.leftAmount, status.nextAmount ?? status.leftAmount);
+  const nextTotal = statuses.reduce((sum, status) => sum + nextOf(status), 0);
+  const shares = statuses.map(status =>
+    paid >= nextTotal
+      ? nextOf(status)
+      : Math.round((paid * nextOf(status)) / Math.max(1, nextTotal)),
+  );
+  let left = paid - shares.reduce((sum, share) => sum + share, 0);
+  if (left > 0) {
+    statuses.forEach((status, index) => {
+      const room = status.leftAmount - shares[index];
+      const extra = Math.max(0, Math.min(left, room));
+      shares[index] += extra;
+      left -= extra;
+    });
+  }
+  // Rounding (or paying a little more than owed) lands on the last plan.
+  shares[shares.length - 1] += left;
+  const parts = statuses.map((status, index) => ({
+    status,
+    share: shares[index],
+  }));
   if (parts.some(part => part.share <= 0)) {
     throw new Error(
       'This payment is smaller than the plans need. Pick fewer plans.',
