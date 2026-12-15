@@ -81,8 +81,8 @@ export function FloatableSidebar() {
         borderRight: `1px solid ${gw.line}`,
         opacity: sidebarShouldFloat && sidebar.hidden ? 0 : 1,
         pointerEvents: sidebarShouldFloat && sidebar.hidden ? 'none' : 'auto',
-        transition: `max-width .3s ease, opacity 0s ${
-          sidebarShouldFloat && sidebar.hidden ? '.3s' : '0s'
+        transition: `max-width .15s ease-out, opacity 0s ${
+          sidebarShouldFloat && sidebar.hidden ? '.15s' : '0s'
         }, box-shadow .5s, border-radius .5s, bottom .5s`,
       }}
     >
