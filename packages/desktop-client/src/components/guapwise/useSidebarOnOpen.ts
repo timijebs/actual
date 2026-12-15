@@ -8,9 +8,9 @@ export type SidebarChoice = 'pinned' | 'hidden' | 'keep';
 
 /** What each screen does with the sidebar until the user picks otherwise. */
 export const SIDEBAR_DEFAULTS: Record<SidebarScreen, SidebarChoice> = {
-  budget: 'hidden',
-  accounts: 'pinned',
-  insights: 'pinned',
+  budget: 'keep',
+  accounts: 'keep',
+  insights: 'keep',
 };
 
 export function isSidebarChoice(value: unknown): value is SidebarChoice {

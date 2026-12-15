@@ -37,7 +37,7 @@ import * as bindings from '#spreadsheet/bindings';
 import { AccountSyncCheck } from './accounts/AccountSyncCheck';
 import { AnimatedRefresh } from './AnimatedRefresh';
 import { Link } from './common/Link';
-import { useShowSlimRail } from './guapwise/SlimRail';
+import { useShowGwSidebar } from './guapwise/GwSidebar';
 import { HelpMenu } from './HelpMenu';
 import { LoggedInUser } from './LoggedInUser';
 import { NotificationsButton } from './news/NotificationsButton';
@@ -252,16 +252,15 @@ function ServerSyncButton({ style, isMobile = false }: ServerSyncButtonProps) {
 }
 
 /**
- * Opens the floating sidebar on screens too small for the slim rail. Where
- * the rail shows, its arrow does this job, and while the sidebar is pinned
- * there is nothing to open.
+ * Opens the floating sidebar on screens too small for the one-bar sidebar.
+ * Where that bar shows, its arrow does this job.
  */
 export function SidebarMenuButton() {
   const { t } = useTranslation();
   const sidebar = useSidebar();
   const [floatingSidebar] = useGlobalPref('floatingSidebar');
-  const showSlimRail = useShowSlimRail();
-  if ((!floatingSidebar && !sidebar.alwaysFloats) || showSlimRail) {
+  const showGwSidebar = useShowGwSidebar();
+  if ((!floatingSidebar && !sidebar.alwaysFloats) || showGwSidebar) {
     return null;
   }
   return (
