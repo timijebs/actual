@@ -31,7 +31,7 @@ import { EnableBankingCallback } from './EnableBankingCallback';
 import { FeatureErrorFallback } from './FeatureErrorFallback';
 import { GlobalKeys } from './GlobalKeys';
 import { PlanPage } from './guapwise/PlanPage';
-import { SlimRail } from './guapwise/SlimRail';
+import { SlimRail, useSlimRailPeekOffset } from './guapwise/SlimRail';
 import { MobileBankSyncAccountEditPage } from './mobile/banksync/MobileBankSyncAccountEditPage';
 import { MobileNavTabs } from './mobile/MobileNavTabs';
 import { TransactionEdit } from './mobile/transactions/TransactionEdit';
@@ -102,6 +102,7 @@ function RouterBehaviors() {
 
 export function FinancesApp() {
   const { isNarrowWidth } = useResponsive();
+  const peekOffset = useSlimRailPeekOffset();
   const sidebar = useSidebar();
   useMetaThemeColor(theme.mobileViewTheme);
 
@@ -234,6 +235,9 @@ export function FinancesApp() {
               flex: 1,
               overflow: 'hidden',
               width: '100%',
+              // GuapWise: a peeked-open sidebar pushes the page aside.
+              marginLeft: peekOffset,
+              transition: 'margin-left .3s cubic-bezier(.4,0,.2,1)',
               // The wide layout has no header of its own to absorb the status
               // bar in the mobile apps (zero elsewhere); the narrow layout's
               // page header handles it.

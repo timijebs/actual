@@ -18,6 +18,7 @@ import { getSidebarMenuItemPath } from '#components/sidebar/sidebarMenu';
 import { useSidebar } from '#components/sidebar/SidebarProvider';
 import { useSidebarMenuItemDetails } from '#components/sidebar/useSidebarMenuItemDetails';
 import { useGlobalPref } from '#hooks/useGlobalPref';
+import { useLocalPref } from '#hooks/useLocalPref';
 import { useSidebarMenu } from '#hooks/useSidebarMenu';
 import { replaceModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
@@ -83,7 +84,69 @@ export function SlimRail() {
         zIndex: 1,
       })}
     >
-      <div style={{ padding: '10px 0 2px' }}>
+      {/* Same logo spot as the sidebar header, and the same Switch file. */}
+      <div
+        style={{
+          width: '100%',
+          display: 'flex',
+          justifyContent: 'center',
+          padding: '12px 0 8px',
+          borderBottom: `1px solid ${gw.line}`,
+        }}
+      >
+        <Tooltip
+          content={t('Switch file')}
+          placement="right"
+          style={styles.tooltip}
+          triggerProps={{ delay: 500, isDisabled: isTouchDevice() }}
+        >
+          <Button
+            variant="bare"
+            aria-label={t('Switch file')}
+            className={css({
+              backgroundColor: 'transparent',
+              '&[data-hovered], &[data-focus-visible]': {
+                backgroundColor: gw.tile,
+              },
+            })}
+            style={{ padding: 4, margin: -4, flexShrink: 0 }}
+            onPress={() => void dispatch(closeBudget())}
+          >
+            <GuapwiseLogoTile />
+          </Button>
+        </Tooltip>
+      </div>
+
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 2,
+          paddingTop: 4,
+        }}
+      >
+        {sidebarItems.map(item => (
+          <RailLink
+            key={item.id}
+            title={itemDetails[item.id].title}
+            Icon={itemDetails[item.id].Icon}
+            to={getSidebarMenuItemPath(item.id, true)}
+          />
+        ))}
+        <RailLink
+          title={t('All accounts')}
+          Icon={SvgCreditCard}
+          to="/accounts"
+          isExact
+        />
+      </div>
+
+      <div style={{ flex: 1 }} />
+
+      <div
+        style={{ padding: '4px 0', display: 'flex', justifyContent: 'center' }}
+      >
         <Tooltip content={t('Show the sidebar')} placement="right">
           <button
             type="button"
@@ -118,66 +181,6 @@ export function SlimRail() {
           </button>
         </Tooltip>
       </div>
-
-      {/* Same logo spot as the sidebar header, and the same Switch file. */}
-      <div
-        style={{
-          width: '100%',
-          display: 'flex',
-          justifyContent: 'center',
-          padding: '4px 0 12px',
-          borderBottom: `1px solid ${gw.line}`,
-        }}
-      >
-        <Tooltip
-          content={t('Switch file')}
-          placement="right"
-          style={styles.tooltip}
-          triggerProps={{ delay: 500, isDisabled: isTouchDevice() }}
-        >
-          <Button
-            variant="bare"
-            aria-label={t('Switch file')}
-            className={css({
-              backgroundColor: 'transparent',
-              '&[data-hovered], &[data-focus-visible]': {
-                backgroundColor: gw.tile,
-              },
-            })}
-            style={{ padding: 4, flexShrink: 0 }}
-            onPress={() => void dispatch(closeBudget())}
-          >
-            <GuapwiseLogoTile />
-          </Button>
-        </Tooltip>
-      </div>
-
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 2,
-          paddingTop: 6,
-        }}
-      >
-        {sidebarItems.map(item => (
-          <RailLink
-            key={item.id}
-            title={itemDetails[item.id].title}
-            Icon={itemDetails[item.id].Icon}
-            to={getSidebarMenuItemPath(item.id, true)}
-          />
-        ))}
-        <RailLink
-          title={t('All accounts')}
-          Icon={SvgCreditCard}
-          to="/accounts"
-          isExact
-        />
-      </div>
-
-      <div style={{ flex: 1 }} />
 
       <div
         style={{
@@ -257,4 +260,18 @@ function RailLink({
       </NavLink>
     </Tooltip>
   );
+}
+
+/**
+ * How far the page moves right while the full sidebar is peeked open over the
+ * rail, so the sidebar pushes the page like YNAB's does. Zero otherwise.
+ */
+export function useSlimRailPeekOffset() {
+  const showRail = useShowSlimRail();
+  const sidebar = useSidebar();
+  const { width } = useResponsive();
+  const [saved] = useLocalPref('sidebarWidth');
+  if (!showRail || sidebar.hidden) return 0;
+  const open = Math.min(width / 3, Math.max(200, saved || 270));
+  return Math.max(0, open - SLIM_RAIL_WIDTH);
 }

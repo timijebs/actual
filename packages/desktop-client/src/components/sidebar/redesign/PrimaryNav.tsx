@@ -20,7 +20,7 @@ export function PrimaryNav() {
       data-testid="sidebar-primary-buttons"
       style={{
         flexShrink: 0,
-        padding: `${spacing.xs}px ${spacing.sm}px 0`,
+        padding: `${spacing.xs}px ${spacing.sm}px 0 10px`,
       }}
     >
       {sidebarItems.map(item => (

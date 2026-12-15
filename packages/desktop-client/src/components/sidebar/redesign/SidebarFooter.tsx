@@ -20,7 +20,7 @@ export function SidebarFooter() {
       style={{
         flexShrink: 0,
         borderTop: `1px solid ${theme.sidebarBorder}`,
-        padding: spacing.sm,
+        padding: `${spacing.sm}px ${spacing.sm}px ${spacing.sm}px 10px`,
       }}
     >
       <Button
@@ -35,6 +35,7 @@ export function SidebarFooter() {
           justifyContent: 'flex-start',
           gap: spacing.sm,
           padding: spacing.sm,
+          paddingLeft: 26,
           marginBottom: 4,
           borderRadius: radius.sm,
           fontSize: 14,
