@@ -4,6 +4,7 @@ import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { View } from '@actual-app/components/view';
 import { useDebounceCallback } from 'usehooks-ts';
 
+import { gw } from '#components/guapwise/tokens';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useGlobalPref } from '#hooks/useGlobalPref';
 
@@ -74,16 +75,15 @@ export function FloatableSidebar() {
             : // oxlint-disable-next-line actual/no-color-literals
               '0 15px 30px 0 rgba(0,0,0,0.25), 0 3px 15px 0 rgba(0,0,0,.5)',
         transform: `translateY(${!sidebarShouldFloat ? -8 : 0}px)`,
-        // GuapWise: a hidden sidebar is the slim rail; opening grows out of
-        // the rail's width instead of sliding in from the screen edge.
-        clipPath:
-          sidebarShouldFloat && sidebar.hidden
-            ? 'inset(0 calc(100% - 64px) 0 0)'
-            : 'inset(0 0 0 0)',
+        // GuapWise: opening widens the slim rail: the sidebar starts as wide
+        // as the rail, and its right edge (the rail's line) travels out.
+        maxWidth: sidebarShouldFloat && sidebar.hidden ? 64 : 480,
+        borderRight: `1px solid ${gw.line}`,
         opacity: sidebarShouldFloat && sidebar.hidden ? 0 : 1,
         pointerEvents: sidebarShouldFloat && sidebar.hidden ? 'none' : 'auto',
-        transition:
-          'clip-path .35s ease, opacity .25s, box-shadow .5s, border-radius .5s, bottom .5s',
+        transition: `max-width .3s ease, opacity 0s ${
+          sidebarShouldFloat && sidebar.hidden ? '.3s' : '0s'
+        }, box-shadow .5s, border-radius .5s, bottom .5s`,
       }}
     >
       {newSidebarUIEnabled ? <SidebarRedesign /> : <Sidebar />}
