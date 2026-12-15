@@ -4,6 +4,7 @@ import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { View } from '@actual-app/components/view';
 import { useDebounceCallback } from 'usehooks-ts';
 
+import { useShowGwSidebar } from '#components/guapwise/GwSidebar';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useGlobalPref } from '#hooks/useGlobalPref';
 
@@ -18,6 +19,8 @@ export function FloatableSidebar() {
 
   const sidebar = useSidebar();
   const { isNarrowWidth } = useResponsive();
+  // GuapWise: on wide screens the one-bar sidebar (GwSidebar) takes over.
+  const showGwSidebar = useShowGwSidebar();
 
   const sidebarShouldFloat = floatingSidebar || sidebar.alwaysFloats;
   const debouncedHideSidebar = useDebounceCallback(
@@ -44,7 +47,7 @@ export function FloatableSidebar() {
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [sidebarShouldFloat, hidden, setHidden]);
 
-  return isNarrowWidth ? null : (
+  return isNarrowWidth || showGwSidebar ? null : (
     <View
       ref={sidebarRef}
       onMouseOver={
