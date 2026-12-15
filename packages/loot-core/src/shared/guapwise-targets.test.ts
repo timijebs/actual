@@ -34,6 +34,31 @@ describe('evaluateTarget', () => {
     day: null,
   };
 
+  it('adds Pay in N instalments on top of what the target asks', () => {
+    const shopping: GwTarget = {
+      cadence: 'monthly',
+      amount: 4000,
+      mode: 'set-aside',
+      day: null,
+    };
+    // Assigned 40 for the target, a 35 instalment is due too.
+    const result = evaluateTarget(
+      shopping,
+      month({ budgeted: 4000, balance: 4000, extra: 3500 }),
+    );
+    expect(result).toMatchObject({
+      amount: 7500,
+      cost: 7500,
+      need: 3500,
+      extra: 3500,
+    });
+    const capped = evaluateTarget(
+      { ...groceries, cap: 1000 },
+      month({ extra: 500 }),
+    );
+    expect(capped.cost).toBe(1500);
+  });
+
   it('tops a refill target up from what is there this month', () => {
     const result = evaluateTarget(
       groceries,

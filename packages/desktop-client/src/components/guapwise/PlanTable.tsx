@@ -47,6 +47,7 @@ import {
 import { useSnoozed } from './useSnoozed';
 import { evaluateFor, useTarget } from './useTarget';
 import { useUndoAvailability } from './useUndoAvailability';
+import { usePayInNMonth } from './usePayInNMonth';
 import { useUpcoming } from './useUpcoming';
 import type { Upcoming } from './useUpcoming';
 
@@ -1087,6 +1088,7 @@ function useCategoryNumbers(
   const balance =
     useEnvelopeSheetValue(envelopeBudget.catBalance(categoryId)) ?? 0;
   const isSnoozed = snoozed.ids.includes(categoryId);
+  const payInN = usePayInNMonth(month).byCategory.get(categoryId)?.month ?? 0;
   return {
     budgeted,
     spent,
@@ -1096,6 +1098,7 @@ function useCategoryNumbers(
       spent,
       balance,
       isSnoozed,
+      payInN,
     }),
     isSnoozed,
   };
@@ -1113,6 +1116,17 @@ function targetHint(
 ) {
   const dueDay = numbers.target?.dueDay ?? null;
   const hasStarted = (numbers.target?.funded ?? 0) > 0;
+  // The target itself is in: what's missing is for Pay in N instalments.
+  const extra = numbers.target?.extra ?? 0;
+  if (
+    numbers.target &&
+    extra > 0 &&
+    numbers.target.funded >= numbers.target.amount - extra
+  ) {
+    return hasStarted
+      ? t('{{amount}} more for Pay in N', { amount })
+      : t('Needs {{amount}} for Pay in N', { amount });
+  }
   if (dueDay != null) {
     const day = monthUtils.format(
       `${month}-${String(dueDay).padStart(2, '0')}`,

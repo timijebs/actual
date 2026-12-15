@@ -19,7 +19,7 @@ import { setBudget } from './actions';
 import {
   billsCost,
   billsNeed,
-  getScheduledBills,
+  getBillsAndPayInN,
 } from './guapwise-scheduled-bills';
 import type { ScheduledBills } from './guapwise-scheduled-bills';
 
@@ -129,6 +129,8 @@ function targetsForCategory(
   isSnoozed: boolean,
   targets: GwTarget[] | undefined,
   bills: ScheduledBills | undefined,
+  /** The month's Pay in N instalments, positive cents. */
+  payInN = 0,
 ) {
   const target = targetForMonth(targets ?? [], month);
   const sheetName = monthUtils.sheetForMonth(month);
@@ -145,6 +147,7 @@ function targetsForCategory(
         carried: leftover - budgeted - spent,
         balance: leftover,
         isSnoozed,
+        extra: payInN,
       })
     : null;
 
@@ -197,7 +200,7 @@ export async function previewAutoAssign({
   const ids = await getExpenseCategoryIds(categoryIds);
   const snoozed = await getSnoozedIds(month);
   const targets = await getTargets();
-  const bills = await getScheduledBills(month);
+  const { bills, payInN } = await getBillsAndPayInN(month);
   const totals: AutoAssignPreview = {
     underfunded: 0,
     'assigned-last-month': 0,
@@ -228,6 +231,7 @@ export async function previewAutoAssign({
       snoozed.has(id),
       targets.get(id),
       bills.get(id),
+      payInN.get(id)?.month,
     );
     totals.targets += goal;
     totals.bills += billTotal;
@@ -263,10 +267,13 @@ export async function applyAutoAssign({
   const ids = await getExpenseCategoryIds(categoryIds);
   const snoozed = await getSnoozedIds(month);
   const targets = await getTargets();
-  const bills =
+  const { bills, payInN } =
     option === 'underfunded'
-      ? await getScheduledBills(month)
-      : new Map<string, ScheduledBills>();
+      ? await getBillsAndPayInN(month)
+      : {
+          bills: new Map<string, ScheduledBills>(),
+          payInN: new Map<string, { month: number }>(),
+        };
   await batchMessages(async () => {
     for (const id of ids) {
       const { budgeted, values } = targetsForCategory(
@@ -275,6 +282,7 @@ export async function applyAutoAssign({
         snoozed.has(id),
         targets.get(id),
         bills.get(id),
+        payInN.get(id)?.month,
       );
       const amount = values[option];
       if (amount !== budgeted) {

@@ -28,6 +28,7 @@ import {
   instalmentDates,
   laterInstalmentsRecurrence,
   PAY_IN_N_EVERY,
+  payInNByCategory,
   PAY_IN_N_MAX,
   PAY_IN_N_MIN,
   payInNNote,
@@ -36,6 +37,8 @@ import {
 } from '#shared/guapwise-pay-in-n';
 import type {
   PayInNEvery,
+  PayInNMonth,
+  PayInNPayment,
   PayInNPlan,
   PayInNPlanStatus,
 } from '#shared/guapwise-pay-in-n';
@@ -741,6 +744,77 @@ export async function listPayInNPlans(): Promise<PayInNPlanStatus[]> {
   return plans.sort((a, b) =>
     (a.nextDate ?? '').localeCompare(b.nextDate ?? ''),
   );
+}
+
+/** Every plan's schedule id, finished plans included. */
+export async function getPayInNPlanIds(): Promise<Set<string>> {
+  const rows = await db.all<{ id: string }>(
+    `SELECT id FROM preferences WHERE id LIKE '${PLAN_PREF}%'`,
+  );
+  return new Set(rows.map(row => row.id.slice(PLAN_PREF.length)));
+}
+
+/**
+ * What Pay in N costs each category in `month`: the instalments paid in it
+ * and the ones due in it that are still to pay. The Budget counts them like
+ * scheduled bills, so they are left out of the plans' schedules there.
+ */
+export async function getPayInNMonth({ month }: { month: string }): Promise<{
+  byCategory: Record<string, PayInNMonth>;
+  /** Every plan, finished ones included, by its schedule id. */
+  plans: Record<
+    string,
+    Pick<
+      PayInNPlan,
+      'shop' | 'provider' | 'count' | 'dates' | 'payLaterAccount' | 'bankAccount'
+    >
+  >;
+}> {
+  const rows = await db.all<{ id: string; value: string | null }>(
+    `SELECT id, value FROM preferences WHERE id LIKE '${PLAN_PREF}%'`,
+  );
+  const statuses: PayInNPlanStatus[] = [];
+  const payments: PayInNPayment[] = [];
+  const plans: Awaited<ReturnType<typeof getPayInNMonth>>['plans'] = {};
+  const start = db.toDateRepr(monthUtils.firstDayOfMonth(month));
+  const end = db.toDateRepr(monthUtils.lastDayOfMonth(month));
+  for (const row of rows) {
+    const id = row.id.slice(PLAN_PREF.length);
+    const plan = readPayInNPlan(row.value);
+    if (!plan) continue;
+    plans[id] = {
+      shop: plan.shop,
+      provider: plan.provider,
+      count: plan.count,
+      dates: plan.dates,
+      payLaterAccount: plan.payLaterAccount,
+      bankAccount: plan.bankAccount,
+    };
+    const status = await planStatus(id, plan);
+    if (!status) continue;
+    statuses.push(status);
+    const paid = await db.all<{ date: number; amount: number }>(
+      `SELECT date, amount FROM v_transactions
+       WHERE account = ? AND is_parent = 0 AND date >= ? AND date <= ?
+         AND (schedule = ? OR id = ?)`,
+      [plan.bankAccount, start, end, id, plan.firstPaymentId],
+    );
+    for (const payment of paid) {
+      if (payment.amount >= 0) continue;
+      payments.push({
+        planId: id,
+        date: db.fromDateRepr(payment.date),
+        amount: -payment.amount,
+      });
+    }
+  }
+  const byCategory = payInNByCategory(
+    statuses,
+    payments,
+    month,
+    monthUtils.currentDay(),
+  );
+  return { byCategory: Object.fromEntries(byCategory), plans };
 }
 
 async function loadOpenPlan(id: string) {

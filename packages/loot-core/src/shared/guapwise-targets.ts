@@ -58,6 +58,11 @@ export type TargetMonth = {
   /** Available at the end of the month, integer cents. */
   balance: number;
   isSnoozed?: boolean;
+  /**
+   * Pay in N instalments of the category in the month, positive cents. They
+   * were bought already, so they come on top of what the target asks for.
+   */
+  extra?: number;
 };
 
 export type TargetResult = {
@@ -90,6 +95,8 @@ export type TargetResult = {
    * for nothing any more, and is neither reached nor missed until edited.
    */
   overdue?: string | null;
+  /** The part of `amount` that is Pay in N instalments. */
+  extra?: number;
 };
 
 /** Whether the target already applies in `month` (it starts at `from`). */
@@ -200,8 +207,17 @@ export function nextWeeklyDate(target: GwTarget, from: string): string {
  */
 export function evaluateTarget(
   target: GwTarget,
-  { month, currentMonth, budgeted, carried, balance, isSnoozed }: TargetMonth,
+  {
+    month,
+    currentMonth,
+    budgeted,
+    carried,
+    balance,
+    isSnoozed,
+    extra: payInN = 0,
+  }: TargetMonth,
 ): TargetResult {
+  const instalments = Math.max(0, Math.round(payInN));
   const amount = Math.max(0, target.amount);
   const carriedIn = Math.max(0, carried);
   const isFuture = month > currentMonth;
@@ -210,11 +226,12 @@ export function evaluateTarget(
     funded: number,
     extra: Partial<TargetResult> = {},
   ): TargetResult => {
-    const total = Math.max(0, Math.round(asked));
+    const total = Math.max(0, Math.round(asked)) + instalments;
     const need = isSnoozed ? 0 : Math.max(0, total - funded);
     return {
       amount: total,
       cost: total,
+      extra: instalments,
       funded,
       need,
       progress: percent(funded, total),
@@ -257,7 +274,7 @@ export function evaluateTarget(
         : null;
     return finish(level, already + Math.max(0, budgeted), {
       dueDay,
-      cost: cap == null ? perMonth : Math.min(perMonth, cap),
+      cost: (cap == null ? perMonth : Math.min(perMonth, cap)) + instalments,
     });
   }
 

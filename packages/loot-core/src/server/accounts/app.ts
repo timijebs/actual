@@ -69,6 +69,8 @@ export type AccountHandlers = {
   'pluggyai-accounts-link': typeof linkPluggyAiAccount;
   'akahu-accounts-link': typeof linkAkahuAccount;
   'enablebanking-accounts-link': typeof linkEnableBankingAccount;
+  'guapwise/link-bank-accounts': typeof guapwiseLinkBankAccounts;
+  'guapwise/bank-sync-start-date': typeof guapwiseBankSyncStartDate;
   'guapwise/carry-over-sources': typeof carryOver.listCarryOverSources;
   'guapwise/carry-over-apply': typeof carryOver.applyCarryOver;
   'account-create': typeof createAccount;
@@ -478,7 +480,17 @@ async function linkAkahuAccount({
   return 'ok';
 }
 
-async function linkEnableBankingAccount({
+async function linkEnableBankingAccount(
+  params: LinkAccountBaseParams & {
+    externalAccount: SyncServerEnableBankingAccount;
+  },
+) {
+  await linkEnableBankingAccountCounted(params);
+  return 'ok';
+}
+
+/** Links one bank account and imports from it; says what came in. */
+async function linkEnableBankingAccountCounted({
   externalAccount,
   upgradingId,
   offBudget = false,
@@ -560,7 +572,7 @@ async function linkEnableBankingAccount({
     startingBalance,
   );
 
-  await handleSyncResponse(syncRes, id);
+  const synced = await handleSyncResponse(syncRes, id);
 
   connection.send('sync-event', {
     type: 'success',
@@ -568,7 +580,89 @@ async function linkEnableBankingAccount({
     tables: ['transactions', 'accounts', 'prefs'],
   });
 
-  return 'ok';
+  return {
+    id,
+    added: synced.newTransactions.length,
+    matched: synced.matchedTransactions.length,
+  };
+}
+
+type GuapwiseBankLink = {
+  externalAccount: SyncServerEnableBankingAccount;
+  /** An account to link; a new one is made when left out. */
+  upgradingId?: string | undefined;
+  offBudget?: boolean | undefined;
+  startingDate?: string | undefined;
+};
+
+/**
+ * GuapWise: links several accounts of one bank at once (one approval at
+ * the bank covers them all) and imports from each straight away. One that
+ * fails to import stays linked, and says why.
+ */
+async function guapwiseLinkBankAccounts({
+  links,
+}: {
+  links: GuapwiseBankLink[];
+}): Promise<
+  Array<{
+    externalId: string;
+    accountId: string | null;
+    added: number;
+    matched: number;
+    error: string | null;
+  }>
+> {
+  const results = [];
+  for (const each of links) {
+    try {
+      const { id, added, matched } = await linkEnableBankingAccountCounted({
+        externalAccount: each.externalAccount,
+        upgradingId: each.upgradingId,
+        offBudget: each.offBudget ?? false,
+        startingDate: each.startingDate,
+      });
+      results.push({
+        externalId: each.externalAccount.account_id,
+        accountId: id,
+        added,
+        matched,
+        error: null,
+      });
+    } catch (error) {
+      const linked = await db.first<{ id: string }>(
+        'SELECT id FROM accounts WHERE account_id = ? AND tombstone = 0',
+        [each.externalAccount.account_id],
+      );
+      results.push({
+        externalId: each.externalAccount.account_id,
+        accountId: linked?.id ?? null,
+        added: 0,
+        matched: 0,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  connection.send('sync-event', {
+    type: 'success',
+    tables: ['transactions', 'accounts', 'prefs'],
+  });
+  return results;
+}
+
+/**
+ * GuapWise: the first day a new bank link will import from. An account
+ * with transactions picks up where they are; a new one goes back 90 days.
+ */
+async function guapwiseBankSyncStartDate({
+  accountId,
+}: {
+  accountId?: string | null;
+}) {
+  if (accountId) {
+    return bankSync.getAccountSyncStartDate(accountId);
+  }
+  return monthUtils.subDays(monthUtils.currentDay(), 89);
 }
 
 async function createAccount({
@@ -1191,7 +1285,14 @@ async function enableBankingCompleteAuth({
 
 const enableBankingPollControllers = new Map<string, AbortController>();
 
-async function enableBankingPollAuth({ state }: { state: string }) {
+async function enableBankingPollAuth({
+  state,
+  peek,
+}: {
+  state: string;
+  /** GuapWise: answer at once, with `pending` if the bank isn't done yet. */
+  peek?: boolean;
+}) {
   const userToken = await asyncStorage.getItem('user-token');
 
   if (!userToken) {
@@ -1209,7 +1310,7 @@ async function enableBankingPollAuth({ state }: { state: string }) {
   try {
     return await post(
       serverConfig.ENABLEBANKING_SERVER + '/poll-auth',
-      { state },
+      { state, peek },
       {
         'X-ACTUAL-TOKEN': userToken,
       },
@@ -1870,6 +1971,8 @@ app.method('simplefin-accounts-link', linkSimpleFinAccount);
 app.method('pluggyai-accounts-link', linkPluggyAiAccount);
 app.method('akahu-accounts-link', linkAkahuAccount);
 app.method('enablebanking-accounts-link', linkEnableBankingAccount);
+app.method('guapwise/link-bank-accounts', guapwiseLinkBankAccounts);
+app.method('guapwise/bank-sync-start-date', guapwiseBankSyncStartDate);
 app.method('guapwise/carry-over-sources', carryOver.listCarryOverSources);
 app.method('guapwise/carry-over-apply', mutator(carryOver.applyCarryOver));
 app.method('account-create', mutator(undoable(createAccount)));

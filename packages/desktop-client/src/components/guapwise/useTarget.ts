@@ -101,6 +101,8 @@ export function evaluateFor(
     spent: number;
     balance: number;
     isSnoozed?: boolean;
+    /** The month's Pay in N instalments, positive cents. */
+    payInN?: number;
   },
 ): TargetResult | null {
   // Before its first month a target asks for nothing, like having none.
@@ -112,5 +114,6 @@ export function evaluateFor(
     carried: numbers.balance - numbers.budgeted - numbers.spent,
     balance: numbers.balance,
     isSnoozed: numbers.isSnoozed,
+    extra: numbers.payInN,
   });
 }

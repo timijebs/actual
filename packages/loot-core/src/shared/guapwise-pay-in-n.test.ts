@@ -1,10 +1,12 @@
 import {
   instalmentDates,
   laterInstalmentsRecurrence,
+  payInNByCategory,
   payInNNote,
   readPayInNPlan,
   splitInstalments,
 } from './guapwise-pay-in-n';
+import type { PayInNPlan } from './guapwise-pay-in-n';
 
 describe('Pay in N maths', () => {
   it('splits evenly, with leftover cents on the first instalment', () => {
@@ -82,5 +84,78 @@ describe('Pay in N maths', () => {
     expect(payInNNote({ count: 3, shop: 'Zalando' }, 2)).toBe(
       'Pay in 3 · Zalando · 2/3',
     );
+  });
+});
+
+describe('Pay in N in the month', () => {
+  const plan: PayInNPlan = {
+    version: 1,
+    shop: 'Headphones',
+    provider: 'Klarna',
+    total: 18000,
+    count: 4,
+    every: 'month',
+    amounts: [4500, 4500, 4500, 4500],
+    dates: ['2026-11-18', '2026-12-18', '2027-01-18', '2027-02-18'],
+    bankAccount: 'bank',
+    payLaterAccount: 'later',
+    category: 'shopping',
+    purchaseId: 'purchase',
+    firstPaymentId: 'first',
+  };
+  const status = (paidCount: number) => ({
+    id: 'p1',
+    plan,
+    paidCount,
+    paidAmount: 4500 * paidCount,
+    leftAmount: 18000 - 4500 * paidCount,
+    nextDate: plan.dates[paidCount] ?? null,
+    nextAmount: paidCount < 4 ? 4500 : null,
+    completed: paidCount >= 4,
+  });
+
+  it('counts an unpaid instalment in the month it is due', () => {
+    const byCat = payInNByCategory(
+      [status(1)],
+      [{ planId: 'p1', date: '2026-11-18', amount: 4500 }],
+      '2026-12',
+      '2026-12-10',
+    );
+    expect(byCat.get('shopping')).toMatchObject({
+      month: 4500,
+      upcoming: 4500,
+      items: [{ n: 2, date: '2026-12-18', paid: false }],
+    });
+  });
+
+  it('counts a paid instalment in the month it was paid, not again when due', () => {
+    // January's instalment paid early, on 20 December.
+    const payments = [
+      { planId: 'p1', date: '2026-11-18', amount: 4500 },
+      { planId: 'p1', date: '2026-12-18', amount: 4500 },
+      { planId: 'p1', date: '2026-12-20', amount: 4500 },
+    ];
+    const dec = payInNByCategory([status(3)], payments, '2026-12', '2026-12-21');
+    expect(dec.get('shopping')).toMatchObject({ month: 9000, upcoming: 0 });
+    const jan = payInNByCategory([status(3)], payments, '2027-01', '2026-12-21');
+    expect(jan.get('shopping')).toBeUndefined();
+    const feb = payInNByCategory([status(3)], payments, '2027-02', '2026-12-21');
+    expect(feb.get('shopping')).toMatchObject({ month: 4500, upcoming: 4500 });
+  });
+
+  it('keeps a late instalment in the current month until it is paid', () => {
+    const byCat = payInNByCategory([status(1)], [], '2027-01', '2027-01-05');
+    expect(byCat.get('shopping')).toMatchObject({ month: 9000, upcoming: 9000 });
+    // Past months only show what was paid.
+    expect(
+      payInNByCategory([status(1)], [], '2026-12', '2027-01-05').size,
+    ).toBe(0);
+  });
+
+  it('skips plans without a category', () => {
+    const noCategory = { ...status(1), plan: { ...plan, category: null } };
+    expect(
+      payInNByCategory([noCategory], [], '2026-12', '2026-12-01').size,
+    ).toBe(0);
   });
 });

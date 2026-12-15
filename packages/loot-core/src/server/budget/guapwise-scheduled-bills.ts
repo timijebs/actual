@@ -8,6 +8,10 @@
 // to the target, so nothing is counted twice.
 import { aqlQuery } from '#server/aql';
 import * as db from '#server/db';
+import {
+  getPayInNMonth,
+  getPayInNPlanIds,
+} from '#server/schedules/guapwise-pay-in-n';
 import { runRules } from '#server/transactions/transaction-rules';
 import * as monthUtils from '#shared/months';
 import { q } from '#shared/query';
@@ -40,8 +44,11 @@ export async function getScheduledBills(
   const { data } = await aqlQuery(
     q('schedules').filter({ completed: false }).select('*'),
   );
-  const schedules = data as ScheduleEntity[];
-  if (schedules.length === 0) return bills;
+  // Pay in N plans count from their own instalments, below.
+  const planIds = await getPayInNPlanIds();
+  const schedules = (data as ScheduleEntity[]).filter(
+    schedule => !planIds.has(schedule.id),
+  );
 
   const monthStart = monthUtils.firstDayOfMonth(month);
   const monthEnd = monthUtils.lastDayOfMonth(month);
@@ -92,6 +99,24 @@ export async function getScheduledBills(
     }
   }
   return bills;
+}
+
+/**
+ * The scheduled bills of categories with no target, with each category's
+ * Pay in N instalments added in, and the instalments on their own (a
+ * category with a target adds them on top of it).
+ */
+export async function getBillsAndPayInN(month: string) {
+  const bills = await getScheduledBills(month);
+  const { byCategory } = await getPayInNMonth({ month });
+  const payInN = new Map(Object.entries(byCategory));
+  for (const [category, instalments] of payInN) {
+    const entry = bills.get(category) ?? { upcoming: 0, month: 0 };
+    entry.upcoming -= instalments.upcoming;
+    entry.month -= instalments.month;
+    bills.set(category, entry);
+  }
+  return { bills, payInN };
 }
 
 /**
