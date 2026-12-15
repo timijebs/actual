@@ -44,10 +44,10 @@ import {
   rightAlignedPrivacy,
   scrollAreaClass,
 } from './tokens';
+import { usePayInNMonth } from './usePayInNMonth';
 import { useSnoozed } from './useSnoozed';
 import { evaluateFor, useTarget } from './useTarget';
 import { useUndoAvailability } from './useUndoAvailability';
-import { usePayInNMonth } from './usePayInNMonth';
 import { useUpcoming } from './useUpcoming';
 import type { Upcoming } from './useUpcoming';
 

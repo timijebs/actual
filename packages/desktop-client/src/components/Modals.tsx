@@ -1,10 +1,11 @@
-// @ts-strict-ignore
 import React, { Fragment, useEffect, useEffectEvent } from 'react';
 import { useLocation } from 'react-router';
 
 import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
 
+// @ts-strict-ignore
+import { BankLinkModal } from '#components/guapwise/BankLinkModal';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useModalState } from '#hooks/useModalState';
 import { SheetNameProvider } from '#hooks/useSheetName';
@@ -214,6 +215,9 @@ export function Modals() {
 
         case 'enablebanking-init':
           return <EnableBankingInitialiseModal key={key} {...modal.options} />;
+
+        case 'guapwise-bank-link':
+          return <BankLinkModal key={key} {...modal.options} />;
 
         case 'enablebanking-external-msg':
           return <EnableBankingExternalMsgModal key={key} {...modal.options} />;

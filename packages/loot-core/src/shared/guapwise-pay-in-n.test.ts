@@ -135,17 +135,35 @@ describe('Pay in N in the month', () => {
       { planId: 'p1', date: '2026-12-18', amount: 4500 },
       { planId: 'p1', date: '2026-12-20', amount: 4500 },
     ];
-    const dec = payInNByCategory([status(3)], payments, '2026-12', '2026-12-21');
+    const dec = payInNByCategory(
+      [status(3)],
+      payments,
+      '2026-12',
+      '2026-12-21',
+    );
     expect(dec.get('shopping')).toMatchObject({ month: 9000, upcoming: 0 });
-    const jan = payInNByCategory([status(3)], payments, '2027-01', '2026-12-21');
+    const jan = payInNByCategory(
+      [status(3)],
+      payments,
+      '2027-01',
+      '2026-12-21',
+    );
     expect(jan.get('shopping')).toBeUndefined();
-    const feb = payInNByCategory([status(3)], payments, '2027-02', '2026-12-21');
+    const feb = payInNByCategory(
+      [status(3)],
+      payments,
+      '2027-02',
+      '2026-12-21',
+    );
     expect(feb.get('shopping')).toMatchObject({ month: 4500, upcoming: 4500 });
   });
 
   it('keeps a late instalment in the current month until it is paid', () => {
     const byCat = payInNByCategory([status(1)], [], '2027-01', '2027-01-05');
-    expect(byCat.get('shopping')).toMatchObject({ month: 9000, upcoming: 9000 });
+    expect(byCat.get('shopping')).toMatchObject({
+      month: 9000,
+      upcoming: 9000,
+    });
     // Past months only show what was paid.
     expect(
       payInNByCategory([status(1)], [], '2026-12', '2027-01-05').size,

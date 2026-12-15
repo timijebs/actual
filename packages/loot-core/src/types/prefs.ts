@@ -143,6 +143,17 @@ export type LocalPrefs = Partial<{
    * bank" banner hidden after the user chose to hide it for a day.
    */
   'guapwise.bankBannerHiddenUntil': number;
+  /**
+   * GuapWise: a bank link started on this device and not finished yet, so
+   * it can be picked up again ("Finish linking LCL").
+   */
+  'guapwise.pendingBankLink': {
+    state: string;
+    authUrl: string;
+    bank: { name: string; country: string };
+    upgradingAccountId: string | null;
+    startedAt: number;
+  };
 }>;
 
 export type Theme = 'light' | 'dark' | 'auto' | 'midnight' | string;

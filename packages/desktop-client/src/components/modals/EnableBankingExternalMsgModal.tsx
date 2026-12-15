@@ -31,7 +31,7 @@ type BankOption = {
   maxConsentValidity?: number;
 };
 
-function useAvailableBanks(
+export function useAvailableBanks(
   country: string | undefined,
   refetchKey?: boolean | null,
 ) {

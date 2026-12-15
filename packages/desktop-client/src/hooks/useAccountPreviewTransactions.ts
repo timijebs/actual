@@ -186,7 +186,7 @@ export function isScheduleRelevantToAccount({
     // (such as a Pay in N plan paying into "Pay later").
     if (
       action.op === 'set' &&
-      action.field === 'payee' &&
+      (action.field === 'payee' || action.field === 'description') &&
       !action.options?.splitIndex &&
       typeof action.value === 'string' &&
       getTransferAccountByPayee(action.value)?.id === accountId

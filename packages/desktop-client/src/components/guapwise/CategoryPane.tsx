@@ -41,9 +41,9 @@ import {
   TargetEditor,
 } from './TargetEditor';
 import { gw, scrollAreaClass } from './tokens';
+import { usePayInNMonth } from './usePayInNMonth';
 import { useSnoozed } from './useSnoozed';
 import { evaluateFor, useTarget, useTargets } from './useTarget';
-import { usePayInNMonth } from './usePayInNMonth';
 import { useUpcoming } from './useUpcoming';
 import type { Upcoming } from './useUpcoming';
 

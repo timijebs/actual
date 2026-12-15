@@ -28,9 +28,9 @@ import {
   instalmentDates,
   laterInstalmentsRecurrence,
   PAY_IN_N_EVERY,
-  payInNByCategory,
   PAY_IN_N_MAX,
   PAY_IN_N_MIN,
+  payInNByCategory,
   payInNNote,
   readPayInNPlan,
   splitInstalments,
@@ -766,7 +766,12 @@ export async function getPayInNMonth({ month }: { month: string }): Promise<{
     string,
     Pick<
       PayInNPlan,
-      'shop' | 'provider' | 'count' | 'dates' | 'payLaterAccount' | 'bankAccount'
+      | 'shop'
+      | 'provider'
+      | 'count'
+      | 'dates'
+      | 'payLaterAccount'
+      | 'bankAccount'
     >
   >;
 }> {

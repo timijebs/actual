@@ -220,7 +220,10 @@ export type PayInNPayment = {
  * "Pay later") never counts: only the instalments come out of the budget.
  */
 export function payInNByCategory(
-  statuses: readonly Omit<PayInNPlanStatus, 'scheduleCompleted' | 'scheduleNextDate'>[],
+  statuses: readonly Omit<
+    PayInNPlanStatus,
+    'scheduleCompleted' | 'scheduleNextDate'
+  >[],
   payments: readonly PayInNPayment[],
   month: string,
   today: string,

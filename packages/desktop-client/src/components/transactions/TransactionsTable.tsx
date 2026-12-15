@@ -96,20 +96,20 @@ import {
   FieldPlaceholder,
   newTransactionFieldsClass,
 } from '#components/guapwise/NewTransactionFields';
+import { PayInNPlanPopover } from '#components/guapwise/PayInN';
 import { PayInNNote } from '#components/guapwise/PayInNNote';
 import { RefundNote } from '#components/guapwise/Refunds';
 import {
   NewTransactionRepeatContext,
   RepeatPicker,
 } from '#components/guapwise/RepeatPicker';
-import { PayInNPlanPopover } from '#components/guapwise/PayInN';
 import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTransactionPopover';
+import { gw } from '#components/guapwise/tokens';
+import { askForTransfers } from '#components/guapwise/transferPick';
 import {
   payInNRowNote,
   usePayInNPlans,
 } from '#components/guapwise/usePayInNMonth';
-import { gw } from '#components/guapwise/tokens';
-import { askForTransfers } from '#components/guapwise/transferPick';
 import { getStatusProps } from '#components/schedules/StatusBadge';
 import type { StatusTypes } from '#components/schedules/StatusBadge';
 import { DateSelect } from '#components/select/DateSelect';
