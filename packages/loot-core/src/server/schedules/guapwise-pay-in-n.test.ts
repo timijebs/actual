@@ -8,6 +8,7 @@ import { loadRules, runRules } from '#server/transactions/transaction-rules';
 
 import {
   addPaymentToPayInN,
+  addPaymentToPayInNPlans,
   createPayInNPlan,
   findPayInNPayments,
   getPayLaterAccounts,
@@ -560,5 +561,114 @@ describe('Pay in N', () => {
 
     await runMutator(() => payNextPayInN({ id: planId }));
     expect(await listPayInNPlans()).toEqual([]);
+  });
+
+  it('opens a paid-off plan again when its payment is deleted', async () => {
+    const { bank, planId } = await createFromSynced();
+    await runMutator(() => payOffPayInN({ id: planId }));
+    expect(await listPayInNPlans()).toEqual([]);
+
+    const payOff = await db.first<{ id: string }>(
+      `SELECT id FROM v_transactions WHERE account = ? AND notes LIKE '%paid off'`,
+      [bank],
+    );
+    await runMutator(() =>
+      batchUpdateTransactions({ deleted: [{ id: payOff.id }] }),
+    );
+
+    const [plan] = await listPayInNPlans();
+    expect(plan).toMatchObject({
+      id: planId,
+      paidCount: 1,
+      leftAmount: 8000,
+      nextDate: '2017-02-01',
+    });
+    // The schedule follows, so the next instalment shows as due again.
+    const schedule = await db.first<{ completed: number }>(
+      'SELECT completed FROM schedules WHERE id = ?',
+      [planId],
+    );
+    expect(schedule.completed).toBe(0);
+  });
+
+  it('splits one payment across two plans', async () => {
+    const { bank, klarna, category, planId } = await createFromSynced();
+    const other = await db.insertTransaction({
+      account: bank,
+      amount: -3000,
+      payee: klarna,
+      date: '2017-01-01',
+    });
+    const secondId = await runMutator(() =>
+      createPayInNPlan({
+        transactionId: other,
+        shop: 'Amazon',
+        provider: 'Klarna',
+        total: 9000,
+        count: 3,
+        every: 'month',
+        category,
+      }),
+    );
+    await loadRules();
+    // One charge for the rest of both: 80 + 60
+    const both = await db.insertTransaction({
+      account: bank,
+      amount: -14000,
+      payee: klarna,
+      date: '2017-01-10',
+    });
+    await runMutator(() =>
+      addPaymentToPayInNPlans({ ids: [planId, secondId], transactionId: both }),
+    );
+
+    expect(await listPayInNPlans()).toEqual([]);
+    const parts = await db.all<{ amount: number; schedule: string }>(
+      'SELECT amount, schedule FROM v_transactions WHERE parent_id = ? ORDER BY amount',
+      [both],
+    );
+    expect(parts.map(p => p.amount)).toEqual([-8000, -6000]);
+    expect(new Set(parts.map(p => p.schedule))).toEqual(
+      new Set([planId, secondId]),
+    );
+  });
+  it('gives each plan its next instalment from one payment', async () => {
+    const { bank, klarna, category, planId } = await createFromSynced();
+    const other = await db.insertTransaction({
+      account: bank,
+      amount: -3000,
+      payee: klarna,
+      date: '2017-01-01',
+    });
+    const secondId = await runMutator(() =>
+      createPayInNPlan({
+        transactionId: other,
+        shop: 'Amazon',
+        provider: 'Klarna',
+        total: 9000,
+        count: 3,
+        every: 'month',
+        category,
+      }),
+    );
+    await loadRules();
+    // One charge for the next instalment of each: 40 + 30
+    const both = await db.insertTransaction({
+      account: bank,
+      amount: -7000,
+      payee: klarna,
+      date: '2017-01-10',
+    });
+    await runMutator(() =>
+      addPaymentToPayInNPlans({ ids: [planId, secondId], transactionId: both }),
+    );
+
+    const plans = await listPayInNPlans();
+    expect(
+      plans.map(p => [p.paidCount, p.leftAmount]).sort((a, b) => a[1] - b[1]),
+    ).toEqual([
+      [2, 3000],
+      [2, 4000],
+    ]);
   });
 });

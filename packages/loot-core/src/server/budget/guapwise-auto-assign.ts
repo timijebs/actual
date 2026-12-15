@@ -8,8 +8,8 @@ import * as sheet from '#server/sheet';
 import { batchMessages } from '#server/sync';
 import {
   evaluateTarget,
-  isTargetActive,
-  readTarget,
+  readTargets,
+  targetForMonth,
   targetFromTemplates,
 } from '#shared/guapwise-targets';
 import type { GwTarget } from '#shared/guapwise-targets';
@@ -96,8 +96,8 @@ async function getSnoozedIds(month: string): Promise<Set<string>> {
  * Every category's GuapWise target: the saved one, or one read from the
  * Actual templates of budgets set up before GuapWise kept its own.
  */
-async function getTargets(): Promise<Map<string, GwTarget>> {
-  const targets = new Map<string, GwTarget>();
+async function getTargets(): Promise<Map<string, GwTarget[]>> {
+  const targets = new Map<string, GwTarget[]>();
   const categories = await db.all<{ id: string; goal_def: string | null }>(
     `SELECT id, goal_def FROM categories WHERE tombstone = 0 AND goal_def IS NOT NULL`,
   );
@@ -105,7 +105,7 @@ async function getTargets(): Promise<Map<string, GwTarget>> {
     try {
       const parsed: unknown = JSON.parse(goal_def ?? '');
       const target = Array.isArray(parsed) ? targetFromTemplates(parsed) : null;
-      if (target) targets.set(id, target);
+      if (target) targets.set(id, [target]);
     } catch {
       // Not readable: no target.
     }
@@ -115,8 +115,8 @@ async function getTargets(): Promise<Map<string, GwTarget>> {
   );
   for (const { id, value } of saved) {
     const categoryId = id.slice('guapwise-target-'.length);
-    const target = readTarget(value);
-    if (target) targets.set(categoryId, target);
+    const list = readTargets(value);
+    if (list.length > 0) targets.set(categoryId, list);
     else targets.delete(categoryId);
   }
   return targets;
@@ -127,26 +127,26 @@ function targetsForCategory(
   month: string,
   id: string,
   isSnoozed: boolean,
-  target: GwTarget | undefined,
+  targets: GwTarget[] | undefined,
   bills: ScheduledBills | undefined,
 ) {
+  const target = targetForMonth(targets ?? [], month);
   const sheetName = monthUtils.sheetForMonth(month);
   const budgeted = num(sheetName, `budget-${id}`);
   const leftover = num(sheetName, `leftover-${id}`);
   const spent = num(sheetName, `sum-amount-${id}`);
   // A target that starts in a later month asks for nothing yet, and leaves
   // the category to its scheduled bills like one without a target.
-  const evaluated =
-    target && isTargetActive(target, month)
-      ? evaluateTarget(target, {
-          month,
-          currentMonth: monthUtils.currentMonth(),
-          budgeted,
-          carried: leftover - budgeted - spent,
-          balance: leftover,
-          isSnoozed,
-        })
-      : null;
+  const evaluated = target
+    ? evaluateTarget(target, {
+        month,
+        currentMonth: monthUtils.currentMonth(),
+        budgeted,
+        carried: leftover - budgeted - spent,
+        balance: leftover,
+        isSnoozed,
+      })
+    : null;
 
   const prevMonths = Array.from({ length: AVERAGE_MONTHS }, (_, i) =>
     monthUtils.sheetForMonth(monthUtils.subMonths(month, i + 1)),

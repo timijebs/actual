@@ -1079,7 +1079,7 @@ function useCategoryNumbers(
   month: string,
 ): CategoryNumbers {
   const snoozed = useSnoozed(month);
-  const target = useTarget(categoryId);
+  const target = useTarget(categoryId, month);
   const budgeted =
     useEnvelopeSheetValue(envelopeBudget.catBudgeted(categoryId)) ?? 0;
   const spent =

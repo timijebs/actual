@@ -218,4 +218,74 @@ describe('Transfer', () => {
     expect(child.transfer_id).not.toBe(parent.transfer_id);
     expect(child.payee).toBe(transferOne.id);
   });
+
+  test('a transfer links to the other half already in the other account', async () => {
+    await prepareDatabase();
+    const transferTwo = await db.first<db.DbPayee>(
+      "SELECT * FROM payees WHERE transfer_acct = 'two'",
+    );
+    const bank = await db.insertPayee({ name: 'Top-up from one' });
+
+    // The bank already brought in the money arriving in account two
+    const arrivedId = await db.insertTransaction({
+      account: 'two',
+      amount: 5000,
+      payee: bank,
+      date: '2017-01-03',
+      imported_id: 'bank-1',
+      cleared: true,
+    });
+
+    const transaction: Transaction = {
+      account: 'one',
+      amount: -5000,
+      payee: transferTwo.id,
+      date: '2017-01-01',
+    };
+    transaction.id = await db.insertTransaction(transaction);
+    await transfer.onInsert(transaction);
+
+    const all = await getAllTransactions();
+    // No second copy in account two
+    expect(all.filter(t => t.account === 'two')).toHaveLength(1);
+    const arrived = await db.getTransaction(arrivedId);
+    const sent = await db.getTransaction(transaction.id);
+    expect(sent.transfer_id).toBe(arrivedId);
+    expect(arrived.transfer_id).toBe(transaction.id);
+    expect(arrived.cleared).toBe(true);
+    expect(arrived.date).toBe('2017-01-03');
+  });
+
+  test('a transfer adds the other half when nothing matches', async () => {
+    await prepareDatabase();
+    const transferTwo = await db.first<db.DbPayee>(
+      "SELECT * FROM payees WHERE transfer_acct = 'two'",
+    );
+    const shop = await db.insertPayee({ name: 'Shop' });
+    // Too far away, and the wrong direction
+    await db.insertTransaction({
+      account: 'two',
+      amount: 5000,
+      payee: shop,
+      date: '2017-01-20',
+    });
+    await db.insertTransaction({
+      account: 'two',
+      amount: -5000,
+      payee: shop,
+      date: '2017-01-02',
+    });
+
+    const transaction: Transaction = {
+      account: 'one',
+      amount: -5000,
+      payee: transferTwo.id,
+      date: '2017-01-01',
+    };
+    transaction.id = await db.insertTransaction(transaction);
+    await transfer.onInsert(transaction);
+
+    const all = await getAllTransactions();
+    expect(all.filter(t => t.account === 'two')).toHaveLength(3);
+  });
 });

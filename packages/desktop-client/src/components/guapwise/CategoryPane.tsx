@@ -2,6 +2,10 @@ import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import {
+  nextTargetAfter,
+  targetForMonth,
+} from '@actual-app/core/shared/guapwise-targets';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { CategoryEntity } from '@actual-app/core/types/models';
 import type { TransObjectLiteral } from '@actual-app/core/types/util';
@@ -38,7 +42,7 @@ import {
 } from './TargetEditor';
 import { gw, scrollAreaClass } from './tokens';
 import { useSnoozed } from './useSnoozed';
-import { evaluateFor, useTarget } from './useTarget';
+import { evaluateFor, useTarget, useTargets } from './useTarget';
 import { useUpcoming } from './useUpcoming';
 import type { Upcoming } from './useUpcoming';
 
@@ -149,7 +153,7 @@ function useNumbers(categoryId: string, month: string): CategoryNumbers {
   const balance =
     useEnvelopeSheetValue(envelopeBudget.catBalance(categoryId)) ?? 0;
   const snooze = useSnoozed(month);
-  const target = useTarget(categoryId);
+  const target = useTarget(categoryId, month);
   const isSnoozed = snooze.ids.includes(categoryId);
   return {
     budgeted,
@@ -261,7 +265,14 @@ function TargetCard({
   const applyBudgetAction = useBudgetActions();
   const snooze = useSnoozed(month);
   const numbers = useNumbers(category.id, month);
-  const target = useTarget(category.id);
+  const targets = useTargets(category.id);
+  const target = targetForMonth(targets, month);
+  // A target that only starts in a later month
+  const upcoming =
+    target == null
+      ? (targets.find(each => (each.from ?? '') > month) ?? null)
+      : null;
+  const later = target ? nextTargetAfter(targets, target) : null;
   const [isEditing, setIsEditing] = useState(false);
   const result = numbers.target;
   const isSnoozed = snooze.ids.includes(category.id);
@@ -278,11 +289,12 @@ function TargetCard({
         <TargetEditor
           categoryId={category.id}
           month={month}
-          target={target}
+          targets={targets}
+          target={target ?? upcoming}
           onDone={() => setIsEditing(false)}
         />
       )}
-      {!isEditing && !target && (
+      {!isEditing && !target && !upcoming && (
         <>
           <p style={{ margin: 0, fontWeight: 600, fontSize: 15 }}>
             {t('What should {{name}} hold?', { name: label })}
@@ -298,19 +310,21 @@ function TargetCard({
           </PaneButton>
         </>
       )}
-      {!isEditing && target && !result && (
+      {!isEditing && !target && upcoming && (
         <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <span style={{ fontWeight: 600, fontSize: 14 }}>
-              <PrivacyFilter>{describeTarget(t, format, target)}</PrivacyFilter>
+              <PrivacyFilter>
+                {describeTarget(t, format, upcoming)}
+              </PrivacyFilter>
             </span>
             <span style={{ fontSize: 13, color: gw.muted }}>
-              {describeTargetMode(t, target)}
+              {describeTargetMode(t, upcoming)}
             </span>
           </div>
           <Banner tone="quiet">
             {t('This target starts in {{month}}. Until then there is none.', {
-              month: monthUtils.format(target.from ?? month, 'MMMM yyyy'),
+              month: monthUtils.format(upcoming.from ?? month, 'MMMM yyyy'),
             })}
           </Banner>
           <PaneButton onPress={() => setIsEditing(true)}>
@@ -327,11 +341,49 @@ function TargetCard({
             <span style={{ fontSize: 13, color: gw.muted }}>
               {describeTargetMode(t, target)}
             </span>
+            {(target.from || later) && (
+              <span style={{ fontSize: 13, color: gw.muted }}>
+                {target.from && later?.from
+                  ? t('From {{from}} to {{to}}', {
+                      from: monthUtils.format(target.from, 'MMM yyyy'),
+                      to: monthUtils.format(
+                        monthUtils.subMonths(later.from, 1),
+                        'MMM yyyy',
+                      ),
+                    })
+                  : target.from
+                    ? t('From {{from}}', {
+                        from: monthUtils.format(target.from, 'MMM yyyy'),
+                      })
+                    : later?.from
+                      ? t('Until {{to}}', {
+                          to: monthUtils.format(
+                            monthUtils.subMonths(later.from, 1),
+                            'MMM yyyy',
+                          ),
+                        })
+                      : null}
+              </span>
+            )}
+            {later?.from && (
+              <span style={{ fontSize: 13, color: gw.muted }}>
+                <PrivacyFilter>
+                  {t('Then from {{month}}: {{target}}', {
+                    month: monthUtils.format(later.from, 'MMM yyyy'),
+                    target: describeTarget(t, format, later),
+                  })}
+                </PrivacyFilter>
+              </span>
+            )}
           </div>
           <Divider />
           <div style={{ display: 'grid', placeItems: 'center', padding: 8 }}>
             <ProgressRing
-              progress={result.isBalance || !isMet ? result.progress : 100}
+              progress={
+                result.isBalance || !isMet || result.overdue
+                  ? result.progress
+                  : 100
+              }
             />
           </div>
           {isSnoozed ? (
@@ -353,6 +405,13 @@ function TargetCard({
                   </Trans>
                 </span>
               </PrivacyFilter>
+            </Banner>
+          ) : result.overdue ? (
+            <Banner tone="quiet">
+              {t(
+                'This target was due by {{date}}. Edit it to set a new date, or delete it.',
+                { date: monthUtils.format(result.overdue, 'd MMM yyyy') },
+              )}
             </Banner>
           ) : isMet ? (
             <Banner tone="good">
@@ -598,7 +657,9 @@ function UpcomingBox({
             '&:hover': { color: gw.gold },
           })}
         >
-          {t('{{count}} upcoming transaction', { count: items.length })}
+          {items.length === 1
+            ? t('1 upcoming transaction')
+            : t('{{number}} upcoming transactions', { number: items.length })}
         </button>
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>
           <PrivacyFilter>{format(total, 'financial')}</PrivacyFilter>

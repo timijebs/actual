@@ -272,10 +272,16 @@ export function MonthPicker({
   onChange,
   fromYear,
   toYear,
+  keepAhead,
 }: {
   label?: string;
   month: string;
   onChange: (month: string) => void;
+  /**
+   * Picking a month that has already passed this year moves it to next
+   * year, so choosing "January" in December means the coming January.
+   */
+  keepAhead?: boolean;
   /** The years offered; by default the last ten and next year. */
   fromYear?: number;
   toYear?: number;
@@ -299,7 +305,14 @@ export function MonthPicker({
       <select
         aria-label={label ? t('{{label}} month', { label }) : t('Month')}
         value={monthNumber}
-        onChange={event => onChange(`${year}-${event.target.value}`)}
+        onChange={event => {
+          const picked = `${year}-${event.target.value}`;
+          onChange(
+            keepAhead && picked < monthUtils.currentMonth()
+              ? `${year + 1}-${event.target.value}`
+              : picked,
+          );
+        }}
         className={selectClass}
       >
         {Array.from({ length: 12 }, (_, index) => {

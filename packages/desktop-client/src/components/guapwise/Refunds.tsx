@@ -25,6 +25,7 @@ import { useAccounts } from '#hooks/useAccounts';
 import { useFormat } from '#hooks/useFormat';
 import { useNavigate } from '#hooks/useNavigate';
 
+import { errorText } from './errorText';
 import { GwPopover } from './GwPopover';
 import { Card } from './SideCards';
 import { EditorButton, Field, inputClass } from './TargetEditor';
@@ -181,8 +182,7 @@ function RefundDetails({
     let isCurrent = true;
     send('guapwise/refund-info', { transactionId }).then(
       result => isCurrent && setInfo(result),
-      (e: unknown) =>
-        isCurrent && setError(e instanceof Error ? e.message : ''),
+      (e: unknown) => isCurrent && setError(errorText(e, '')),
     );
     return () => {
       isCurrent = false;
@@ -200,7 +200,7 @@ function RefundDetails({
         setVersion(v => v + 1);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('Something went wrong'));
+      setError(errorText(e, t('Something went wrong')));
     } finally {
       setIsBusy(false);
     }
@@ -290,7 +290,11 @@ function PurchaseRefund({
               <span>
                 {status.daysWaiting === 0
                   ? t('Marked today')
-                  : t('Waiting {{count}} days', { count: status.daysWaiting })}
+                  : status.daysWaiting === 1
+                    ? t('Waiting 1 day')
+                    : t('Waiting {{number}} days', {
+                        number: status.daysWaiting,
+                      })}
               </span>
             )}
           </div>
@@ -667,7 +671,9 @@ export function RefundsCard() {
               <span style={{ fontSize: 12, color: gw.muted }}>
                 {status.daysWaiting === 0
                   ? t('Today')
-                  : t('{{count}} days ago', { count: status.daysWaiting })}
+                  : status.daysWaiting === 1
+                    ? t('Yesterday')
+                    : t('{{number}} days ago', { number: status.daysWaiting })}
               </span>
             </span>
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>

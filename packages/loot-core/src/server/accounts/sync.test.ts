@@ -1524,4 +1524,52 @@ describe('Enable Banking sync', () => {
       expect(sent.importPending).toBe(expected);
     },
   );
+
+  test('removes a pending payment the bank no longer sends', async () => {
+    const acctId = await prepareEnableBankingAccount();
+    const coffee = {
+      transactionId: 'eb-tx-1',
+      date: '2017-10-02',
+      payeeName: 'Coffee Shop',
+      transactionAmount: { amount: '-12.34', currency: 'EUR' },
+      booked: true,
+    };
+    const hold = {
+      transactionId: 'eb-hold-1',
+      date: '2017-10-03',
+      payeeName: 'Hotel',
+      transactionAmount: { amount: '-150.00', currency: 'EUR' },
+      booked: false,
+    };
+    let sendHold = true;
+    handlers['/enablebanking/transactions'] = () => {
+      const all = sendHold ? [coffee, hold] : [coffee];
+      return {
+        transactions: {
+          all,
+          booked: [coffee],
+          pending: sendHold ? [hold] : [],
+        },
+        balances: [],
+        startingBalance: null,
+      };
+    };
+
+    await accountsApp.handlers['accounts-bank-sync']({ ids: [acctId] });
+    expect((await getAllTransactions()).map(t => t.imported_id).sort()).toEqual(
+      ['eb-hold-1', 'eb-tx-1'],
+    );
+
+    // The hold is gone at the bank: it goes here too
+    sendHold = false;
+    const r2 = await accountsApp.handlers['accounts-bank-sync']({
+      ids: [acctId],
+    });
+    expect(r2.errors).toEqual([]);
+    expect(
+      (await getAllTransactions())
+        .filter(t => !t.tombstone)
+        .map(t => t.imported_id),
+    ).toEqual(['eb-tx-1']);
+  });
 });

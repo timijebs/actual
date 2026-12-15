@@ -117,7 +117,7 @@ export function useForecastSwitch() {
     return status;
   }
 
-  async function stop(save: { name: string } | null) {
+  async function stop(save: { name: string; notes?: string } | null) {
     if (current.isSwitching || !current.status.active) {
       return;
     }

@@ -2,7 +2,10 @@ import { send } from '@actual-app/core/platform/client/connection';
 import {
   evaluateTarget,
   isTargetActive,
-  readTarget,
+  readTargets,
+  replaceTarget,
+  serializeTargets,
+  targetForMonth,
   targetFromTemplates,
 } from '@actual-app/core/shared/guapwise-targets';
 import type {
@@ -29,18 +32,24 @@ export function parseTemplates(goalDef: string | null | undefined) {
 }
 
 /**
- * A category's target: the one GuapWise saved, or one read from Actual's
- * templates for budgets set up before GuapWise kept its own. A saved empty
- * value means the target was deleted.
+ * A category's targets over time: the ones GuapWise saved, or one read from
+ * Actual's templates for budgets set up before GuapWise kept its own. A
+ * saved empty value means the target was deleted.
  */
-export function useTarget(categoryId: string): GwTarget | null {
+export function useTargets(categoryId: string): GwTarget[] {
   const saved = useSelector(
     state => state.prefs.synced[`guapwise-target-${categoryId}`],
   );
   const { data: categories } = useCategories();
-  if (saved !== undefined) return readTarget(saved);
+  if (saved !== undefined) return readTargets(saved);
   const category = categories?.list.find(each => each.id === categoryId);
-  return targetFromTemplates(parseTemplates(category?.goal_def));
+  const old = targetFromTemplates(parseTemplates(category?.goal_def));
+  return old ? [old] : [];
+}
+
+/** The category's target in `month`: the one that applies then, if any. */
+export function useTarget(categoryId: string, month: string): GwTarget | null {
+  return targetForMonth(useTargets(categoryId), month);
 }
 
 /** Changes whenever any target is saved, for numbers that add them up. */
@@ -54,18 +63,24 @@ export function useTargetsVersion() {
 }
 
 /**
- * Saves a category's target (null deletes it), and clears any old Actual
- * templates so only one definition is left.
+ * Saves one of a category's targets: `next` replaces `replacing` (a new one
+ * when that is null; null `next` deletes it), and the others stay. Clears
+ * any old Actual templates so only one definition is left.
  */
 export function useSaveTarget() {
   const dispatch = useDispatch();
-  return async (categoryId: string, target: GwTarget | null) => {
+  return async (
+    categoryId: string,
+    targets: GwTarget[],
+    replacing: GwTarget | null,
+    next: GwTarget | null,
+  ) => {
     await dispatch(
       saveSyncedPrefs({
         prefs: {
-          [`guapwise-target-${categoryId}`]: target
-            ? JSON.stringify(target)
-            : '',
+          [`guapwise-target-${categoryId}`]: serializeTargets(
+            replaceTarget(targets, replacing, next),
+          ),
         },
       }),
     );

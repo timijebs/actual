@@ -85,6 +85,11 @@ export type TargetResult = {
    * asks for nothing in any month, so Quick fill leaves it alone.
    */
   eventually: number | null;
+  /**
+   * A one-off dated target whose date has passed ("2027-01-05"): it asks
+   * for nothing any more, and is neither reached nor missed until edited.
+   */
+  overdue?: string | null;
 };
 
 /** Whether the target already applies in `month` (it starts at `from`). */
@@ -260,6 +265,16 @@ export function evaluateTarget(
   if (!due) return finish(0, 0);
   const dueMonth = monthUtils.monthFromDate(due);
   const isPast = dueMonth < month;
+  if (isPast && target.mode === 'set-aside') {
+    // A one-off date that has passed: like YNAB, the month asks for
+    // nothing, but the target is not "reached" either.
+    return {
+      ...finish(0, Math.max(0, budgeted)),
+      progress: 0,
+      dueMonth,
+      overdue: due,
+    };
+  }
   const counted = target.mode === 'set-aside' && isPast ? 0 : carriedIn;
   const left = Math.max(0, amount - counted);
   const monthsLeft = isPast
@@ -280,6 +295,82 @@ export function evaluateTarget(
     };
   }
   return result;
+}
+
+/**
+ * A category's targets over time: each applies from its `from` month until
+ * the next one starts, so a target can change from a month on without
+ * touching earlier months. Saved as one target, or a list of them.
+ */
+export function readTargets(value: string | null | undefined): GwTarget[] {
+  if (!value) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return [];
+  }
+  const items = Array.isArray(parsed) ? parsed : [parsed];
+  const targets = items
+    .map(item => readTarget(JSON.stringify(item)))
+    .filter((target): target is GwTarget => target != null);
+  return sortTargets(targets);
+}
+
+function sortTargets(targets: GwTarget[]): GwTarget[] {
+  return [...targets].sort((a, b) =>
+    (a.from ?? '').localeCompare(b.from ?? ''),
+  );
+}
+
+/** The target that applies in `month`, if any. */
+export function targetForMonth(
+  targets: readonly GwTarget[],
+  month: string,
+): GwTarget | null {
+  let found: GwTarget | null = null;
+  for (const target of sortTargets([...targets])) {
+    if (isTargetActive(target, month)) found = target;
+  }
+  return found;
+}
+
+/** The target that comes after `target` in the list, if any. */
+export function nextTargetAfter(
+  targets: readonly GwTarget[],
+  target: GwTarget,
+): GwTarget | null {
+  const sorted = sortTargets([...targets]);
+  return (
+    sorted.find(
+      each => each !== target && (each.from ?? '') > (target.from ?? ''),
+    ) ?? null
+  );
+}
+
+/** Saves targets the way `readTargets` reads them; '' for none. */
+export function serializeTargets(targets: readonly GwTarget[]): string {
+  const sorted = sortTargets([...targets]);
+  if (sorted.length === 0) return '';
+  return JSON.stringify(sorted.length === 1 ? sorted[0] : sorted);
+}
+
+/**
+ * The list after editing one target. `replacing` is the target that was
+ * open in the editor (null for a new one); `next` is the edited target, or
+ * null to delete. Any other target starting in the same month gives way.
+ */
+export function replaceTarget(
+  targets: readonly GwTarget[],
+  replacing: GwTarget | null,
+  next: GwTarget | null,
+): GwTarget[] {
+  const others = targets.filter(target => target !== replacing);
+  if (!next) return sortTargets(others);
+  return sortTargets([
+    ...others.filter(target => (target.from ?? '') !== (next.from ?? '')),
+    next,
+  ]);
 }
 
 const MONTH = /^\d{4}-\d{2}$/;
