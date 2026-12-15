@@ -43,6 +43,7 @@ import { FilterButton } from '#components/filters/FiltersMenu';
 import { FiltersStack } from '#components/filters/FiltersStack';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
 import { AccountBankStatus } from '#components/guapwise/AccountBankStatus';
+import { AccountSwitcher } from '#components/guapwise/AccountSwitcher';
 import { PayInNPopover } from '#components/guapwise/PayInN';
 import { UndoRedoButtons } from '#components/guapwise/PlanTable';
 import { gw } from '#components/guapwise/tokens';
@@ -327,6 +328,7 @@ export function AccountHeader({
                 saveNameError={saveNameError}
                 onSaveName={onSaveName}
               />
+              <AccountSwitcher currentId={accountId} />
             </View>
 
             <Balances
