@@ -13,6 +13,7 @@ import {
   linkRefund,
   listRefunds,
   refundsFromTags,
+  splitOffOwed,
   stopRefund,
   unlinkRefund,
 } from './guapwise-refunds';
@@ -246,5 +247,56 @@ describe('refunds', () => {
     expect(await notesOf(pending)).toBe('Refund due');
     const { open } = await listRefunds();
     expect(open.map(status => status.purchase.id)).toEqual([pending]);
+  });
+});
+
+describe('split off what others owe', () => {
+  it('splits a group purchase and expects their part back', async () => {
+    const ids = await setup();
+    const { owedId } = await run(() =>
+      splitOffOwed({ transactionId: ids.purchase, owed: 1000, who: 'Sam' }),
+    );
+    const parent = await db.getTransaction(ids.purchase);
+    expect(parent?.is_parent).toBe(true);
+    const children = await db.all<{
+      id: string;
+      amount: number;
+      category: string;
+      notes: string | null;
+    }>(
+      'SELECT id, amount, category, notes FROM v_transactions WHERE parent_id = ? ORDER BY amount',
+      [ids.purchase],
+    );
+    expect(children.map(c => c.amount)).toEqual([-1000, -472]);
+    expect(children.every(c => c.category === ids.fun)).toBe(true);
+    expect(children[0].id).toBe(owedId);
+    expect(children[0].notes).toBe('Refund due · Sam');
+    expect(children[1].notes).toBe('headphones');
+
+    const { open } = await listRefunds();
+    expect(open.map(status => [status.purchase.id, status.left])).toEqual([
+      [owedId, 1000],
+    ]);
+    // Their payback lands in the same category.
+    await run(() => linkRefund({ purchaseId: owedId, refundId: ids.refund }));
+    expect((await db.getTransaction(ids.refund))?.category).toBe(ids.fun);
+  });
+
+  it('expects the whole purchase back when others owe all of it', async () => {
+    const ids = await setup();
+    await run(() => splitOffOwed({ transactionId: ids.purchase, owed: 1472 }));
+    expect((await db.getTransaction(ids.purchase))?.is_parent).toBe(false);
+    expect(await notesOf(ids.purchase)).toBe('Refund due · headphones');
+  });
+
+  it('refuses amounts over the total and purchases already split', async () => {
+    const ids = await setup();
+    await expect(
+      run(() => splitOffOwed({ transactionId: ids.purchase, owed: 2000 })),
+    ).rejects.toThrow();
+    await run(() => splitOffOwed({ transactionId: ids.purchase, owed: 500 }));
+    await expect(
+      run(() => splitOffOwed({ transactionId: ids.purchase, owed: 100 })),
+    ).rejects.toThrow();
   });
 });

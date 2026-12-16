@@ -16,6 +16,10 @@ import type { TransactionEntity } from '@actual-app/core/types/models';
 
 import { PayInNPopover } from '#components/guapwise/PayInN';
 import { RefundPopover } from '#components/guapwise/Refunds';
+import {
+  canSplitOffOwed,
+  SplitOwedPopover,
+} from '#components/guapwise/SplitOwed';
 import { SelectedItemsButton } from '#components/table';
 import { useSchedules } from '#hooks/useSchedules';
 import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
@@ -123,6 +127,13 @@ export function SelectedTransactionsButton({
       ? transaction
       : null;
   })();
+
+  // GuapWise: split off what others owe from one purchase paid for a group.
+  const [splitOwed, setSplitOwed] = useState<TransactionEntity | null>(null);
+  const splitOwedCandidate =
+    refundCandidate && canSplitOffOwed(refundCandidate)
+      ? refundCandidate
+      : null;
 
   const scheduleIds = useMemo(() => {
     return selectedIds
@@ -390,6 +401,14 @@ export function SelectedTransactionsButton({
                   ({ name: 'complete', text: t('Mark as completed') } as const),
               ]
             : [
+                ...(isBar && splitOwedCandidate
+                  ? [
+                      {
+                        name: 'split-owed',
+                        text: t('Split off what others owe'),
+                      } as const,
+                    ]
+                  : []),
                 { name: 'show', text: t('Show'), key: 'F' } as const,
                 {
                   name: 'duplicate',
@@ -483,6 +502,9 @@ export function SelectedTransactionsButton({
             case 'refund':
               setRefundId(refundCandidate?.id ?? null);
               break;
+            case 'split-owed':
+              setSplitOwed(splitOwedCandidate);
+              break;
             case 'show':
               onShow(selectedIds);
               break;
@@ -541,6 +563,17 @@ export function SelectedTransactionsButton({
           }}
           payments={payInNPayments}
           onCreated={() => dispatchSelected({ type: 'select-none' })}
+        />
+      )}
+      {splitOwed && (
+        <SplitOwedPopover
+          triggerRef={barRef}
+          isOpen
+          onOpenChange={isOpen => {
+            if (!isOpen) setSplitOwed(null);
+          }}
+          transaction={splitOwed}
+          onDone={() => dispatchSelected({ type: 'select-none' })}
         />
       )}
       {refundId && (

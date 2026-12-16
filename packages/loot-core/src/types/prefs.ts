@@ -90,7 +90,10 @@ export type SyncedPrefs = Partial<
     | `guapwise-payinn-${string}`
     // GuapWise: what a screen does with the sidebar when it opens
     // ('pinned' | 'hidden' | 'keep'), keyed by screen.
-    | `guapwise-sidebar-${string}`,
+    | `guapwise-sidebar-${string}`
+    // GuapWise: a category's usual accounts (JSON list of account ids):
+    // where it is paid from, or where its money is kept.
+    | `guapwise-category-accounts-${string}`,
     string
   >
 >;

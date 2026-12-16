@@ -879,6 +879,7 @@ export type SchedulesHandlers = {
   'guapwise/refund-unlink': typeof refunds.unlinkRefund;
   'guapwise/refund-stop': typeof refunds.stopRefund;
   'guapwise/refunds-from-tags': typeof refunds.refundsFromTags;
+  'guapwise/split-off-owed': typeof refunds.splitOffOwed;
 };
 
 // Expose functions to the client
@@ -944,6 +945,10 @@ app.method(
 app.method(
   'guapwise/refunds-from-tags',
   mutator(undoable(refreshesRegisters(refunds.refundsFromTags))),
+);
+app.method(
+  'guapwise/split-off-owed',
+  mutator(undoable(refreshesRegisters(refunds.splitOffOwed))),
 );
 
 /**

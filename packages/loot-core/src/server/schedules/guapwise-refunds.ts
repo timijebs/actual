@@ -5,6 +5,8 @@
 // the money goes back where it came from. Only the link and the amount
 // expected are kept on the side, in the synced pref
 // `guapwise-refund-<purchaseId>`.
+import { v4 as uuidv4 } from 'uuid';
+
 import * as db from '#server/db';
 import { batchUpdateTransactions } from '#server/transactions';
 import {
@@ -98,12 +100,14 @@ type Row = {
   imported_payee: string | null;
   transfer_id: string | null;
   is_parent: number;
+  is_child: number;
   offbudget: number;
 };
 
 const SELECT_ROWS = `
   SELECT t.id, t.date, t.account, t.amount, t.payee, p.name AS payee_name,
          t.category, t.notes, t.imported_payee, t.transfer_id, t.is_parent,
+         t.is_child,
          a.offbudget
   FROM v_transactions t
   LEFT JOIN payees p ON p.id = t.payee
@@ -451,6 +455,80 @@ export async function expectRefund({
   await applyUpdates([
     markUpdate(purchase, purchaseMark(record.amount, refunded)),
   ]);
+}
+
+/**
+ * Splits off what others owe from a purchase you paid for everyone (a group
+ * dinner: 120 paid, your share 30). The purchase becomes a split: your part,
+ * and their part marked "refund due", so the money they pay back is found
+ * and put back in the same category. Paying for others in full is simply a
+ * refund due on the whole purchase.
+ */
+export async function splitOffOwed({
+  transactionId,
+  owed,
+  who,
+}: {
+  transactionId: string;
+  /** What the others owe, in cents (positive). */
+  owed: number;
+  /** Who owes it, kept as the note of their part. */
+  who?: string | null;
+}): Promise<{ owedId: string }> {
+  const purchase = await rowById(transactionId);
+  if (!isPurchase(purchase) || purchase.is_parent || purchase.is_child) {
+    throw new Error('Pick one purchase that is not split yet');
+  }
+  if (purchase.offbudget) {
+    throw new Error('Only purchases from a budget account can be split');
+  }
+  const total = -purchase.amount;
+  if (!Number.isInteger(owed) || owed <= 0 || owed > total) {
+    throw new Error(
+      'What others owe must be more than 0 and at most the total',
+    );
+  }
+  const existing = (await loadRecords()).get(purchase.id);
+  if (existing?.isExpected || (existing?.refundIds.length ?? 0) > 0) {
+    throw new Error('This purchase already has a refund. Change it there.');
+  }
+  if (owed === total) {
+    await expectRefund({ transactionId: purchase.id, amount: owed });
+    return { owedId: purchase.id };
+  }
+
+  const full = await db.getTransaction(purchase.id);
+  if (!full) {
+    throw new Error('Transaction not found');
+  }
+  const child = (
+    amount: number,
+    notes: string | undefined,
+    order: number,
+  ): TransactionEntity => ({
+    id: uuidv4(),
+    is_child: true,
+    parent_id: purchase.id,
+    account: full.account,
+    date: full.date,
+    amount,
+    category: full.category ?? undefined,
+    payee: full.payee ?? null,
+    notes,
+    cleared: full.cleared,
+    reconciled: full.reconciled,
+    sort_order: order,
+  });
+  const mine = child(-(total - owed), full.notes ?? undefined, -1);
+  const theirs = child(-owed, who?.trim() || undefined, -2);
+  // A split parent's own category never counts (its lines do).
+  await batchUpdateTransactions({
+    added: [mine, theirs],
+    updated: [{ id: purchase.id, is_parent: true }],
+    detectOrphanPayees: false,
+  });
+  await expectRefund({ transactionId: theirs.id, amount: owed });
+  return { owedId: theirs.id };
 }
 
 /**

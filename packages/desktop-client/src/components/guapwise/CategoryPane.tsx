@@ -22,6 +22,7 @@ import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { FooterButton, TransactionsSheet } from './ActivityPopover';
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
+import { CategoryAccountsCard } from './CategoryAccounts';
 import { GwPopover } from './GwPopover';
 import { NoteEditor } from './NoteEditor';
 import { availablePill, CheckIcon, sumAmounts } from './PlanTable';
@@ -108,6 +109,7 @@ export function CategoryPane({
       </header>
       <BalanceCard category={category} month={month} />
       <TargetCard category={category} month={month} label={label} />
+      <CategoryAccountsCard category={category} month={month} />
       <Card
         title={t('Quick fill')}
         icon={<BoltIcon />}
