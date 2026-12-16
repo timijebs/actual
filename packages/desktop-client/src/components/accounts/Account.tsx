@@ -49,6 +49,7 @@ import { markAccountRead } from '#accounts/accountsSlice';
 import * as reconciliation from '#accounts/reconciliation';
 import { FeatureErrorFallback } from '#components/FeatureErrorFallback';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
+import { usePayInNPlans } from '#components/guapwise/usePayInNMonth';
 import { useSidebarOnOpen } from '#components/guapwise/useSidebarOnOpen';
 import type { ViewRange, ViewSettings } from '#components/guapwise/ViewOptions';
 import type {
@@ -932,10 +933,11 @@ class AccountInternal extends PureComponent<
 
     switch (item) {
       case 'link':
+        // GuapWise: straight to picking the bank.
         this.props.dispatch(
           pushModal({
             modal: {
-              name: 'add-account',
+              name: 'guapwise-bank-link',
               options: {
                 upgradingAccountId: accountId,
               },
@@ -2279,9 +2281,17 @@ export function Account() {
 
   const savedFiters = useTransactionFilters();
 
+  // GuapWise: a "Pay later" account also shows the Pay in N instalments
+  // that will pay it down.
+  const payInNPlans = usePayInNPlans();
+  const payingInIds = [...payInNPlans]
+    .filter(([, plan]) => plan.payLaterAccount === params.id)
+    .map(([id]) => id)
+    .join(',');
   const schedulesQuery = useMemo(
-    () => getSchedulesQuery(params.id),
-    [params.id],
+    () =>
+      getSchedulesQuery(params.id, payingInIds ? payingInIds.split(',') : []),
+    [params.id, payingInIds],
   );
 
   const { mutate: reopenAccount } = useReopenAccountMutation();

@@ -96,6 +96,7 @@ import {
   FieldPlaceholder,
   newTransactionFieldsClass,
 } from '#components/guapwise/NewTransactionFields';
+import { PayInNPlanPopover } from '#components/guapwise/PayInN';
 import { PayInNNote } from '#components/guapwise/PayInNNote';
 import { RefundNote } from '#components/guapwise/Refunds';
 import {
@@ -105,6 +106,10 @@ import {
 import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTransactionPopover';
 import { gw } from '#components/guapwise/tokens';
 import { askForTransfers } from '#components/guapwise/transferPick';
+import {
+  payInNRowNote,
+  usePayInNPlans,
+} from '#components/guapwise/usePayInNMonth';
 import { getStatusProps } from '#components/schedules/StatusBadge';
 import type { StatusTypes } from '#components/schedules/StatusBadge';
 import { DateSelect } from '#components/select/DateSelect';
@@ -210,17 +215,22 @@ const SELECT_WIDTH = 48;
 
 /** GuapWise: the heading row above the scheduled transactions. */
 const SCHEDULED_SECTION_ID = 'gw-section/scheduled';
+/** GuapWise: the heading row above the Pay in N instalments still to pay. */
+const PAY_IN_N_SECTION_ID = 'gw-section/pay-in-n';
+
+function isSectionId(id: string | undefined) {
+  return id === SCHEDULED_SECTION_ID || id === PAY_IN_N_SECTION_ID;
+}
 
 function ScheduledSectionHeading({
-  count,
+  label,
   isOpen,
   onToggle,
 }: {
-  count: number;
+  label: string;
   isOpen: boolean;
   onToggle: () => void;
 }) {
-  const { t } = useTranslation();
   const Chevron = isOpen ? SvgCheveronDown : SvgCheveronRight;
   return (
     <Button
@@ -242,7 +252,7 @@ function ScheduledSectionHeading({
       }}
     >
       <SvgCalendar3 width={14} height={14} style={{ color: gw.gold }} />
-      {t('Scheduled transactions ({{count}})', { count })}
+      {label}
       <Chevron width={12} height={12} style={{ color: gw.muted }} />
     </Button>
   );
@@ -1235,6 +1245,12 @@ const Transaction = memo(function Transaction({
     serializeTransaction(originalTransaction, showZeroInDeposit),
   );
   const isPreview = isPreviewId(transaction.id);
+  // GuapWise: a Pay in N instalment still to pay, rather than a schedule.
+  const payInNPlans = usePayInNPlans();
+  const payInNPlan =
+    isPreview && transaction.schedule
+      ? payInNPlans.get(transaction.schedule)
+      : undefined;
 
   if (
     originalTransaction !== prevTransaction ||
@@ -1974,7 +1990,11 @@ const Transaction = memo(function Transaction({
         return (
           <NotesCell
             key={columnId}
-            note={notes ?? ''}
+            note={
+              payInNPlan
+                ? payInNRowNote(payInNPlan, transaction.date)
+                : (notes ?? '')
+            }
             scheduleNote={isPreview ? schedule?.name : null}
             focused={focusedField === 'notes'}
             valueStyle={valueStyle}
@@ -2513,7 +2533,15 @@ const Transaction = memo(function Transaction({
             {splitError}
           </Popover>
         )}
-        {isPreview && transaction.schedule && (
+        {isPreview && transaction.schedule && payInNPlan && (
+          <PayInNPlanPopover
+            id={transaction.schedule}
+            triggerRef={triggerRef}
+            isOpen={isScheduledEditorOpen}
+            onOpenChange={setIsScheduledEditorOpen}
+          />
+        )}
+        {isPreview && transaction.schedule && !payInNPlan && (
           <ScheduledTransactionPopover
             id={transaction.schedule}
             triggerRef={triggerRef}
@@ -3091,6 +3119,7 @@ function TransactionTableInner({
   showHiddenCategories,
   ...props
 }: TransactionTableInnerProps) {
+  const { t } = useTranslation();
   const containerRef = createRef<HTMLDivElement>();
   const isAddingPrev = usePrevious(props.isAdding);
   const [scrollWidth, setScrollWidth] = useState(0);
@@ -3145,15 +3174,19 @@ function TransactionTableInner({
   // the top, under a heading that folds them away. It starts folded, and opens
   // by itself when a scheduled transaction is the one being pointed at.
   const [isScheduledOpen, setIsScheduledOpen] = useState(false);
+  // GuapWise: Pay in N instalments still to pay get their own section.
+  const [isPayInNOpen, setIsPayInNOpen] = useState(false);
+  const payInNPlans = usePayInNPlans();
   const focusedId = props.focusedTransactionId;
   useEffect(() => {
     if (focusedId != null && isPreviewId(focusedId)) {
       setIsScheduledOpen(true);
+      setIsPayInNOpen(true);
     }
   }, [focusedId]);
 
   // Don't render reconciled transactions if we're hiding them.
-  const { transactionsToRender, scheduledCount } = useMemo(() => {
+  const { transactionsToRender, scheduledCount, payInNCount } = useMemo(() => {
     const visible = props.showReconciled
       ? props.transactions
       : props.transactions.filter(t => !t.reconciled);
@@ -3164,23 +3197,44 @@ function TransactionTableInner({
       previews === 0 ||
       visible.slice(previews).some(t => isPreviewId(t.id))
     ) {
-      return { transactionsToRender: visible, scheduledCount: 0 };
+      return {
+        transactionsToRender: visible,
+        scheduledCount: 0,
+        payInNCount: 0,
+      };
     }
-    const heading: TransactionEntity = {
-      id: SCHEDULED_SECTION_ID,
+    const heading = (id: string): TransactionEntity => ({
+      id,
       account: '',
       amount: 0,
       date: '',
-    };
+    });
+    const isPayInN = (t: TransactionEntity) =>
+      t.schedule != null && payInNPlans.has(t.schedule);
+    const previewRows = visible.slice(0, previews);
+    const payInNRows = previewRows.filter(isPayInN);
+    const scheduledRows = previewRows.filter(t => !isPayInN(t));
+    const rows: TransactionEntity[] = [];
+    if (scheduledRows.length > 0) {
+      rows.push(heading(SCHEDULED_SECTION_ID));
+      if (isScheduledOpen) rows.push(...scheduledRows);
+    }
+    if (payInNRows.length > 0) {
+      rows.push(heading(PAY_IN_N_SECTION_ID));
+      if (isPayInNOpen) rows.push(...payInNRows);
+    }
     return {
-      transactionsToRender: [
-        heading,
-        ...(isScheduledOpen ? visible : visible.slice(previews)),
-      ],
-      scheduledCount: visible.slice(0, previews).filter(t => !t.is_child)
-        .length,
+      transactionsToRender: [...rows, ...visible.slice(previews)],
+      scheduledCount: scheduledRows.filter(t => !t.is_child).length,
+      payInNCount: payInNRows.filter(t => !t.is_child).length,
     };
-  }, [props.transactions, props.showReconciled, isScheduledOpen]);
+  }, [
+    props.transactions,
+    props.showReconciled,
+    isScheduledOpen,
+    isPayInNOpen,
+    payInNPlans,
+  ]);
 
   const amountColumnWidths = useAmountColumnWidths(
     transactionsToRender,
@@ -3255,7 +3309,7 @@ function TransactionTableInner({
           row &&
           !row.is_child &&
           !isPreviewId(row.id) &&
-          row.id !== SCHEDULED_SECTION_ID
+          !isSectionId(row.id)
         ) {
           return row.date ?? null;
         }
@@ -3269,7 +3323,7 @@ function TransactionTableInner({
           row &&
           !row.is_child &&
           !isPreviewId(row.id) &&
-          row.id !== SCHEDULED_SECTION_ID
+          !isSectionId(row.id)
         ) {
           return row.date ?? null;
         }
@@ -3359,9 +3413,20 @@ function TransactionTableInner({
     if (item.id === SCHEDULED_SECTION_ID) {
       return (
         <ScheduledSectionHeading
-          count={scheduledCount}
+          label={t('Scheduled transactions ({{count}})', {
+            count: scheduledCount,
+          })}
           isOpen={isScheduledOpen}
           onToggle={() => setIsScheduledOpen(open => !open)}
+        />
+      );
+    }
+    if (item.id === PAY_IN_N_SECTION_ID) {
+      return (
+        <ScheduledSectionHeading
+          label={t('Pay in N ({{count}})', { count: payInNCount })}
+          isOpen={isPayInNOpen}
+          onToggle={() => setIsPayInNOpen(open => !open)}
         />
       );
     }
@@ -3369,7 +3434,7 @@ function TransactionTableInner({
     const next = transactionsToRender[index + 1];
     const endsScheduled =
       isPreviewId(item.id) &&
-      transactionsToRender[0]?.id === SCHEDULED_SECTION_ID &&
+      isSectionId(transactionsToRender[0]?.id) &&
       (!next || !isPreviewId(next.id));
     if (endsScheduled) {
       return (

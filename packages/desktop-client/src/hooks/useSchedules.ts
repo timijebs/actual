@@ -151,6 +151,8 @@ export function useSchedules({
 
 export function getSchedulesQuery(
   view?: AccountEntity['id'] | 'onbudget' | 'offbudget' | 'uncategorized',
+  /** GuapWise: more schedules to show, e.g. Pay in N plans paying in here. */
+  alsoIds: readonly string[] = [],
 ) {
   const filterByAccount = accountFilter(view, '_account');
   const filterByPayee = accountFilter(view, '_payee.transfer_acct');
@@ -174,6 +176,9 @@ export function getSchedulesQuery(
         scheduleFilters.push({
           _has_splits: true,
         });
+      }
+      if (alsoIds.length > 0) {
+        scheduleFilters.push({ id: { $oneof: [...alsoIds] } });
       }
 
       query = query.filter({

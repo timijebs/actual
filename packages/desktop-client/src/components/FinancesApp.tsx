@@ -31,6 +31,7 @@ import { EnableBankingCallback } from './EnableBankingCallback';
 import { FeatureErrorFallback } from './FeatureErrorFallback';
 import { GlobalKeys } from './GlobalKeys';
 import { GwSidebar } from './guapwise/GwSidebar';
+import { PendingBankLinkNote } from './guapwise/PendingBankLinkNote';
 import { PlanPage } from './guapwise/PlanPage';
 import { MobileBankSyncAccountEditPage } from './mobile/banksync/MobileBankSyncAccountEditPage';
 import { MobileNavTabs } from './mobile/MobileNavTabs';
@@ -273,6 +274,7 @@ export function FinancesApp() {
                   />
                   <Notifications />
                   <BankSyncStatus />
+                  <PendingBankLinkNote />
                   {isNarrowWidth && <MobilePageHeaderSlot />}
 
                   <Routes>

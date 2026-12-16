@@ -25,8 +25,10 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 
 import { accountQueries } from '#accounts';
 import { resetApp, setAppState } from '#app/appSlice';
+import type { PendingBankLink } from '#components/guapwise/BankLinkModal';
 import type { SelectLinkedAccountsModalProps } from '#components/modals/SelectLinkedAccountsModal';
 import type { TransactionTableColumn } from '#components/transactions/table/columns';
+import type { ReconnectBank } from '#enablebanking';
 import { createAppAsyncThunk } from '#redux';
 import { signOut } from '#users/usersSlice';
 
@@ -176,6 +178,15 @@ export type Modal =
         onSuccess: (data: {
           accounts: SyncServerEnableBankingAccount[];
         }) => Promise<void>;
+      };
+    }
+  | {
+      // GuapWise: link a bank or reconnect one, in one pop-up.
+      name: 'guapwise-bank-link';
+      options: {
+        upgradingAccountId?: string | undefined;
+        reconnect?: ReconnectBank | undefined;
+        resume?: PendingBankLink | undefined;
       };
     }
   | {

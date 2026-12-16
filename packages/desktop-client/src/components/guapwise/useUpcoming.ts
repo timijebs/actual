@@ -13,6 +13,8 @@ import type { ScheduleEntity } from '@actual-app/core/types/models';
 
 import { useSchedules } from '#hooks/useSchedules';
 
+import { usePayInNMonth } from './usePayInNMonth';
+
 /** One scheduled transaction still to come in a month. */
 export type Upcoming = {
   id: string;
@@ -22,6 +24,14 @@ export type Upcoming = {
   /** In integer cents; spending is negative. */
   amount: number;
   scheduleName: string | null;
+  /** A Pay in N instalment still to pay (it may be late). */
+  payInN?: {
+    planId: string;
+    shop: string;
+    provider: string;
+    n: number | null;
+    count: number;
+  };
 };
 
 /**
@@ -35,21 +45,25 @@ export function useUpcoming(month: string) {
     [],
   );
   const { schedules, isLoading } = useSchedules({ query });
+  const payInN = usePayInNMonth(month);
   const [byCategory, setByCategory] = useState<Map<string, Upcoming[]>>(
     () => new Map(),
   );
 
+  // Pay in N plans come from their instalments, not their schedules.
   const occurrences = useMemo(
-    () => (isLoading ? [] : occurrencesIn(schedules, month)),
-    [isLoading, schedules, month],
+    () =>
+      isLoading
+        ? []
+        : occurrencesIn(
+            schedules.filter(schedule => !payInN.planIds.has(schedule.id)),
+            month,
+          ),
+    [isLoading, schedules, month, payInN.planIds],
   );
 
   useEffect(() => {
     let isCurrent = true;
-    if (occurrences.length === 0) {
-      setByCategory(new Map());
-      return;
-    }
     void Promise.all(
       occurrences.map(({ schedule, date }) =>
         send('rules-run', {
@@ -80,6 +94,28 @@ export function useUpcoming(month: string) {
         });
         next.set(category, list);
       }
+      for (const [category, instalments] of payInN.byCategory) {
+        const list = next.get(category) ?? [];
+        for (const item of instalments.items) {
+          if (item.paid) continue;
+          list.push({
+            id: `payinn/${item.planId}/${item.n ?? item.date}`,
+            date: item.date,
+            payee: null,
+            account: null,
+            amount: -item.amount,
+            scheduleName: null,
+            payInN: {
+              planId: item.planId,
+              shop: item.shop,
+              provider: item.provider,
+              n: item.n,
+              count: item.count,
+            },
+          });
+        }
+        if (list.length > 0) next.set(category, list);
+      }
       for (const list of next.values()) {
         list.sort((a, b) => a.date.localeCompare(b.date));
       }
@@ -88,7 +124,7 @@ export function useUpcoming(month: string) {
     return () => {
       isCurrent = false;
     };
-  }, [occurrences]);
+  }, [occurrences, payInN.byCategory]);
 
   return byCategory;
 }

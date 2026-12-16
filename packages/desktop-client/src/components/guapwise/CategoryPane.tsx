@@ -41,6 +41,7 @@ import {
   TargetEditor,
 } from './TargetEditor';
 import { gw, scrollAreaClass } from './tokens';
+import { usePayInNMonth } from './usePayInNMonth';
 import { useSnoozed } from './useSnoozed';
 import { evaluateFor, useTarget, useTargets } from './useTarget';
 import { useUpcoming } from './useUpcoming';
@@ -155,6 +156,7 @@ function useNumbers(categoryId: string, month: string): CategoryNumbers {
   const snooze = useSnoozed(month);
   const target = useTarget(categoryId, month);
   const isSnoozed = snooze.ids.includes(categoryId);
+  const payInN = usePayInNMonth(month).byCategory.get(categoryId)?.month ?? 0;
   return {
     budgeted,
     spent,
@@ -164,6 +166,7 @@ function useNumbers(categoryId: string, month: string): CategoryNumbers {
       spent,
       balance,
       isSnoozed,
+      payInN,
     }),
     isSnoozed,
   };
@@ -477,6 +480,12 @@ function TargetCard({
                 label={t('Needed this month')}
                 value={format(result.amount, 'financial')}
               />
+              {(result.extra ?? 0) > 0 && (
+                <Line
+                  label={t('Of which Pay in N instalments')}
+                  value={format(result.extra ?? 0, 'financial')}
+                />
+              )}
               <Line
                 label={t('Put in so far')}
                 value={format(
@@ -709,10 +718,11 @@ function UpcomingBox({
               (item.account &&
                 accounts?.find(account => account.id === item.account)?.name) ||
               null,
-            payee:
-              (item.payee && payees?.[item.payee]?.name) ||
-              item.scheduleName ||
-              t('Scheduled'),
+            payee: item.payInN
+              ? payInNLabel(item.payInN)
+              : (item.payee && payees?.[item.payee]?.name) ||
+                item.scheduleName ||
+                t('Scheduled'),
             memo: null,
           }))}
           emptyText={t('Nothing upcoming.')}
@@ -725,6 +735,16 @@ function UpcomingBox({
       </GwPopover>
     </div>
   );
+}
+
+/** "Klarna · Headphones 2/4", for a Pay in N instalment. */
+function payInNLabel({
+  provider,
+  shop,
+  n,
+  count,
+}: NonNullable<Upcoming['payInN']>) {
+  return `${provider} · ${shop}${n != null ? ` ${n}/${count}` : ''}`;
 }
 
 /**

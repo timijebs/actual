@@ -912,7 +912,7 @@ export function PayInNPlansButton({ account }: { account: AccountEntity }) {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const plans = usePayInNPlans(account.id, isOpen);
+  const plans = usePayInNPlans({ payLaterAccount: account.id }, isOpen);
 
   return (
     <>
@@ -942,20 +942,65 @@ export function PayInNPlansButton({ account }: { account: AccountEntity }) {
   );
 }
 
-function usePayInNPlans(accountId: string, isOpen: boolean) {
+/**
+ * GuapWise: one plan, from its instalment in a register: what's left, and
+ * buttons to pay the next instalment now or pay off the rest.
+ */
+export function PayInNPlanPopover({
+  id,
+  triggerRef,
+  isOpen,
+  onOpenChange,
+}: {
+  id: string;
+  triggerRef: RefObject<HTMLElement | null>;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+}) {
+  return (
+    <GwPopover
+      triggerRef={triggerRef}
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      placement="bottom start"
+      width={460}
+      style={{ padding: 16 }}
+    >
+      {isOpen && <OnePlan id={id} />}
+    </GwPopover>
+  );
+}
+
+function OnePlan({ id }: { id: string }) {
+  const plans = usePayInNPlans({ id }, true);
+  return <PlansList plans={plans} />;
+}
+
+function usePayInNPlans(
+  only: { id?: string; payLaterAccount?: string },
+  isOpen: boolean,
+) {
   const [list, setList] = useState<PlanStatus[] | null>(null);
   const [version, setVersion] = useState(0);
+  const { id, payLaterAccount } = only;
   useEffect(() => {
     let isCurrent = true;
     void send('guapwise/pay-in-n-list').then(all => {
       if (isCurrent) {
-        setList(all.filter(p => p.plan.payLaterAccount === accountId));
+        setList(
+          all.filter(
+            p =>
+              (id == null || p.id === id) &&
+              (payLaterAccount == null ||
+                p.plan.payLaterAccount === payLaterAccount),
+          ),
+        );
       }
     });
     return () => {
       isCurrent = false;
     };
-  }, [accountId, isOpen, version]);
+  }, [id, payLaterAccount, isOpen, version]);
   return list == null ? null : { list, reload: () => setVersion(v => v + 1) };
 }
 

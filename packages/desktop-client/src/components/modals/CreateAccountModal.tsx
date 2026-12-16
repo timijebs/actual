@@ -118,6 +118,34 @@ export function CreateAccountModal({
                   </View>
                 </View>
 
+                {isUsingServer && (
+                  <View style={{ gap: 10 }}>
+                    <Button
+                      onPress={() =>
+                        dispatch(
+                          replaceModal({
+                            modal: { name: 'guapwise-bank-link', options: {} },
+                          }),
+                        )
+                      }
+                      style={{
+                        padding: '10px 0',
+                        fontSize: 15,
+                        fontWeight: 600,
+                      }}
+                    >
+                      <Trans>Link a bank</Trans>
+                    </Button>
+                    <Paragraph
+                      style={{ fontSize: 15, color: theme.pageTextSubdued }}
+                    >
+                      <Trans>
+                        Pick your bank, approve once, and every account you
+                        choose comes in with its transactions.
+                      </Trans>
+                    </Paragraph>
+                  </View>
+                )}
                 <View style={{ gap: 10 }}>
                   <Button
                     onPress={() => {

@@ -182,6 +182,17 @@ export function isScheduleRelevantToAccount({
   }
 
   return schedule._actions.some(action => {
+    // GuapWise: a schedule whose rule makes it a transfer to this account
+    // (such as a Pay in N plan paying into "Pay later").
+    if (
+      action.op === 'set' &&
+      (action.field === 'payee' || action.field === 'description') &&
+      !action.options?.splitIndex &&
+      typeof action.value === 'string' &&
+      getTransferAccountByPayee(action.value)?.id === accountId
+    ) {
+      return true;
+    }
     if (
       action.op !== 'set' ||
       (action.field !== 'payee' && action.field !== 'description') ||

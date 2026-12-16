@@ -251,7 +251,10 @@ const completedAuths = new Map<string, unknown>();
 let nextWaiterId = 0;
 
 const POLL_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
-const COMPLETED_AUTH_TTL_MS = 30 * 1000; // 30 seconds
+// GuapWise: kept for 30 minutes (was 30 seconds), so a bank approval is not
+// lost when the app was not waiting at that moment (pop-up closed, tab
+// asleep): linking picks it up again instead of asking the bank twice.
+const COMPLETED_AUTH_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 function cleanupPendingAuth(state: string, waiterId?: string) {
   const entry = pendingAuths.get(state);
@@ -482,7 +485,7 @@ app.post(
 app.post(
   '/poll-auth',
   handleError(async (req: Request, res: Response) => {
-    const { state } = req.body || {};
+    const { state, peek } = req.body || {};
 
     if (!state) {
       res.send({
@@ -495,14 +498,25 @@ app.post(
       return;
     }
 
+    // GuapWise: a quick look, for picking up a link where it was left.
+    if (peek === true) {
+      res.send({
+        status: 'ok',
+        data: completedAuths.has(state)
+          ? completedAuths.get(state)
+          : { pending: true },
+      });
+      return;
+    }
+
     const waiterId = String(++nextWaiterId);
     let hasClientDisconnected = false;
 
     try {
       // If complete-auth already fired before poll-auth, return immediately
+      // It stays until it runs out, so a retry can read it again.
       if (completedAuths.has(state)) {
         const result = completedAuths.get(state);
-        completedAuths.delete(state);
         res.send({ status: 'ok', data: result });
         return;
       }

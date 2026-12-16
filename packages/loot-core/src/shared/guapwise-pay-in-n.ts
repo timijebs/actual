@@ -179,3 +179,118 @@ export function payInNNote(
   const base = `Pay in ${plan.count} · ${plan.shop}`;
   return n == null ? base : `${base} · ${n}/${plan.count}`;
 }
+
+/** One instalment of a plan, as it counts in a month. */
+export type PayInNDue = {
+  planId: string;
+  shop: string;
+  provider: string;
+  /** Which instalment it is (1 = the first); null for a payment covering several. */
+  n: number | null;
+  count: number;
+  /** The due date (unpaid) or the day it was paid. */
+  date: string;
+  /** In cents, positive. */
+  amount: number;
+  paid: boolean;
+};
+
+/** What a category's Pay in N plans cost in one month. */
+export type PayInNMonth = {
+  /** Paid in the month plus still to pay that is due in it, positive cents. */
+  month: number;
+  /** Still to pay in the month (late ones included), positive cents. */
+  upcoming: number;
+  items: PayInNDue[];
+};
+
+/** A payment made towards a plan: the first one or a later one. */
+export type PayInNPayment = {
+  planId: string;
+  date: string;
+  /** In cents, positive. */
+  amount: number;
+};
+
+/**
+ * Each category's Pay in N instalments in `month`. An instalment counts in
+ * the month it is paid; one not paid yet counts in the month it is due, and
+ * a late one keeps counting in the current month until it is paid. Past
+ * months only show what was paid in them. The purchase itself (the debt on
+ * "Pay later") never counts: only the instalments come out of the budget.
+ */
+export function payInNByCategory(
+  statuses: readonly Omit<
+    PayInNPlanStatus,
+    'scheduleCompleted' | 'scheduleNextDate'
+  >[],
+  payments: readonly PayInNPayment[],
+  month: string,
+  today: string,
+): Map<string, PayInNMonth> {
+  const result = new Map<string, PayInNMonth>();
+  const currentMonth = monthUtils.monthFromDate(today);
+  const monthStart = monthUtils.firstDayOfMonth(month);
+  const byPlan = new Map(statuses.map(status => [status.id, status]));
+  const entryFor = (category: string) => {
+    const entry = result.get(category) ?? { month: 0, upcoming: 0, items: [] };
+    result.set(category, entry);
+    return entry;
+  };
+
+  for (const payment of payments) {
+    const status = byPlan.get(payment.planId);
+    const category = status?.plan.category;
+    if (!status || !category) continue;
+    if (monthUtils.monthFromDate(payment.date) !== month) continue;
+    const entry = entryFor(category);
+    entry.month += payment.amount;
+    entry.items.push({
+      planId: status.id,
+      shop: status.plan.shop,
+      provider: status.plan.provider,
+      n: null,
+      count: status.plan.count,
+      date: payment.date,
+      amount: payment.amount,
+      paid: true,
+    });
+  }
+
+  if (month >= currentMonth) {
+    for (const status of statuses) {
+      const { plan } = status;
+      if (status.completed || !plan.category) continue;
+      let left = status.leftAmount;
+      for (let i = status.paidCount; i < plan.count && left > 0; i++) {
+        const isLast = i === plan.count - 1;
+        const amount = isLast ? left : Math.min(left, plan.amounts[i] ?? left);
+        left -= amount;
+        const due = plan.dates[i];
+        if (!due || amount <= 0) continue;
+        const dueMonth = monthUtils.monthFromDate(due);
+        const counts =
+          dueMonth === month || (month === currentMonth && due < monthStart);
+        if (!counts) continue;
+        const entry = entryFor(plan.category);
+        entry.month += amount;
+        entry.upcoming += amount;
+        entry.items.push({
+          planId: status.id,
+          shop: plan.shop,
+          provider: plan.provider,
+          n: i + 1,
+          count: plan.count,
+          date: due,
+          amount,
+          paid: false,
+        });
+      }
+    }
+  }
+
+  for (const entry of result.values()) {
+    entry.items.sort((a, b) => a.date.localeCompare(b.date));
+  }
+  return result;
+}

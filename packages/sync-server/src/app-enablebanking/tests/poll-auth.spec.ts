@@ -365,6 +365,36 @@ describe('Enable Banking Express routes', () => {
       expect(pollRes.body.data.accounts).toHaveLength(1);
     }, 10000);
 
+    it('keeps a finished approval for a late or repeated poll, and answers a peek at once', async () => {
+      const state = 'guapwise-late-state';
+
+      const before = await request(app)
+        .post('/poll-auth')
+        .send({ state, peek: true });
+      expect(before.body.data).toEqual({ pending: true });
+
+      mockFetchResponse({
+        session_id: 'session-late',
+        accounts: [{ uid: 'uid-1', name: 'Account' }],
+        aspsp: { name: 'Nordea' },
+      });
+      mockFetchResponse({ balances: [] });
+      await request(app)
+        .post('/complete-auth')
+        .send({ code: 'the-auth-code', state });
+
+      const peek = await request(app)
+        .post('/poll-auth')
+        .send({ state, peek: true });
+      expect(peek.body.data.session_id).toBe('session-late');
+
+      // Nobody was waiting when the bank finished: both polls still get it.
+      const first = await request(app).post('/poll-auth').send({ state });
+      const second = await request(app).post('/poll-auth').send({ state });
+      expect(first.body.data.session_id).toBe('session-late');
+      expect(second.body.data.session_id).toBe('session-late');
+    });
+
     it('poll returns error when state is missing', async () => {
       const res = await request(app).post('/poll-auth').send({});
 

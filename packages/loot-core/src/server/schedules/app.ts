@@ -864,6 +864,7 @@ export type SchedulesHandlers = {
   // GuapWise: Pay in N plans
   'guapwise/pay-in-n-create': typeof payInN.createPayInNPlan;
   'guapwise/pay-in-n-list': typeof payInN.listPayInNPlans;
+  'guapwise/pay-in-n-month': typeof payInN.getPayInNMonth;
   'guapwise/pay-in-n-accounts': typeof payInN.getPayLaterAccounts;
   'guapwise/pay-in-n-pay-next': typeof payInN.payNextPayInN;
   'guapwise/pay-in-n-pay-off': typeof payInN.payOffPayInN;
@@ -903,6 +904,7 @@ app.method(
   mutator(undoable(refreshesRegisters(payInN.createPayInNPlan))),
 );
 app.method('guapwise/pay-in-n-list', payInN.listPayInNPlans);
+app.method('guapwise/pay-in-n-month', payInN.getPayInNMonth);
 app.method('guapwise/pay-in-n-accounts', payInN.getPayLaterAccounts);
 app.method('guapwise/pay-in-n-find-payments', payInN.findPayInNPayments);
 app.method(
