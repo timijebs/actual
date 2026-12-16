@@ -34,7 +34,8 @@ const ROW_CHIPS = 2;
 
 /**
  * The category's usual accounts as small chips beside its name on the
- * Budget, so you know which card to use. Hidden in the compact view.
+ * Budget, so you know which card to use. Hidden in the compact view and
+ * with two months, where the name needs the room.
  */
 export function AccountChips({ categoryId }: { categoryId: string }) {
   const { t } = useTranslation();
@@ -370,14 +371,13 @@ function PickerForm({
     { label: t('Tracking and loans'), items: open.filter(a => !!a.offbudget) },
   ].filter(group => group.items.length > 0);
 
+  // Kept in the order shown: budget accounts first, like the sidebar.
+  const order = groups.flatMap(group => group.items.map(a => a.id));
   const toggle = (id: string) =>
     setPicked(current =>
       current.includes(id)
         ? current.filter(each => each !== id)
-        : // Kept in the order of the account list, like the chips.
-          open
-            .map(a => a.id)
-            .filter(each => each === id || current.includes(each)),
+        : order.filter(each => each === id || current.includes(each)),
     );
 
   return (

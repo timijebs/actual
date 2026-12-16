@@ -1,6 +1,7 @@
 import * as db from '#server/db';
 import { loadMappings } from '#server/db/mappings';
 import { runMutator } from '#server/mutators';
+import { clearUndo, undo, undoable } from '#server/undo';
 import {
   namesMatch,
   splitRefundMark,
@@ -287,6 +288,22 @@ describe('split off what others owe', () => {
     await run(() => splitOffOwed({ transactionId: ids.purchase, owed: 1472 }));
     expect((await db.getTransaction(ids.purchase))?.is_parent).toBe(false);
     expect(await notesOf(ids.purchase)).toBe('Refund due · headphones');
+  });
+
+  it('undoes the split and its refund due in one step', async () => {
+    const ids = await setup();
+    clearUndo();
+    await run(() =>
+      undoable(splitOffOwed)({ transactionId: ids.purchase, owed: 1000 }),
+    );
+    await run(() => undo());
+    expect((await db.getTransaction(ids.purchase))?.is_parent).toBe(false);
+    const children = await db.all(
+      'SELECT id FROM v_transactions WHERE parent_id = ?',
+      [ids.purchase],
+    );
+    expect(children).toHaveLength(0);
+    expect((await listRefunds()).open).toHaveLength(0);
   });
 
   it('refuses amounts over the total and purchases already split', async () => {

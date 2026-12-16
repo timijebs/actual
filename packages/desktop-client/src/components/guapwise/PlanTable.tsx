@@ -1375,7 +1375,9 @@ function CategoryRow({
                   <SnoozeIcon size={12} />
                 </button>
               )}
-              {!isCompact && <AccountChips categoryId={category.id} />}
+              {!isCompact && months.length === 1 && (
+                <AccountChips categoryId={category.id} />
+              )}
             </span>
             {hint && months.length === 1 && !isCompact && (
               <span style={{ display: 'flex', flexShrink: 0 }}>
