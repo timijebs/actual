@@ -27,6 +27,7 @@ import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { ActivityPopover } from './ActivityPopover';
+import { AccountChips } from './CategoryAccounts';
 import {
   AddCategoryButton,
   AddGroupButton,
@@ -1373,6 +1374,9 @@ function CategoryRow({
                 >
                   <SnoozeIcon size={12} />
                 </button>
+              )}
+              {!isCompact && months.length === 1 && (
+                <AccountChips categoryId={category.id} />
               )}
             </span>
             {hint && months.length === 1 && !isCompact && (

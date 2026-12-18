@@ -16,11 +16,18 @@ import {
   useSaveCategoryGroupMutation,
   useSaveCategoryMutation,
 } from '#budget';
+import { useSelector } from '#redux';
 
+import { AccountPicker } from './CategoryAccounts';
 import { GwPopover } from './GwPopover';
 import { PlusIcon } from './PlanTable';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw } from './tokens';
+import {
+  CATEGORY_ACCOUNTS_PREF,
+  readAccountIds,
+  useSaveCategoryAccounts,
+} from './usualAccounts';
 
 type EditNameMenuProps =
   | { kind: 'category'; category: CategoryEntity; children: ReactNode }
@@ -41,6 +48,22 @@ export function EditNameMenu(props: EditNameMenuProps) {
   const currentName =
     props.kind === 'category' ? props.category.name : props.group.name;
   const [name, setName] = useState(currentName);
+  // Groups: set the usual accounts of every category in them at once.
+  const [isPickingAccounts, setIsPickingAccounts] = useState(false);
+  const saveAccounts = useSaveCategoryAccounts();
+  const synced = useSelector(state => state.prefs.synced);
+  const groupCategoryIds =
+    props.kind === 'group'
+      ? (props.group.categories ?? []).map(category => category.id)
+      : [];
+  // Ticked: the accounts every category in the group already has.
+  const sharedAccounts = groupCategoryIds
+    .map(id => readAccountIds(synced[`${CATEGORY_ACCOUNTS_PREF}${id}`]))
+    .reduce<string[] | null>(
+      (shared, ids) =>
+        shared == null ? ids : shared.filter(id => ids.includes(id)),
+      null,
+    );
 
   const close = () => setIsOpen(false);
 
@@ -169,12 +192,34 @@ export function EditNameMenu(props: EditNameMenuProps) {
             <MenuLink onPress={onHide}>
               <Trans>Hide</Trans>
             </MenuLink>
+            {props.kind === 'group' && groupCategoryIds.length > 0 && (
+              <MenuLink
+                onPress={() => {
+                  close();
+                  setIsPickingAccounts(true);
+                }}
+              >
+                <Trans>Usual accounts</Trans>
+              </MenuLink>
+            )}
             <MenuLink tone="danger" onPress={onDelete}>
               <Trans>Delete</Trans>
             </MenuLink>
           </div>
         </form>
       </GwPopover>
+      {props.kind === 'group' && (
+        <AccountPicker
+          triggerRef={triggerRef}
+          isOpen={isPickingAccounts}
+          onOpenChange={setIsPickingAccounts}
+          placement="bottom start"
+          title={t('Usual accounts for {{name}}', { name: currentName })}
+          note={t('Sets them for every category in this group.')}
+          selected={sharedAccounts ?? []}
+          onSave={ids => void saveAccounts(groupCategoryIds, ids)}
+        />
+      )}
     </>
   );
 }

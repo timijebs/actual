@@ -110,6 +110,10 @@ import {
   payInNRowNote,
   usePayInNPlans,
 } from '#components/guapwise/usePayInNMonth';
+import {
+  onlyCategoryFor,
+  usualAccountFor,
+} from '#components/guapwise/usualAccounts';
 import { getStatusProps } from '#components/schedules/StatusBadge';
 import type { StatusTypes } from '#components/schedules/StatusBadge';
 import { DateSelect } from '#components/select/DateSelect';
@@ -163,7 +167,7 @@ import { NotesTagFormatter } from '#notes/NotesTagFormatter';
 import { addNotification } from '#notifications/notificationsSlice';
 import { getPayeesById } from '#payees';
 import { aqlQuery } from '#queries/aqlQuery';
-import { useDispatch } from '#redux';
+import { useDispatch, useSelector } from '#redux';
 import { getStatusLabel } from '#util/schedule';
 import {
   calculateFutureTransactionInfo,
@@ -1271,6 +1275,8 @@ const Transaction = memo(function Transaction({
   const setSyncTransferDate = (checked: boolean) =>
     setSyncTransferDatePref(checked ? 'true' : 'false');
   const transferDateSyncSeq = useRef(0);
+  // GuapWise: categories' usual accounts, to fill in a new transaction.
+  const syncedPrefs = useSelector(state => state.prefs.synced);
 
   const onUpdate: TransactionUpdateFunction = async (name, value) => {
     // Had some issues with this is called twice which is a problem now that we are showing a warning
@@ -1379,6 +1385,28 @@ const Transaction = memo(function Transaction({
       getAccountsById(accounts)[value].offbudget
     ) {
       newTransaction.category = undefined;
+    }
+
+    // GuapWise: on a new transaction, picking a category fills in its usual
+    // account, and picking an account fills in the one category that names
+    // it. Only empty fields are filled, so it never overrides a choice.
+    if (
+      isTemporaryId(transaction.id) &&
+      !transaction.is_child &&
+      typeof value === 'string' &&
+      value
+    ) {
+      if (name === 'category' && !transaction.account) {
+        const usual = usualAccountFor(value, syncedPrefs, accounts);
+        if (usual) newTransaction.account = usual;
+      } else if (
+        name === 'account' &&
+        !transaction.category &&
+        !getAccountsById(accounts)[value]?.offbudget
+      ) {
+        const only = onlyCategoryFor(value, syncedPrefs);
+        if (only) newTransaction.category = only;
+      }
     }
 
     // If entering an amount in either of the credit/debit fields, we

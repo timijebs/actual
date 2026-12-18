@@ -217,7 +217,12 @@ function undoMessage(message, oldData) {
           return { ...message, value: null };
         }
         return null;
-      } else if (message.dataset === 'notes') {
+      } else if (
+        message.dataset === 'notes' ||
+        // GuapWise: preferences have no tombstone column; a pref added by
+        // an undoable change (a refund due, a Pay in N plan) is cleared.
+        message.dataset === 'preferences'
+      ) {
         return { ...message, value: null };
       }
 
