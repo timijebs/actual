@@ -2,14 +2,19 @@ import { describe, expect, it } from 'vitest';
 
 import {
   average,
+  baselineMonths,
   buildBreakdown,
+  buildCategoryAverages,
   buildGroupMonths,
   buildIncomeExpenseTable,
   buildInflowCategories,
   buildMonthTotals,
   buildNetWorth,
   matchRange,
+  monthlySpendingAverage,
   rangeMonths,
+  readRangeChoice,
+  resolveRange,
   shiftRange,
 } from './reflectData';
 import type { CategoryMeta, GroupMeta } from './reflectData';
@@ -213,5 +218,110 @@ describe('buildIncomeExpenseTable', () => {
     expect(table.expense.total.values).toEqual([-8000, -2000]);
     expect(table.net.values).toEqual([42000, 38000]);
     expect(table.net.average).toBe(40000);
+  });
+});
+
+describe('range choice', () => {
+  it('reads presets and custom ranges, and falls back', () => {
+    expect(readRangeChoice(null)).toEqual({ preset: 'latest-6' });
+    expect(readRangeChoice('{"preset":"latest-12"}')).toEqual({
+      preset: 'latest-12',
+    });
+    expect(readRangeChoice('{"start":"2026-09","end":"2026-03"}')).toEqual({
+      start: '2026-03',
+      end: '2026-09',
+    });
+    expect(readRangeChoice('nonsense')).toEqual({ preset: 'latest-6' });
+  });
+
+  it('keeps a custom range inside this month', () => {
+    expect(
+      resolveRange({ start: '2026-10', end: '2027-03' }, '2026-12', '2025-01'),
+    ).toEqual({ start: '2026-10', end: '2026-12' });
+    expect(resolveRange({ preset: 'latest-3' }, '2026-12', '2025-01')).toEqual({
+      start: '2026-10',
+      end: '2026-12',
+    });
+  });
+
+  it('compares with the 12 months before, or fewer', () => {
+    expect(baselineMonths('2026-10', '2025-01')).toHaveLength(12);
+    expect(baselineMonths('2026-10', '2026-07')).toEqual([
+      '2026-07',
+      '2026-08',
+      '2026-09',
+    ]);
+    expect(baselineMonths('2026-07', '2026-07')).toEqual([]);
+  });
+});
+
+describe('buildCategoryAverages', () => {
+  const categories = new Map([
+    ['food', { id: 'food', name: 'Food', group: 'g', isIncome: false }],
+    ['shop', { id: 'shop', name: 'Shopping', group: 'g', isIncome: false }],
+    ['pay', { id: 'pay', name: 'Salary', group: 'i', isIncome: true }],
+    ['new', { id: 'new', name: 'New', group: 'g', isIncome: false }],
+  ]);
+  const row = (month: string, category: string, amount: number) => ({
+    month,
+    category,
+    amount,
+  });
+  const input = {
+    outRows: [
+      row('2026-11', 'new', -5000),
+      row('2026-11', 'food', -30000),
+      row('2026-12', 'food', -30000),
+      row('2026-12', 'shop', -20000),
+    ],
+    inRows: [row('2026-12', 'shop', 20000), row('2026-12', 'pay', 200000)],
+    baselineOut: [
+      row('2026-09', 'food', -50000),
+      row('2026-09', 'shop', -4000),
+      // Only one month before: too little to compare with
+      row('2026-10', 'new', -100),
+    ],
+    baselineIn: [],
+    months: 2,
+    baseline: ['2026-07', '2026-08', '2026-09', '2026-10'],
+    categories,
+  };
+
+  it('nets refunds out by default', () => {
+    const rows = buildCategoryAverages({ ...input, isInAndOut: false });
+    expect(rows.map(each => each.id)).toEqual(['food', 'new']);
+    // Food from September: 50,000 over 2 months
+    expect(rows[0]).toMatchObject({ perMonth: 30000, usual: 25000 });
+    expect(rows[0].change).toBeCloseTo(0.2);
+    expect(rows[1]).toMatchObject({ usual: null, change: null });
+  });
+
+  it('shows money out and in apart, so refunds hide nothing', () => {
+    const rows = buildCategoryAverages({ ...input, isInAndOut: true });
+    expect(rows.map(each => each.id)).toEqual(['food', 'shop', 'new']);
+    expect(rows[1]).toMatchObject({
+      out: 20000,
+      in: 20000,
+      perMonth: 10000,
+      usual: 2000,
+    });
+    expect(rows[1].change).toBeCloseTo(4);
+  });
+});
+
+describe('monthlySpendingAverage', () => {
+  const rows = [
+    { month: '2026-09', amount: -9000 },
+    { month: '2026-10', amount: -6000 },
+    { month: '2026-11', amount: -3000 },
+    { month: '2026-12', amount: -100000 },
+  ];
+  it('averages the full months before', () => {
+    expect(monthlySpendingAverage(rows, '2026-12', 3, '2025-01')).toBe(6000);
+    expect(monthlySpendingAverage(rows, '2026-12', 12, '2025-01')).toBe(1500);
+  });
+  it('counts only the months the budget has', () => {
+    expect(monthlySpendingAverage(rows, '2026-12', 12, '2026-09')).toBe(6000);
+    expect(monthlySpendingAverage(rows, '2026-09', 3, '2026-09')).toBeNull();
   });
 });
