@@ -24,6 +24,10 @@ export type OutlookMove = {
   /** Null: money already recorded in the account (not a schedule). */
   name: string | null;
   amount: number;
+  /** The account it moves, and the schedule it comes from (if any). */
+  accountId?: string;
+  scheduleId?: string;
+  isTransfer?: boolean;
 };
 
 /** One day on which something changes, with every account's balance. */
@@ -174,10 +178,17 @@ export async function getOutlook(
         moves.push({
           name: move.scheduleName || move.payee || '',
           amount: move.amount,
+          accountId: point.accountId,
+          scheduleId: move.scheduleId || undefined,
+          isTransfer: move.isTransfer || undefined,
         });
       }
       if (point.recordedAmount) {
-        moves.push({ name: null, amount: point.recordedAmount });
+        moves.push({
+          name: null,
+          amount: point.recordedAmount,
+          accountId: point.accountId,
+        });
       }
     }
     const changed =

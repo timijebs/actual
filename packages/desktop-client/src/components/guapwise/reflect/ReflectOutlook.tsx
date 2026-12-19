@@ -3,6 +3,7 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import * as monthUtils from '@actual-app/core/shared/months';
 
+import { BillsCalendar } from '#components/guapwise/forecast/BillsCalendar';
 import {
   OutlookChart,
   outlookColors,
@@ -54,6 +55,9 @@ export function Outlook({
 }) {
   const { t } = useTranslation();
   const [view, setView] = useState<'accounts' | 'together'>('accounts');
+  // The same outlook, day by day as a calendar: bills on their days with
+  // the money left each evening.
+  const [shape, setShape] = useOutlookShape();
   const { data: outlook } = useOutlook(months, accountIds);
 
   if (!outlook) {
@@ -106,39 +110,70 @@ export function Outlook({
             tone={end < now ? 'bad' : 'good'}
             note={<SignedMoney value={end - now} />}
           />
-          <div style={{ marginLeft: 'auto' }}>
+          <div
+            style={{
+              marginLeft: 'auto',
+              display: 'flex',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            {shape === 'chart' && (
+              <Segmented
+                label={t('Show')}
+                value={view}
+                onChange={setView}
+                options={[
+                  ['accounts', t('Each account')],
+                  ['together', t('All together')],
+                ]}
+              />
+            )}
             <Segmented
-              label={t('Show')}
-              value={view}
-              onChange={setView}
+              label={t('View')}
+              value={shape}
+              onChange={setShape}
               options={[
-                ['accounts', t('Each account')],
-                ['together', t('All together')],
+                ['chart', t('Chart')],
+                ['calendar', t('Calendar')],
               ]}
             />
           </div>
         </div>
-        <OutlookChart
-          outlook={outlook}
-          accountIds={accountIds}
-          view={view}
-          height={400}
-        />
-        <LegendChips
-          items={
-            view === 'together'
-              ? [{ label: t('All together'), color: gw.gold, kind: 'line' }]
-              : outlook.accounts
-                  .filter(
-                    account => !accountIds || accountIds.includes(account.id),
-                  )
-                  .map(account => ({
-                    label: account.name,
-                    color: colors.get(account.id) ?? gw.muted,
-                    kind: 'line' as const,
-                  }))
-          }
-        />
+        {shape === 'calendar' ? (
+          <BillsCalendar accountIds={accountIds} />
+        ) : (
+          <>
+            <OutlookChart
+              outlook={outlook}
+              accountIds={accountIds}
+              view={view}
+              height={400}
+            />
+            <LegendChips
+              items={
+                view === 'together'
+                  ? [
+                      {
+                        label: t('All together'),
+                        color: gw.gold,
+                        kind: 'line',
+                      },
+                    ]
+                  : outlook.accounts
+                      .filter(
+                        account =>
+                          !accountIds || accountIds.includes(account.id),
+                      )
+                      .map(account => ({
+                        label: account.name,
+                        color: colors.get(account.id) ?? gw.muted,
+                        kind: 'line' as const,
+                      }))
+              }
+            />
+          </>
+        )}
         <span style={{ fontSize: 13, color: gw.muted }}>
           <Trans>
             Counts your scheduled bills, Pay in N instalments and the money you
@@ -192,3 +227,19 @@ export function Outlook({
 }
 
 export { useOutlookMonths };
+
+const SHAPE_KEY = 'guapwise-outlook-shape';
+
+/** Chart or calendar, remembered on this device between visits. */
+function useOutlookShape() {
+  const [shape, setShape] = useState<'chart' | 'calendar'>(() =>
+    localStorage.getItem(SHAPE_KEY) === 'calendar' ? 'calendar' : 'chart',
+  );
+  return [
+    shape,
+    (next: 'chart' | 'calendar') => {
+      localStorage.setItem(SHAPE_KEY, next);
+      setShape(next);
+    },
+  ] as const;
+}
