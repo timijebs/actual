@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { readLoanSettings, simulate } from './loanPlan';
+import {
+  isRepayChoiceDue,
+  readLoanSettings,
+  savingsCoverage,
+  savingsDueDate,
+  simulate,
+} from './loanPlan';
 
 const now = '2026-12';
 
@@ -117,6 +123,8 @@ describe('readLoanSettings', () => {
         oneTimeMonth: null,
         startMonth: null,
         accruesBeforeStart: false,
+        savingsCategoryId: null,
+        repayChoice: null,
       });
     }
   });
@@ -132,9 +140,77 @@ describe('readLoanSettings', () => {
       oneTimeMonth: null,
       startMonth: null,
       accruesBeforeStart: false,
+      savingsCategoryId: null,
+      repayChoice: null,
     });
     expect(
       readLoanSettings('{"startMonth":"2027-10","accruesBeforeStart":true}'),
     ).toMatchObject({ startMonth: '2027-10', accruesBeforeStart: true });
+    expect(
+      readLoanSettings('{"savingsCategoryId":"moat","repayChoice":"savings"}'),
+    ).toMatchObject({ savingsCategoryId: 'moat', repayChoice: 'savings' });
+  });
+});
+
+describe('savings kept for a loan', () => {
+  it('says what is covered and what to add each month until the start', () => {
+    // 3,500 owed, 550 saved, repayments from October 2027: Dec to Sep
+    expect(
+      savingsCoverage({
+        owed: 350000,
+        saved: 55000,
+        startMonth: '2027-10',
+        currentMonth: now,
+      }),
+    ).toEqual({
+      covered: 55000,
+      left: 295000,
+      monthsToGo: 10,
+      perMonth: 29500,
+    });
+  });
+
+  it('never covers more than the debt', () => {
+    expect(
+      savingsCoverage({
+        owed: 100000,
+        saved: 250000,
+        startMonth: '2027-10',
+        currentMonth: now,
+      }),
+    ).toMatchObject({ covered: 100000, left: 0, perMonth: 0 });
+  });
+
+  it('has no monthly amount once repayments run', () => {
+    expect(
+      savingsCoverage({
+        owed: 100000,
+        saved: 0,
+        startMonth: null,
+        currentMonth: now,
+      }),
+    ).toMatchObject({ monthsToGo: null, perMonth: null });
+  });
+
+  it('asks how to repay from the month before the start', () => {
+    const settings = {
+      startMonth: '2027-10',
+      repayChoice: null,
+      savingsCategoryId: 'moat',
+    };
+    expect(isRepayChoiceDue(settings, '2027-08')).toBe(false);
+    expect(isRepayChoiceDue(settings, '2027-09')).toBe(true);
+    expect(isRepayChoiceDue(settings, '2027-10')).toBe(true);
+    expect(isRepayChoiceDue(settings, '2027-11')).toBe(false);
+    expect(
+      isRepayChoiceDue({ ...settings, repayChoice: 'monthly' }, '2027-09'),
+    ).toBe(false);
+    expect(
+      isRepayChoiceDue({ ...settings, savingsCategoryId: null }, '2027-09'),
+    ).toBe(false);
+  });
+
+  it('wants the savings ready by the end of the month before', () => {
+    expect(savingsDueDate('2027-10')).toBe('2027-09-30');
   });
 });

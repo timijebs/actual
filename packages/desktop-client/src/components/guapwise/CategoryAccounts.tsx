@@ -196,22 +196,16 @@ export function CategoryAccountsCard({
 }
 
 /**
- * Savings and investment accounts linked to the category: what they hold,
- * what the category has set aside for them, and what is still to move.
+ * What a category has set aside for the accounts its money is kept in,
+ * what they hold, and the gap between the two. Needs the month's budget
+ * sheet (SheetNameProvider) around it.
  */
-function KeptBox({
-  categoryId,
-  month,
-  accounts,
-  balances,
-}: {
-  categoryId: string;
-  month: string;
-  accounts: AccountEntity[];
-  balances: Record<string, number | null>;
-}) {
-  const { t } = useTranslation();
-  const format = useFormat();
+export function useKeptNumbers(
+  categoryId: string,
+  month: string,
+  accounts: AccountEntity[],
+  balances: Record<string, number | null>,
+) {
   const available =
     useEnvelopeSheetValue(envelopeBudget.catBalance(categoryId)) ?? 0;
   const offBudgetKey = accounts
@@ -234,11 +228,40 @@ function KeptBox({
     [categoryId, month, offBudgetKey],
   );
   const moved = -(transfers ?? []).reduce((sum, row) => sum + row.amount, 0);
-  const { setAside, held, gap } = keptSummary({
+  return {
     available,
     moved,
-    balances: accounts.map(account => balances[account.id] ?? 0),
-  });
+    ...keptSummary({
+      available,
+      moved,
+      balances: accounts.map(account => balances[account.id] ?? 0),
+    }),
+  };
+}
+
+/**
+ * Savings and investment accounts linked to the category: what they hold,
+ * what the category has set aside for them, and what is still to move.
+ */
+function KeptBox({
+  categoryId,
+  month,
+  accounts,
+  balances,
+}: {
+  categoryId: string;
+  month: string;
+  accounts: AccountEntity[];
+  balances: Record<string, number | null>;
+}) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const { moved, setAside, held, gap } = useKeptNumbers(
+    categoryId,
+    month,
+    accounts,
+    balances,
+  );
 
   return (
     <div

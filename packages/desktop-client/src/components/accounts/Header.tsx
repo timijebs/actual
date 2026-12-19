@@ -44,6 +44,7 @@ import { FiltersStack } from '#components/filters/FiltersStack';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
 import { AccountBankStatus } from '#components/guapwise/AccountBankStatus';
 import { AccountSwitcher } from '#components/guapwise/AccountSwitcher';
+import { LoanPanel } from '#components/guapwise/LoanPanel';
 import { PayInNPopover } from '#components/guapwise/PayInN';
 import { UndoRedoButtons } from '#components/guapwise/PlanTable';
 import { gw } from '#components/guapwise/tokens';
@@ -351,6 +352,8 @@ export function AccountHeader({
             }}
           />
         </View>
+        {/* GuapWise: the loan screen, for loans and other debts. */}
+        {account && <LoanPanel account={account} />}
         <SpaceBetween gap={10} style={{ marginTop: 12 }}>
           {canSync && (
             <Button
