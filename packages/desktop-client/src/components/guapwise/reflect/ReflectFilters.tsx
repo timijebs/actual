@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 
 import * as monthUtils from '@actual-app/core/shared/months';
 import type {
@@ -11,13 +12,8 @@ import { css } from '@emotion/css';
 import { splitEmoji } from '#components/guapwise/planUtils';
 import { gw } from '#components/guapwise/tokens';
 
-import {
-  matchRange,
-  rangeMonths,
-  REFLECT_RANGES,
-  shiftRange,
-} from './reflectData';
-import type { ReflectRange } from './reflectData';
+import { matchRange, REFLECT_RANGES, shiftRange } from './reflectData';
+import type { RangeChoice, ReflectRange } from './reflectData';
 import { FilterButton, MenuRow } from './ReflectParts';
 
 export function useRangeLabels(): Record<ReflectRange, string> {
@@ -56,14 +52,16 @@ export function DateStepper({
   end: string;
   currentMonth: string;
   earliestMonth: string;
-  onChange: (start: string, end: string) => void;
+  /** A preset, which follows the calendar, or a fixed from-to range. */
+  onChange: (choice: RangeChoice) => void;
 }) {
   const { t } = useTranslation();
   const labels = useRangeLabels();
   const preset = matchRange(start, end, currentMonth, earliestMonth);
   const step = (direction: 1 | -1) => {
     const next = shiftRange(start, end, direction);
-    onChange(next.start, next.end);
+    const match = matchRange(next.start, next.end, currentMonth, earliestMonth);
+    onChange(match ? { preset: match } : next);
   };
 
   return (
@@ -82,7 +80,7 @@ export function DateStepper({
             {rangeText(start, end)}
           </span>
         }
-        width={220}
+        width={260}
       >
         {close => (
           <div role="menu">
@@ -93,16 +91,22 @@ export function DateStepper({
                 label={labels[range]}
                 isChecked={range === preset}
                 onPress={() => {
-                  const months = rangeMonths(
-                    range,
-                    currentMonth,
-                    earliestMonth,
-                  );
-                  onChange(months.start, months.end);
+                  onChange({ preset: range });
                   close();
                 }}
               />
             ))}
+            <CustomRange
+              start={start}
+              end={end}
+              isChosen={preset == null}
+              currentMonth={currentMonth}
+              earliestMonth={earliestMonth}
+              onApply={(from, to) => {
+                onChange({ start: from, end: to });
+                close();
+              }}
+            />
           </div>
         )}
       </FilterButton>
@@ -116,6 +120,115 @@ export function DateStepper({
     </div>
   );
 }
+
+/** Custom: any from and to month, shown under the presets. */
+function CustomRange({
+  start,
+  end,
+  isChosen,
+  currentMonth,
+  earliestMonth,
+  onApply,
+}: {
+  start: string;
+  end: string;
+  isChosen: boolean;
+  currentMonth: string;
+  earliestMonth: string;
+  onApply: (start: string, end: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [from, setFrom] = useState(start);
+  const [to, setTo] = useState(end);
+  const isValid = MONTH.test(from) && MONTH.test(to) && from <= to;
+  const input = (
+    label: string,
+    value: string,
+    onValue: (value: string) => void,
+  ) => (
+    <label
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        fontSize: 13,
+        color: gw.muted,
+      }}
+    >
+      {label}
+      <input
+        type="month"
+        value={value}
+        min={earliestMonth}
+        max={currentMonth}
+        onChange={event => onValue(event.target.value)}
+        className={monthInputClass}
+      />
+    </label>
+  );
+  return (
+    <div
+      role="group"
+      aria-label={t('Custom range')}
+      style={{
+        marginTop: 6,
+        padding: '10px 10px 4px',
+        borderTop: `1px solid ${gw.line}`,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+      }}
+    >
+      <span
+        style={{
+          fontSize: 14,
+          fontWeight: isChosen ? 700 : 600,
+          color: isChosen ? gw.gold : gw.text,
+        }}
+      >
+        <Trans>Custom</Trans>
+      </span>
+      {input(t('From'), from, setFrom)}
+      {input(t('To'), to, setTo)}
+      <button
+        type="button"
+        disabled={!isValid}
+        onClick={() => onApply(from, to)}
+        className={css({
+          alignSelf: 'flex-end',
+          height: 30,
+          padding: '0 14px',
+          borderRadius: 8,
+          border: 0,
+          background: gw.gold,
+          color: gw.onGold,
+          font: 'inherit',
+          fontSize: 13,
+          fontWeight: 700,
+          cursor: 'pointer',
+          '&:disabled': { opacity: 0.4, cursor: 'default' },
+        })}
+      >
+        <Trans>Show these months</Trans>
+      </button>
+    </div>
+  );
+}
+
+const MONTH = /^\d{4}-\d{2}$/;
+
+const monthInputClass = css({
+  height: 30,
+  padding: '0 8px',
+  borderRadius: 6,
+  border: `1px solid ${gw.line}`,
+  background: gw.surfaceRaised,
+  color: gw.text,
+  font: 'inherit',
+  fontSize: 13,
+  colorScheme: 'dark',
+});
 
 function StepButton({
   label,
