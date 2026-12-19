@@ -110,6 +110,10 @@ export type LoanSettings = {
   /** The month repayments begin ("2027-10"); null when already running. */
   startMonth: string | null;
   accruesBeforeStart: boolean;
+  /** The savings category kept to repay this loan (Emergency moat). */
+  savingsCategoryId: string | null;
+  /** What was chosen when repayments came near: pay with savings or monthly. */
+  repayChoice: 'savings' | 'monthly' | null;
 };
 
 export const emptyLoanSettings: LoanSettings = {
@@ -120,6 +124,8 @@ export const emptyLoanSettings: LoanSettings = {
   oneTimeMonth: null,
   startMonth: null,
   accruesBeforeStart: false,
+  savingsCategoryId: null,
+  repayChoice: null,
 };
 
 const MONTH = /^\d{4}-\d{2}$/;
@@ -148,8 +154,91 @@ export function readLoanSettings(value: string | undefined): LoanSettings {
       oneTimeMonth: month('oneTimeMonth'),
       startMonth: month('startMonth'),
       accruesBeforeStart: field('accruesBeforeStart') === true,
+      savingsCategoryId:
+        typeof field('savingsCategoryId') === 'string' &&
+        field('savingsCategoryId') !== ''
+          ? (field('savingsCategoryId') as string)
+          : null,
+      repayChoice:
+        field('repayChoice') === 'savings' || field('repayChoice') === 'monthly'
+          ? (field('repayChoice') as 'savings' | 'monthly')
+          : null,
     };
   } catch {
     return emptyLoanSettings;
   }
+}
+
+export type SavingsCoverage = {
+  /** What the savings cover of the debt, at most all of it. */
+  covered: number;
+  /** Debt left after the savings. */
+  left: number;
+  /** Months still to save before repayments start; null without a start. */
+  monthsToGo: number | null;
+  /**
+   * What to add each month to cover the whole debt by the month before
+   * repayments start; null without a start, 0 once covered.
+   */
+  perMonth: number | null;
+};
+
+/**
+ * How much of a loan the savings kept for it already cover, and what is
+ * still to put aside each month to cover it all before repayments start.
+ */
+export function savingsCoverage({
+  owed,
+  saved,
+  startMonth,
+  currentMonth,
+}: {
+  owed: number;
+  saved: number;
+  startMonth: string | null;
+  currentMonth: string;
+}): SavingsCoverage {
+  const covered = Math.max(0, Math.min(owed, saved));
+  const left = Math.max(0, owed - covered);
+  if (startMonth == null || startMonth <= currentMonth) {
+    return { covered, left, monthsToGo: null, perMonth: null };
+  }
+  // This month counts: money can still be put aside in it.
+  const monthsToGo = monthUtils.differenceInCalendarMonths(
+    startMonth,
+    currentMonth,
+  );
+  return {
+    covered,
+    left,
+    monthsToGo,
+    perMonth: left === 0 ? 0 : Math.ceil(left / Math.max(1, monthsToGo)),
+  };
+}
+
+/**
+ * Whether to ask "repay with savings, or start monthly payments?": from
+ * the month before repayments start, until a choice is made or the start
+ * month is over.
+ */
+export function isRepayChoiceDue(
+  settings: Pick<
+    LoanSettings,
+    'startMonth' | 'repayChoice' | 'savingsCategoryId'
+  >,
+  currentMonth: string,
+): boolean {
+  const { startMonth, repayChoice, savingsCategoryId } = settings;
+  if (startMonth == null || repayChoice != null || !savingsCategoryId) {
+    return false;
+  }
+  return (
+    currentMonth >= monthUtils.subMonths(startMonth, 1) &&
+    currentMonth <= startMonth
+  );
+}
+
+/** The month before repayments start, when the savings should be ready. */
+export function savingsDueDate(startMonth: string): string {
+  return monthUtils.lastDayOfMonth(monthUtils.subMonths(startMonth, 1));
 }
