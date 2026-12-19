@@ -91,6 +91,12 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
         onClick: () => openTypeMenu?.(account, rowElement),
       },
       {
+        name: 'account-currency',
+        text: t('Currency'),
+        hidden: isClosed || !account.offbudget || !openTypeMenu,
+        onClick: () => openTypeMenu?.(account, rowElement, 'currency'),
+      },
+      {
         name: 'account-group',
         text: t('Set account group'),
         onClick: () =>
@@ -208,6 +214,7 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
               )}
               <SidebarBalance
                 binding={bindings.accountBalance(account.id)}
+                accountId={account.id}
                 style={{
                   fontSize: 13,
                   color:

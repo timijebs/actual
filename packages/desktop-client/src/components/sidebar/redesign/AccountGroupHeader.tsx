@@ -180,6 +180,11 @@ export function AccountGroupHeader({
                     group.id,
                     side === 'off',
                   )}
+                  includes={account =>
+                    !account.closed &&
+                    account.account_group_id === group.id &&
+                    Boolean(account.offbudget) === (side === 'off')
+                  }
                   style={{
                     fontSize: 13,
                     fontWeight: groupLabelStyle.fontWeight,

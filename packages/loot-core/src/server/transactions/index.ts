@@ -164,7 +164,14 @@ export async function batchUpdateTransactions({
 
       // Return any updates from here
       transfersUpdated = (
-        await Promise.all(allUpdated.map(t => transfer.onUpdate(t)))
+        await Promise.all(
+          allUpdated.map(t =>
+            transfer.onUpdate(
+              t,
+              updated?.find(update => update.id === t.id),
+            ),
+          ),
+        )
       ).filter(Boolean);
 
       await Promise.all(allDeleted.map(t => transfer.onDelete(t)));

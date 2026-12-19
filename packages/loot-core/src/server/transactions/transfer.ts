@@ -2,6 +2,10 @@
 import * as db from '#server/db';
 import * as monthUtils from '#shared/months';
 
+import {
+  isForeignAccount,
+  transferAmountFor,
+} from './guapwise-transfer-currency';
 import { runRules } from './transaction-rules';
 
 async function getPayee(acct) {
@@ -99,10 +103,18 @@ export async function addTransfer(transaction, transferredAccount) {
   // GuapWise: when the other side is already there (for example the bank
   // brought in both halves of a transfer between two linked accounts), link
   // to it instead of adding a second copy, like YNAB matches transfers.
-  const counterpart = await findTransferCounterpart(
-    transaction,
+  const otherAmount = await transferAmountFor(
+    transaction.account,
     transferredAccount,
+    -transaction.amount,
+    transaction.date,
   );
+  // GuapWise: two currencies never mirror each other's amount, so there is
+  // no counterpart to look for.
+  const counterpart =
+    otherAmount == null
+      ? await findTransferCounterpart(transaction, transferredAccount)
+      : null;
   if (counterpart) {
     await db.updateTransaction({
       id: counterpart.id,
@@ -126,7 +138,8 @@ export async function addTransfer(transaction, transferredAccount) {
 
   const transferTransaction = {
     account: transferredAccount,
-    amount: -transaction.amount,
+    // GuapWise: in the other account's own currency when it has another.
+    amount: otherAmount ?? -transaction.amount,
     payee: fromPayee,
     date: transaction.date,
     transfer_id: transaction.id,
@@ -183,8 +196,40 @@ export async function removeTransfer(transaction) {
   return { id: transaction.id, transfer_id: null };
 }
 
-export async function updateTransfer(transaction, transferredAccount) {
+/**
+ * GuapWise: the other side's amount when the two accounts hold different
+ * currencies. A change typed in the budget's currency (euros sent) moves
+ * the other side to that day's rate; a change typed in the other currency
+ * (naira received) is a correction of that side only, so the euros stay.
+ * Other edits (a note, a date) leave both amounts alone. Undefined means
+ * "leave it"; null means the accounts share a currency.
+ */
+async function crossCurrencyAmount(transaction, transferredAccount, changed) {
+  const otherAmount = await transferAmountFor(
+    transaction.account,
+    transferredAccount,
+    -transaction.amount,
+    transaction.date,
+  );
+  if (otherAmount == null) return null;
+  const amountChanged = !changed || 'amount' in changed || 'account' in changed;
+  if (!amountChanged || (await isForeignAccount(transaction.account))) {
+    return undefined;
+  }
+  return otherAmount;
+}
+
+export async function updateTransfer(
+  transaction,
+  transferredAccount,
+  changed?: Record<string, unknown>,
+) {
   const payee = await getPayee(transaction.account);
+  const otherAmount = await crossCurrencyAmount(
+    transaction,
+    transferredAccount,
+    changed,
+  );
 
   await db.updateTransaction({
     id: transaction.transfer_id,
@@ -193,7 +238,9 @@ export async function updateTransfer(transaction, transferredAccount) {
     // user moved this transaction into another account
     payee: payee.id,
     notes: transaction.notes,
-    amount: -transaction.amount,
+    ...(otherAmount === undefined
+      ? {}
+      : { amount: otherAmount ?? -transaction.amount }),
     schedule: transaction.schedule,
   });
 
@@ -217,7 +264,7 @@ export async function onDelete(transaction) {
   }
 }
 
-export async function onUpdate(transaction) {
+export async function onUpdate(transaction, changed?: Record<string, unknown>) {
   const transferredAccount = await getTransferredAccount(transaction);
 
   if (transaction.is_parent) {
@@ -233,6 +280,6 @@ export async function onUpdate(transaction) {
   }
 
   if (transferredAccount && transaction.transfer_id) {
-    return updateTransfer(transaction, transferredAccount);
+    return updateTransfer(transaction, transferredAccount, changed);
   }
 }

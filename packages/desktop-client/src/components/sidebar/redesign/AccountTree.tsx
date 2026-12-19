@@ -5,6 +5,7 @@ import type { Key } from 'react-aria-components';
 import type { AccountEntity } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
 
+import { AccountCurrencyPopover } from '#components/guapwise/AccountCurrency';
 import { AccountTypeMenu } from '#components/guapwise/LoanPlanner';
 
 import { AccountGroupHeader } from './AccountGroupHeader';
@@ -39,6 +40,7 @@ export function AccountTree({
   const [typeMenu, setTypeMenu] = useState<{
     account: AccountEntity;
     row: HTMLElement | null;
+    kind: 'type' | 'currency';
   } | null>(null);
 
   const groupBuckets = buckets.filter(bucket => bucket.group != null);
@@ -60,7 +62,9 @@ export function AccountTree({
   return (
     <TreeItemEditingContext.Provider value={{ editingKey, setEditingKey }}>
       <AccountTypeMenuContext.Provider
-        value={(account, row) => setTypeMenu({ account, row })}
+        value={(account, row, kind = 'type') =>
+          setTypeMenu({ account, row, kind })
+        }
       >
         <Tree
           aria-label={label}
@@ -95,7 +99,18 @@ export function AccountTree({
           )}
         </Tree>
       </AccountTypeMenuContext.Provider>
-      {typeMenu && (
+      {typeMenu?.kind === 'currency' && (
+        <AccountCurrencyPopover
+          account={typeMenu.account}
+          triggerRef={{ current: typeMenu.row }}
+          isOpen
+          onOpenChange={isOpen => {
+            if (!isOpen) setTypeMenu(null);
+          }}
+          placement="right"
+        />
+      )}
+      {typeMenu?.kind === 'type' && (
         <AccountTypeMenu
           account={typeMenu.account}
           triggerRef={{ current: typeMenu.row }}

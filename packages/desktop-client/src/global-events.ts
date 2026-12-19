@@ -60,6 +60,12 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
     const { tables, undoTag } = undoState;
     const promises: Promise<unknown>[] = [];
 
+    // GuapWise: settings kept as synced prefs (an account's currency, a
+    // refund due, a Pay in N plan) come back with undo and redo too.
+    if (tables.includes('preferences')) {
+      promises.push(store.dispatch(loadPrefs()));
+    }
+
     if (
       tables.includes('categories') ||
       tables.includes('category_groups') ||
