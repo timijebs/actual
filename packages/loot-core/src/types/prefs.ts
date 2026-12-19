@@ -93,7 +93,13 @@ export type SyncedPrefs = Partial<
     | `guapwise-sidebar-${string}`
     // GuapWise: a category's usual accounts (JSON list of account ids):
     // where it is paid from, or where its money is kept.
-    | `guapwise-category-accounts-${string}`,
+    | `guapwise-category-accounts-${string}`
+    // GuapWise: the currency an account holds, when not the budget's
+    // (JSON { code, rate }), keyed by account id.
+    | `guapwise-account-currency-${string}`
+    // GuapWise: saved exchange rates against the budget's currency (JSON),
+    // keyed by currency code.
+    | `guapwise-fx-${string}`,
     string
   >
 >;

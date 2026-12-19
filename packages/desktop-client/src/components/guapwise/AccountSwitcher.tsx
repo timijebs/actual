@@ -14,6 +14,7 @@ import { useNavigate } from '#hooks/useNavigate';
 
 import { GwPopover } from './GwPopover';
 import { gw, scrollAreaClass } from './tokens';
+import { useFx } from './useCurrency';
 
 type AccountSwitcherProps = {
   /** The account being shown; undefined on the all-accounts screens. */
@@ -40,6 +41,7 @@ export function AccountSwitcher({ currentId }: AccountSwitcherProps) {
     .filter(a => !a.closed)
     .sort((a, b) => a.sort_order - b.sort_order);
   const balances = useAccountBalances(isOpen ? open.map(a => a.id) : []);
+  const fx = useFx();
   const needle = search.trim().toLowerCase();
   const shown = needle
     ? open.filter(a => a.name.toLowerCase().includes(needle))
@@ -79,7 +81,7 @@ export function AccountSwitcher({ currentId }: AccountSwitcherProps) {
       {balances[a.id] != null && (
         <PrivacyFilter>
           <FinancialText style={{ color: gw.muted }}>
-            {format(balances[a.id] ?? 0, 'financial')}
+            {format(fx.toBase(a.id, balances[a.id] ?? 0), 'financial')}
           </FinancialText>
         </PrivacyFilter>
       )}

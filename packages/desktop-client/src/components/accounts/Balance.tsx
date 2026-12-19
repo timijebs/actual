@@ -12,6 +12,7 @@ import type { AccountEntity } from '@actual-app/core/types/models';
 
 import { FinancialText } from '#components/FinancialText';
 import { AccountTypeBar } from '#components/guapwise/LoanPlanner';
+import { formatIn, useFx } from '#components/guapwise/useCurrency';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useCachedSchedules } from '#hooks/useCachedSchedules';
 import { useFormat } from '#hooks/useFormat';
@@ -146,10 +147,20 @@ type BalanceTileProps = {
   label: string;
   amount: number;
   isMain?: boolean;
+  /** GuapWise: the account's own currency, when not the budget's. */
+  currencyCode?: string;
+  /** GuapWise: the amount in the budget's currency, shown under it. */
+  inBudgetCurrency?: number;
 };
 
 /** One amount in the Cleared + Uncleared = Working strip. */
-function BalanceTile({ label, amount, isMain = false }: BalanceTileProps) {
+function BalanceTile({
+  label,
+  amount,
+  isMain = false,
+  currencyCode,
+  inBudgetCurrency,
+}: BalanceTileProps) {
   const format = useFormat();
   return (
     <View
@@ -170,7 +181,9 @@ function BalanceTile({ label, amount, isMain = false }: BalanceTileProps) {
                   : theme.pageTextSubdued,
           }}
         >
-          {format(amount, 'financial')}
+          {currencyCode
+            ? formatIn(amount, currencyCode)
+            : format(amount, 'financial')}
         </FinancialText>
       </PrivacyFilter>
       <Text
@@ -181,6 +194,16 @@ function BalanceTile({ label, amount, isMain = false }: BalanceTileProps) {
         }}
       >
         {label}
+        {inBudgetCurrency != null && (
+          <>
+            {' · '}
+            <PrivacyFilter>
+              <FinancialText>
+                {'≈ ' + format(inBudgetCurrency, 'financial')}
+              </FinancialText>
+            </PrivacyFilter>
+          </>
+        )}
       </Text>
     </View>
   );
@@ -188,11 +211,16 @@ function BalanceTile({ label, amount, isMain = false }: BalanceTileProps) {
 
 type BalanceStripProps = {
   balanceQuery: { name: `balance-query-${string}`; query: Query };
+  account?: AccountEntity;
 };
 
 /** GuapWise: YNAB-style Cleared + Uncleared = Working balance. */
-function BalanceStrip({ balanceQuery }: BalanceStripProps) {
+function BalanceStrip({ balanceQuery, account }: BalanceStripProps) {
   const { t } = useTranslation();
+  const fx = useFx();
+  // An account in another currency shows its own amounts, with the
+  // working balance in the budget's currency underneath.
+  const currencyCode = fx.currencyOf(account?.id)?.code;
 
   const working = useSheetValue<'balance', `balance-query-${string}`>({
     name: balanceQuery.name,
@@ -225,11 +253,29 @@ function BalanceStrip({ balanceQuery }: BalanceStripProps) {
       data-testid="account-balance"
       style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
     >
-      <BalanceTile label={t('Cleared balance')} amount={cleared ?? 0} />
+      <BalanceTile
+        label={t('Cleared balance')}
+        amount={cleared ?? 0}
+        currencyCode={currencyCode}
+      />
       {operator('+')}
-      <BalanceTile label={t('Uncleared balance')} amount={uncleared ?? 0} />
+      <BalanceTile
+        label={t('Uncleared balance')}
+        amount={uncleared ?? 0}
+        currencyCode={currencyCode}
+      />
       {operator('=')}
-      <BalanceTile label={t('Working balance')} amount={working ?? 0} isMain />
+      <BalanceTile
+        label={t('Working balance')}
+        amount={working ?? 0}
+        isMain
+        currencyCode={currencyCode}
+        inBudgetCurrency={
+          currencyCode && account
+            ? fx.toBase(account.id, working ?? 0)
+            : undefined
+        }
+      />
     </View>
   );
 }
@@ -262,7 +308,7 @@ export function Balances({
         gap: 10,
       }}
     >
-      <BalanceStrip balanceQuery={balanceQuery} />
+      <BalanceStrip balanceQuery={balanceQuery} account={account} />
       {/* GuapWise: YNAB's Loan Planner for accounts that are owed. */}
       {account && <AccountTypeBar account={account} />}
 

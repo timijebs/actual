@@ -68,6 +68,7 @@ import {
 } from '@actual-app/core/shared/transactions';
 import {
   amountToCurrency,
+  amountToInteger,
   currencyToAmount,
   integerToCurrency,
   titleFirst,
@@ -106,6 +107,7 @@ import {
 import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTransactionPopover';
 import { gw } from '#components/guapwise/tokens';
 import { askForTransfers } from '#components/guapwise/transferPick';
+import { useFx } from '#components/guapwise/useCurrency';
 import {
   payInNRowNote,
   usePayInNPlans,
@@ -153,6 +155,7 @@ import type {
   OnDragChangeCallback,
   OnDropCallback,
 } from '#hooks/useDragDrop';
+import { useFormat } from '#hooks/useFormat';
 import { useLocalPref } from '#hooks/useLocalPref';
 import { useMergedRefs } from '#hooks/useMergedRefs';
 import { usePrevious } from '#hooks/usePrevious';
@@ -1519,6 +1522,37 @@ const Transaction = memo(function Transaction({
     ? schedules.find(s => s.id === transaction.schedule)
     : null;
 
+  // GuapWise: an account in another currency shows each amount's value in
+  // the budget's currency, at that day's rate, quietly under it.
+  const fx = useFx();
+  const formatBudget = useFormat();
+  const isForeignRow = fx.currencyOf(accountId) != null;
+  const withBudgetValue = (shown: string, text: string) => {
+    if (!isForeignRow || !accountId) return shown;
+    const cents = currencyToAmount(text);
+    if (cents == null || cents === 0) return shown;
+    const inBase = fx.toBase(
+      accountId,
+      amountToInteger(cents),
+      date ?? undefined,
+    );
+    return (
+      <span
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          lineHeight: 1.15,
+        }}
+      >
+        <span>{shown}</span>
+        <span style={{ fontSize: 10, color: gw.muted }}>
+          {'≈ ' + formatBudget(Math.abs(inBase), 'financial')}
+        </span>
+      </span>
+    );
+  };
+
   const previewStatus = forceUpcoming ? 'upcoming' : categoryId;
 
   // GuapWise: like YNAB, a scheduled transaction shows the category it will
@@ -2328,7 +2362,10 @@ const Transaction = memo(function Transaction({
             formatter={value =>
               // reformat value so since we might have kept decimals
               value ? (
-                amountToCurrency(currencyToAmount(value) || 0)
+                withBudgetValue(
+                  amountToCurrency(currencyToAmount(value) || 0),
+                  value,
+                )
               ) : isTemporaryId(transaction.id) && credit === '' ? (
                 <FieldPlaceholder>
                   <Trans>Outflow</Trans>
@@ -2371,7 +2408,10 @@ const Transaction = memo(function Transaction({
             formatter={value =>
               // reformat value so since we might have kept decimals
               value ? (
-                amountToCurrency(currencyToAmount(value) || 0)
+                withBudgetValue(
+                  amountToCurrency(currencyToAmount(value) || 0),
+                  value,
+                )
               ) : isTemporaryId(transaction.id) && debit === '' ? (
                 <FieldPlaceholder>
                   <Trans>Inflow</Trans>
