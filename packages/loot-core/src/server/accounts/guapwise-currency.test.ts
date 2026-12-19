@@ -44,7 +44,7 @@ async function setting() {
 }
 
 describe('GuapWise account currency', () => {
-  test('turns past euro amounts into naira at each day\'s rate', async () => {
+  test("turns past euro amounts into naira at each day's rate", async () => {
     await prepare();
     const result = await setAccountCurrency({
       accountId: 'bamboo',
