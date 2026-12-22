@@ -79,7 +79,7 @@ export function IncomeGroup({
         }}
       >
         {budgetType === 'tracking' && (
-          <Label title={t('Budgeted')} style={{ width: columnWidth }} />
+          <Label title={t('Assigned')} style={{ width: columnWidth }} />
         )}
         <Label title={t('Received')} style={{ width: columnWidth }} />
       </View>

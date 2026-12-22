@@ -190,6 +190,25 @@ export type Modal =
       };
     }
   | {
+      // GuapWise phone layout: one category's details in a sheet.
+      name: 'guapwise-mobile-category';
+      options: {
+        categoryId: CategoryEntity['id'];
+        month: string;
+        onEditCategory: (categoryId: CategoryEntity['id']) => void;
+      };
+    }
+  | {
+      // GuapWise phone layout: Quick fill for the whole month.
+      name: 'guapwise-mobile-quick-fill';
+      options: { month: string };
+    }
+  | {
+      // GuapWise phone layout: add a transaction in a few taps.
+      name: 'guapwise-quick-add';
+      options: Record<string, never>;
+    }
+  | {
       name: 'gocardless-external-msg';
       options: {
         onMoveExternal: (arg: {

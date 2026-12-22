@@ -1,28 +1,28 @@
 {
-  "name": "Actual",
-  "short_name": "Actual",
-  "description": "A local-first personal finance tool",
+  "name": "GuapWise",
+  "short_name": "GuapWise",
+  "description": "Your personal budgeting app",
   "icons": [
     {
-      "src": "/android-chrome-192x192.png",
+      "src": "/guapwise/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/android-chrome-512x512.png",
+      "src": "/guapwise/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/maskable-192x192.png",
+      "src": "/guapwise/maskable-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/maskable-512x512.png",
+      "src": "/guapwise/maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -54,9 +54,9 @@
       ]
     },
     {
-      "name": "Reports",
-      "short_name": "Reports",
-      "description": "View reports",
+      "name": "Insights",
+      "short_name": "Insights",
+      "description": "See where your money went",
       "url": "/reports",
       "icons": [
         {
@@ -66,24 +66,8 @@
       ]
     }
   ],
-  "screenshots": [
-    {
-      "src": "/screenshot_wide.png",
-      "form_factor": "wide",
-      "label": "Actual Budget Homepage",
-      "type": "image/png",
-      "sizes": "1280x720"
-    },
-    {
-      "src": "/screenshot_narrow.png",
-      "form_factor": "narrow",
-      "label": "Actual Budget Mobile Homepage",
-      "type": "image/png",
-      "sizes": "350x600"
-    }
-  ],
-  "theme_color": "#5c3dbb",
-  "background_color": "#5c3dbb",
+  "theme_color": "#110A17",
+  "background_color": "#181020",
   "display": "standalone",
   "start_url": "./"
 }

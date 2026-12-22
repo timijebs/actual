@@ -239,6 +239,9 @@ export const guapwiseThemeCss = `${forecastPaletteCss}
   --color-mobileHeaderBackground: ${gw.sidebar};
   --color-mobileNavBackground: ${gw.sidebar};
   --color-mobileNavItemSelected: ${gw.gold};
+  --color-mobileNavItem: ${gw.muted};
+  --color-mobileHeaderText: ${gw.text};
+  --color-mobileHeaderTextHover: ${gw.tile};
   --color-buttonBareDisabledText: ${gw.zero};
   --color-buttonMenuBorder: ${gw.line};
   --color-buttonMenuText: ${gw.text};

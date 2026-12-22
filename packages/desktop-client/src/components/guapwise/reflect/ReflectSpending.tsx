@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import * as monthUtils from '@actual-app/core/shared/months';
 import * as d from 'date-fns';
 import {
@@ -118,6 +119,7 @@ export function SpendingBreakdown({
   const { categories, groups } = useCategoryMeta();
   const [mode, setMode] = useState<'categories' | 'groups'>('categories');
   const [hovered, setHovered] = useState<number | null>(null);
+  const { isNarrowWidth } = useResponsive();
 
   if (!rows) return <Loading title={t('Where it went')} />;
 
@@ -210,10 +212,19 @@ export function SpendingBreakdown({
               <Trans>No spending in these dates.</Trans>
             </ChartMessage>
           ) : (
-            <div style={{ position: 'relative', height: 520 }}>
+            <div
+              style={{
+                position: 'relative',
+                height: isNarrowWidth ? 300 : 520,
+              }}
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart
-                  margin={{ top: 50, right: 150, bottom: 50, left: 150 }}
+                  margin={
+                    isNarrowWidth
+                      ? { top: 10, right: 10, bottom: 10, left: 10 }
+                      : { top: 50, right: 150, bottom: 50, left: 150 }
+                  }
                 >
                   <Pie
                     data={items}
@@ -226,12 +237,16 @@ export function SpendingBreakdown({
                     paddingAngle={items.length > 1 ? 1.2 : 0}
                     stroke={gw.surface}
                     strokeWidth={2}
-                    label={renderLabel}
+                    // On a phone the names go in a list under the ring.
+                    label={isNarrowWidth ? false : renderLabel}
                     labelLine={false}
                     // Animating would hide the labels on every hover.
                     isAnimationActive={false}
                     onMouseEnter={(_, index) => setHovered(index)}
                     onMouseLeave={() => setHovered(null)}
+                    onClick={(_, index) =>
+                      setHovered(current => (current === index ? null : index))
+                    }
                   >
                     {items.map((item, index) => (
                       <Cell

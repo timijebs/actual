@@ -57,6 +57,8 @@ type CategoryPaneProps = {
   months?: string[];
   isBothMonths?: boolean;
   onToggleBothMonths?: () => void;
+  /** Off in the phone sheet, which shows the name in its own title. */
+  showTitle?: boolean;
 };
 
 /**
@@ -69,6 +71,7 @@ export function CategoryPane({
   months = [month],
   isBothMonths = false,
   onToggleBothMonths,
+  showTitle = true,
 }: CategoryPaneProps) {
   const { t } = useTranslation();
   // With both months on, Quick fill counts and fills both, in order.
@@ -93,20 +96,22 @@ export function CategoryPane({
       }}
     >
       <header style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <h2
-          style={{
-            margin: '4px 0 0',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            fontSize: 22,
-            fontWeight: 600,
-            color: gw.text,
-          }}
-        >
-          {emoji && <span aria-hidden="true">{emoji}</span>}
-          {label}
-        </h2>
+        {showTitle && (
+          <h2
+            style={{
+              margin: '4px 0 0',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              fontSize: 22,
+              fontWeight: 600,
+              color: gw.text,
+            }}
+          >
+            {emoji && <span aria-hidden="true">{emoji}</span>}
+            {label}
+          </h2>
+        )}
         <Description category={category} />
       </header>
       <BalanceCard category={category} month={month} />
