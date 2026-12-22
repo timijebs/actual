@@ -19,12 +19,14 @@ import * as cleanupActions from './cleanup-template';
 import { storeNoteCleanups } from './cleanup-template-notes';
 import * as goalActions from './goal-template';
 import * as guapwiseAutoAssign from './guapwise-auto-assign';
+import { saveTarget } from './guapwise-target-save';
 import { sortCategories } from './sort-categories';
 import * as goalNoteActions from './template-notes';
 
 export type BudgetHandlers = {
   'guapwise/auto-assign-preview': typeof guapwiseAutoAssign.previewAutoAssign;
   'guapwise/auto-assign': typeof guapwiseAutoAssign.applyAutoAssign;
+  'guapwise/target-save': typeof saveTarget;
   'budget/budget-amount': typeof actions.setBudget;
   'budget/copy-previous-month': typeof actions.copyPreviousMonth;
   'budget/copy-single-month': typeof actions.copySinglePreviousMonth;
@@ -85,6 +87,7 @@ app.method(
   'guapwise/auto-assign',
   mutator(undoable(guapwiseAutoAssign.applyAutoAssign)),
 );
+app.method('guapwise/target-save', mutator(undoable(saveTarget)));
 
 app.method('budget/budget-amount', mutator(undoable(actions.setBudget)));
 app.method(

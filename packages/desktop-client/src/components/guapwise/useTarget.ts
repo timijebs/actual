@@ -16,7 +16,7 @@ import * as monthUtils from '@actual-app/core/shared/months';
 import type { Template } from '@actual-app/core/types/models/templates';
 
 import { useCategories } from '#hooks/useCategories';
-import { saveSyncedPrefs } from '#prefs/prefsSlice';
+import { mergeSyncedPrefs } from '#prefs/prefsSlice';
 import { useDispatch, useSelector } from '#redux';
 
 export function parseTemplates(goalDef: string | null | undefined) {
@@ -75,20 +75,14 @@ export function useSaveTarget() {
     replacing: GwTarget | null,
     next: GwTarget | null,
   ) => {
-    await dispatch(
-      saveSyncedPrefs({
-        prefs: {
-          [`guapwise-target-${categoryId}`]: serializeTargets(
-            replaceTarget(targets, replacing, next),
-          ),
-        },
-      }),
-    );
-    await send('budget/set-category-automations', {
-      categoriesWithTemplates: [{ id: categoryId, templates: [] }],
-      source: 'ui',
+    const value = serializeTargets(replaceTarget(targets, replacing, next));
+    // One server step, so the change is a single Undo.
+    await send('guapwise/target-save', {
+      categoryId,
+      value,
       month: monthUtils.currentMonth(),
     });
+    dispatch(mergeSyncedPrefs({ [`guapwise-target-${categoryId}`]: value }));
   };
 }
 
