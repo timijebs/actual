@@ -110,6 +110,9 @@ export function SideGroup({
           <SidebarBalance
             binding={totalBinding}
             testId={balanceTestId}
+            includes={account =>
+              !account.closed && Boolean(account.offbudget) === (side === 'off')
+            }
             style={{ fontSize: 13, fontWeight: 600, color: 'inherit' }}
           />
         </Link>

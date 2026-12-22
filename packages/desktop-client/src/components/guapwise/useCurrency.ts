@@ -1,0 +1,245 @@
+import { useEffect } from 'react';
+
+import { getCurrency } from '@actual-app/core/shared/currencies';
+import type { Currency } from '@actual-app/core/shared/currencies';
+import {
+  ACCOUNT_CURRENCY_PREF,
+  accountRateOn,
+  fetchRates,
+  FX_RATES_PREF,
+  needsRefresh,
+  readAccountCurrency,
+  readFxTable,
+  serializeFxTable,
+  toBase,
+} from '@actual-app/core/shared/guapwise-currency';
+import type {
+  AccountCurrency,
+  FxTable,
+} from '@actual-app/core/shared/guapwise-currency';
+import * as monthUtils from '@actual-app/core/shared/months';
+import { q } from '@actual-app/core/shared/query';
+import { integerToCurrency } from '@actual-app/core/shared/util';
+import type { AccountEntity } from '@actual-app/core/types/models';
+
+import { useAccountBalances } from '#hooks/useAccountBalances';
+import { useAccounts } from '#hooks/useAccounts';
+import { saveSyncedPrefs } from '#prefs/prefsSlice';
+import { aqlQuery } from '#queries/aqlQuery';
+import { useDispatch, useSelector, useStore } from '#redux';
+
+type SyncedPrefs = Record<string, string | undefined>;
+
+/** The budget's own currency code ('' when none is set). */
+export function useBaseCurrencyCode(): string {
+  return useSelector(state => state.prefs.synced.defaultCurrencyCode) ?? '';
+}
+
+// Parsing a saved table on every row of a register would be wasteful, so
+// the last parse of each saved value is kept.
+const tableCache = new Map<string, { value: string; table: FxTable }>();
+
+function tableFor(prefs: SyncedPrefs, code: string, base: string): FxTable {
+  const value = prefs[`${FX_RATES_PREF}${code}`] ?? '';
+  const key = `${base}:${code}`;
+  const cached = tableCache.get(key);
+  if (cached && cached.value === value) return cached.table;
+  const table = readFxTable(value, base);
+  tableCache.set(key, { value, table });
+  return table;
+}
+
+function currenciesFrom(
+  prefs: SyncedPrefs,
+  base: string,
+): Map<string, AccountCurrency> {
+  const result = new Map<string, AccountCurrency>();
+  if (!base) return result;
+  for (const [key, value] of Object.entries(prefs)) {
+    if (!key.startsWith(ACCOUNT_CURRENCY_PREF)) continue;
+    const currency = readAccountCurrency(value, base);
+    if (currency) {
+      result.set(key.slice(ACCOUNT_CURRENCY_PREF.length), currency);
+    }
+  }
+  return result;
+}
+
+export type Fx = {
+  /** The budget's currency code ('' when none is set). */
+  base: string;
+  /** Accounts that hold another currency than the budget. */
+  foreign: Map<string, AccountCurrency>;
+  /** The account's own currency, or null for the budget's. */
+  currencyOf: (accountId: string | null | undefined) => AccountCurrency | null;
+  /** Units of the account's currency per unit of the budget's, on a day. */
+  rateOn: (accountId: string, day?: string) => number | null;
+  /**
+   * An amount of the account in the budget's currency (unchanged for
+   * accounts in the budget's currency, or while no rate is known).
+   */
+  toBase: (accountId: string, amount: number, day?: string) => number;
+};
+
+/** Everything needed to show accounts kept in other currencies. */
+export function useFx(): Fx {
+  const prefs = useSelector(state => state.prefs.synced) as SyncedPrefs;
+  const base = prefs.defaultCurrencyCode ?? '';
+  const foreign = currenciesFrom(prefs, base);
+
+  const rateFor = (accountId: string, day?: string) => {
+    const currency = foreign.get(accountId);
+    if (!currency) return 1;
+    return accountRateOn(
+      currency,
+      tableFor(prefs, currency.code, base),
+      day ?? monthUtils.currentDay(),
+    );
+  };
+
+  return {
+    base,
+    foreign,
+    currencyOf: accountId =>
+      accountId ? (foreign.get(accountId) ?? null) : null,
+    rateOn: rateFor,
+    toBase: (accountId, amount, day) => {
+      if (!foreign.has(accountId)) return amount;
+      const rate = rateFor(accountId, day);
+      return rate == null ? amount : toBase(amount, rate);
+    },
+  };
+}
+
+/** An amount written with a currency's own symbol, e.g. ₦1,250,000.00. */
+export function formatIn(amount: number, code: string): string {
+  const currency: Currency = getCurrency(code);
+  const number = integerToCurrency(Math.abs(amount));
+  const sign = amount < 0 ? '-' : '';
+  if (!currency.symbol) return `${sign}${number} ${code}`;
+  return currency.symbolFirst
+    ? `${sign}${currency.symbol}${number}`
+    : `${sign}${number}\u202F${currency.symbol}`;
+}
+
+/**
+ * What the accounts kept in other currencies add on top of a plain sum of
+ * amounts: each one's balance in the budget's currency, minus its balance
+ * as stored. Added to an "all accounts" or group total, it makes the total
+ * right without changing how the total is worked out.
+ */
+export function useFxAdjustment(
+  include: (account: AccountEntity) => boolean,
+): number {
+  const fx = useFx();
+  const { data: accounts = [] } = useAccounts();
+  const ids = accounts
+    .filter(account => fx.foreign.has(account.id) && include(account))
+    .map(account => account.id);
+  const balances = useAccountBalances(ids);
+  let adjustment = 0;
+  for (const id of ids) {
+    const balance = balances[id] ?? 0;
+    adjustment += fx.toBase(id, balance) - balance;
+  }
+  return adjustment;
+}
+
+/** The first day with a transaction in any of the accounts. */
+async function firstDay(accountIds: string[]): Promise<string | null> {
+  const { data } = await aqlQuery(
+    q('transactions')
+      .filter({ account: { $oneof: accountIds } })
+      .options({ splits: 'none' })
+      .orderBy({ date: 'asc' })
+      .select(['date'])
+      .limit(1),
+  );
+  const rows = data as { date: string }[];
+  return rows[0]?.date ?? null;
+}
+
+// Each currency is fetched at most once a day per session, even when
+// Frankfurter can't be reached, so a failure isn't retried on every render.
+const attempted = new Set<string>();
+
+/**
+ * Brings the saved rates of a currency up to date for the given accounts,
+ * from their first transaction to today. Returns the table, or null when
+ * no rate is known (Frankfurter unreachable and nothing saved).
+ */
+export async function ensureRates({
+  prefs,
+  base,
+  code,
+  accountIds,
+  save,
+  force = false,
+}: {
+  prefs: SyncedPrefs;
+  base: string;
+  code: string;
+  accountIds: string[];
+  save: (key: string, value: string) => Promise<unknown>;
+  force?: boolean;
+}): Promise<FxTable | null> {
+  const today = monthUtils.currentDay();
+  const table = readFxTable(prefs[`${FX_RATES_PREF}${code}`], base);
+  const from = (await firstDay(accountIds)) ?? today;
+  const known = Object.keys(table.rates).length > 0 ? table : null;
+  const key = `${base}:${code}:${today}`;
+  if (!needsRefresh(table, from, today)) return table;
+  if (!force && attempted.has(key)) return known;
+  attempted.add(key);
+  try {
+    const fresh = await fetchRates(url => fetch(url), table, code, from, today);
+    if (!fresh) return known;
+    await save(`${FX_RATES_PREF}${code}`, serializeFxTable(fresh));
+    return fresh;
+  } catch {
+    return known;
+  }
+}
+
+/** A function that saves one synced pref, for ensureRates. */
+export function useSavePref() {
+  const dispatch = useDispatch();
+  return (key: string, value: string) =>
+    dispatch(saveSyncedPrefs({ prefs: { [key]: value } }));
+}
+
+/**
+ * Keeps the rates of every currency in use up to date, once a day. Mounted
+ * once, with the sidebar.
+ */
+export function useFxRatesKeeper() {
+  const fx = useFx();
+  const store = useStore();
+  const save = useSavePref();
+  const needed = new Map<string, string[]>();
+  for (const [accountId, currency] of fx.foreign) {
+    if (currency.rate != null) continue;
+    needed.set(currency.code, [
+      ...(needed.get(currency.code) ?? []),
+      accountId,
+    ]);
+  }
+  const key = [...needed]
+    .map(([code, ids]) => `${code}=${ids.sort().join(',')}`)
+    .sort()
+    .join(';');
+
+  useEffect(() => {
+    if (!fx.base || key === '') return;
+    for (const part of key.split(';')) {
+      const [code, ids] = part.split('=');
+      void ensureRates({
+        prefs: store.getState().prefs.synced as SyncedPrefs,
+        base: fx.base,
+        code,
+        accountIds: ids.split(','),
+        save,
+      });
+    }
+  }, [fx.base, key, save, store]);
+}

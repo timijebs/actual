@@ -98,6 +98,7 @@ export function AccountsHeaderRow({
       >
         <SidebarBalance
           binding={bindings.allAccountBalance()}
+          includes={account => !account.closed}
           testId="sidebar-all-accounts-balance"
           style={{ fontSize: 12, fontWeight: 600 }}
         />
