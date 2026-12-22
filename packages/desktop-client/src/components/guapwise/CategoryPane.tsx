@@ -28,6 +28,8 @@ import { NoteEditor } from './NoteEditor';
 import { availablePill, CheckIcon, sumAmounts } from './PlanTable';
 import { describeCategory, splitEmoji } from './planUtils';
 import type { CategoryNumbers } from './planUtils';
+import { monthlySpendingAverage } from './reflect/reflectData';
+import { useCategoryMonths, useEarliestMonth } from './reflect/useReflectData';
 import {
   BoltIcon,
   BothMonthsToggle,
@@ -233,6 +235,7 @@ function BalanceCard({
         value={format(budgeted, 'financial')}
       />
       <Line label={t('Spending')} value={format(spent, 'financial')} />
+      <SpendingAverage categoryId={category.id} month={month} />
       {upcoming.length > 0 && (
         <UpcomingBox
           category={category}
@@ -253,6 +256,60 @@ function BalanceCard({
         />
       )}
     </Card>
+  );
+}
+
+/**
+ * What the category usually spends a month, over the last 3 and 12 full
+ * months: a help when setting a target.
+ */
+function SpendingAverage({
+  categoryId,
+  month,
+}: {
+  categoryId: string;
+  month: string;
+}) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const earliestMonth = useEarliestMonth();
+  const rows = useCategoryMonths(
+    categoryId,
+    monthUtils.subMonths(month, 12),
+    monthUtils.subMonths(month, 1),
+  );
+  if (!rows) return null;
+  // Full months the budget has before this one
+  const history = Math.max(
+    0,
+    monthUtils.differenceInCalendarMonths(month, earliestMonth),
+  );
+  const short = Math.min(3, history);
+  const long = Math.min(12, history);
+  const shortAverage = monthlySpendingAverage(rows, month, 3, earliestMonth);
+  const longAverage = monthlySpendingAverage(rows, month, 12, earliestMonth);
+  if (shortAverage == null || longAverage == null) return null;
+  const money = (value: number) => format(value, 'financial');
+
+  return (
+    <span style={{ fontSize: 13, color: gw.muted, lineHeight: 1.4 }}>
+      <PrivacyFilter>
+        {long > short
+          ? t(
+              'Spent on average: {{short}} a month (last {{shortCount}} months), {{long}} (last {{longCount}})',
+              {
+                short: money(shortAverage),
+                shortCount: short,
+                long: money(longAverage),
+                longCount: long,
+              },
+            )
+          : t('Spent on average: {{amount}} a month (last {{count}} months)', {
+              amount: money(shortAverage),
+              count: short,
+            })}
+      </PrivacyFilter>
+    </span>
   );
 }
 

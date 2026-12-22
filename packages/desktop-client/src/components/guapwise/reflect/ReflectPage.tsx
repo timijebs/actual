@@ -9,8 +9,13 @@ import { gw } from '#components/guapwise/tokens';
 import { useSidebarOnOpen } from '#components/guapwise/useSidebarOnOpen';
 import { useAccounts } from '#hooks/useAccounts';
 
-import { isReflectTab, rangeMonths, REFLECT_TABS } from './reflectData';
-import type { ReflectTab } from './reflectData';
+import {
+  isReflectTab,
+  readRangeChoice,
+  REFLECT_TABS,
+  resolveRange,
+} from './reflectData';
+import type { RangeChoice, ReflectTab } from './reflectData';
 import {
   AccountsFilter,
   CategoriesFilter,
@@ -52,18 +57,9 @@ export function ReflectPage() {
     setParams(next, { replace: true });
   };
 
-  // Each tab keeps its own dates, like YNAB: a single month for the
-  // breakdown, the latest six months for the charts over time.
-  const [ranges, setRanges] = useState<
-    Partial<Record<ReflectTab, { start: string; end: string }>>
-  >({});
-  const { start, end } =
-    ranges[tab] ??
-    rangeMonths(
-      tab === 'breakdown' ? 'this-month' : 'latest-6',
-      currentMonth,
-      earliestMonth,
-    );
+  // One range for every tab, remembered between visits.
+  const [rangeChoice, setRangeChoice] = useRangeChoice();
+  const { start, end } = resolveRange(rangeChoice, currentMonth, earliestMonth);
   const months = monthUtils.rangeInclusive(start, end);
   const rangeLabel = rangeText(start, end);
 
@@ -182,12 +178,7 @@ export function ReflectPage() {
               end={end}
               currentMonth={currentMonth}
               earliestMonth={earliestMonth}
-              onChange={(from, to) =>
-                setRanges(current => ({
-                  ...current,
-                  [tab]: { start: from, end: to },
-                }))
-              }
+              onChange={setRangeChoice}
             />
           )}
           {USES_CATEGORIES.includes(tab) && (
@@ -248,4 +239,28 @@ export function ReflectPage() {
       </main>
     </div>
   );
+}
+
+const RANGE_KEY = 'guapwise-insights-range';
+
+/** The range Insights shows, saved on this device. */
+function useRangeChoice(): [RangeChoice, (choice: RangeChoice) => void] {
+  const [choice, setChoice] = useState(() => {
+    try {
+      return readRangeChoice(window.localStorage.getItem(RANGE_KEY));
+    } catch {
+      return readRangeChoice(null);
+    }
+  });
+  return [
+    choice,
+    next => {
+      setChoice(next);
+      try {
+        window.localStorage.setItem(RANGE_KEY, JSON.stringify(next));
+      } catch {
+        // Not saving the choice is harmless
+      }
+    },
+  ];
 }

@@ -26,7 +26,9 @@ import { usePrivacyMode } from '#hooks/usePrivacyMode';
 
 import {
   average,
+  baselineMonths,
   buildBreakdown,
+  buildCategoryAverages,
   buildGroupMonths,
   buildInflowCategories,
 } from './reflectData';
@@ -49,8 +51,10 @@ import {
 import { ReflectTable } from './ReflectTable';
 import {
   useCategoryCounts,
+  useCategoryFlowRows,
   useCategoryMeta,
   useCategoryRows,
+  useEarliestMonth,
   useLargestOutflows,
 } from './useReflectData';
 import type { ReflectFilters } from './useReflectData';
@@ -443,7 +447,161 @@ export function SpendingBreakdown({
           </div>
         </Card>
       </Row>
+
+      <CategoryAverages filters={filters} months={months} />
     </>
+  );
+}
+
+/**
+ * Each category's spending in the range, per month on average, and how
+ * that compares with the 12 months before. "In and out" shows money out
+ * and money in apart, so refunds don't hide spending.
+ */
+function CategoryAverages({
+  filters,
+  months,
+}: {
+  filters: ReflectFilters;
+  months: string[];
+}) {
+  const { t } = useTranslation();
+  const { categories } = useCategoryMeta();
+  const earliestMonth = useEarliestMonth();
+  const [view, setView] = useState<'net' | 'in-and-out'>('net');
+  const before = baselineMonths(filters.start, earliestMonth);
+  const flows = useCategoryFlowRows(filters);
+  const usualFlows = useCategoryFlowRows(
+    before.length > 0
+      ? { ...filters, start: before[0], end: before[before.length - 1] }
+      : filters,
+  );
+  const isInAndOut = view === 'in-and-out';
+
+  const rows =
+    flows && usualFlows
+      ? buildCategoryAverages({
+          outRows: flows.out,
+          inRows: flows.in,
+          baselineOut: usualFlows.out,
+          baselineIn: usualFlows.in,
+          months: months.length,
+          baseline: before,
+          categories,
+          isInAndOut,
+        })
+      : null;
+
+  const headers = isInAndOut
+    ? [
+        t('Category'),
+        t('Money out'),
+        t('Money in'),
+        t('Per month on average'),
+        t('vs average'),
+      ]
+    : [t('Category'), t('Spent'), t('Per month on average'), t('vs average')];
+
+  return (
+    <Card padding={8}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 12,
+          flexWrap: 'wrap',
+          padding: '12px 14px 4px',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <strong style={{ fontSize: 15 }}>
+            <Trans>Per category</Trans>
+          </strong>
+          <span style={{ fontSize: 13, color: gw.muted }}>
+            {before.length > 0
+              ? t(
+                  '"vs average" compares each month here with the {{count}} months before (from when the category started).',
+                  { count: before.length },
+                )
+              : t('No earlier months to compare with yet.')}
+          </span>
+        </div>
+        <Segmented
+          label={t('Count refunds')}
+          value={view}
+          onChange={setView}
+          options={[
+            ['net', t('Net')],
+            ['in-and-out', t('In and out')],
+          ]}
+        />
+      </div>
+      {!rows ? (
+        <ChartMessage>
+          <Trans>Loading…</Trans>
+        </ChartMessage>
+      ) : rows.length === 0 ? (
+        <ChartMessage>
+          <Trans>No spending in these dates.</Trans>
+        </ChartMessage>
+      ) : (
+        <ReflectTable
+          headers={headers}
+          lines={rows.map(row => ({
+            key: row.id,
+            kind: 'flat' as const,
+            label: <strong>{displayName(row.name)}</strong>,
+            cells: [
+              ...(isInAndOut
+                ? [
+                    <Money key="out" value={row.out} />,
+                    <span key="in" style={{ color: gw.green }}>
+                      {row.in > 0 ? (
+                        <>
+                          +<Money value={row.in} />
+                        </>
+                      ) : (
+                        '—'
+                      )}
+                    </span>,
+                  ]
+                : [<Money key="spent" value={row.spent} />]),
+              <Money key="avg" value={row.perMonth} />,
+              <Change key="change" change={row.change} />,
+            ],
+          }))}
+        />
+      )}
+    </Card>
+  );
+}
+
+/** ▲ 18% (more than usual, coral) or ▼ 9% (less, green). */
+function Change({ change }: { change: number | null }) {
+  const { t } = useTranslation();
+  if (change == null) {
+    return (
+      <span
+        style={{ color: gw.muted }}
+        title={t('Nothing spent here in the months before')}
+      >
+        —
+      </span>
+    );
+  }
+  const percent = Math.round(change * 100);
+  if (percent === 0) {
+    return (
+      <span style={{ color: gw.muted }}>
+        <Trans>Same</Trans>
+      </span>
+    );
+  }
+  return (
+    <span style={{ color: percent > 0 ? gw.red : gw.green, fontWeight: 600 }}>
+      {percent > 0 ? '▲' : '▼'} {Math.abs(percent)}%
+    </span>
   );
 }
 
