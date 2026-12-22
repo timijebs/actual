@@ -473,3 +473,194 @@ export function buildIncomeExpenseTable({
     net: sumRows('net', '', [incomeTotal, expenseTotal], size),
   };
 }
+
+/**
+ * The date range Insights shows, shared by every tab. A preset follows the
+ * calendar ("latest 6 months" moves on with time); a custom range stays.
+ */
+export type RangeChoice =
+  | { preset: ReflectRange }
+  | { start: string; end: string };
+
+export const DEFAULT_RANGE: RangeChoice = { preset: 'latest-6' };
+
+const MONTH = /^\d{4}-\d{2}$/;
+
+/** Reads a saved range, falling back to the latest 6 months. */
+export function readRangeChoice(value: string | null): RangeChoice {
+  if (!value) return DEFAULT_RANGE;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (parsed && typeof parsed === 'object') {
+      const choice = parsed as Record<string, unknown>;
+      if (
+        typeof choice.preset === 'string' &&
+        (REFLECT_RANGES as string[]).includes(choice.preset)
+      ) {
+        return { preset: choice.preset as ReflectRange };
+      }
+      if (
+        typeof choice.start === 'string' &&
+        typeof choice.end === 'string' &&
+        MONTH.test(choice.start) &&
+        MONTH.test(choice.end)
+      ) {
+        return choice.start <= choice.end
+          ? { start: choice.start, end: choice.end }
+          : { start: choice.end, end: choice.start };
+      }
+    }
+  } catch {
+    // An unreadable choice just falls back
+  }
+  return DEFAULT_RANGE;
+}
+
+/** The months a range choice covers today, never past this month. */
+export function resolveRange(
+  choice: RangeChoice,
+  currentMonth: string,
+  earliestMonth: string,
+): { start: string; end: string } {
+  if ('preset' in choice) {
+    return rangeMonths(choice.preset, currentMonth, earliestMonth);
+  }
+  const end = choice.end > currentMonth ? currentMonth : choice.end;
+  const start = choice.start > end ? end : choice.start;
+  return { start, end };
+}
+
+/**
+ * The months to compare a range with: the 12 before it, or fewer when the
+ * budget's history is shorter. Empty when the range starts at the beginning.
+ */
+export function baselineMonths(start: string, earliestMonth: string): string[] {
+  const last = monthUtils.subMonths(start, 1);
+  let first = monthUtils.subMonths(start, 12);
+  if (first < earliestMonth) first = earliestMonth;
+  return first > last ? [] : monthUtils.rangeInclusive(first, last);
+}
+
+export type CategoryAverage = {
+  id: string;
+  name: string;
+  /** Money out and money in, both positive, integer cents. */
+  out: number;
+  in: number;
+  /** Net spending: out minus in. */
+  spent: number;
+  /** Per month in the range: net spending, or money out (In and out). */
+  perMonth: number;
+  /**
+   * The same per month in the months before, counted from the category's
+   * first month there; null with less than 2 months to go by.
+   */
+  usual: number | null;
+  /** perMonth against usual: 0.18 is 18% more. Null if not comparable. */
+  change: number | null;
+};
+
+/**
+ * Each spending category's money in the range, per month on average, and
+ * how that compares with the months before. `outRows` holds only money
+ * out, `inRows` only money in. With `isInAndOut`, money out is compared,
+ * so a refund can't hide what was spent.
+ */
+export function buildCategoryAverages({
+  outRows,
+  inRows,
+  baselineOut,
+  baselineIn,
+  months,
+  baseline,
+  categories,
+  isInAndOut,
+}: {
+  outRows: MonthCategoryRow[];
+  inRows: MonthCategoryRow[];
+  baselineOut: MonthCategoryRow[];
+  baselineIn: MonthCategoryRow[];
+  months: number;
+  /** The months before the range (from `baselineMonths`). */
+  baseline: string[];
+  categories: Map<string, CategoryMeta>;
+  isInAndOut: boolean;
+}): CategoryAverage[] {
+  // A category that is new, or the budget's first weeks, would make any
+  // comparison huge: count from each category's first month before.
+  const firstMonth = new Map<string, string>();
+  for (const row of [...baselineOut, ...baselineIn]) {
+    if (!row.category || row.amount === 0) continue;
+    const seen = firstMonth.get(row.category);
+    if (!seen || row.month < seen) firstMonth.set(row.category, row.month);
+  }
+  const usualMonths = (id: string) => {
+    const first = firstMonth.get(id);
+    return first ? baseline.filter(month => month >= first).length : 0;
+  };
+  const sum = (rows: MonthCategoryRow[]) => {
+    const totals = new Map<string, number>();
+    for (const row of rows) {
+      const meta = row.category ? categories.get(row.category) : undefined;
+      if (!meta || meta.isIncome) continue;
+      totals.set(meta.id, (totals.get(meta.id) ?? 0) + Math.abs(row.amount));
+    }
+    return totals;
+  };
+  const outs = sum(outRows);
+  const ins = sum(inRows);
+  const usualOuts = sum(baselineOut);
+  const usualIns = sum(baselineIn);
+
+  const result: CategoryAverage[] = [];
+  for (const id of new Set([...outs.keys(), ...ins.keys()])) {
+    const out = outs.get(id) ?? 0;
+    const into = ins.get(id) ?? 0;
+    const spent = out - into;
+    if (isInAndOut ? out === 0 && into === 0 : spent <= 0) continue;
+    const value = isInAndOut ? out : spent;
+    const perMonth = Math.round(value / Math.max(1, months));
+    const usualValue = isInAndOut
+      ? (usualOuts.get(id) ?? 0)
+      : (usualOuts.get(id) ?? 0) - (usualIns.get(id) ?? 0);
+    const count = usualMonths(id);
+    const usual = count >= 2 ? Math.round(usualValue / count) : null;
+    result.push({
+      id,
+      name: categories.get(id)?.name ?? '',
+      out,
+      in: into,
+      spent,
+      perMonth,
+      usual,
+      change: usual != null && usual > 0 ? perMonth / usual - 1 : null,
+    });
+  }
+  return result.sort(
+    (a, b) =>
+      (isInAndOut ? b.out - a.out : b.spent - a.spent) ||
+      a.name.localeCompare(b.name),
+  );
+}
+
+/**
+ * What a category usually spends a month: over the last `count` full
+ * months before `month` (fewer if the budget is younger). Rows are its
+ * net amounts per month.
+ */
+export function monthlySpendingAverage(
+  rows: Array<{ month: string; amount: number }>,
+  month: string,
+  count: number,
+  earliestMonth: string,
+): number | null {
+  const last = monthUtils.subMonths(month, 1);
+  let first = monthUtils.subMonths(month, count);
+  if (first < earliestMonth) first = earliestMonth;
+  if (first > last) return null;
+  const length = monthUtils.rangeInclusive(first, last).length;
+  const spent = rows
+    .filter(row => row.month >= first && row.month <= last)
+    .reduce((total, row) => total - row.amount, 0);
+  return Math.round(spent / length);
+}

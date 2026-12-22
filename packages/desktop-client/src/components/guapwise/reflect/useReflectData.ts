@@ -266,3 +266,72 @@ export function useIncomePayeeRows(
   if (incomeCategoryIds.length === 0) return [];
   return data ?? null;
 }
+
+/**
+ * Money out and money in per month and category, apart, so a refund
+ * doesn't hide what was spent.
+ */
+export function useCategoryFlowRows(filters: ReflectFilters) {
+  const { start, end, accountIds, categoryIds } = filters;
+  const { data } = useQuery({
+    queryKey: [
+      'guapwise-reflect',
+      'flows',
+      start,
+      end,
+      accountIds,
+      categoryIds,
+    ],
+    gcTime: 0,
+    queryFn: async () => {
+      const side = async (amount: { $lt: 0 } | { $gt: 0 }) => {
+        const query = q('transactions')
+          .filter({ $and: [...rangeFilters(filters), { amount }] })
+          .groupBy([{ $month: '$date' }, 'category'])
+          .select([
+            { month: { $month: '$date' } },
+            'category',
+            { amount: { $sum: '$amount' } },
+          ]);
+        const { data } = await aqlQuery(query);
+        return data as MonthCategoryRow[];
+      };
+      const [out, into] = await Promise.all([
+        side({ $lt: 0 }),
+        side({ $gt: 0 }),
+      ]);
+      return { out, in: into };
+    },
+  });
+  return data ?? null;
+}
+
+/** One category's net money per month, from `start` to `end`. */
+export function useCategoryMonths(
+  categoryId: string,
+  start: string,
+  end: string,
+) {
+  const { data } = useQuery({
+    queryKey: ['guapwise-reflect', 'category-months', categoryId, start, end],
+    queryFn: async () => {
+      const query = q('transactions')
+        .filter({
+          $and: [
+            { date: { $gte: monthUtils.firstDayOfMonth(start) } },
+            { date: { $lte: monthUtils.lastDayOfMonth(end) } },
+            { 'account.offbudget': false },
+            { category: categoryId },
+          ],
+        })
+        .groupBy([{ $month: '$date' }])
+        .select([
+          { month: { $month: '$date' } },
+          { amount: { $sum: '$amount' } },
+        ]);
+      const { data } = await aqlQuery(query);
+      return data as Array<{ month: string; amount: number }>;
+    },
+  });
+  return data ?? null;
+}
