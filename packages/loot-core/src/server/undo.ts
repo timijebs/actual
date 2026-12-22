@@ -281,6 +281,9 @@ function redoResurrections(messages, oldData): Message[] {
         'notes',
         'category_mapping',
         'payee_mapping',
+        // GuapWise: preferences have no tombstone; redoing the change
+        // writes the value back, which is all a new pref needs.
+        'preferences',
       ].includes(message.dataset)
     ) {
       resurrect.add(message.dataset + '.' + message.row);

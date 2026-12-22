@@ -47,6 +47,7 @@ import type {
 } from '#types/models';
 
 import * as carryOver from './guapwise-carry-over';
+import { setAccountCurrency } from './guapwise-currency';
 import * as link from './link';
 import { getStartingBalancePayee } from './payees';
 import * as bankSync from './sync';
@@ -73,6 +74,7 @@ export type AccountHandlers = {
   'guapwise/bank-sync-start-date': typeof guapwiseBankSyncStartDate;
   'guapwise/carry-over-sources': typeof carryOver.listCarryOverSources;
   'guapwise/carry-over-apply': typeof carryOver.applyCarryOver;
+  'guapwise/account-currency-set': typeof setAccountCurrency;
   'account-create': typeof createAccount;
   'account-close': typeof closeAccount;
   'account-reopen': typeof reopenAccount;
@@ -1975,6 +1977,10 @@ app.method('guapwise/link-bank-accounts', guapwiseLinkBankAccounts);
 app.method('guapwise/bank-sync-start-date', guapwiseBankSyncStartDate);
 app.method('guapwise/carry-over-sources', carryOver.listCarryOverSources);
 app.method('guapwise/carry-over-apply', mutator(carryOver.applyCarryOver));
+app.method(
+  'guapwise/account-currency-set',
+  mutator(undoable(setAccountCurrency)),
+);
 app.method('account-create', mutator(undoable(createAccount)));
 app.method('account-close', mutator(closeAccount));
 app.method('account-reopen', mutator(undoable(reopenAccount)));

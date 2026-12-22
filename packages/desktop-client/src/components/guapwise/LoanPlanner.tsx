@@ -13,6 +13,7 @@ import { useSheetValue } from '#hooks/useSheetValue';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { accountBalance } from '#spreadsheet/bindings';
 
+import { AccountCurrencyButton } from './AccountCurrency';
 import {
   accountTypeOf,
   familyOf,
@@ -46,6 +47,7 @@ export function AccountTypeBar({ account }: { account: AccountEntity }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <TypePicker type={type} onChange={setSavedType} />
+      <AccountCurrencyButton account={account} />
       {/* Pay later accounts list their Pay in N plans. */}
       {type === 'pay-later' && <PayInNPlansButton account={account} />}
       {/* Loans, and anything else that is owed. */}

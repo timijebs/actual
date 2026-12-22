@@ -226,6 +226,12 @@ export type NetWorthPoint = {
 export function buildNetWorth(
   rows: MonthAccountRow[],
   months: string[],
+  // GuapWise: an account's balance in the budget's currency at the end of
+  // a month, for accounts kept in another currency.
+  convert: (account: string, balance: number, month: string) => number = (
+    _account,
+    balance,
+  ) => balance,
 ): NetWorthPoint[] {
   if (months.length === 0) return [];
   const sorted = [...rows].sort((a, b) => a.month.localeCompare(b.month));
@@ -241,7 +247,8 @@ export function buildNetWorth(
     }
     let assets = 0;
     let debts = 0;
-    for (const balance of balances.values()) {
+    for (const [account, stored] of balances) {
+      const balance = convert(account, stored, month);
       if (balance >= 0) assets += balance;
       else debts += balance;
     }

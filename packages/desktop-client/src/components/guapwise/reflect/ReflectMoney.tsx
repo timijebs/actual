@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import * as monthUtils from '@actual-app/core/shared/months';
 import {
   Area,
   AreaChart,
@@ -17,6 +18,7 @@ import {
 
 import { splitEmoji } from '#components/guapwise/planUtils';
 import { gw } from '#components/guapwise/tokens';
+import { useFx } from '#components/guapwise/useCurrency';
 import { useRechartsAnimation } from '#components/reports/chart-theme';
 import { usePayeesById } from '#hooks/usePayees';
 
@@ -84,10 +86,15 @@ export function NetWorth({
   const animation = useRechartsAnimation();
   const axisMoney = useAxisMoney();
   const rows = useAccountRows(filters);
+  const fx = useFx();
 
   if (!rows) return <Loading />;
 
-  const points = buildNetWorth(rows, months);
+  // Accounts in another currency count at each month's closing rate, so a
+  // drop in the naira shows as a dip without entering anything.
+  const points = buildNetWorth(rows, months, (account, balance, month) =>
+    fx.toBase(account, balance, monthUtils.lastDayOfMonth(month)),
+  );
   const first = points[0];
   const last = points[points.length - 1];
   const change = last && first ? last.netWorth - first.netWorth : 0;

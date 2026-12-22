@@ -21,6 +21,7 @@ import { GwPopover } from './GwPopover';
 import { Card, Divider, Line } from './SideCards';
 import { EditorButton } from './TargetEditor';
 import { gw, scrollAreaClass } from './tokens';
+import { useFx } from './useCurrency';
 import {
   isKeepType,
   keptSummary,
@@ -93,7 +94,15 @@ export function CategoryAccountsCard({
   const save = useSaveCategoryAccounts();
   const addRef = useRef<HTMLButtonElement>(null);
   const [isPicking, setIsPicking] = useState(false);
-  const balances = useAccountBalances(accounts.map(account => account.id));
+  const stored = useAccountBalances(accounts.map(account => account.id));
+  // Accounts in another currency count in the budget's currency here.
+  const fx = useFx();
+  const balances: Record<string, number | null> = Object.fromEntries(
+    Object.entries(stored).map(([id, balance]) => [
+      id,
+      balance == null ? null : fx.toBase(id, balance),
+    ]),
+  );
   const types = useAccountTypes(accounts, balances);
   const kept = accounts.filter(account => {
     const type = types.get(account.id);
