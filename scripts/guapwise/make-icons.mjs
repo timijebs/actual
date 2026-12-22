@@ -1,6 +1,7 @@
 // Builds every GuapWise app icon (home screen, favicon, Android maskable)
-// from packages/desktop-client/public/guapwise/icon.svg. To change the
-// logo, replace that SVG and run: node scripts/guapwise/make-icons.mjs
+// from the logo the app itself shows: logo.svg in
+// packages/desktop-client/src/components/guapwise. To change the logo,
+// replace that SVG and run: node scripts/guapwise/make-icons.mjs
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,10 +10,14 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const folder = join(here, '../../packages/desktop-client/public/guapwise');
-const art = readFileSync(join(folder, 'icon.svg'), 'utf8');
-// The tile behind the artwork: GuapWise's aubergine page colour.
-const BACKGROUND = '#181020';
+const client = join(here, '../../packages/desktop-client');
+const folder = join(client, 'public/guapwise');
+const art = readFileSync(
+  join(client, 'src/components/guapwise/logo.svg'),
+  'utf8',
+);
+// The tile behind the artwork: GuapWise's raised aubergine.
+const BACKGROUND = '#2C1F35';
 
 // [file, size in px, share of the tile the artwork fills]
 const ICONS = [

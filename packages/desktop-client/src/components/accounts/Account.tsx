@@ -16,6 +16,7 @@ import { View } from '@actual-app/components/view';
 import { listen, send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
 import type { UndoState } from '@actual-app/core/server/undo';
+import { MARKET_CHANGE_LIKE } from '@actual-app/core/shared/guapwise-holdings';
 import { q } from '@actual-app/core/shared/query';
 import type { Query } from '@actual-app/core/shared/query';
 import {
@@ -49,6 +50,7 @@ import { markAccountRead } from '#accounts/accountsSlice';
 import * as reconciliation from '#accounts/reconciliation';
 import { FeatureErrorFallback } from '#components/FeatureErrorFallback';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
+import { useHiddenMarketAccounts } from '#components/guapwise/useHoldings';
 import { usePayInNPlans } from '#components/guapwise/usePayInNMonth';
 import { useSidebarOnOpen } from '#components/guapwise/useSidebarOnOpen';
 import type { ViewRange, ViewSettings } from '#components/guapwise/ViewOptions';
@@ -240,6 +242,8 @@ type AccountInternalProps = {
   showCleared?: boolean;
   showReconciled: boolean;
   setShowReconciled: (newValue: boolean) => void;
+  /** GuapWise: leaves an investment account's Market change rows out. */
+  hideMarketChanges: boolean;
   showGroup: boolean;
   showExtraBalances?: boolean;
   setShowExtraBalances: (newValue: boolean) => void;
@@ -447,6 +451,13 @@ class AccountInternal extends PureComponent<
       }, 100);
     }
 
+    if (
+      this.props.accountId === prevProps.accountId &&
+      this.props.hideMarketChanges !== prevProps.hideMarketChanges
+    ) {
+      this.applySearch();
+    }
+
     //Resest sort/filter/search on account change
     if (this.props.accountId !== prevProps.accountId) {
       this.setState({ sort: null, search: '', filterConditions: [] });
@@ -510,6 +521,13 @@ class AccountInternal extends PureComponent<
       (!this.state.showBalances || !this.canCalculateBalance())
     ) {
       query = query.filter({ reconciled: { $eq: false } });
+    }
+    // GuapWise: the same for an investment account's Market change rows.
+    if (
+      this.props.hideMarketChanges &&
+      (!this.state.showBalances || !this.canCalculateBalance())
+    ) {
+      query = query.filter({ id: { $notlike: MARKET_CHANGE_LIKE } });
     }
 
     const paged = pagedQuery<TransactionEntity>(query.select('*'), {
@@ -2263,6 +2281,7 @@ export function Account() {
   const [hideReconciled, setHideReconciled] = useSyncedPref(
     `hide-reconciled-${params.id || 'all'}`, // "All accounts" view provides no ID
   );
+  const hiddenMarketAccounts = useHiddenMarketAccounts();
   const [showExtraBalances, setShowExtraBalances] = useSyncedPref(
     `show-extra-balances-${params.id || 'all-accounts'}`,
   );
@@ -2333,6 +2352,7 @@ export function Account() {
             showCleared={showCleared}
             showReconciled={String(hideReconciled) !== 'true'}
             setShowReconciled={val => setHideReconciled(String(!val))}
+            hideMarketChanges={hiddenMarketAccounts.has(params.id ?? '')}
             showGroup={showGroup}
             showExtraBalances={String(showExtraBalances) === 'true'}
             setShowExtraBalances={extraBalances =>

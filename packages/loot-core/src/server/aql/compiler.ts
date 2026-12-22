@@ -330,6 +330,11 @@ function castInput(state, expr, type) {
     if (expr.type === 'integer') {
       return typed(expr.value, 'float', { literal: expr.literal });
     }
+  } else if (type === 'string') {
+    // Ids are text, so they can be matched with `$like` and `$notlike`
+    if (expr.type === 'id') {
+      return typed(expr.value, 'string', { literal: expr.literal });
+    }
   }
 
   if (expr.type === 'any') {

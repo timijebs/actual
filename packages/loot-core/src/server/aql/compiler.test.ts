@@ -148,6 +148,19 @@ describe('sheet language', () => {
     );
   });
 
+  it('`notlike` works on ids', () => {
+    const result = generateSQLWithState(
+      q('transactions')
+        .select('payee')
+        .filter({ id: { $notlike: 'gw-market-%' } })
+        .serialize(),
+      schemaWithRefs,
+    );
+    expect(result.sql).toMatch(
+      `NOT UNICODE_LIKE('gw-market-%', NORMALISE(transactions.id))`,
+    );
+  });
+
   it('`select` allows nested functions', () => {
     const result = generateSQLWithState(
       q('transactions')

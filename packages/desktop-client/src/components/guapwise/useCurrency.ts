@@ -8,6 +8,7 @@ import {
   fetchRates,
   FX_RATES_PREF,
   needsRefresh,
+  rateOn,
   readAccountCurrency,
   readFxTable,
   serializeFxTable,
@@ -74,6 +75,8 @@ export type Fx = {
   currencyOf: (accountId: string | null | undefined) => AccountCurrency | null;
   /** Units of the account's currency per unit of the budget's, on a day. */
   rateOn: (accountId: string, day?: string) => number | null;
+  /** The same for a currency by its code, from the saved daily rates. */
+  codeRateOn: (code: string, day?: string) => number | null;
   /**
    * An amount of the account in the budget's currency (unchanged for
    * accounts in the budget's currency, or while no rate is known).
@@ -103,6 +106,10 @@ export function useFx(): Fx {
     currencyOf: accountId =>
       accountId ? (foreign.get(accountId) ?? null) : null,
     rateOn: rateFor,
+    codeRateOn: (code, day) =>
+      code === base
+        ? 1
+        : rateOn(tableFor(prefs, code, base), day ?? monthUtils.currentDay()),
     toBase: (accountId, amount, day) => {
       if (!foreign.has(accountId)) return amount;
       const rate = rateFor(accountId, day);

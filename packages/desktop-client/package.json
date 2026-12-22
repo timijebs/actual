@@ -48,6 +48,7 @@
     "#components/guapwise/usePayInNMonth": "./src/components/guapwise/usePayInNMonth.ts",
     "#components/guapwise/usualAccounts": "./src/components/guapwise/usualAccounts.ts",
     "#components/guapwise/useCurrency": "./src/components/guapwise/useCurrency.ts",
+    "#components/guapwise/useHoldings": "./src/components/guapwise/useHoldings.ts",
     "#components/guapwise/forecast/outlookData": "./src/components/guapwise/forecast/outlookData.ts",
     "#components/guapwise/forecast/useOutlook": "./src/components/guapwise/forecast/useOutlook.ts",
     "#components/banksync": "./src/components/banksync/index.tsx",

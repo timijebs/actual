@@ -220,6 +220,10 @@ export function AccountHeader({
 
   const dateFormat = useDateFormat() || 'MM/dd/yyyy';
   const locale = useLocale();
+  // GuapWise: an investment account that follows its holdings.
+  const [savedHoldings] = useSyncedPref(
+    `guapwise-holdings-${account?.id ?? ''}`,
+  );
 
   let canSync = !!(account?.account_id && isUsingServer);
   if (!account) {
@@ -428,6 +432,7 @@ export function AccountHeader({
             showReconciled={showReconciled}
             showRunningBalance={showRunningBalance}
             canShowRunningBalance={canShowRunningBalance}
+            marketAccountId={savedHoldings ? account?.id : undefined}
             onApply={onApplyView}
           />
 
