@@ -54,7 +54,8 @@ import { MonthPicker } from './ViewOptions';
  * it already cover (Emergency moat and the LEP against a prêt d'honneur).
  * Shown for loans, and for anything else outside the budget that is owed.
  */
-export function LoanPanel({ account }: { account: AccountEntity }) {
+/** What is still owed, or null when the account isn't a loan or debt. */
+function useOwed(account: AccountEntity) {
   const balance =
     useSheetValue<'account', 'balance'>(accountBalance(account.id)) ?? 0;
   const [savedType] = useSyncedPref(`guapwise-account-type-${account.id}`);
@@ -63,13 +64,65 @@ export function LoanPanel({ account }: { account: AccountEntity }) {
     type !== 'pay-later' &&
     !account.closed &&
     (familyOf(type) === 'loan' || (Boolean(account.offbudget) && balance < 0));
-  if (!isOwed) return null;
+  return isOwed ? balance : null;
+}
+
+export function LoanPanel({ account }: { account: AccountEntity }) {
+  const balance = useOwed(account);
+  if (balance == null) return null;
   return (
     <SheetNameProvider
       name={monthUtils.sheetForMonth(monthUtils.currentMonth())}
     >
       <LoanCards account={account} owed={Math.max(0, -balance)} />
     </SheetNameProvider>
+  );
+}
+
+/**
+ * The phone register's version: one "Loan plan" line that opens the same
+ * cards, so the transactions stay on screen.
+ */
+export function MobileLoanPanel({ account }: { account: AccountEntity }) {
+  const balance = useOwed(account);
+  const [isOpen, setIsOpen] = useState(false);
+  if (balance == null) return null;
+  return (
+    <div style={{ padding: '8px 12px 0' }}>
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(open => !open)}
+        className={css({
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          width: '100%',
+          minHeight: 44,
+          padding: '0 14px',
+          borderRadius: 12,
+          border: `1px solid ${gw.line}`,
+          background: gw.surface,
+          color: gw.text,
+          font: 'inherit',
+          fontSize: 15,
+          fontWeight: 600,
+          cursor: 'pointer',
+        })}
+      >
+        <Trans>Loan plan</Trans>
+        <span aria-hidden="true" style={{ color: gw.muted }}>
+          {isOpen ? '▴' : '▾'}
+        </span>
+      </button>
+      {isOpen && (
+        <SheetNameProvider
+          name={monthUtils.sheetForMonth(monthUtils.currentMonth())}
+        >
+          <LoanCards account={account} owed={Math.max(0, -balance)} />
+        </SheetNameProvider>
+      )}
+    </div>
   );
 }
 

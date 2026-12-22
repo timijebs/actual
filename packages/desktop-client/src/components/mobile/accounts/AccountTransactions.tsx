@@ -23,6 +23,7 @@ import {
 } from '#accounts';
 import { markAccountRead } from '#accounts/accountsSlice';
 import * as reconciliation from '#accounts/reconciliation';
+import { MobileLoanPanel } from '#components/guapwise/LoanPanel';
 import { ReconcilingBanner } from '#components/mobile/accounts/ReconcilingBanner';
 import { TransactionListWithBalances } from '#components/mobile/transactions/TransactionListWithBalances';
 import { useAccountPreviewTransactions } from '#hooks/useAccountPreviewTransactions';
@@ -325,6 +326,8 @@ function TransactionListWithPreviews({
           onCreateTransaction={onCreateReconciliationTransaction}
         />
       )}
+      {/* GuapWise: the loan plan, folded away above the transactions. */}
+      <MobileLoanPanel account={account} />
       <TransactionListWithBalances
         isLoading={
           isSearching || isReconciling

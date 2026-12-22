@@ -622,6 +622,9 @@ export function FinancesApp() {
                     element={<MobileNavTabs />}
                   />
                   <Route path="/schedules" element={<MobileNavTabs />} />
+                  <Route path="/payees" element={<MobileNavTabs />} />
+                  <Route path="/rules" element={<MobileNavTabs />} />
+                  <Route path="/bank-sync" element={<MobileNavTabs />} />
                   <Route path="*" element={null} />
                 </Routes>
               </MobilePageHeaderProvider>

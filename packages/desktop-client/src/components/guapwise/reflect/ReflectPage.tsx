@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 
@@ -37,6 +38,7 @@ const USES_CATEGORIES: ReflectTab[] = ['breakdown', 'trends', 'income-expense'];
  */
 export function ReflectPage() {
   const { t } = useTranslation();
+  const { isNarrowWidth } = useResponsive();
   const [params, setParams] = useSearchParams();
   const earliestMonth = useEarliestMonth();
   const { data: accounts = [] } = useAccounts();
@@ -98,7 +100,8 @@ export function ReflectPage() {
       <main
         style={{
           boxSizing: 'border-box',
-          padding: '28px 28px 40px',
+          // On a phone: tighter sides, and room under for the bottom bar.
+          padding: isNarrowWidth ? '12px 14px 120px' : '28px 28px 40px',
           display: 'flex',
           flexDirection: 'column',
           gap: 18,
@@ -154,16 +157,18 @@ export function ReflectPage() {
           })}
         </div>
 
-        <h1
-          style={{
-            margin: '6px 0 0',
-            fontSize: 26,
-            fontWeight: 700,
-            letterSpacing: '-0.02em',
-          }}
-        >
-          {tabLabels[tab]}
-        </h1>
+        {!isNarrowWidth && (
+          <h1
+            style={{
+              margin: '6px 0 0',
+              fontSize: 26,
+              fontWeight: 700,
+              letterSpacing: '-0.02em',
+            }}
+          >
+            {tabLabels[tab]}
+          </h1>
+        )}
 
         <div
           role="group"

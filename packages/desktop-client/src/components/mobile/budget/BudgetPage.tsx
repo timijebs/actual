@@ -12,7 +12,6 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Button } from '@actual-app/components/button';
 import { Card } from '@actual-app/components/card';
 import { AnimatedLoading } from '@actual-app/components/icons/AnimatedLoading';
-import { SvgLogo } from '@actual-app/components/icons/logo';
 import {
   SvgArrowThinLeft,
   SvgArrowThinRight,
@@ -29,6 +28,7 @@ import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { groupById } from '@actual-app/core/shared/util';
+import type { CategoryEntity } from '@actual-app/core/types/models';
 import type { TransObjectLiteral } from '@actual-app/core/types/util';
 import { useQuery } from '@tanstack/react-query';
 
@@ -48,6 +48,8 @@ import { closeBudget } from '#budgetfiles/budgetfilesSlice';
 import { clampMonth } from '#components/budget/MonthsContext';
 import { prewarmMonth } from '#components/budget/util';
 import { FinancialText } from '#components/FinancialText';
+import { GuapwiseLogo } from '#components/guapwise/GuapwiseLogo';
+import { UnassignedBanner } from '#components/guapwise/mobile/UnassignedBanner';
 import { MobilePageHeader, Page } from '#components/Page';
 import { SyncRefresh } from '#components/SyncRefresh';
 import { useCategories } from '#hooks/useCategories';
@@ -451,6 +453,23 @@ export function BudgetPage() {
     ],
   );
 
+  // GuapWise: tapping a category opens its details sheet; its settings
+  // (rename, hide, delete) are one tap further in.
+  const onOpenCategorySheet = (id: CategoryEntity['id']) => {
+    dispatch(
+      pushModal({
+        modal: {
+          name: 'guapwise-mobile-category',
+          options: {
+            categoryId: id,
+            month: startMonth,
+            onEditCategory: onOpenCategoryMenuModal,
+          },
+        },
+      }),
+    );
+  };
+
   const [showHiddenCategories, setShowHiddenCategoriesPref] = useLocalPref(
     'budget.showHiddenCategories',
   );
@@ -556,11 +575,7 @@ export function BudgetPage() {
               onPress={onOpenBudgetPageMenu}
               aria-label={t('Budget page menu')}
             >
-              <SvgLogo
-                style={{ color: theme.mobileHeaderText }}
-                width="20"
-                height="20"
-              />
+              <GuapwiseLogo size={24} />
               <SvgCheveronRight
                 style={{ flexShrink: 0, color: theme.mobileHeaderTextSubdued }}
                 width="14"
@@ -591,6 +606,9 @@ export function BudgetPage() {
         >
           {({ onRefresh }) => (
             <>
+              {budgetType !== 'tracking' && (
+                <UnassignedBanner month={startMonth} />
+              )}
               <Banners month={startMonth} onBudgetAction={onBudgetAction} />
               <BudgetTable
                 // This key forces the whole table rerender when the number
@@ -602,7 +620,11 @@ export function BudgetPage() {
                 onBudgetAction={onBudgetAction}
                 onRefresh={onRefresh}
                 onEditCategoryGroup={onOpenCategoryGroupMenuModal}
-                onEditCategory={onOpenCategoryMenuModal}
+                onEditCategory={
+                  budgetType === 'tracking'
+                    ? onOpenCategoryMenuModal
+                    : onOpenCategorySheet
+                }
               />
             </>
           )}
@@ -738,7 +760,7 @@ function OverbudgetedBanner({ month, onBudgetAction, ...props }) {
         modal: {
           name: 'cover',
           options: {
-            title: t('Cover overbudgeted'),
+            title: t('Cover what you assigned too much'),
             month,
             amount: toBudgetAmount,
             showToBeBudgeted: false,
@@ -749,7 +771,7 @@ function OverbudgetedBanner({ month, onBudgetAction, ...props }) {
                 currencyCode: format.currency.code,
               });
               showUndoNotification({
-                message: t('Covered overbudgeted from {{categoryName}}', {
+                message: t('Covered the extra from {{categoryName}}', {
                   categoryName: categoriesById[categoryId].name,
                 }),
               });
@@ -793,7 +815,7 @@ function OverbudgetedBanner({ month, onBudgetAction, ...props }) {
             >
               <SvgArrowButtonDown1 style={{ width: 15, height: 15 }} />
               <Text>
-                <Trans>You have budgeted more than your available funds</Trans>
+                <Trans>You assigned more money than you have</Trans>
               </Text>
             </View>
           </View>
@@ -868,7 +890,7 @@ function OverspendingBanner({ month, onBudgetAction, budgetType, ...props }) {
                       toCategoryName: category.name,
                       fromCategoryName:
                         fromCategoryId === 'to-budget'
-                          ? t('To Budget')
+                          ? t('Unassigned')
                           : categoriesById[fromCategoryId].name,
                     },
                   ),

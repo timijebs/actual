@@ -6,6 +6,11 @@ import * as monthUtils from '@actual-app/core/shared/months';
 
 // @ts-strict-ignore
 import { BankLinkModal } from '#components/guapwise/BankLinkModal';
+import {
+  MobileCategorySheet,
+  MobileQuickFillSheet,
+} from '#components/guapwise/mobile/MobileBudgetSheets';
+import { QuickAddSheet } from '#components/guapwise/mobile/QuickAdd';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useModalState } from '#hooks/useModalState';
 import { SheetNameProvider } from '#hooks/useSheetName';
@@ -218,6 +223,29 @@ export function Modals() {
 
         case 'guapwise-bank-link':
           return <BankLinkModal key={key} {...modal.options} />;
+
+        case 'guapwise-mobile-category':
+          return (
+            <SheetNameProvider
+              key={key}
+              name={monthUtils.sheetForMonth(modal.options.month)}
+            >
+              <MobileCategorySheet {...modal.options} />
+            </SheetNameProvider>
+          );
+
+        case 'guapwise-mobile-quick-fill':
+          return (
+            <SheetNameProvider
+              key={key}
+              name={monthUtils.sheetForMonth(modal.options.month)}
+            >
+              <MobileQuickFillSheet {...modal.options} />
+            </SheetNameProvider>
+          );
+
+        case 'guapwise-quick-add':
+          return <QuickAddSheet key={key} />;
 
         case 'enablebanking-external-msg':
           return <EnableBankingExternalMsgModal key={key} {...modal.options} />;

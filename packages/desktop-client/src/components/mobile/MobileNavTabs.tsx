@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { ComponentProps, ComponentType, CSSProperties } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router';
 import { animated, config, useSpring } from 'react-spring';
 
@@ -8,8 +8,12 @@ import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import {
   SvgAdd,
   SvgCog,
+  SvgCreditCard,
+  SvgDotsHorizontalTriple,
   SvgPiggyBank,
   SvgReports,
+  SvgStoreFront,
+  SvgTuning,
   SvgWallet,
 } from '@actual-app/components/icons/v1';
 import { SvgCalendar3 } from '@actual-app/components/icons/v2';
@@ -18,12 +22,14 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { useDrag } from '@use-gesture/react';
 
+import { gw } from '#components/guapwise/tokens';
 import { useIsTestEnv } from '#hooks/useIsTestEnv';
 import { useScrollListener } from '#hooks/useScrollListener';
+import { pushModal } from '#modals/modalsSlice';
 import { setNotificationInset } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
 
-const COLUMN_COUNT = 3;
+const COLUMN_COUNT = 5;
 const ROW_COUNT = 2;
 const PILL_HEIGHT = 15;
 const ROW_HEIGHT = 70;
@@ -122,46 +128,86 @@ export function MobileNavTabs() {
     };
   }, [dispatch, isNarrowWidth, navbarState]);
 
+  // GuapWise: Budget, Insights, quick add, Accounts and More on the bar;
+  // pulling it up (or More) shows the rest.
   const navTabs = [
-    {
-      name: t('Budget'),
-      path: '/budget',
-      style: navTabStyle,
-      Icon: SvgWallet,
-    },
-    {
-      name: t('Transaction'),
-      path: '/transactions/new',
-      style: navTabStyle,
-      Icon: SvgAdd,
-    },
-    {
-      name: t('Accounts'),
-      path: '/accounts',
-      style: navTabStyle,
-      Icon: SvgPiggyBank,
-    },
-    {
-      name: t('Reports'),
-      path: '/reports',
-      style: navTabStyle,
-      Icon: SvgReports,
-    },
-    {
-      name: t('Schedules'),
-      path: '/schedules',
-      style: navTabStyle,
-      Icon: SvgCalendar3,
-    },
-    {
-      name: t('Settings'),
-      path: '/settings',
-      style: navTabStyle,
-      Icon: SvgCog,
-    },
-  ].map(tab => (
-    <NavTab key={tab.path} onClick={() => openDefault()} {...tab} />
-  ));
+    <NavTab
+      key="/budget"
+      name={t('Budget')}
+      path="/budget"
+      style={navTabStyle}
+      Icon={SvgWallet}
+      onClick={() => openDefault()}
+    />,
+    <NavTab
+      key="/reports"
+      name={t('Insights')}
+      path="/reports"
+      style={navTabStyle}
+      Icon={SvgReports}
+      onClick={() => openDefault()}
+    />,
+    <QuickAddTab key="quick-add" style={navTabStyle} />,
+    <NavTab
+      key="/accounts"
+      name={t('Accounts')}
+      path="/accounts"
+      style={navTabStyle}
+      Icon={SvgPiggyBank}
+      onClick={() => openDefault()}
+    />,
+    <button
+      key="more"
+      type="button"
+      aria-expanded={navbarState === 'open'}
+      onClick={() =>
+        navbarState === 'open' ? openDefault() : openFull({ canceled: false })
+      }
+      style={{
+        ...styles.noTapHighlight,
+        ...navTabStyle,
+        alignItems: 'center',
+        display: 'flex',
+        flexDirection: 'column',
+        border: 0,
+        background: 'transparent',
+        font: 'inherit',
+        color:
+          navbarState === 'open'
+            ? theme.mobileNavItemSelected
+            : theme.mobileNavItem,
+      }}
+    >
+      <SvgDotsHorizontalTriple
+        width={22}
+        height={22}
+        style={{ minHeight: '22px' }}
+      />
+      <Trans>More</Trans>
+    </button>,
+    ...[
+      {
+        name: t('Schedules'),
+        path: '/schedules',
+        Icon: SvgCalendar3,
+      },
+      { name: t('Payees'), path: '/payees', Icon: SvgStoreFront },
+      { name: t('Rules'), path: '/rules', Icon: SvgTuning },
+      { name: t('Bank sync'), path: '/bank-sync', Icon: SvgCreditCard },
+      {
+        name: t('Settings'),
+        path: '/settings',
+        Icon: SvgCog,
+      },
+    ].map(tab => (
+      <NavTab
+        key={tab.path}
+        onClick={() => openDefault()}
+        style={navTabStyle}
+        {...tab}
+      />
+    )),
+  ];
 
   useScrollListener(
     useCallback(
@@ -295,5 +341,47 @@ function NavTab({ Icon: TabIcon, name, path, style, onClick }: NavTabProps) {
       <TabIcon width={22} height={22} style={{ minHeight: '22px' }} />
       {name}
     </NavLink>
+  );
+}
+
+/** The gold + in the middle of the bar: opens quick add. */
+function QuickAddTab({ style }: { style: CSSProperties }) {
+  const { t } = useTranslation();
+  const dispatch = useDispatch();
+  return (
+    <button
+      type="button"
+      aria-label={t('Add a transaction')}
+      onClick={() =>
+        dispatch(
+          pushModal({ modal: { name: 'guapwise-quick-add', options: {} } }),
+        )
+      }
+      style={{
+        ...styles.noTapHighlight,
+        ...style,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        border: 0,
+        background: 'transparent',
+        cursor: 'pointer',
+      }}
+    >
+      <span
+        style={{
+          display: 'grid',
+          placeItems: 'center',
+          width: 48,
+          height: 48,
+          borderRadius: 999,
+          background: gw.gold,
+          color: gw.onGold,
+          boxShadow: `0 4px 14px ${gw.goldGlow}`,
+        }}
+      >
+        <SvgAdd width={20} height={20} />
+      </span>
+    </button>
   );
 }
