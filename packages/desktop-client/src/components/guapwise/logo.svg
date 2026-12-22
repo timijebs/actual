@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <!-- The GuapWise logo: a winking owl. This file is the only copy the app
+       uses. To change the logo, replace it and run
+       node scripts/guapwise/make-icons.mjs to rebuild every app icon. -->
+  <mask id="face">
+    <rect width="120" height="120" fill="#fff" />
+    <circle cx="37" cy="60" r="20.5" />
+    <circle cx="83" cy="60" r="20.5" />
+    <path d="M60 74 L68 82.5 L60 95 L52 82.5 Z" stroke="#000" stroke-width="3" stroke-linejoin="round" />
+  </mask>
+  <path d="M14 10 C27 23 43 21 60 34 C77 21 93 23 106 10 C112 27 111 44 111 60 C111 91 88 111 60 111 C32 111 9 91 9 60 C9 44 8 27 14 10 Z" fill="#DDB02E" mask="url(#face)" />
+  <circle cx="37" cy="60" r="10" fill="#F3D06A" />
+  <path d="M72.5 63.5 Q83 50 93.5 63.5" stroke="#F3D06A" stroke-width="7.5" stroke-linecap="round" fill="none" />
+</svg>

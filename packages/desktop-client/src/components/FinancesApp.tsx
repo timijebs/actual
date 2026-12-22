@@ -12,6 +12,7 @@ import * as undo from '@actual-app/core/platform/client/undo';
 import { getLatestAppVersion, sync } from '#app/appSlice';
 import { ProtectedRoute } from '#auth/ProtectedRoute';
 import { Permissions } from '#auth/types';
+import { useMarketKeeper } from '#components/guapwise/useHoldings';
 import { useAutomaticBankSync } from '#hooks/useAutomaticBankSync';
 import { useGlobalPref } from '#hooks/useGlobalPref';
 import { useLocalPref } from '#hooks/useLocalPref';
@@ -121,6 +122,7 @@ export function FinancesApp() {
   const multiuserEnabled = useMultiuserEnabled();
 
   useAutomaticBankSync();
+  useMarketKeeper();
   useNewsNotification();
 
   const init = useEffectEvent(() => {

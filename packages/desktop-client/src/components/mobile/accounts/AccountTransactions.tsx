@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import { send } from '@actual-app/core/platform/client/connection';
+import { MARKET_CHANGE_LIKE } from '@actual-app/core/shared/guapwise-holdings';
 import type { Query } from '@actual-app/core/shared/query';
 import { isPreviewId } from '@actual-app/core/shared/transactions';
 import type { IntegerAmount } from '@actual-app/core/shared/util';
@@ -23,6 +24,7 @@ import {
 } from '#accounts';
 import { markAccountRead } from '#accounts/accountsSlice';
 import * as reconciliation from '#accounts/reconciliation';
+import { MobileHoldings } from '#components/guapwise/Holdings';
 import { MobileLoanPanel } from '#components/guapwise/LoanPanel';
 import { ReconcilingBanner } from '#components/mobile/accounts/ReconcilingBanner';
 import { TransactionListWithBalances } from '#components/mobile/transactions/TransactionListWithBalances';
@@ -73,6 +75,7 @@ function TransactionListWithPreviews({
 
   const [showRunningBalances] = useSyncedPref(`show-balances-${account.id}`);
   const [hideReconciled] = useSyncedPref(`hide-reconciled-${account.id}`);
+  const [hideMarket] = useSyncedPref(`guapwise-hide-market-${account.id}`);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const parsedReconcileAmount = parseInt(
@@ -92,8 +95,11 @@ function TransactionListWithPreviews({
     if (hideReconciled === 'true' && !isReconciling) {
       query = query.filter({ reconciled: { $eq: false } });
     }
+    if (hideMarket === 'true') {
+      query = query.filter({ id: { $notlike: MARKET_CHANGE_LIKE } });
+    }
     return query;
-  }, [account.id, hideReconciled, isReconciling]);
+  }, [account.id, hideMarket, hideReconciled, isReconciling]);
   const [transactionsQuery, setTransactionsQuery] = useState<Query>(
     baseTransactionsQuery(),
   );
@@ -328,6 +334,8 @@ function TransactionListWithPreviews({
       )}
       {/* GuapWise: the loan plan, folded away above the transactions. */}
       <MobileLoanPanel account={account} />
+      {/* GuapWise: what an investment account holds, at live prices. */}
+      <MobileHoldings account={account} />
       <TransactionListWithBalances
         isLoading={
           isSearching || isReconciling

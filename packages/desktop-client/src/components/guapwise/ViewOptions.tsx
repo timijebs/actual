@@ -5,6 +5,8 @@ import { Trans, useTranslation } from 'react-i18next';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 
+import { useSyncedPref } from '#hooks/useSyncedPref';
+
 import { GwPopover } from './GwPopover';
 import { ChevronDownIcon } from './PlanTable';
 import { EditorButton } from './TargetEditor';
@@ -23,6 +25,8 @@ export type ViewSettings = {
 type ViewOptionsProps = ViewSettings & {
   /** The running balance needs an account on its own, unsorted. */
   canShowRunningBalance: boolean;
+  /** An investment account, whose Market change rows can be hidden. */
+  marketAccountId?: string;
   onApply: (settings: ViewSettings) => void;
 };
 
@@ -112,10 +116,15 @@ function ViewForm({
   showReconciled,
   showRunningBalance,
   canShowRunningBalance,
+  marketAccountId,
   onApply,
   onCancel,
 }: ViewOptionsProps & { onCancel: () => void }) {
   const { t } = useTranslation();
+  const [hideMarket, setHideMarket] = useSyncedPref(
+    `guapwise-hide-market-${marketAccountId ?? ''}`,
+  );
+  const [showMarket, setShowMarket] = useState(hideMarket !== 'true');
   const current = monthUtils.currentMonth();
   const [draft, setDraft] = useState<ViewSettings>({
     range,
@@ -232,6 +241,11 @@ function ViewForm({
       >
         <Trans>Show running balance</Trans>
       </Check>
+      {marketAccountId && (
+        <Check isChecked={showMarket} onChange={setShowMarket}>
+          <Trans>Show Market change rows</Trans>
+        </Check>
+      )}
       {draft.showRunningBalance && draft.range && (
         <span style={{ fontSize: 13, color: gw.muted, marginTop: -6 }}>
           <Trans>
@@ -244,7 +258,15 @@ function ViewForm({
         <EditorButton onPress={onCancel}>
           <Trans>Cancel</Trans>
         </EditorButton>
-        <EditorButton isPrimary onPress={() => onApply(draft)}>
+        <EditorButton
+          isPrimary
+          onPress={() => {
+            if (marketAccountId && showMarket !== (hideMarket !== 'true')) {
+              setHideMarket(showMarket ? '' : 'true');
+            }
+            onApply(draft);
+          }}
+        >
           <Trans>Apply</Trans>
         </EditorButton>
       </div>

@@ -51,6 +51,7 @@ import { theme } from '@actual-app/components/theme';
 import { Tooltip } from '@actual-app/components/tooltip';
 import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
+import { isMarketChange } from '@actual-app/core/shared/guapwise-holdings';
 import { memoizeOne } from '@actual-app/core/shared/memoize';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
@@ -108,6 +109,7 @@ import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTrans
 import { gw } from '#components/guapwise/tokens';
 import { askForTransfers } from '#components/guapwise/transferPick';
 import { useFx } from '#components/guapwise/useCurrency';
+import { useHiddenMarketAccounts } from '#components/guapwise/useHoldings';
 import {
   payInNRowNote,
   usePayInNPlans,
@@ -2578,6 +2580,9 @@ const Transaction = memo(function Transaction({
             color: theme.tableTextInactive,
             fontStyle: 'italic',
           }),
+          // GuapWise: price moves stay in the background, behind real money
+          ...(isMarketChange(transaction.id) &&
+            !selected && { color: gw.muted }),
           ...(_unmatched && { opacity: 0.5 }),
           ...(isBeingDragged && { opacity: 0.5 }),
         }}
@@ -3253,11 +3258,16 @@ function TransactionTableInner({
     }
   }, [focusedId]);
 
+  // GuapWise: investment accounts whose Market change rows are hidden.
+  const hiddenMarketAccounts = useHiddenMarketAccounts();
+
   // Don't render reconciled transactions if we're hiding them.
   const { transactionsToRender, scheduledCount, payInNCount } = useMemo(() => {
-    const visible = props.showReconciled
-      ? props.transactions
-      : props.transactions.filter(t => !t.reconciled);
+    const visible = props.transactions.filter(
+      t =>
+        (props.showReconciled || !t.reconciled) &&
+        !(isMarketChange(t.id) && hiddenMarketAccounts.has(t.account)),
+    );
     const firstPosted = visible.findIndex(t => !isPreviewId(t.id));
     const previews = firstPosted === -1 ? visible.length : firstPosted;
     // Only when they come first (they do unless sorted by another column).
@@ -3299,6 +3309,7 @@ function TransactionTableInner({
   }, [
     props.transactions,
     props.showReconciled,
+    hiddenMarketAccounts,
     isScheduledOpen,
     isPayInNOpen,
     payInNPlans,

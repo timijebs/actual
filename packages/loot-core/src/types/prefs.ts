@@ -99,7 +99,14 @@ export type SyncedPrefs = Partial<
     | `guapwise-account-currency-${string}`
     // GuapWise: saved exchange rates against the budget's currency (JSON),
     // keyed by currency code.
-    | `guapwise-fx-${string}`,
+    | `guapwise-fx-${string}`
+    // GuapWise: what a tracking account holds (JSON: shares, coins, cash),
+    // keyed by account id; '' = the balance is kept by hand.
+    | `guapwise-holdings-${string}`
+    // GuapWise: the last prices fetched for those holdings (JSON).
+    | 'guapwise-prices'
+    // GuapWise: 'true' when a register hides its Market change rows.
+    | `guapwise-hide-market-${string}`,
     string
   >
 >;
