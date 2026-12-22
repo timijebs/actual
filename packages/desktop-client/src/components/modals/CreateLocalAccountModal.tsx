@@ -31,11 +31,17 @@ import {
 import {
   ACCOUNT_FAMILIES,
   ACCOUNT_TYPES,
+  familyOf,
   isAccountType,
   isOffBudgetType,
   useAccountTypeLabels,
 } from '#components/guapwise/accountTypes';
 import type { AccountType } from '#components/guapwise/accountTypes';
+import {
+  emptyLoanDraft,
+  LoanSetupFields,
+  useFinishLoanSetup,
+} from '#components/guapwise/LoanSetup';
 import { CalculatorAmountInput } from '#components/mobile/transactions/CalculatorAmountInput';
 import { CALCULATOR_KEYBOARD_HEIGHT } from '#components/mobile/transactions/CalculatorKeyboard';
 import { validateAccountName } from '#components/util/accountValidation';
@@ -59,6 +65,11 @@ export function CreateLocalAccountModal() {
   const [accountType, setAccountType] = useState<AccountType>('checking');
   const offbudget = isOffBudgetType(accountType);
   const typeLabels = useAccountTypeLabels();
+  // GuapWise: loans ask a few more questions, like interest and payments.
+  const isLoan =
+    familyOf(accountType) === 'loan' && accountType !== 'pay-later';
+  const [loanDraft, setLoanDraft] = useState(emptyLoanDraft);
+  const finishLoanSetup = useFinishLoanSetup();
   const [balance, setBalance] = useState('0');
   const { isNarrowWidth } = useResponsive();
   const isCalculatorEnabled =
@@ -90,19 +101,24 @@ export function CreateLocalAccountModal() {
     setBalanceError(balanceError);
 
     if (!nameError && !balanceError) {
+      const typed = toRelaxedNumber(balance);
       createAccount.mutate(
         {
           name,
-          balance: toRelaxedNumber(balance),
+          // What a loan still owes is a debt, even when typed as positive.
+          balance: isLoan ? -Math.abs(typed) : typed,
           offBudget: offbudget,
         },
         {
-          onSuccess: id => {
-            void dispatch(
+          onSuccess: async id => {
+            await dispatch(
               saveSyncedPrefs({
                 prefs: { [`guapwise-account-type-${id}`]: accountType },
               }),
             );
+            if (isLoan) {
+              await finishLoanSetup(id, name, loanDraft);
+            }
             dispatch(closeModal());
             void navigate('/accounts/' + id);
           },
@@ -231,7 +247,14 @@ export function CreateLocalAccountModal() {
                 )}
               </Text>
 
-              <InlineField label={t('Balance')} width="100%">
+              {isLoan && (
+                <LoanSetupFields draft={loanDraft} onChange={setLoanDraft} />
+              )}
+
+              <InlineField
+                label={isLoan ? t('Owed') : t('Balance')}
+                width="100%"
+              >
                 {isCalculatorEnabled ? (
                   <CalculatorAmountInput
                     variant="signed"

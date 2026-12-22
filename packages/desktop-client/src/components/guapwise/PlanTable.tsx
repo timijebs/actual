@@ -35,6 +35,7 @@ import {
 } from './EditNameMenu';
 import { GwPopover } from './GwPopover';
 import { HiddenCategories } from './HiddenCategories';
+import { LoanLinkChip } from './LoanPanel';
 import { MoveMoney } from './MoveMoney';
 import { describeCategory, matchesFilter, splitEmoji } from './planUtils';
 import type { CategoryNumbers, CategoryStatus, PlanFilter } from './planUtils';
@@ -1378,6 +1379,8 @@ function CategoryRow({
               {!isCompact && months.length === 1 && (
                 <AccountChips categoryId={category.id} />
               )}
+              {/* Just the mark: the row's name needs the room */}
+              <LoanLinkChip categoryId={category.id} isShort />
             </span>
             {hint && months.length === 1 && !isCompact && (
               <span style={{ display: 'flex', flexShrink: 0 }}>

@@ -42,7 +42,6 @@ export function AccountTypeBar({ account }: { account: AccountEntity }) {
     `guapwise-account-type-${account.id}`,
   );
   const type = accountTypeOf(account, savedType, balance);
-  const isLoan = familyOf(type) === 'loan';
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -50,10 +49,7 @@ export function AccountTypeBar({ account }: { account: AccountEntity }) {
       <AccountCurrencyButton account={account} />
       {/* Pay later accounts list their Pay in N plans. */}
       {type === 'pay-later' && <PayInNPlansButton account={account} />}
-      {/* Loans, and anything else that is owed. */}
-      {type !== 'pay-later' && (isLoan || balance < 0) && (
-        <LoanPlannerButton account={account} owed={Math.max(0, -balance)} />
-      )}
+      {/* Loans, and anything else that is owed, get the loan panel below. */}
     </div>
   );
 }
@@ -223,7 +219,7 @@ export function useAccountType(account: AccountEntity) {
   return [accountTypeOf(account, savedType, balance), setSavedType] as const;
 }
 
-const smallButtonClass = css({
+export const smallButtonClass = css({
   display: 'flex',
   alignItems: 'center',
   gap: 6,
@@ -240,12 +236,14 @@ const smallButtonClass = css({
   '&:hover': { background: gw.tile, color: gw.text },
 });
 
-function LoanPlannerButton({
+export function LoanPlannerButton({
   account,
   owed,
+  label,
 }: {
   account: AccountEntity;
   owed: number;
+  label?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   return (
@@ -256,7 +254,7 @@ function LoanPlannerButton({
         className={smallButtonClass}
       >
         <ChartIcon />
-        <Trans>Loan planner</Trans>
+        {label ?? <Trans>Loan planner</Trans>}
       </button>
       <ModalOverlay
         isOpen={isOpen}
@@ -388,7 +386,7 @@ function LoanPlanner({
         }}
       >
         <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
-          {t('Loan planner · {{name}}', { name: account.name })}
+          {t('Extra payments · {{name}}', { name: account.name })}
         </h2>
         <span style={{ fontSize: 14, color: gw.muted }}>
           <PrivacyFilter>
@@ -743,7 +741,7 @@ const CHART_HEIGHT = 190;
 const PAD = { top: 10, right: 12, bottom: 24, left: 56 };
 
 /** The balance falling to zero: as things are, and with the extras. */
-function PayoffChart({
+export function PayoffChart({
   base,
   plan,
   fromMonth,
