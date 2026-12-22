@@ -25,8 +25,11 @@ type UndoStateWithId = UndoState & {
 // because our needs are simple and we also do some custom reordering.
 // GuapWise: every backend request takes a snapshot, so 40 entries ran out within
 // seconds on a busy screen and older changes lost the screen they came from
-// (undo/redo could no longer jump back to it). Entries are tiny.
-const HISTORY_SIZE = 2000;
+// (undo/redo could no longer jump back to it). Requests that change nothing
+// are dropped straight away (gc), so only real changes stay here. Matches
+// the server's undo history (server/undo.ts), so every step it can undo
+// still knows its screen: in practice no limit within one session.
+const HISTORY_SIZE = 100000;
 let UNDO_STATE_MRU: UndoStateWithId[] = [];
 
 const currentUndoState: UndoStateWithId = {

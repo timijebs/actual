@@ -3,12 +3,14 @@ import { tmpdir } from 'node:os';
 import * as sqlite from '#platform/server/sqlite';
 import { setBudget } from '#server/budget/actions';
 import * as budget from '#server/budget/base';
+import { applyAutoAssign } from '#server/budget/guapwise-auto-assign';
 import * as db from '#server/db';
 import { loadMappings } from '#server/db/mappings';
 import { runMutator } from '#server/mutators';
 import * as sheet from '#server/sheet';
 import { batchUpdateTransactions } from '#server/transactions';
 import { loadRules } from '#server/transactions/transaction-rules';
+import { serializeTargets } from '#shared/guapwise-targets';
 import * as monthUtils from '#shared/months';
 
 import {
@@ -88,6 +90,23 @@ afterEach(async () => {
     await stopForecast();
   }
 });
+
+function targetPrefFor(categoryId: string, amount: number) {
+  return {
+    id: 'guapwise-target-' + categoryId,
+    value: serializeTargets([
+      { cadence: 'monthly', amount, mode: 'set-aside' },
+    ]),
+  };
+}
+
+async function realPref(id: string) {
+  const row = await db.first<{ value: string }>(
+    'SELECT value FROM preferences WHERE id = ?',
+    [id],
+  );
+  return row?.value ?? null;
+}
 
 describe('GuapWise forecast mode', () => {
   it('works on a copy and leaves the real budget untouched', async () => {
@@ -231,6 +250,41 @@ describe('GuapWise forecast mode', () => {
       updateSavedForecast({ id: savedId as string, remove: true }),
     );
     expect(await listSavedForecasts()).toEqual([]);
+  });
+
+  it('funds real targets inside a forecast without touching the real budget', async () => {
+    const { groceries } = await setup();
+    const target = targetPrefFor(groceries, 45000);
+    await runMutator(() => db.update('preferences', target));
+
+    await startForecast();
+    await runMutator(() =>
+      applyAutoAssign({ month: nextMonth, option: 'underfunded' }),
+    );
+    await sheet.waitOnSpreadsheet();
+    expect(cell(nextMonth, 'budget-' + groceries)).toBe(45000);
+
+    await stopForecast();
+    await sheet.waitOnSpreadsheet();
+    expect(cell(nextMonth, 'budget-' + groceries)).toBe(0);
+    expect(await realPref(target.id)).toBe(target.value);
+  });
+
+  it('keeps a target set in a forecast, but not the money it assigned', async () => {
+    const { groceries } = await setup();
+    await startForecast();
+    const target = targetPrefFor(groceries, 20000);
+    await runMutator(() => db.update('preferences', target));
+    await runMutator(() =>
+      applyAutoAssign({ month: nextMonth, option: 'underfunded' }),
+    );
+    await sheet.waitOnSpreadsheet();
+    expect(cell(nextMonth, 'budget-' + groceries)).toBe(20000);
+
+    await stopForecast();
+    await sheet.waitOnSpreadsheet();
+    expect(await realPref(target.id)).toBe(target.value);
+    expect(cell(nextMonth, 'budget-' + groceries)).toBe(0);
   });
 
   it('refuses expected money outside a forecast', async () => {
