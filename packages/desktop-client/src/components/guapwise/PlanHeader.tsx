@@ -10,6 +10,7 @@ import { PrivacyFilter } from '#components/PrivacyFilter';
 import { SidebarMenuButton, TitlebarActions } from '#components/Titlebar';
 import { useFormat } from '#hooks/useFormat';
 import { useNotes } from '#hooks/useNotes';
+import { useResizeObserver } from '#hooks/useResizeObserver';
 import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
@@ -19,6 +20,7 @@ import {
   ForecastSwitch,
   ForecastTag,
 } from './forecast/ForecastControls';
+import { useForecast } from './forecast/forecastStore';
 import { GwPopover } from './GwPopover';
 import { ManualAssign } from './ManualAssign';
 import { NoteEditor } from './NoteEditor';
@@ -53,18 +55,45 @@ export function PlanHeader({
   onChangeMonthCount,
 }: PlanHeaderProps) {
   const { t } = useTranslation();
+  const { status } = useForecast();
+  const isForecast = status.active;
+  // The header's own width picks one of three layouts, so nothing is cut off
+  // or covered on a smaller window (Ibk's 15 Dec report):
+  // wide: one row, Unassigned in the middle;
+  // tight: in a forecast, Expected money gets its own row under the tools;
+  // narrow: month and tools on top, Unassigned and Expected money below.
+  const [width, setWidth] = useState(Number.POSITIVE_INFINITY);
+  const headerRef = useResizeObserver<HTMLElement>(
+    rect => setWidth(rect.width),
+    { measureOnAttach: true },
+  );
+  const layout =
+    width < NARROW_HEADER ? 'narrow' : width < TIGHT_HEADER ? 'tight' : 'wide';
+  const hasExpectedRow = isForecast && layout !== 'wide';
 
   return (
     <header
+      ref={headerRef}
       style={{
         display: 'grid',
-        gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+        gridTemplateColumns:
+          layout === 'narrow'
+            ? 'auto minmax(0, 1fr)'
+            : 'minmax(0, 1fr) auto minmax(0, 1fr)',
+        gridTemplateAreas:
+          layout === 'narrow'
+            ? '"left tools" "ready expected"'
+            : hasExpectedRow
+              ? '"left ready tools" ". . expected"'
+              : '"left ready tools"',
         alignItems: 'center',
-        gap: 16,
+        columnGap: 16,
+        rowGap: layout === 'narrow' || hasExpectedRow ? 10 : 0,
       }}
     >
       <div
         style={{
+          gridArea: 'left',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -127,22 +156,30 @@ export function PlanHeader({
           the leftover of the budget's last month, without overspending from
           this month on: like YNAB, it only comes out of Unassigned once the
           month is over (or when covered by hand). */}
-      <SheetNameProvider name={monthUtils.sheetForMonth(bounds.end)}>
-        <BudgetLeftover months={overspendingMonths(bounds.end)}>
-          {toBudget => (
-            <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
-              <ReadyToAssign
-                month={activeMonth}
-                toBudget={toBudget}
-                selectedCategoryId={selectedCategoryId}
-              />
-            </SheetNameProvider>
-          )}
-        </BudgetLeftover>
-      </SheetNameProvider>
+      <div
+        style={{
+          gridArea: 'ready',
+          justifySelf: layout === 'narrow' ? 'start' : 'center',
+        }}
+      >
+        <SheetNameProvider name={monthUtils.sheetForMonth(bounds.end)}>
+          <BudgetLeftover months={overspendingMonths(bounds.end)}>
+            {toBudget => (
+              <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
+                <ReadyToAssign
+                  month={activeMonth}
+                  toBudget={toBudget}
+                  selectedCategoryId={selectedCategoryId}
+                />
+              </SheetNameProvider>
+            )}
+          </BudgetLeftover>
+        </SheetNameProvider>
+      </div>
 
       <div
         style={{
+          gridArea: 'tools',
           display: 'flex',
           justifyContent: 'flex-end',
           alignItems: 'center',
@@ -152,7 +189,7 @@ export function PlanHeader({
           containerType: 'inline-size',
         }}
       >
-        <ExpectedMoneyCard month={activeMonth} />
+        {layout === 'wide' && <ExpectedMoneyCard month={activeMonth} />}
         <div
           role="group"
           aria-label={t('Months shown')}
@@ -194,9 +231,26 @@ export function PlanHeader({
           <TitlebarActions />
         </div>
       </div>
+      {hasExpectedRow && (
+        <div
+          style={{
+            gridArea: 'expected',
+            display: 'flex',
+            justifyContent: 'flex-end',
+            minWidth: 0,
+            containerType: 'inline-size',
+          }}
+        >
+          <ExpectedMoneyCard month={activeMonth} />
+        </div>
+      )}
     </header>
   );
 }
+
+/** Header widths (px) below which the tight and narrow layouts are used. */
+const TIGHT_HEADER = 1240;
+const NARROW_HEADER = 980;
 
 /**
  * The months whose "overspent last month" the last month's leftover already
