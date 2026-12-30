@@ -5,6 +5,7 @@ import { batchUpdateTransactions } from '#server/transactions';
 import { loadRules } from '#server/transactions/transaction-rules';
 import * as monthUtils from '#shared/months';
 
+import { app as accountsApp } from './app';
 import { settleBankEntries } from './guapwise-smart-sync';
 import { reconcileTransactions } from './sync';
 
@@ -127,6 +128,35 @@ describe('settleBankEntries', () => {
     ]);
     expect(again.transfers).toBe(0);
     expect((await byBankId('in'))!.transfer_id).toBe(null);
+  });
+
+  it('leaves no half transfer when a bank link is removed with its entries', async () => {
+    const bank = await db.insertWithUUID('banks', { bank_id: 'b', name: 'B' });
+    await db.update('accounts', { id: 'lcl', bank });
+    const out: [string, string, number, string] = [
+      'out',
+      '2026-12-28',
+      -50,
+      'CB REVOLUT**1234*',
+    ];
+    await bankSync('lcl', [out]);
+    await bankSync('rev', [['in', '2026-12-28', 50, 'Top-up by *9846']]);
+
+    await accountsApp.handlers['account-unlink']({
+      id: 'lcl',
+      removeImported: true,
+    });
+    expect(await byBankId('out')).toBeFalsy();
+    expect(await byBankId('in')).toMatchObject({
+      payee_name: 'Top-up by *9846',
+      transfer_id: null,
+    });
+
+    // Linking the bank again brings the entry back, and the transfer with it
+    expect((await bankSync('lcl', [out])).transfers).toBe(1);
+    expect((await byBankId('out'))!.transfer_id).toBe(
+      (await byBankId('in'))!.id,
+    );
   });
 
   async function bill(name: string, amount: number, date: string) {

@@ -19,6 +19,7 @@ import { del, get, post } from '#server/post';
 import { getPrefs } from '#server/prefs';
 import { getServer } from '#server/server-config';
 import { batchMessages } from '#server/sync';
+import * as transfer from '#server/transactions/transfer';
 import { undoable, withUndo } from '#server/undo';
 import { isNonProductionEnvironment } from '#shared/environment';
 import {
@@ -1909,6 +1910,7 @@ async function unlinkAccount({
       [id],
     );
     for (const { id: transactionId } of imported) {
+      await transfer.onBankEntryRemoved(await db.getTransaction(transactionId));
       // Without its bank id, so that linking the bank again brings it back
       await db.updateTransaction({ id: transactionId, imported_id: null });
       await db.deleteTransaction({ id: transactionId });
