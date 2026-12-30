@@ -88,6 +88,23 @@ describe('describeCategory', () => {
       balance: 0,
     });
     expect(result.status).toBe('empty');
+    expect(result.isSpent).toBe(true);
+    expect(result.progress).toBe(100);
+  });
+
+  it('shows a met target that is spent to the last cent as done', () => {
+    const spent = { ...base, budgeted: 2000, spent: -2000, balance: 0 };
+    const done = describeCategory({ ...spent, target: target(2000, 2000) });
+    expect(done.status).toBe('funded');
+    expect(done.isSpent).toBe(true);
+    expect(done.progress).toBe(100);
+
+    const wantsMore = describeCategory({
+      ...spent,
+      target: target(3000, 2000),
+    });
+    expect(wantsMore.status).toBe('underfunded');
+    expect(wantsMore.isSpent).toBe(false);
   });
 
   it('asks a category without a target for its uncovered bills', () => {

@@ -667,6 +667,7 @@ export function useSyncAccountsMutation() {
       const newTransactions: Array<TransactionEntity['id']> = [];
       const matchedTransactions: Array<TransactionEntity['id']> = [];
       const updatedAccounts: Array<AccountEntity['id']> = [];
+      const smart = { bills: 0, transfers: 0, categories: 0 };
 
       if (simpleFinAccounts.length > 0) {
         console.log('Using SimpleFin batch sync');
@@ -715,6 +716,13 @@ export function useSyncAccountsMutation() {
         );
 
         if (success) isSyncSuccess = true;
+        if (res.smart) {
+          smart.bills += res.smart.bills;
+          smart.transfers += res.smart.transfers;
+          smart.categories += res.smart.categories;
+          // Bills paid by entries from an earlier sync also need sending on
+          if (res.smart.bills > 0) isSyncSuccess = true;
+        }
 
         // Dispatch the ids for the accounts that are yet to be synced
         dispatch(setAccountsSyncing({ ids: accountIdsToSync.slice(idx + 1) }));
@@ -746,9 +754,10 @@ export function useSyncAccountsMutation() {
               message: describeSyncResult(
                 newTransactions.length,
                 matchedTransactions.length,
+                smart,
                 t,
               ),
-              timeout: 4000,
+              timeout: 5000,
             },
           }),
         );
@@ -757,6 +766,9 @@ export function useSyncAccountsMutation() {
     },
     onSuccess: () => invalidateQueries(queryClient),
     onError: error => {
+      // GuapWise: a sync that broke off must not look like it still runs,
+      // because that blocks every later one
+      dispatch(setAccountsSyncing({ ids: [] }));
       console.error('Error syncing accounts:', error);
       dispatchErrorNotification(
         dispatch,
@@ -767,10 +779,14 @@ export function useSyncAccountsMutation() {
   });
 }
 
-/** "4 new, 1 matched", or a note that nothing was missing. */
+/**
+ * "4 new, 1 matched. Categories filled in: 3", or a note that nothing was
+ * missing.
+ */
 function describeSyncResult(
   newCount: number,
   matchedCount: number,
+  smart: { bills: number; transfers: number; categories: number },
   t: TFunction,
 ) {
   const parts: string[] = [];
@@ -778,7 +794,23 @@ function describeSyncResult(
   if (matchedCount > 0) {
     parts.push(t('{{count}} matched', { count: matchedCount }));
   }
-  return parts.length > 0 ? parts.join(', ') : t('Everything is up to date');
+  const sentences = parts.length > 0 ? [parts.join(', ')] : [];
+  if (smart.categories > 0) {
+    sentences.push(
+      t('Categories filled in: {{number}}', { number: smart.categories }),
+    );
+  }
+  if (smart.transfers > 0) {
+    sentences.push(
+      t('Transfers linked: {{number}}', { number: smart.transfers }),
+    );
+  }
+  if (smart.bills > 0) {
+    sentences.push(t('Bills paid: {{number}}', { number: smart.bills }));
+  }
+  return sentences.length > 0
+    ? sentences.join('. ')
+    : t('Everything is up to date');
 }
 
 function handleSyncResponse(

@@ -917,9 +917,13 @@ export async function importTransactions(
               )?.id;
             } else if (trx.payee_id) {
               newTrx.payee = entityIdMap.get(trx.payee_id);
-              newTrx.imported_payee = data.payees.find(
-                p => !p.deleted && p.id === trx.payee_id,
-              )?.name;
+              // GuapWise: the bank's own text, where there is one, so later
+              // bank entries with that text get the same payee
+              newTrx.imported_payee =
+                ('import_payee_name_original' in trx &&
+                  trx.import_payee_name_original) ||
+                data.payees.find(p => !p.deleted && p.id === trx.payee_id)
+                  ?.name;
             } else if (fallbackPayeeId) {
               newTrx.payee = fallbackPayeeId;
             }

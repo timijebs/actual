@@ -18,6 +18,7 @@ import {
   defaultMappings,
   mappingsFromString,
 } from '#server/util/custom-sync-mapping';
+import { tidyPayeeName } from '#shared/guapwise-smart-sync';
 import * as monthUtils from '#shared/months';
 import { q } from '#shared/query';
 import {
@@ -35,6 +36,8 @@ import type {
   TransactionEntity,
 } from '#types/models';
 
+import { createPayeeFinder, settleBankEntries } from './guapwise-smart-sync';
+import type { SmartSyncResult } from './guapwise-smart-sync';
 import { getStartingBalancePayee } from './payees';
 import { title } from './title';
 
@@ -566,6 +569,9 @@ async function normalizeBankSyncTransactions(transactions, acctId) {
     : defaultMappings;
 
   const categoryIds = new Set((await db.getCategories()).map(c => c.id));
+  // GuapWise: recognises the payee behind the bank's text
+  const findPayee =
+    transactions.length > 0 ? await createPayeeFinder(acctId) : () => null;
   const normalized = [];
   for (const trans of transactions) {
     trans.cleared = Boolean(trans.booked);
@@ -610,7 +616,12 @@ async function normalizeBankSyncTransactions(transactions, acctId) {
     // when rules are run, they have the right data. Resolving payees
     // also simplifies the payee creation process
     trans.account = acctId;
-    trans.payee = await resolvePayee(trans, payeeName, payeesToCreate);
+    trans.payee ??= findPayee(payeeName, amountToInteger(trans.amount));
+    trans.payee = await resolvePayee(
+      trans,
+      tidyPayeeName(payeeName),
+      payeesToCreate,
+    );
 
     normalized.push({
       payee_name: payeeName,
@@ -1353,7 +1364,7 @@ export async function syncAccount(
   customStartingDate?: string,
   customStartingBalance?: number,
   fileId?: string,
-) {
+): Promise<ReconcileTransactionsResult & { smart?: SmartSyncResult }> {
   const acctRow = await db.select('accounts', id);
 
   const syncStartDate =
@@ -1399,7 +1410,7 @@ export async function syncAccount(
     );
   }
 
-  return processBankSyncDownload(
+  const result = await processBankSyncDownload(
     download,
     id,
     acctRow,
@@ -1408,6 +1419,16 @@ export async function syncAccount(
     customStartingDate,
     syncStartDate,
   );
+
+  // GuapWise: bills, transfers and categories. The entries are in already,
+  // so a problem here must not make the sync look failed.
+  let smart: SmartSyncResult | undefined;
+  try {
+    smart = await runMutator(() => settleBankEntries(result.added));
+  } catch (error) {
+    logger.error('Could not sort the new bank entries', error);
+  }
+  return { ...result, smart };
 }
 
 export async function simpleFinBatchSync(

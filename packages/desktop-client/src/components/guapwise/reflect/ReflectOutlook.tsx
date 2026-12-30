@@ -134,8 +134,8 @@ export function Outlook({
               value={shape}
               onChange={setShape}
               options={[
-                ['chart', t('Chart')],
                 ['calendar', t('Calendar')],
+                ['chart', t('Chart')],
               ]}
             />
           </div>
@@ -230,10 +230,10 @@ export { useOutlookMonths };
 
 const SHAPE_KEY = 'guapwise-outlook-shape';
 
-/** Chart or calendar, remembered on this device between visits. */
+/** Calendar, or the chart once chosen; remembered on this device. */
 function useOutlookShape() {
   const [shape, setShape] = useState<'chart' | 'calendar'>(() =>
-    localStorage.getItem(SHAPE_KEY) === 'calendar' ? 'calendar' : 'chart',
+    localStorage.getItem(SHAPE_KEY) === 'chart' ? 'chart' : 'calendar',
   );
   return [
     shape,

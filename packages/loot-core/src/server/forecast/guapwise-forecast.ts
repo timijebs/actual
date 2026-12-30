@@ -776,6 +776,21 @@ export async function buildRecipe(name: string): Promise<ForecastRecipe> {
   };
 }
 
+/** The last month the open forecast changes anything in, or null. */
+export async function getForecastLastMonth(): Promise<string | null> {
+  if (!state) {
+    return null;
+  }
+  const { inflows, budgets, buffered, transactions } = await buildRecipe('');
+  const months = [
+    ...inflows.map(inflow => inflow.date.slice(0, 7)),
+    ...budgets.map(budget => budget.month),
+    ...buffered.map(({ month }) => month),
+    ...transactions.map(transaction => transaction.date.slice(0, 7)),
+  ];
+  return months.sort().at(-1) ?? null;
+}
+
 /** Applies a saved forecast's differences to the open copy. */
 async function replayRecipe(recipe: ForecastRecipe) {
   if (!state) {

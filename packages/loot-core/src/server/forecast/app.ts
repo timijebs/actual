@@ -194,6 +194,7 @@ export type ForecastHandlers = {
   'guapwise/forecast-status': typeof gwForecast.getForecastStatus;
   'guapwise/forecast-add-inflow': typeof gwForecast.addInflow;
   'guapwise/forecast-update-inflow': typeof gwForecast.updateInflow;
+  'guapwise/forecast-last-month': typeof gwForecast.getForecastLastMonth;
   'guapwise/forecast-list': typeof gwForecast.listSavedForecasts;
   'guapwise/forecast-update-saved': typeof gwForecast.updateSavedForecast;
   'guapwise/forecast-has-draft': typeof gwForecast.hasForecastDraft;
@@ -233,6 +234,7 @@ app.method(
   'guapwise/forecast-update-inflow',
   mutator(undoable(refreshesRegisters(gwForecast.updateInflow))),
 );
+app.method('guapwise/forecast-last-month', gwForecast.getForecastLastMonth);
 app.method('guapwise/forecast-list', gwForecast.listSavedForecasts);
 app.method(
   'guapwise/forecast-update-saved',

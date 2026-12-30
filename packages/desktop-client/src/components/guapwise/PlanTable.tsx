@@ -1175,7 +1175,7 @@ function CategoryRow({
     bills: sumAmounts(upcoming),
   };
   const snooze = useSnoozed(activeMonth);
-  const { status, progress, need, outflow, snoozed, forBills } =
+  const { status, progress, need, outflow, snoozed, forBills, isSpent } =
     describeCategory(numbers);
 
   if (!matchesFilter(filter, status, numbers)) {
@@ -1221,14 +1221,13 @@ function CategoryRow({
       amount: format(-sumAmounts(upcoming), 'financial'),
     });
     hintColour = gw.lilac;
+  } else if (isSpent) {
+    hint = t('All spent');
   } else if (status === 'funded' && outflow > 0) {
-    hint =
-      numbers.balance === 0
-        ? t('All spent')
-        : t('{{spent}} of {{assigned}} spent', {
-            spent: format(outflow, 'financial'),
-            assigned: format(numbers.budgeted, 'financial'),
-          });
+    hint = t('{{spent}} of {{assigned}} spent', {
+      spent: format(outflow, 'financial'),
+      assigned: format(numbers.budgeted, 'financial'),
+    });
   } else if (status === 'funded' && numbers.target != null) {
     hint = t('Funded');
   }
@@ -1419,7 +1418,7 @@ function CategoryRow({
                   width: `${progress}%`,
                   height: '100%',
                   borderRadius: 999,
-                  background: barColour[status],
+                  background: isSpent ? gw.green : barColour[status],
                 }}
               />
             </div>
@@ -1496,7 +1495,11 @@ export function availablePill({
     };
   }
   if (status === 'funded' && hasTarget) {
-    return { colours: pillColours.funded, icon: <CircleCheckIcon /> };
+    // Done and nothing left: quiet grey, so green always means money to spend
+    return {
+      colours: balance === 0 ? pillColours.empty : pillColours.funded,
+      icon: <CircleCheckIcon />,
+    };
   }
   return { colours: pillColours[status], icon: null };
 }

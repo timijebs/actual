@@ -50,6 +50,7 @@ import * as carryOver from './guapwise-carry-over';
 import { setAccountCurrency } from './guapwise-currency';
 import * as holdings from './guapwise-holdings';
 import { repayLoanWithSavings } from './guapwise-loan';
+import type { SmartSyncResult } from './guapwise-smart-sync';
 import * as link from './link';
 import { getStartingBalancePayee } from './payees';
 import * as bankSync from './sync';
@@ -1424,12 +1425,15 @@ export type SyncResponse = {
   newTransactions: Array<TransactionEntity['id']>;
   matchedTransactions: Array<TransactionEntity['id']>;
   updatedAccounts: Array<AccountEntity['id']>;
+  /** GuapWise: the bills, transfers and categories sorted out on the way. */
+  smart?: SmartSyncResult;
 };
 
 async function handleSyncResponse(
   res: {
     added: Array<TransactionEntity['id']>;
     updated: Array<TransactionEntity['id']>;
+    smart?: SmartSyncResult;
   },
   acctId: string,
 ): Promise<SyncResponse> {
@@ -1441,7 +1445,8 @@ async function handleSyncResponse(
   newTransactions.push(...added);
   matchedTransactions.push(...updated);
 
-  if (added.length > 0) {
+  const { smart } = res;
+  if (added.length > 0 || (smart && smart.bills > 0)) {
     updatedAccounts.push(acctId);
   }
 
@@ -1456,6 +1461,7 @@ async function handleSyncResponse(
     newTransactions,
     matchedTransactions,
     updatedAccounts,
+    ...(smart ? { smart } : {}),
   };
 }
 
@@ -1625,6 +1631,7 @@ async function accountsBankSync({
   const newTransactions: Array<TransactionEntity['id']> = [];
   const matchedTransactions: Array<TransactionEntity['id']> = [];
   const updatedAccounts: Array<AccountEntity['id']> = [];
+  const smart: SmartSyncResult = { bills: 0, transfers: 0, categories: 0 };
   const fileId = getPrefs()?.cloudFileId;
 
   for (const acct of accounts) {
@@ -1650,6 +1657,9 @@ async function accountsBankSync({
         newTransactions.push(...syncResponseData.newTransactions);
         matchedTransactions.push(...syncResponseData.matchedTransactions);
         updatedAccounts.push(...syncResponseData.updatedAccounts);
+        smart.bills += syncResponseData.smart?.bills ?? 0;
+        smart.transfers += syncResponseData.smart?.transfers ?? 0;
+        smart.categories += syncResponseData.smart?.categories ?? 0;
       } catch (err) {
         const error = err as Error;
         await persistBankSyncError(acct.id, error);
@@ -1667,11 +1677,17 @@ async function accountsBankSync({
   if (updatedAccounts.length > 0) {
     connection.send('sync-event', {
       type: 'success',
-      tables: ['transactions', 'accounts'],
+      tables: ['transactions', 'accounts', 'schedules', 'schedules_next_date'],
     });
   }
 
-  return { errors, newTransactions, matchedTransactions, updatedAccounts };
+  return {
+    errors,
+    newTransactions,
+    matchedTransactions,
+    updatedAccounts,
+    smart,
+  };
 }
 
 async function simpleFinBatchSync({

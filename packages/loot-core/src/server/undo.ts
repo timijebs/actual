@@ -5,6 +5,8 @@ import * as connection from '#platform/server/connection';
 import { getIn } from '#shared/util';
 import type { HandlerFunctions } from '#types/handlers';
 
+import { describeUndo } from './guapwise-undo-note';
+import type { UndoNote } from './guapwise-undo-note';
 import { getMutatorContext, withMutatorContext } from './mutators';
 import { sendMessages } from './sync';
 import type { Message } from './sync';
@@ -30,6 +32,9 @@ export type UndoState = {
   meta?: unknown;
   tables: string[];
   undoTag: string;
+  /** GuapWise: what changed back, for the small note on screen. */
+  note?: UndoNote | null;
+  isRedo?: boolean;
 };
 
 function trimHistory() {
@@ -127,7 +132,7 @@ export function undoable<T extends HandlerFunctions>(
   };
 }
 
-async function applyUndoAction(messages, meta, undoTag) {
+async function applyUndoAction(messages, meta, undoTag, isRedo = false) {
   await withMutatorContext({ undoListening: false }, () => {
     return sendMessages(
       messages.map(msg => ({ ...msg, timestamp: Timestamp.send() })),
@@ -146,6 +151,8 @@ async function applyUndoAction(messages, meta, undoTag) {
     tables,
     meta,
     undoTag,
+    note: await describeUndo(messages),
+    isRedo,
   });
 }
 
@@ -261,7 +268,12 @@ export async function redo() {
         .concat(redoResurrections(entry.messages, entry.oldData));
     }, []);
 
-    await applyUndoAction(toApply, meta, entries[entries.length - 1].undoTag);
+    await applyUndoAction(
+      toApply,
+      meta,
+      entries[entries.length - 1].undoTag,
+      true,
+    );
   }
 }
 
