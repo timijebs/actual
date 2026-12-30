@@ -92,6 +92,8 @@ describe('importing with a token', () => {
     expect((init?.headers as Record<string, string>)['X-ACTUAL-TOKEN']).toBe(
       'user-token',
     );
+    // A `token` here would be read as the GuapWise session and refused.
+    expect(JSON.parse(String(init?.body))).toEqual({ accessToken: token });
   });
 
   it('downloads one budget as bytes the importer can read', async () => {

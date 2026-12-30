@@ -16,6 +16,8 @@ import type { GuideTarget, ShowMeStep } from './showMe';
 
 /** How long a screen gets to load before the target counts as missing. */
 const GIVE_UP_MS = 5000;
+/** The same on a screen that is already open: only a pop-up has to appear. */
+const GIVE_UP_SAME_SCREEN_MS = 1200;
 const CAPTION_WIDTH = 310;
 /** Room the caption needs above or below what it points at. */
 const CAPTION_ROOM = 190;
@@ -146,6 +148,7 @@ function Spotlight({
     const startedAt = performance.now();
     let frame = 0;
     let isFound = false;
+    const giveUpMs = step.go ? GIVE_UP_MS : GIVE_UP_SAME_SCREEN_MS;
     if (passOverIfOpen()) {
       return;
     }
@@ -168,7 +171,7 @@ function Spotlight({
         );
       } else {
         setBox(null);
-        if (isFound || performance.now() - startedAt > GIVE_UP_MS) {
+        if (isFound || performance.now() - startedAt > giveUpMs) {
           setIsMissing(true);
         }
       }
@@ -176,7 +179,7 @@ function Spotlight({
     };
     follow();
     return () => cancelAnimationFrame(frame);
-  }, [step.target]);
+  }, [step.target, step.go]);
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => onTargetClick(event);

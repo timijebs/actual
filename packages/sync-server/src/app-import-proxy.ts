@@ -48,8 +48,12 @@ app.use(
 app.use(express.json());
 app.use(validateSessionMiddleware);
 
+/**
+ * The old app's token. It travels as `accessToken`: a `token` in the body
+ * would be read as the GuapWise session, and the call refused.
+ */
 function readToken(body: unknown): string | null {
-  const token = (body as { token?: unknown } | null)?.token;
+  const token = (body as { accessToken?: unknown } | null)?.accessToken;
   return typeof token === 'string' && TOKEN.test(token) ? token : null;
 }
 

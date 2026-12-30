@@ -65,7 +65,7 @@ async function askViaServer(
         'X-ACTUAL-TOKEN': userToken,
       },
       body: JSON.stringify({
-        token,
+        accessToken: token,
         planId: isList ? undefined : path.split('/').pop(),
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
