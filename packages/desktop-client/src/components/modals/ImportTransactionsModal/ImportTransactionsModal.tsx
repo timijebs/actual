@@ -34,6 +34,10 @@ import {
 import { Modal, ModalCloseButton, ModalHeader } from '#components/common/Modal';
 import { SectionLabel } from '#components/forms';
 import { LabeledCheckbox } from '#components/forms/LabeledCheckbox';
+import {
+  KeepBalanceOption,
+  useStartingBalanceDate,
+} from '#components/guapwise/KeepBalanceOption';
 import { TableHeader, TableWithNavigator } from '#components/table';
 import { useCategories } from '#hooks/useCategories';
 import { useDateFormat } from '#hooks/useDateFormat';
@@ -47,8 +51,10 @@ import { MultiplierOption } from './MultiplierOption';
 import { Transaction } from './Transaction';
 import {
   applyFieldMappings,
-  dateFormats,
   filterByStartDate,
+  guessDateFormat,
+  guessDelimiter,
+  guessFieldMappings,
   isDateFormat,
   parseAmountFields,
   parseCategoryFields,
@@ -87,19 +93,17 @@ function getFileType(filepath: string): string {
   return rawType;
 }
 
-function getInitialDateFormat(transactions, mappings) {
+function getInitialDateFormat(transactions, mappings, userFormat) {
   if (transactions.length === 0 || mappings.date == null) {
     return 'yyyy mm dd';
   }
 
-  const transaction = transactions[0];
-  const date = transaction[mappings.date];
-
-  const found =
-    date == null
-      ? null
-      : dateFormats.find(f => parseDate(date, f.format) != null);
-  return found ? found.format : 'mm dd yyyy';
+  return (
+    guessDateFormat(
+      transactions.map(transaction => transaction[mappings.date]),
+      userFormat,
+    ) ?? 'mm dd yyyy'
+  );
 }
 
 function getInitialMappings(transactions) {
@@ -107,64 +111,7 @@ function getInitialMappings(transactions) {
     return {};
   }
 
-  const transaction = stripCsvImportTransaction(transactions[0]);
-  const fields = Object.entries(transaction);
-
-  function key(entry) {
-    return entry ? entry[0] : null;
-  }
-
-  const dateField = key(
-    fields.find(([name]) => name.toLowerCase().includes('date')) ||
-      fields.find(([, value]) => String(value)?.match(/^\d+[-/]\d+[-/]\d+$/)),
-  );
-
-  const amountField = key(
-    fields.find(([name]) => name.toLowerCase().includes('amount')) ||
-      fields.find(([, value]) => String(value)?.match(/^-?[.,\d]+$/)),
-  );
-
-  const categoryField = key(
-    fields.find(([name]) => name.toLowerCase().includes('category')),
-  );
-
-  const payeeField = key(
-    fields.find(([name]) => name.toLowerCase().includes('payee')) ||
-      fields.find(
-        ([name]) =>
-          name !== dateField && name !== amountField && name !== categoryField,
-      ),
-  );
-
-  const notesField = key(
-    fields.find(([name]) => name.toLowerCase().includes('notes')) ||
-      fields.find(
-        ([name]) =>
-          name !== dateField &&
-          name !== amountField &&
-          name !== categoryField &&
-          name !== payeeField,
-      ),
-  );
-
-  const inOutField = key(
-    fields.find(
-      ([name]) =>
-        name !== dateField &&
-        name !== amountField &&
-        name !== payeeField &&
-        name !== notesField,
-    ),
-  );
-
-  return {
-    date: dateField,
-    amount: amountField,
-    payee: payeeField,
-    notes: notesField,
-    inOut: inOutField,
-    category: categoryField,
-  };
+  return guessFieldMappings(stripCsvImportTransaction(transactions[0]));
 }
 
 type LastParse = {
@@ -284,6 +231,9 @@ export function ImportTransactionsModal({
   const [clearOnImport, setClearOnImport] = useState(true);
   const [startDate, setStartDate] = useState('');
   const lastParseRef = useRef<LastParse | null>(null);
+  const hasChosenDelimiterRef = useRef(
+    prefs[`csv-delimiter-${accountId}`] != null,
+  );
 
   const getImportPreview = useCallback(
     async (
@@ -396,6 +346,28 @@ export function ImportTransactionsModal({
         },
       );
 
+      let betterDelimiter: string | null = null;
+      if (
+        filetype === 'csv' &&
+        options.delimiter === ',' &&
+        !hasChosenDelimiterRef.current
+      ) {
+        if (errors.length > 0) {
+          // The reader quotes the line it tripped over
+          betterDelimiter = errors[0].message?.includes(';') ? ';' : null;
+        } else if (parsedTransactions.length > 0) {
+          betterDelimiter = guessDelimiter(
+            parsedTransactions[0] as Record<string, unknown>,
+          );
+        }
+      }
+      if (betterDelimiter) {
+        // Changing it reads the file again
+        hasChosenDelimiterRef.current = true;
+        setDelimiter(betterDelimiter);
+        return;
+      }
+
       let index = 0;
       const transactions = parsedTransactions.map(trans => {
         // Add a transient transaction id to match preview with imported transactions
@@ -442,7 +414,7 @@ export function ImportTransactionsModal({
 
             const parseDateFormat =
               prefs[`parse-date-${accountId}-${filetype}`] ||
-              getInitialDateFormat(transactions, mappings);
+              getInitialDateFormat(transactions, mappings, dateFormat);
             setParseDateFormat(
               isDateFormat(parseDateFormat) ? parseDateFormat : null,
             );
@@ -451,7 +423,7 @@ export function ImportTransactionsModal({
           if (!preserveImportSettings) {
             const parseDateFormat =
               prefs[`parse-date-${accountId}-${filetype}`] ||
-              getInitialDateFormat(transactions, { date: 'date' });
+              getInitialDateFormat(transactions, { date: 'date' }, dateFormat);
             setParseDateFormat(
               isDateFormat(parseDateFormat) ? parseDateFormat : null,
             );
@@ -467,7 +439,7 @@ export function ImportTransactionsModal({
       setLoadingState(null);
     },
     // We use some state variables from the component, but do not want to re-parse when they change
-    [accountId, prefs],
+    [accountId, prefs, dateFormat],
   );
 
   function onMultiplierChange(e) {
@@ -642,6 +614,26 @@ export function ImportTransactionsModal({
 
   const importTransactions = useImportTransactionsMutation();
 
+  // GuapWise: payments from before the account was added
+  const balanceDate = useStartingBalanceDate(accountId);
+  const [isBalanceKept, setIsBalanceKept] = useState(true);
+  const hasOlderPayments =
+    reconcile &&
+    balanceDate !== null &&
+    transactions.some(trans => {
+      if (trans.isMatchedTransaction || !trans.selected) {
+        return false;
+      }
+      const { date } = fieldMappings
+        ? applyFieldMappings(trans, fieldMappings)
+        : trans;
+      const day =
+        isOfxFile(filetype) || isCamtFile(filetype)
+          ? date
+          : parseDate(date, parseDateFormat);
+      return !!day && day <= balanceDate;
+    });
+
   async function onImport(close) {
     setLoadingState('importing');
 
@@ -666,10 +658,12 @@ export function ImportTransactionsModal({
           ? trans.date
           : parseDate(trans.date, parseDateFormat);
       if (date == null) {
-        errorMessage = t(
-          'Unable to parse date {{date}} with given date format',
-          { date: trans.date || t('(empty)') },
-        );
+        errorMessage = trans.date
+          ? t(
+              'The date {{date}} does not fit the date format. Choose another date format, or untick that line.',
+              { date: trans.date },
+            )
+          : t('One line has no date. Untick it to leave it out.');
         break;
       }
 
@@ -793,6 +787,7 @@ export function ImportTransactionsModal({
         transactions: finalTransactions,
         reconcile,
         reimportDeleted,
+        keepStartingBalance: hasOlderPayments && isBalanceKept,
       },
       {
         onSuccess: async didChange => {
@@ -914,7 +909,7 @@ export function ImportTransactionsModal({
   const headers: ComponentProps<typeof TableHeader>['headers'] = [
     { name: t('Date'), width: 200 },
     { name: t('Payee'), width: 'flex' },
-    { name: t('Notes'), width: 'flex' },
+    { name: t('Memo'), width: 'flex' },
     { name: t('Category'), width: 'flex' },
   ];
 
@@ -962,16 +957,6 @@ export function ImportTransactionsModal({
             }
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
-          {error && !error.parsed && (
-            <View style={{ alignItems: 'center', marginBottom: 15 }}>
-              <Text style={{ marginRight: 10, color: theme.errorText }}>
-                <strong>
-                  <Trans>Error:</Trans>
-                </strong>{' '}
-                {error.message}
-              </Text>
-            </View>
-          )}
           {(!error || !error.parsed) && (
             <View
               style={{ ...styles.tableContainer, height: 300, flex: 'unset' }}
@@ -1034,7 +1019,11 @@ export function ImportTransactionsModal({
               }}
             >
               <Text style={{ maxWidth: 450, marginBottom: 15 }}>
-                <strong>Error:</strong> {error.message}
+                <Trans>
+                  This file could not be read. Try another format from your
+                  bank, or change the options below.
+                </Trans>{' '}
+                ({error.message})
               </Text>
               {error.parsed && (
                 <Button onPress={() => onNewFile()}>
@@ -1205,6 +1194,7 @@ export function ImportTransactionsModal({
                         ]}
                         value={delimiter}
                         onChange={value => {
+                          hasChosenDelimiterRef.current = true;
                           setDelimiter(value);
                         }}
                         style={{ width: 50 }}
@@ -1294,7 +1284,7 @@ export function ImportTransactionsModal({
                       checked={clearOnImport}
                       onChange={setClearOnImport}
                     >
-                      <Trans>Clear transactions on import</Trans>
+                      <Trans>Mark the payments as cleared</Trans>
                     </CheckboxToggle>
                     <CheckboxToggle
                       id="form_dont_reconcile"
@@ -1363,38 +1353,75 @@ export function ImportTransactionsModal({
             </View>
           )}
 
-          <View style={{ flexDirection: 'row', marginTop: 5 }}>
-            {/*Submit Button */}
-            <View
-              style={{
-                alignSelf: 'flex-end',
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: '1em',
-              }}
-            >
-              {(() => {
-                const count = transactions?.filter(
-                  trans =>
-                    !trans.isMatchedTransaction &&
-                    trans.selected &&
-                    !trans.tombstone,
-                ).length;
+          {/* Stays in view, however long the options above are */}
+          <View
+            style={{
+              position: 'sticky',
+              // The pop-up has 20px of padding below its content
+              bottom: -20,
+              marginBottom: -20,
+              paddingBottom: 20,
+              zIndex: 1,
+              backgroundColor: theme.modalBackground,
+            }}
+          >
+            {error && !error.parsed && (
+              <Text
+                role="alert"
+                style={{ marginTop: 10, color: theme.errorText }}
+              >
+                {error.message}
+              </Text>
+            )}
+            {hasOlderPayments && balanceDate && (
+              <View style={{ marginTop: 10 }}>
+                <KeepBalanceOption
+                  startDate={balanceDate}
+                  isChecked={isBalanceKept}
+                  onChange={setIsBalanceKept}
+                />
+              </View>
+            )}
 
-                return (
-                  <ButtonWithLoading
-                    variant="primary"
-                    autoFocus
-                    isDisabled={count === 0}
-                    isLoading={loadingState === 'importing'}
-                    onPress={() => {
-                      void onImport(() => state.close());
-                    }}
-                  >
-                    <Trans count={count}>Import {{ count }} transactions</Trans>
-                  </ButtonWithLoading>
-                );
-              })()}
+            <View style={{ flexDirection: 'row', marginTop: 10 }}>
+              {/*Submit Button */}
+              <View
+                style={{
+                  alignSelf: 'flex-end',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: '1em',
+                }}
+              >
+                {(() => {
+                  const count = transactions?.filter(
+                    trans =>
+                      !trans.isMatchedTransaction &&
+                      trans.selected &&
+                      !trans.tombstone,
+                  ).length;
+
+                  return (
+                    <ButtonWithLoading
+                      variant="primary"
+                      autoFocus
+                      isDisabled={count === 0}
+                      isLoading={loadingState === 'importing'}
+                      onPress={() => {
+                        void onImport(() => state.close());
+                      }}
+                    >
+                      {count === 1 ? (
+                        <Trans>Import 1 transaction</Trans>
+                      ) : (
+                        <Trans count={count}>
+                          Import {{ count }} transactions
+                        </Trans>
+                      )}
+                    </ButtonWithLoading>
+                  );
+                })()}
+              </View>
             </View>
           </View>
         </>

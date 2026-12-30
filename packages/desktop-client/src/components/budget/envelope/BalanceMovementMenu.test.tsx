@@ -77,7 +77,7 @@ describe('BalanceMovementMenu', () => {
     expect(
       await screen.findByText('Needs money (-250.00)'),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByText('Fund goal from To Budget'));
+    await userEvent.click(screen.getByText('Fill the target from Unassigned'));
 
     expect(onBudgetAction).toHaveBeenCalledExactlyOnceWith(
       '2024-01',
@@ -95,7 +95,7 @@ describe('BalanceMovementMenu', () => {
 
       expect(await screen.findByText('Funded')).toBeInTheDocument();
       expect(
-        screen.queryByText('Fund goal from To Budget'),
+        screen.queryByText('Fill the target from Unassigned'),
       ).not.toBeInTheDocument();
     } finally {
       setNumberFormat({ format: 'comma-dot', hideFraction: false });
@@ -110,7 +110,9 @@ describe('BalanceMovementMenu', () => {
       renderMenu({ hideFraction: 'true' });
 
       expect(await screen.findByText('Needs money (-1)')).toBeInTheDocument();
-      expect(screen.getByText('Fund goal from To Budget')).toBeInTheDocument();
+      expect(
+        screen.getByText('Fill the target from Unassigned'),
+      ).toBeInTheDocument();
     } finally {
       setNumberFormat({ format: 'comma-dot', hideFraction: false });
     }
@@ -124,7 +126,7 @@ describe('BalanceMovementMenu', () => {
       await screen.findByText('Needs money (-250.00)'),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText('Fund goal from To Budget'),
+      screen.queryByText('Fill the target from Unassigned'),
     ).not.toBeInTheDocument();
   });
 });

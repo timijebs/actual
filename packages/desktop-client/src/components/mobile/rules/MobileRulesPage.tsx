@@ -219,6 +219,7 @@ export function MobileRulesPage() {
       </View>
       <RulesList
         rules={filteredRules}
+        isFiltered={filter !== ''}
         isLoading={isLoading}
         onRulePress={handleRulePress}
         onRuleDelete={handleRuleDelete}

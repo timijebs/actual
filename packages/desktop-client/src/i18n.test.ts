@@ -30,12 +30,12 @@ describe('setI18NextLanguage', () => {
 
   afterEach(vi.unstubAllGlobals);
 
-  test('should set system default language when no language is provided', () => {
+  test('should stay in English when no language is chosen', () => {
     vi.stubGlobal('navigator', { language: 'uk' });
 
     setI18NextLanguage('');
 
-    expect(vi.mocked(i18n).changeLanguage).toHaveBeenCalledWith('uk');
+    expect(vi.mocked(i18n).changeLanguage).toHaveBeenCalledWith('en');
   });
 
   test('should set the provided language if it is available', () => {

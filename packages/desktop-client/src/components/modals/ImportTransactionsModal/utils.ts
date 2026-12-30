@@ -109,6 +109,55 @@ export function parseDate(
   return parsed;
 }
 
+/**
+ * The order of day, month and year in a bank file. One date such as
+ * 03/12/2026 can be read two ways, so every date in the file counts, and the
+ * user's own date format settles a draw.
+ */
+export function guessDateFormat(
+  dates: Array<Parameters<typeof parseDate>[0]>,
+  userFormat: string,
+): DateFormat | null {
+  const filled = dates.filter(date => typeof date === 'string' && date !== '');
+  const firstPart = userFormat.slice(0, 1).toLowerCase();
+  // Hardly any bank writes the year first in two digits, so that comes last
+  const rank = (format: DateFormat) =>
+    format === 'yy mm dd' ? 2 : format.startsWith(firstPart) ? 0 : 1;
+  const inOrder = dateFormats
+    .map(({ format }) => format)
+    .sort((a, b) => rank(a) - rank(b));
+
+  let best: DateFormat | null = null;
+  let bestCount = 0;
+  for (const format of inOrder) {
+    const count = filled.filter(date => parseDate(date, format) != null).length;
+    if (count > bestCount) {
+      best = format;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
+/**
+ * Many European banks put semicolons (or tabs) between the columns. Read with
+ * the wrong separator, such a file arrives as one wide column.
+ */
+export function guessDelimiter(transaction: Record<string, unknown>) {
+  const columns = Object.entries(transaction);
+  for (const delimiter of [';', '\t', '|']) {
+    const isPacked = columns.some(
+      ([name, value]) =>
+        name.split(delimiter).length > columns.length ||
+        String(value ?? '').split(delimiter).length > columns.length,
+    );
+    if (isPacked) {
+      return delimiter;
+    }
+  }
+  return null;
+}
+
 export function formatDate(
   date: Parameters<typeof formatDate_>[0] | null,
   format: Parameters<typeof formatDate_>[1],
@@ -165,6 +214,85 @@ export type FieldMapping = {
   outflow: string | null;
   inflow: string | null;
 };
+
+// How banks name their columns, in the languages GuapWise users meet most
+const COLUMN_NAMES = {
+  date: /date|datum|fecha/i,
+  amount: /amount|montant|betrag|bedrag|importe/i,
+  category: /category/i,
+  payee: /payee|merchant|counterparty|beneficiary|libell|description/i,
+  notes: /notes|memo|reference/i,
+  outflow: /debit|débit|paid out|money out|withdrawal|outflow/i,
+  inflow: /credit|crédit|paid in|money in|deposit|inflow/i,
+};
+
+/** Which column of a bank file holds what: by its name first, then its value */
+export function guessFieldMappings(
+  transaction: Record<string, unknown>,
+): Partial<FieldMapping> {
+  const fields = Object.entries(transaction);
+  const taken = new Set<string>();
+
+  function find(test: (name: string, value: string) => boolean) {
+    const found = fields.find(
+      ([name, value]) => !taken.has(name) && test(name, String(value ?? '')),
+    );
+    return found ? found[0] : null;
+  }
+  function take(name: string | null) {
+    if (name != null) {
+      taken.add(name);
+    }
+    return name;
+  }
+  const named = (key: keyof typeof COLUMN_NAMES) =>
+    find(name => COLUMN_NAMES[key].test(name));
+  const isAmountOrEmpty = (value: string) => /^[-+]?[.,\d\s]*$/.test(value);
+
+  const date = take(
+    named('date') ??
+      find((_name, value) => /^\d+[-/.]\d+[-/.]\d+$/.test(value)),
+  );
+  let amount = take(named('amount'));
+  let outflow: string | null = null;
+  let inflow: string | null = null;
+  if (amount == null) {
+    const paidOut = find(
+      (name, value) =>
+        COLUMN_NAMES.outflow.test(name) && isAmountOrEmpty(value),
+    );
+    const paidIn = find(
+      (name, value) =>
+        name !== paidOut &&
+        COLUMN_NAMES.inflow.test(name) &&
+        isAmountOrEmpty(value),
+    );
+    if (paidOut != null && paidIn != null) {
+      outflow = take(paidOut);
+      inflow = take(paidIn);
+    } else {
+      amount = take(find((_name, value) => /^-?[.,\d]+$/.test(value)));
+    }
+  }
+  const category = take(named('category'));
+  const notesByName = named('notes');
+  const payee = take(
+    named('payee') ?? find(name => name !== notesByName) ?? find(() => true),
+  );
+  const notes =
+    take(notesByName !== payee ? notesByName : null) ?? take(find(() => true));
+  const inOut = find(() => true);
+
+  return {
+    date,
+    amount,
+    payee,
+    notes,
+    inOut,
+    category,
+    ...(outflow && inflow ? { outflow, inflow } : {}),
+  };
+}
 
 export function applyFieldMappings(
   transaction: ImportTransaction,

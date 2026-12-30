@@ -78,7 +78,7 @@ export function useBalanceMenu({
       ? [
           {
             name: 'transfer',
-            text: t('Transfer to another category'),
+            text: t('Move money to another category'),
           },
         ]
       : []),
@@ -94,15 +94,15 @@ export function useBalanceMenu({
       ? [
           {
             name: 'fund-goal',
-            text: t('Fund goal from To Budget'),
+            text: t('Fill the target from Unassigned'),
           },
         ]
       : []),
     {
       name: 'carryover',
       text: carryover
-        ? t('Remove overspending rollover')
-        : t('Rollover overspending'),
+        ? t('Take overspending from Unassigned instead')
+        : t('Keep overspending in this category'),
     },
   ];
 

@@ -14,6 +14,7 @@ import { RulesListItem } from './RulesListItem';
 type RulesListProps = {
   rules: RuleEntity[];
   isLoading: boolean;
+  isFiltered?: boolean;
   onRulePress: (rule: RuleEntity) => void;
   onRuleDelete: (rule: RuleEntity) => void;
 };
@@ -21,6 +22,7 @@ type RulesListProps = {
 export function RulesList({
   rules,
   isLoading,
+  isFiltered = false,
   onRulePress,
   onRuleDelete,
 }: RulesListProps) {
@@ -58,7 +60,11 @@ export function RulesList({
             textAlign: 'center',
           }}
         >
-          {t('No rules found. Create your first rule to get started!')}
+          {isFiltered
+            ? t('No rule fits your search.')
+            : t(
+                'No rules yet. A rule can fill in a category or rename a payee for you, each time a payment comes in.',
+              )}
         </Text>
       </View>
     );

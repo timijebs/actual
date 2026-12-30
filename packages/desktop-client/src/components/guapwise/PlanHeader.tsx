@@ -7,12 +7,19 @@ import { css } from '@emotion/css';
 
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { SidebarMenuButton, TitlebarActions } from '#components/Titlebar';
+import { useAccounts } from '#hooks/useAccounts';
 import { useFormat } from '#hooks/useFormat';
 import { useNotes } from '#hooks/useNotes';
 import { useResizeObserver } from '#hooks/useResizeObserver';
 import { SheetNameProvider } from '#hooks/useSheetName';
+import { replaceModal } from '#modals/modalsSlice';
+import { useDispatch } from '#redux';
 
-import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
+import {
+  AutoAssignList,
+  hasNothingToFillFrom,
+  useAutoAssignPreview,
+} from './AutoAssign';
 import {
   ExpectedMoneyCard,
   ForecastSwitch,
@@ -112,7 +119,11 @@ export function PlanHeader({
           key={count}
           type="button"
           aria-pressed={monthCount === count}
-          aria-label={t('Show {{count}} months', { count })}
+          aria-label={
+            count === 1
+              ? t('Show 1 month')
+              : t('Show {{count}} months', { count })
+          }
           onClick={() => onChangeMonthCount(count)}
           className={css({
             minWidth: 36,
@@ -307,9 +318,14 @@ function ReadyToAssign({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [tab, setTab] = useState<'auto' | 'manual'>('auto');
+  const dispatch = useDispatch();
+  const { data: accounts } = useAccounts();
 
   const isOver = toBudget < 0;
   const isZero = toBudget === 0;
+  // A budget with no accounts has no money to assign yet, which is not the
+  // same as being done.
+  const isEmpty = isZero && accounts?.length === 0;
   // At zero the box goes quiet and grey, like YNAB: nothing left to do.
   const background = isOver ? gw.overBg : isZero ? gw.tile : gw.readyBg;
   const textColour = isZero ? gw.muted : gw.white;
@@ -317,9 +333,11 @@ function ReadyToAssign({
 
   const label = isOver
     ? t('Assigned too much')
-    : isZero
-      ? t('Everything is assigned')
-      : t('Unassigned');
+    : isEmpty
+      ? t('No money here yet')
+      : isZero
+        ? t('Everything is assigned')
+        : t('Unassigned');
 
   return (
     <div
@@ -331,7 +349,8 @@ function ReadyToAssign({
         minWidth: 260,
         boxSizing: 'border-box',
         justifyContent: 'space-between',
-        padding: isZero ? '12px 20px 12px 24px' : '12px 12px 12px 24px',
+        padding:
+          isZero && !isEmpty ? '12px 20px 12px 24px' : '12px 12px 12px 24px',
         borderRadius: 16,
         background,
         color: textColour,
@@ -351,7 +370,31 @@ function ReadyToAssign({
         </span>
         <span style={{ fontSize: 13, fontWeight: 600 }}>{label}</span>
       </div>
-      {isZero ? (
+      {isEmpty ? (
+        <button
+          type="button"
+          onClick={() =>
+            dispatch(
+              replaceModal({ modal: { name: 'add-account', options: {} } }),
+            )
+          }
+          className={css({
+            minHeight: 44,
+            padding: '0 16px',
+            borderRadius: 10,
+            border: 0,
+            background: gw.gold,
+            color: gw.onGold,
+            font: 'inherit',
+            fontSize: 14,
+            fontWeight: 700,
+            cursor: 'pointer',
+            '&:hover': { background: gw.goldHover },
+          })}
+        >
+          <Trans>Add account</Trans>
+        </button>
+      ) : isZero ? (
         <span
           style={{
             width: 32,
@@ -374,8 +417,11 @@ function ReadyToAssign({
             aria-haspopup="dialog"
             aria-expanded={isOpen}
             onClick={() => {
-              // Fixing an overspend is usually one category: start there.
-              setTab(isOver ? 'manual' : 'auto');
+              // Fixing an overspend is usually one category: start there. In a
+              // new budget Quick fill has nothing to go by yet.
+              setTab(
+                isOver || hasNothingToFillFrom(preview) ? 'manual' : 'auto',
+              );
               setIsOpen(true);
             }}
             className={css({

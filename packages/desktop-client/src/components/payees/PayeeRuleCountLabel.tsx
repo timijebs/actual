@@ -22,8 +22,10 @@ export function PayeeRuleCountLabel({
         <View>
           <AnimatedLoading style={{ width: 12, height: 12 }} />
         </View>
+      ) : count === 1 ? (
+        <Trans>1 rule</Trans>
       ) : count > 0 ? (
-        <Trans count={count}>{{ count }} associated rules</Trans>
+        <Trans count={count}>{{ count }} rules</Trans>
       ) : (
         <Trans>Create rule</Trans>
       )}

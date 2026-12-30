@@ -29,7 +29,6 @@ import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { groupById } from '@actual-app/core/shared/util';
 import type { CategoryEntity } from '@actual-app/core/types/models';
-import type { TransObjectLiteral } from '@actual-app/core/types/util';
 import { useQuery } from '@tanstack/react-query';
 
 import { sync } from '#app/appSlice';
@@ -51,6 +50,7 @@ import { FinancialText } from '#components/FinancialText';
 import { BackupBanner } from '#components/guapwise/BackupBanner';
 import { GuapwiseLogo } from '#components/guapwise/GuapwiseLogo';
 import { FirstMonthCard } from '#components/guapwise/guides/FirstMonthCard';
+import { ImportCheckCard } from '#components/guapwise/ImportCheckCard';
 import { InstallBanner } from '#components/guapwise/InstallBanner';
 import { UnassignedBanner } from '#components/guapwise/mobile/UnassignedBanner';
 import { useUnassigned } from '#components/guapwise/useUnassigned';
@@ -611,10 +611,6 @@ export function BudgetPage() {
               {budgetType !== 'tracking' && (
                 <UnassignedBanner month={startMonth} />
               )}
-              <FirstMonthCard />
-              <BackupBanner compact />
-              <InstallBanner compact />
-              <Banners month={startMonth} onBudgetAction={onBudgetAction} />
               <BudgetTable
                 // This key forces the whole table rerender when the number
                 // format changes
@@ -624,6 +620,20 @@ export function BudgetPage() {
                 onShowBudgetSummary={onShowBudgetSummary}
                 onBudgetAction={onBudgetAction}
                 onRefresh={onRefresh}
+                banners={
+                  <>
+                    <Banners
+                      month={startMonth}
+                      onBudgetAction={onBudgetAction}
+                    />
+                    <View style={{ flexShrink: 0, gap: 12, padding: '0 14px' }}>
+                      <ImportCheckCard />
+                      <FirstMonthCard />
+                    </View>
+                    <BackupBanner compact />
+                    <InstallBanner compact />
+                  </>
+                }
                 onEditCategoryGroup={onOpenCategoryGroupMenuModal}
                 onEditCategory={
                   budgetType === 'tracking'
@@ -720,18 +730,18 @@ function UncategorizedTransactionsBanner(props) {
           }}
         >
           <Text>
-            <Trans count={transactions.length}>
-              You have {{ count: transactions.length }} uncategorized
-              transactions (
-              <FinancialText>
-                {
-                  {
-                    amount: format(totalUncategorizedAmount, 'financial'),
-                  } as TransObjectLiteral
-                }
-              </FinancialText>
-              )
-            </Trans>
+            {transactions.length === 1 ? (
+              <Trans>1 transaction has no category</Trans>
+            ) : (
+              <Trans>
+                {{ number: transactions.length }} transactions have no category
+              </Trans>
+            )}{' '}
+            (
+            <FinancialText>
+              {format(totalUncategorizedAmount, 'financial')}
+            </FinancialText>
+            )
           </Text>
           <Button
             onPress={() => navigate('/categories/uncategorized')}
@@ -960,18 +970,19 @@ function OverspendingBanner({ month, onBudgetAction, budgetType, ...props }) {
           }}
         >
           <Text>
-            <Trans count={numberOfOverspentCategories}>
-              You have {{ count: numberOfOverspentCategories }} overspent
-              categories (
-              <FinancialText>
-                {
-                  {
-                    amount: format(totalOverspending, 'financial'),
-                  } as TransObjectLiteral
-                }
-              </FinancialText>
-              )
-            </Trans>
+            {numberOfOverspentCategories === 1 ? (
+              <Trans>1 category is overspent</Trans>
+            ) : (
+              <Trans>
+                {{ number: numberOfOverspentCategories }} categories are
+                overspent
+              </Trans>
+            )}{' '}
+            (
+            <FinancialText>
+              {format(totalOverspending, 'financial')}
+            </FinancialText>
+            )
           </Text>
           <Button onPress={onOpenCategorySelectionModal} style={PILL_STYLE}>
             {budgetType === 'envelope' && <Trans>Cover</Trans>}

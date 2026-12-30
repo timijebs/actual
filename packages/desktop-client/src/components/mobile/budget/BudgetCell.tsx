@@ -22,7 +22,7 @@ import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 import type { SheetFields } from '#spreadsheet';
 
-import { getColumnWidth, PILL_STYLE } from './BudgetTable';
+import { getColumnWidth, PILL_STYLE, rowTouchArea } from './BudgetTable';
 
 type BudgetCellProps<
   SheetFieldName extends SheetFields<'envelope-budget' | 'tracking-budget'>,
@@ -196,6 +196,7 @@ export function BudgetCell<
         }) || (
           <Button
             variant="bare"
+            className={rowTouchArea}
             style={{
               ...PILL_STYLE,
               maxWidth: columnWidth,

@@ -277,7 +277,10 @@ export const ManagePayees = ({
           <PayeeTableHeader />
           {filteredPayees.length === 0 ? (
             <EmptyMessage>
-              <Trans>No payees</Trans>
+              <Trans>
+                No payees here. A payee is a shop, person or company you pay,
+                and appears once you use it.
+              </Trans>
             </EmptyMessage>
           ) : (
             <PayeeTable

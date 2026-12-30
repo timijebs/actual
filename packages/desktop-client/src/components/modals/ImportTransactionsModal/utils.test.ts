@@ -1,7 +1,96 @@
-import { filterByStartDate, parseCategoryFields, parseDate } from './utils';
+import {
+  filterByStartDate,
+  guessDateFormat,
+  guessDelimiter,
+  guessFieldMappings,
+  parseCategoryFields,
+  parseDate,
+} from './utils';
 import type { ImportTransaction } from './utils';
 
 describe('Import transactions', () => {
+  describe('guessing the date format', () => {
+    it('looks at every date, not only the first', () => {
+      const dates = ['01/12/2026', '05/12/2026', '20/11/2026'];
+      expect(guessDateFormat(dates, 'MM/dd/yyyy')).toBe('dd mm yyyy');
+    });
+
+    it('settles a draw with the date format of the user', () => {
+      const dates = ['01/12/2026', '05/12/2026'];
+      expect(guessDateFormat(dates, 'dd/MM/yyyy')).toBe('dd mm yyyy');
+      expect(guessDateFormat(dates, 'MM/dd/yyyy')).toBe('mm dd yyyy');
+    });
+
+    it.each(['dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd'])(
+      'reads year-first and short years for %s users',
+      userFormat => {
+        expect(guessDateFormat(['2026-12-01'], userFormat)).toBe('yyyy mm dd');
+        expect(guessDateFormat(['20261201'], userFormat)).toBe('yyyy mm dd');
+        expect(guessDateFormat(['20/11/26', '31/12/26'], userFormat)).toBe(
+          'dd mm yy',
+        );
+      },
+    );
+
+    it('says nothing when there is no date', () => {
+      expect(guessDateFormat(['', null, 'abc'], 'dd/MM/yyyy')).toBe(null);
+    });
+  });
+
+  describe('guessing the separator', () => {
+    it('spots semicolons, also with decimal commas', () => {
+      expect(
+        guessDelimiter({ 'Date;Libellé;Montant': '01/12/2026;Loyer;-700' }),
+      ).toBe(';');
+    });
+
+    it('leaves a normal file alone', () => {
+      expect(
+        guessDelimiter({ Date: '01/12/2026', Payee: 'A; B', Amount: '5' }),
+      ).toBe(null);
+    });
+  });
+
+  describe('guessing the columns', () => {
+    it('knows the usual names', () => {
+      expect(
+        guessFieldMappings({
+          Type: 'CARD_PAYMENT',
+          'Completed Date': '2026-12-01',
+          Description: 'Cinema',
+          Amount: '-24.00',
+          Balance: '100.00',
+        }),
+      ).toMatchObject({
+        date: 'Completed Date',
+        payee: 'Description',
+        amount: 'Amount',
+      });
+    });
+
+    it('uses two columns when money out and money in are apart', () => {
+      expect(
+        guessFieldMappings({
+          Date: '01/12/2026',
+          Libellé: 'Loyer',
+          Débit: '700,00',
+          Crédit: '',
+        }),
+      ).toMatchObject({
+        payee: 'Libellé',
+        amount: null,
+        outflow: 'Débit',
+        inflow: 'Crédit',
+      });
+    });
+
+    it('falls back to what the values look like', () => {
+      expect(
+        guessFieldMappings({ 0: '01/12/2026', 1: 'Rent', 2: '-700.00' }),
+      ).toMatchObject({ date: '0', payee: '1', amount: '2' });
+    });
+  });
+
   describe('date parsing', () => {
     const invalidInputs: Array<{
       str: Parameters<typeof parseDate>[0];

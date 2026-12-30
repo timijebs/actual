@@ -33,7 +33,7 @@ export class ConfigurationPage {
 
   async clickOnConnectServer() {
     await this.page
-      .getByRole('button', { name: 'Connect to a sync server' })
+      .getByRole('button', { name: 'Connect to my own server' })
       .click();
   }
 

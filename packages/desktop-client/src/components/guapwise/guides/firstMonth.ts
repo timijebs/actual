@@ -19,8 +19,14 @@ export const FIRST_MONTH_STEPS = [
   { id: 'names', day: 1, guide: 'switching', paths: ['switching'] },
   { id: 'accounts', day: 1, guide: 'first-account' },
   { id: 'transactions', day: 1, guide: 'bring-transactions' },
+  // Before sorting: that is when the categories get used
+  {
+    id: 'categories',
+    day: 2,
+    guide: 'categories',
+    paths: ['new', 'budgeted'],
+  },
   { id: 'sort', day: 2, guide: 'sort-transactions' },
-  { id: 'categories', day: 2, guide: 'categories', paths: ['new'] },
   { id: 'assign', day: 3, guide: 'first-budget' },
   { id: 'bills', day: 4, guide: 'scheduled-bills' },
   { id: 'targets', day: 5, guide: 'targets' },

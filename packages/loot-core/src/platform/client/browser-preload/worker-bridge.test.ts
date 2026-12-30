@@ -207,6 +207,25 @@ describe('WorkerBridge takeover', () => {
     expect(worker.posted[3]).toEqual({ id: 'q2', name: 'query' });
   });
 
+  it('keeps its backend when that backend says to show the budgets', () => {
+    const { bridge, fromCoordinator } = createBridge();
+    fromCoordinator({
+      type: '__become-leader',
+      initMsg: { type: 'init' },
+      budgetToRestore: null,
+      pendingMsg: null,
+    });
+    const worker = FakeBackendWorker.created[0];
+    worker.onmessage?.({ data: { type: 'connect' } } as MessageEvent);
+
+    // An import that failed was undone
+    fromCoordinator({ type: 'push', name: 'show-budgets' });
+    fromCoordinator({ type: '__to-worker', msg: { id: 'q1', name: 'query' } });
+
+    expect(bridge.localBackendWorker).toBe(worker);
+    expect(worker.posted.at(-1)).toEqual({ id: 'q1', name: 'query' });
+  });
+
   it('lets the init failure acknowledgement through to a backend that never connects', () => {
     const { fromCoordinator } = createBridge();
     fromCoordinator({

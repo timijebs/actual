@@ -59,7 +59,11 @@ function UncategorizedButton() {
         color: theme.errorText,
       }}
     >
-      <Trans count={count}>{{ count }} uncategorized transactions</Trans>
+      {count === 1 ? (
+        <Trans>1 uncategorized transaction</Trans>
+      ) : (
+        <Trans count={count}>{{ count }} uncategorized transactions</Trans>
+      )}
     </Link>
   );
 }

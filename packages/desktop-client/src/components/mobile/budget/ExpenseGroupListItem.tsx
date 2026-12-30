@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import type { ComponentPropsWithoutRef } from 'react';
 import { GridListItem } from 'react-aria-components';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import { Card } from '@actual-app/components/card';
@@ -25,7 +26,7 @@ import { useFormat } from '#hooks/useFormat';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
-import { getColumnWidth, ROW_HEIGHT } from './BudgetTable';
+import { getColumnWidth, ROW_HEIGHT, rowTouchArea } from './BudgetTable';
 import { ExpenseCategoryList } from './ExpenseCategoryList';
 import { GroupBudgetCell } from './GroupBudgetCell';
 
@@ -190,6 +191,7 @@ function ExpenseGroupName({
   onToggleCollapse,
   show3Columns,
 }: ExpenseGroupNameProps) {
+  const { t } = useTranslation();
   const sidebarColumnWidth = getColumnWidth({
     show3Columns,
     isSidebar: true,
@@ -226,6 +228,12 @@ function ExpenseGroupName({
           marginLeft: -5,
         })}
         onPress={() => onToggleCollapse(group.id)}
+        aria-expanded={!isCollapsed(group.id)}
+        aria-label={
+          isCollapsed(group.id)
+            ? t('Show the categories in {{name}}', { name: group.name })
+            : t('Hide the categories in {{name}}', { name: group.name })
+        }
       >
         <SvgExpandArrow
           width={8}
@@ -239,6 +247,7 @@ function ExpenseGroupName({
       </Button>
       <Button
         variant="bare"
+        className={rowTouchArea}
         style={{
           maxWidth: sidebarColumnWidth,
         }}

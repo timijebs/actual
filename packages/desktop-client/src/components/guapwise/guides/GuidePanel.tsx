@@ -147,7 +147,9 @@ function Reader({ id }: { id: GuideId }) {
               right: spot?.right ?? EDGE,
               bottom: spot?.bottom ?? EDGE,
               width: 390,
-              maxHeight: 'min(560px, calc(100dvh - 60px))',
+              // Leaves the top of the screen free: the amounts of a new
+              // transaction and the details of a picked category are there.
+              maxHeight: 'clamp(300px, calc(100dvh - 330px), 560px)',
               borderRadius: 16,
             }),
         display: 'flex',

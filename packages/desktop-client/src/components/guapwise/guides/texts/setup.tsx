@@ -129,6 +129,17 @@ export function BringTransactions() {
         </li>
       </Points>
       <H>
+        <Trans>Older payments, and your balance</Trans>
+      </H>
+      <P>
+        <Trans>
+          The balance you typed already holds everything up to that day. So type
+          in only what you pay from now on. Bringing in older payments with a
+          file? Leave the box about keeping your balance ticked, and nothing
+          counts twice.
+        </Trans>
+      </P>
+      <H>
         <Trans>Linking a bank</Trans>
       </H>
       <Steps>

@@ -36,6 +36,11 @@ export type ImportTransactionsOpts = {
   defaultCleared?: boolean;
   dryRun?: boolean;
   reimportDeleted?: boolean;
+  /**
+   * GuapWise: payments from before the account was added are already in its
+   * starting balance, so that makes room for them.
+   */
+  keepStartingBalance?: boolean;
   payeeNameNormalization?: PayeeNameNormalization;
 };
 

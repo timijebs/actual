@@ -1301,6 +1301,8 @@ export function parseFile(buffer: Buffer): Budget {
 }
 
 export function getBudgetName(_filepath: string, data: Budget) {
+  // Any other JSON file can have a name too
+  if (!Array.isArray(data.accounts)) return null;
   return data.budget_name || data.name;
 }
 

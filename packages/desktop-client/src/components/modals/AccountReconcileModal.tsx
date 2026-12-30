@@ -83,7 +83,7 @@ export function AccountReconcileModal({
           <View>
             <FieldLabel
               title={t(
-                'Enter the current balance of your bank account that you want to reconcile with:',
+                'How much does your bank say is in this account right now?',
               )}
             />
             {amount != null && (

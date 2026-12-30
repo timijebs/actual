@@ -66,7 +66,11 @@ export function SideCards({
     >
       {hasSelection ? (
         <Card
-          title={t('{{count}} categories selected', { count: selected.length })}
+          title={
+            selected.length === 1
+              ? t('1 category selected')
+              : t('{{count}} categories selected', { count: selected.length })
+          }
           action={
             <button
               type="button"

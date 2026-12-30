@@ -18,6 +18,8 @@ import type { GuideTarget, ShowMeStep } from './showMe';
 const GIVE_UP_MS = 5000;
 /** The same on a screen that is already open: only a pop-up has to appear. */
 const GIVE_UP_SAME_SCREEN_MS = 1200;
+/** How long a target may be gone before the last step counts as finished. */
+const FINISHED_MS = 500;
 const CAPTION_WIDTH = 310;
 /** Room the caption needs above or below what it points at. */
 const CAPTION_ROOM = 190;
@@ -139,6 +141,14 @@ function Spotlight({
     return false;
   });
 
+  // The last thing pointed at is gone after it was used, such as a form that
+  // was sent: there is nothing left to show.
+  const finishIfLast = useEffectEvent(() => {
+    if (!next) {
+      stop();
+    }
+  });
+
   useEffect(() => {
     openScreen();
   }, []);
@@ -148,6 +158,7 @@ function Spotlight({
     const startedAt = performance.now();
     let frame = 0;
     let isFound = false;
+    let lostAt: number | null = null;
     const giveUpMs = step.go ? GIVE_UP_MS : GIVE_UP_SAME_SCREEN_MS;
     if (passOverIfOpen()) {
       return;
@@ -155,6 +166,7 @@ function Spotlight({
     const follow = () => {
       const element = findTarget(step.target);
       if (element) {
+        lostAt = null;
         if (!isFound) {
           isFound = true;
           element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -171,6 +183,10 @@ function Spotlight({
         );
       } else {
         setBox(null);
+        lostAt ??= performance.now();
+        if (isFound && performance.now() - lostAt > FINISHED_MS) {
+          finishIfLast();
+        }
         if (isFound || performance.now() - startedAt > giveUpMs) {
           setIsMissing(true);
         }

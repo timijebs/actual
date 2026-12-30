@@ -22,7 +22,7 @@ import { useSyncedPref } from '#hooks/useSyncedPref';
 import type { Binding } from '#spreadsheet';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
-import { getColumnWidth, PILL_STYLE } from './BudgetTable';
+import { getColumnWidth, PILL_STYLE, rowTouchArea } from './BudgetTable';
 
 // Room for the goal progress ring, its gap and the pill padding
 const RING_RESERVE = 28;
@@ -116,6 +116,7 @@ export function BalanceCell({
         return (
           <Button
             variant="bare"
+            className={rowTouchArea}
             style={{
               ...PILL_STYLE,
               // AutoTextSize leaves alignItems on the button, so set it back

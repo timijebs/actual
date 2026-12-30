@@ -9,6 +9,7 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 import { t } from 'i18next';
 
 import { resetApp, setAppState } from '#app/appSlice';
+import { starterSetup } from '#components/guapwise/starterSetup';
 import { closeModal, pushModal } from '#modals/modalsSlice';
 import { loadGlobalPrefs, loadPrefs } from '#prefs/prefsSlice';
 import { createAppAsyncThunk } from '#redux';
@@ -173,7 +174,10 @@ export const createBudget = createAppAsyncThunk(
     if (demoMode) {
       await send('create-demo-budget');
     } else {
-      await send('create-budget', { testMode });
+      await send('create-budget', {
+        testMode,
+        starter: testMode ? undefined : starterSetup(),
+      });
     }
 
     dispatch(closeModal());
@@ -261,12 +265,17 @@ export const importBudget = createAppAsyncThunk(
   async ({ filepath, type }: ImportBudgetPayload, { dispatch }) => {
     const { error, meta } = await send('import-budget', { filepath, type });
     if (error) {
+      // The import window stays open and explains it, so this isn't thrown
       const zipMeta = getUnsafeZipMeta(meta);
-      throw new Error(zipMeta ? getUnsafeZipError(zipMeta) : error);
+      return {
+        error,
+        message: zipMeta ? getUnsafeZipError(zipMeta) : undefined,
+      };
     }
 
     dispatch(closeModal());
     await dispatch(loadPrefs());
+    return {};
   },
 );
 

@@ -70,7 +70,7 @@ export function FieldMappings({
           />
         </View>
         <View style={{ flex: 1 }}>
-          <SubLabel title={t('Notes')} />
+          <SubLabel title={t('Memo')} />
           <SelectField
             options={options}
             value={mappings.notes}

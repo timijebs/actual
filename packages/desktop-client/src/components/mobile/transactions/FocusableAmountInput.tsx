@@ -6,6 +6,7 @@ import type {
   HTMLProps,
   Ref,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import type { CSSProperties as EmotionCSSProperties } from '@actual-app/components/styles';
@@ -56,6 +57,7 @@ const AmountInput = memo(function AmountInput({
   const inputRef = useRef<HTMLInputElement>(null);
   const setCaret = useCaretAfterRender(inputRef);
   const [hideFraction] = useSyncedPref('hideFraction');
+  const { t } = useTranslation();
   const format = useFormat();
 
   const mergedInputRef = useMergedRefs<HTMLInputElement>(
@@ -194,6 +196,7 @@ const AmountInput = memo(function AmountInput({
       onFocus={onFocus}
       onBlur={onBlur}
       onKeyUp={onKeyUp}
+      aria-label={t('Amount')}
       data-testid="amount-input"
       style={{
         ...textStyle,

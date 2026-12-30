@@ -57,6 +57,7 @@ export function UncategorizedTransactions() {
         isLoading={isTransactionsLoading}
         transactions={transactions}
         balance={balance}
+        emptyReason="uncategorized"
         searchPlaceholder="Search uncategorized transactions"
         onSearch={onSearch}
         isLoadingMore={isLoadingMoreTransactions}

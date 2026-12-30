@@ -12,6 +12,7 @@ import {
   buildNetWorth,
   matchRange,
   monthlySpendingAverage,
+  monthsWithData,
   rangeMonths,
   readRangeChoice,
   resolveRange,
@@ -242,6 +243,16 @@ describe('range choice', () => {
       start: '2026-10',
       end: '2026-12',
     });
+  });
+
+  it('leaves out the months before the budget began', () => {
+    const range = { start: '2026-07', end: '2026-12' };
+    expect(monthsWithData(range, '2026-11')).toEqual({
+      start: '2026-11',
+      end: '2026-12',
+    });
+    expect(monthsWithData(range, '2025-01')).toEqual(range);
+    expect(monthsWithData(range, '2027-01')).toEqual(range);
   });
 
   it('compares with the 12 months before, or fewer', () => {

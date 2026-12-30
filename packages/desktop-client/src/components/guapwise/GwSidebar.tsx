@@ -424,6 +424,7 @@ function Fade({
   return (
     <div
       aria-hidden={!isOpen}
+      inert={!isOpen}
       style={{
         minWidth: 0,
         overflow: 'hidden',

@@ -89,7 +89,7 @@ function renderModal({
   return { onFundGoal };
 }
 
-const fundGoalLabel = 'Fund goal from To Budget';
+const fundGoalLabel = 'Fill the target from Unassigned';
 
 describe('EnvelopeBalanceMenuModal', () => {
   beforeEach(() => {

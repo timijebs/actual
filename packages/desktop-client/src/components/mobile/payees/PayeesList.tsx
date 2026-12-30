@@ -64,7 +64,10 @@ export function PayeesList({
             textAlign: 'center',
           }}
         >
-          <Trans>No payees found.</Trans>
+          <Trans>
+            No payees here. A payee is a shop, person or company you pay, and
+            appears once you use it.
+          </Trans>
         </Text>
       </View>
     );

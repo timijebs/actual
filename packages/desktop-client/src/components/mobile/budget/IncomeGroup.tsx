@@ -22,7 +22,7 @@ import { useFormat } from '#hooks/useFormat';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
-import { getColumnWidth, ROW_HEIGHT } from './BudgetTable';
+import { getColumnWidth, ROW_HEIGHT, rowTouchArea } from './BudgetTable';
 import { GroupBudgetCell } from './GroupBudgetCell';
 import { IncomeCategoryList } from './IncomeCategoryList';
 
@@ -171,6 +171,7 @@ function IncomeGroupName({
   isCollapsed,
   onToggleCollapse,
 }: IncomeGroupNameProps) {
+  const { t } = useTranslation();
   const sidebarColumnWidth = getColumnWidth({
     isSidebar: true,
     offset: -13.5,
@@ -195,6 +196,12 @@ function IncomeGroupName({
           marginLeft: -5,
         })}
         onPress={() => onToggleCollapse(group.id)}
+        aria-expanded={!isCollapsed(group.id)}
+        aria-label={
+          isCollapsed(group.id)
+            ? t('Show the categories in {{name}}', { name: group.name })
+            : t('Hide the categories in {{name}}', { name: group.name })
+        }
       >
         <SvgExpandArrow
           width={8}
@@ -208,6 +215,7 @@ function IncomeGroupName({
       </Button>
       <Button
         variant="bare"
+        className={rowTouchArea}
         style={{
           maxWidth: sidebarColumnWidth,
         }}

@@ -436,7 +436,13 @@ export function SchedulesTable({
         style={{ flex: 1, backgroundColor: 'transparent', ...style }}
         items={items as ScheduleEntity[]}
         renderItem={renderItem}
-        renderEmpty={filter ? t('No matching schedules') : t('No schedules')}
+        renderEmpty={
+          filter
+            ? t('No matching schedules')
+            : t(
+                'Nothing repeats yet. Add your rent, a subscription or your salary, and GuapWise tells you what is coming.',
+              )
+        }
       />
     </View>
   );

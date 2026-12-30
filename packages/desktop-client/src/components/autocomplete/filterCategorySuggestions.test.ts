@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { filterCategorySuggestions } from './filterCategorySuggestions';
+import {
+  filterCategorySuggestions,
+  filterPickerSuggestions,
+} from './filterCategorySuggestions';
 
 const savings = { name: 'Savings' };
 const food = { name: 'Food' };
@@ -66,5 +69,43 @@ describe('filterCategorySuggestions', () => {
 
     expect(result[0].id).toBe('split');
     expect(names(result.slice(1))[0]).toBe('Savings Goals');
+  });
+});
+
+describe('filterPickerSuggestions', () => {
+  const picker: Array<{
+    id: string;
+    name: string;
+    group?: { name: string };
+  }> = [
+    { id: 'new-category', name: '' },
+    { id: 'in', name: 'Inflow: Unassigned', group: { name: 'Income' } },
+    ...suggestions,
+    { id: 'transfer', name: '' },
+    { id: 'split', name: '' },
+  ];
+  const ids = (value: string) =>
+    filterPickerSuggestions(picker, value).map(item => item.id);
+
+  it('keeps the order of the screen: New category, matches, Split', () => {
+    expect(ids('groc')).toEqual(['new-category', '6', 'split']);
+  });
+
+  it('finds the inflow category by the name it shows', () => {
+    expect(ids('unass')).toEqual(['new-category', 'in', 'split']);
+    expect(ids('income')).toEqual(['new-category', 'in', 'split']);
+  });
+
+  it('still offers New category when nothing matches', () => {
+    expect(ids('zzz')).toEqual(['new-category', 'split']);
+  });
+
+  it('puts the best match first and keeps its group together', () => {
+    const found = ids('re').slice(1, -1);
+    const groups = found.map(
+      id => picker.find(item => item.id === id)?.group?.name,
+    );
+    const changes = groups.filter((name, index) => name !== groups[index - 1]);
+    expect(changes).toHaveLength(new Set(groups).size);
   });
 });

@@ -377,7 +377,6 @@ function AllAccountList({
               variant="bare"
               aria-label={t('Add account')}
               data-guide="add-account"
-              style={{ margin: 10 }}
               onPress={onAddAccount}
             >
               <SvgAdd width={20} height={20} />

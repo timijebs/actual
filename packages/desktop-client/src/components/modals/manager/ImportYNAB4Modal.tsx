@@ -15,21 +15,25 @@ import { ImportProgress } from '#components/modals/manager/ImportProgress';
 import { useNavigate } from '#hooks/useNavigate';
 import { useDispatch } from '#redux';
 
-function getErrorMessage(error: string): string {
-  switch (error) {
-    case 'not-ynab4':
-      return 'This file is not valid. Please select a compressed zip file of the old desktop app data folder.';
-    default:
-      return 'An unknown error occurred while importing. Please tell us at hello@guapwise.eu.';
-  }
-}
-
 export function ImportYNAB4Modal() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+
+  function getErrorMessage(error: string): string {
+    switch (error) {
+      case 'not-ynab4':
+        return t(
+          'This is not a budget from the old desktop app. Choose the zip file you made of its data folder.',
+        );
+      default:
+        return t(
+          'The import stopped halfway and nothing was kept. Try again, or email hello@guapwise.eu if it keeps happening.',
+        );
+    }
+  }
 
   async function onImport() {
     const res = await window.Actual.openFileDialog({
@@ -40,10 +44,16 @@ export function ImportYNAB4Modal() {
       setImporting(true);
       setError(null);
       try {
-        await dispatch(importBudget({ filepath: res[0], type: 'ynab4' }));
-        void navigate('/budget');
-      } catch (err) {
-        setError(err.message);
+        const result = await dispatch(
+          importBudget({ filepath: res[0], type: 'ynab4' }),
+        ).unwrap();
+        if (result.error) {
+          setError(result.message ?? getErrorMessage(result.error));
+        } else {
+          void navigate('/budget');
+        }
+      } catch {
+        setError(getErrorMessage('unknown'));
       } finally {
         setImporting(false);
       }
@@ -67,7 +77,7 @@ export function ImportYNAB4Modal() {
           <View style={{ ...styles.smallText, lineHeight: 1.5, marginTop: 20 }}>
             {error && (
               <Block style={{ color: theme.errorText, marginBottom: 15 }}>
-                {getErrorMessage(error)}
+                {error}
               </Block>
             )}
 

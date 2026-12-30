@@ -29,6 +29,11 @@ vi.mock('#hooks/useDateFormat', () => ({
   useDateFormat: () => 'MM/dd/yyyy',
 }));
 
+vi.mock('#components/guapwise/KeepBalanceOption', () => ({
+  KeepBalanceOption: () => null,
+  useStartingBalanceDate: () => null,
+}));
+
 vi.mock('#accounts', () => ({
   useImportPreviewTransactionsMutation: () => ({
     mutate: vi.fn((_args, { onSuccess }) => onSuccess?.([])),

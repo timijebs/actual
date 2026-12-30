@@ -20,7 +20,7 @@ import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
 import { BalanceCell } from './BalanceCell';
 import { BudgetCell } from './BudgetCell';
-import { getColumnWidth, ROW_HEIGHT } from './BudgetTable';
+import { getColumnWidth, ROW_HEIGHT, rowTouchArea } from './BudgetTable';
 
 type IncomeCategoryNameProps = {
   category: CategoryEntity;
@@ -54,6 +54,7 @@ function IncomeCategoryName({ category, onEdit }: IncomeCategoryNameProps) {
       />
       <Button
         variant="bare"
+        className={rowTouchArea}
         style={{
           maxWidth: sidebarColumnWidth,
         }}

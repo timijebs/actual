@@ -105,7 +105,8 @@ export const Checkbox = (props: CheckboxProps) => {
           height: 15,
           appearance: 'none',
           outline: 0,
-          border: '1px solid ' + theme.formInputBorder,
+          // The input border is too faint to find an empty box on its own
+          border: '1px solid ' + theme.pageTextSubdued,
           borderRadius: 4,
           display: 'flex',
           alignItems: 'center',

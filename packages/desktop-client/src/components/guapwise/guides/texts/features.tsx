@@ -172,7 +172,7 @@ export function MovingMoney() {
       <OnPhone>
         <Trans>
           Tap the Available amount, then{' '}
-          <strong>Transfer to another category</strong>.
+          <strong>Move money to another category</strong>.
         </Trans>
       </OnPhone>
     </>

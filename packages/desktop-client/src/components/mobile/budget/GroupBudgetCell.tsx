@@ -18,6 +18,8 @@ import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 import type { Binding } from '#spreadsheet';
 
+import { rowTouchArea } from './BudgetTable';
+
 type GroupBudgetCellProps = {
   binding: Binding<'envelope-budget' | 'tracking-budget', 'group-budget'>;
   group: CategoryGroupEntity;
@@ -83,6 +85,7 @@ export function GroupBudgetCell({
       {({ type, value }) => (
         <Button
           variant="bare"
+          className={rowTouchArea}
           style={{
             maxWidth: columnWidth,
             paddingRight: 0,

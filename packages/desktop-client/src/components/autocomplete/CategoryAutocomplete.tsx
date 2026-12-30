@@ -26,6 +26,10 @@ import { css, cx } from '@emotion/css';
 
 import { makeAmountFullStyle } from '#components/budget/util';
 import { FinancialText } from '#components/FinancialText';
+import {
+  isUnassignedCategory,
+  transactionCategoryName,
+} from '#components/guapwise/unassignedCategory';
 import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { useCategories } from '#hooks/useCategories';
 import { useSheetValue } from '#hooks/useSheetValue';
@@ -33,7 +37,10 @@ import { useSyncedPref } from '#hooks/useSyncedPref';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
 import { Autocomplete } from './Autocomplete';
-import { filterCategorySuggestions } from './filterCategorySuggestions';
+import {
+  filterCategorySuggestions,
+  filterPickerSuggestions,
+} from './filterCategorySuggestions';
 import { ItemHeader } from './ItemHeader';
 
 type CategoryAutocompleteItem = Omit<CategoryEntity, 'group'> & {
@@ -61,6 +68,8 @@ type CategoryListProps = {
   showBalances?: boolean;
   /** GuapWise: incoming money first, as "Inflow", and Split at the bottom. */
   inflowFirst?: boolean;
+  /** GuapWise: the category that shows as Unassigned, with its amount. */
+  unassignedId?: string;
 };
 function CategoryList({
   items,
@@ -74,6 +83,7 @@ function CategoryList({
   showHiddenItems,
   showBalances,
   inflowFirst,
+  unassignedId,
 }: CategoryListProps) {
   const { t } = useTranslation();
   const splitTransactionIndex = items.findIndex(item => item.id === 'split');
@@ -190,16 +200,35 @@ function CategoryList({
                     }),
                 },
                 showBalances,
-                asUnassigned: inflowFirst && isUnassignedCategory(item),
+                asUnassigned: inflowFirst && item.id === unassignedId,
               })}
             </Fragment>
           );
         })}
       </View>
+      {inflowFirst && categoryItems.length === 0 && (
+        <Text
+          style={{
+            padding: '2px 14px 6px',
+            fontSize: 13,
+            color: theme.pageTextSubdued,
+          }}
+        >
+          <Trans>No category has that name.</Trans>
+        </Text>
+      )}
       {inflowFirst && (
-        <View style={{ flexDirection: 'row', gap: 8, padding: '6px 8px 8px' }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            // In a narrow column the two buttons go below each other
+            flexWrap: 'wrap',
+            gap: 8,
+            padding: '6px 8px 8px',
+          }}
+        >
           {special('transfer')}
-          <View style={{ flex: 1 }}>{renderSplitButton()}</View>
+          <View style={{ flex: '1 0 auto' }}>{renderSplitButton()}</View>
         </View>
       )}
       {footer}
@@ -243,6 +272,7 @@ export function CategoryAutocomplete({
   inflowFirst,
   ...props
 }: CategoryAutocompleteProps) {
+  const { t } = useTranslation();
   const { data: { grouped: defaultCategoryGroups } = { grouped: [] } } =
     useCategories();
   const categorySuggestions: CategoryAutocompleteItem[] = useMemo(() => {
@@ -272,6 +302,10 @@ export function CategoryAutocomplete({
               )
               .map(category => ({
                 ...category,
+                // Found by typing what the list and the register call it
+                ...(inflowFirst && {
+                  name: transactionCategoryName(category, t),
+                }),
                 group,
               })),
           ),
@@ -300,7 +334,11 @@ export function CategoryAutocomplete({
     showSplitOption,
     showHiddenCategories,
     inflowFirst,
+    t,
   ]);
+  const unassignedId = (categoryGroups || defaultCategoryGroups)
+    .flatMap(group => group.categories ?? [])
+    .find(isUnassignedCategory)?.id;
 
   return (
     <Autocomplete
@@ -318,7 +356,9 @@ export function CategoryAutocomplete({
         );
         return index === -1 ? null : index;
       }}
-      filterSuggestions={filterCategorySuggestions}
+      filterSuggestions={
+        inflowFirst ? filterPickerSuggestions : filterCategorySuggestions
+      }
       suggestions={categorySuggestions}
       renderItems={(items, getItemProps, highlightedIndex) => (
         <CategoryList
@@ -332,6 +372,7 @@ export function CategoryAutocomplete({
           showHiddenItems={showHiddenCategories}
           showBalances={showBalances}
           inflowFirst={inflowFirst}
+          unassignedId={unassignedId}
         />
       )}
       {...props}
@@ -541,11 +582,6 @@ function isStartingBalances(name: string) {
   return name.trim().toLowerCase() === 'starting balances';
 }
 
-/** The income category money lands in when it isn't assigned yet. */
-function isUnassignedCategory(item: CategoryAutocompleteItem) {
-  return !!item.group?.is_income && item.name.trim().toLowerCase() === 'income';
-}
-
 /** Picker entries that are buttons rather than categories. */
 const SPECIAL_ITEMS = ['split', 'new-category', 'transfer'];
 
@@ -563,7 +599,7 @@ function PickerButton({
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
       role="button"
       style={{
-        flex: isWide ? undefined : 1,
+        flex: isWide ? undefined : '1 0 auto',
         // Inside the scrolling list it keeps its height.
         flexShrink: 0,
         justifyContent: 'center',

@@ -531,6 +531,19 @@ export function resolveRange(
 }
 
 /**
+ * The part of a range the budget existed in. "Latest 6 months" in a budget of
+ * 2 months would otherwise divide every average by 6.
+ */
+export function monthsWithData(
+  { start, end }: { start: string; end: string },
+  earliestMonth: string,
+): { start: string; end: string } {
+  return start < earliestMonth && earliestMonth <= end
+    ? { start: earliestMonth, end }
+    : { start, end };
+}
+
+/**
  * The months to compare a range with: the 12 before it, or fewer when the
  * budget's history is shorter. Empty when the range starts at the beginning.
  */

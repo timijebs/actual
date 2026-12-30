@@ -281,9 +281,25 @@ export function CreateLocalAccountModal() {
                   />
                 )}
               </InlineField>
+              {(accountType === 'credit-card' ||
+                accountType === 'line-of-credit') && (
+                <Text
+                  style={{
+                    display: 'block',
+                    textAlign: 'right',
+                    fontSize: '0.8em',
+                    color: theme.pageTextLight,
+                    margin: '3px 0 0',
+                  }}
+                >
+                  <Trans>
+                    If you owe money on it, start with a minus: -250.
+                  </Trans>
+                </Text>
+              )}
               {balanceError && (
-                <FormError style={{ marginLeft: 75 }}>
-                  <Trans>Balance must be a number</Trans>
+                <FormError style={{ marginLeft: 75, color: theme.warningText }}>
+                  <Trans>Type the balance as a number, such as 250.</Trans>
                 </FormError>
               )}
 

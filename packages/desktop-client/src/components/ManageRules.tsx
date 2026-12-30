@@ -342,7 +342,9 @@ export function ManageRules({
         selection={
           <SelectedItemsButton<'delete'>
             id="selected-rules"
-            name={count => t('{{count}} rules', { count })}
+            name={count =>
+              count === 1 ? t('1 rule') : t('{{count}} rules', { count })
+            }
             items={[{ name: 'delete', text: t('Delete') }]}
             onSelect={onDeleteSelected}
           />
@@ -357,7 +359,14 @@ export function ManageRules({
           <RulesHeader />
           {filteredRules.length === 0 ? (
             <EmptyMessage>
-              <Trans>No rules</Trans>
+              {filter ? (
+                <Trans>No rule fits your search.</Trans>
+              ) : (
+                <Trans>
+                  No rules yet. A rule can fill in a category or rename a payee
+                  for you, each time a payment comes in.
+                </Trans>
+              )}
             </EmptyMessage>
           ) : (
             <InfiniteScrollWrapper loadMore={loadMore}>

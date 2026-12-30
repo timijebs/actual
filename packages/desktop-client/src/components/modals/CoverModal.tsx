@@ -167,7 +167,7 @@ export function CoverModal({
                 state.close();
               }}
             >
-              <Trans>Transfer</Trans>
+              <Trans>Cover</Trans>
             </Button>
           </View>
         </>

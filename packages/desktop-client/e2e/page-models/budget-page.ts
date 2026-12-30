@@ -245,7 +245,7 @@ export class BudgetPage {
       .click();
 
     await this.page
-      .getByRole('button', { name: 'Transfer to another category' })
+      .getByRole('button', { name: 'Move money to another category' })
       .click();
 
     await this.page.getByPlaceholder('(none)').click();
