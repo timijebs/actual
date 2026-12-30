@@ -476,6 +476,15 @@ export function Investments() {
           Unassigned.
         </Trans>
       </P>
+      <P>
+        <Trans>
+          Prices come from Yahoo, which needs no key and suits a server that is
+          only yours. If you share GuapWise or prefer an official source, press{' '}
+          <strong>Prices from Yahoo</strong> at the bottom of Holdings and paste
+          your own free Twelve Data key. That one covers US shares, funds and
+          crypto, not European exchanges, and allows 8 prices a minute.
+        </Trans>
+      </P>
     </>
   );
 }

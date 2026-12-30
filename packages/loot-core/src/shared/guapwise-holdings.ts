@@ -21,6 +21,20 @@ export const HOLDINGS_PREF = 'guapwise-holdings-';
 export const PRICES_PREF = 'guapwise-prices';
 /** Synced pref per account: 'true' hides its Market change rows. */
 export const HIDE_MARKET_PREF = 'guapwise-hide-market-';
+/** Synced pref: where prices come from (JSON, '' = the server's default). */
+export const PRICE_SOURCE_PREF = 'guapwise-price-source';
+
+/** Where live prices come from. */
+export type PriceSource =
+  /** The keyless default: fine for your own server, not for a public app. */
+  | { provider: 'yahoo' }
+  /** Twelve Data with the user's own free key (US shares, ETFs and crypto). */
+  | { provider: 'twelvedata'; key: string };
+
+export const DEFAULT_PRICE_SOURCE: PriceSource = { provider: 'yahoo' };
+
+/** Why a price provider turned a request down. */
+export type PriceProblem = 'bad-key' | 'limit';
 
 export type Holding = {
   id: string;
@@ -143,6 +157,30 @@ export function readPrices(value: string | null | undefined): SavedPrices {
     }
   }
   return prices;
+}
+
+/** The saved price source; the default when nothing valid is saved. */
+export function readPriceSource(value: string | null | undefined): PriceSource {
+  const saved = parse(value);
+  if (
+    isRecord(saved) &&
+    saved.provider === 'twelvedata' &&
+    typeof saved.key === 'string' &&
+    saved.key.trim() !== ''
+  ) {
+    return { provider: 'twelvedata', key: saved.key.trim() };
+  }
+  return DEFAULT_PRICE_SOURCE;
+}
+
+/** What is saved: nothing for the default, so it stays out of the budget. */
+export function serializePriceSource(source: PriceSource): string {
+  return source.provider === 'yahoo' ? '' : JSON.stringify(source);
+}
+
+/** The last four characters of a key, so it can be recognised, not read. */
+export function keyHint(key: string): string {
+  return key.length <= 4 ? '' : `…${key.slice(-4)}`;
 }
 
 /** Tickers that need a live price (a typed price replaces it). */

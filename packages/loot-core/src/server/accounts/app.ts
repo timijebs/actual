@@ -83,6 +83,7 @@ export type AccountHandlers = {
   'guapwise/holdings-save': typeof holdings.saveHoldings;
   'guapwise/market-refresh': typeof holdings.refreshMarket;
   'guapwise/price-search': typeof holdings.searchPrices;
+  'guapwise/price-source-save': typeof holdings.savePriceSource;
   'account-create': typeof createAccount;
   'account-close': typeof closeAccount;
   'account-reopen': typeof reopenAccount;
@@ -2014,6 +2015,7 @@ app.method(
 app.method('guapwise/holdings-save', mutator(undoable(holdings.saveHoldings)));
 app.method('guapwise/market-refresh', holdings.refreshMarket);
 app.method('guapwise/price-search', holdings.searchPrices);
+app.method('guapwise/price-source-save', holdings.savePriceSource);
 app.method('account-create', mutator(undoable(createAccount)));
 app.method('account-close', mutator(closeAccount));
 app.method('account-reopen', mutator(undoable(reopenAccount)));
