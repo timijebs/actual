@@ -154,7 +154,7 @@ function Library() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <Tile
               title={t('I am stuck')}
-              line={t('Tell us what you see, and what to do about it.')}
+              line={t('Find what you see, and what to do about it.')}
               onClick={() => void navigate('/guides/stuck')}
             />
             <Tile

@@ -65,7 +65,10 @@ export function goToShowMeStep(step: number) {
   }
 }
 
-/** Ends "Show me". The guide it was started from is still there. */
-export function stopShowMe() {
-  setState({ show: null });
+/**
+ * Ends "Show me". The guide it was started from is still there; on a phone
+ * it comes back small, so it doesn't cover what was just shown.
+ */
+export function stopShowMe({ isPhone = false } = {}) {
+  setState({ show: null, isSmall: isPhone || current.isSmall });
 }

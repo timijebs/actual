@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Trans } from 'react-i18next';
+import { Link as RouterLink } from 'react-router';
 
 import { css } from '@emotion/css';
 
@@ -93,8 +94,8 @@ export function GuideLink({
   children?: ReactNode;
 }) {
   return (
-    <a
-      href={`/guides/${to}`}
+    <RouterLink
+      to={`/guides/${to}`}
       className={linkClass}
       onClick={event => {
         // A plain click opens it right here, over the screen you are on
@@ -105,6 +106,6 @@ export function GuideLink({
       }}
     >
       {children}
-    </a>
+    </RouterLink>
   );
 }

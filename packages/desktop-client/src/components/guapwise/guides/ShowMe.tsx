@@ -82,6 +82,7 @@ function Spotlight({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
+  const { isNarrowWidth } = useResponsive();
   const { data: accounts } = useAccounts();
   const [box, setBox] = useState<Box | null>(null);
   const [isMissing, setIsMissing] = useState(false);
@@ -90,11 +91,15 @@ function Spotlight({
   const firstAccount =
     openAccounts.find(account => !account.offbudget) ?? openAccounts[0];
 
+  function stop() {
+    stopShowMe({ isPhone: isNarrowWidth });
+  }
+
   function moveOn() {
     if (next) {
       goToShowMeStep(index + 1);
     } else {
-      stopShowMe();
+      stop();
     }
   }
 
@@ -177,7 +182,7 @@ function Spotlight({
     const onClick = (event: MouseEvent) => onTargetClick(event);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && event.isTrusted) {
-        stopShowMe();
+        stopShowMe({ isPhone: isNarrowWidth });
       }
     };
     document.addEventListener('click', onClick, true);
@@ -186,7 +191,7 @@ function Spotlight({
       document.removeEventListener('click', onClick, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, []);
+  }, [isNarrowWidth]);
 
   if (!box && !isMissing) {
     return null;
@@ -259,7 +264,7 @@ function Spotlight({
               t('{{number}} of {{count}}', { number: index + 1, count })}
           </span>
           {next && (
-            <GuideButton kind="quiet" onClick={stopShowMe}>
+            <GuideButton kind="quiet" onClick={stop}>
               <Trans>Stop</Trans>
             </GuideButton>
           )}

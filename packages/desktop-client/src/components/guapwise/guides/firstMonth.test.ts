@@ -30,6 +30,15 @@ const started: FirstMonthState = {
 };
 
 describe('the guided first month', () => {
+  it('counts the money as handed out with a little left over', () => {
+    const facts = { ...emptyBudget, assigned: 66341 };
+    expect(doneByFacts({ ...facts, unassigned: 10 })).toContain('assign');
+    expect(doneByFacts({ ...facts, unassigned: 40000 })).not.toContain(
+      'assign',
+    );
+    expect(doneByFacts({ ...facts, unassigned: -500 })).not.toContain('assign');
+  });
+
   it('gives beginners the basics, and others a shorter way', () => {
     const ids = (path: 'new' | 'budgeted' | 'switching') =>
       stepsForPath(path).map(step => step.id);

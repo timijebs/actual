@@ -1,3 +1,5 @@
+import { MemoryRouter } from 'react-router';
+
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -23,7 +25,7 @@ const NOT_OURS =
 describe('the guides', () => {
   it.each(GUIDE_IDS)('%s has a text of its own, in our own words', id => {
     const Body = GUIDE_BODIES[id];
-    const { container } = render(<Body />);
+    const { container } = render(<Body />, { wrapper: MemoryRouter });
     expect(container.textContent?.length).toBeGreaterThan(200);
     expect(container.textContent).not.toMatch(NOT_OURS);
     // A value or tag that was left in the text

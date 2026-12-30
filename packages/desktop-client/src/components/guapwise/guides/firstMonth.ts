@@ -128,7 +128,12 @@ export function doneByFacts(facts: FirstMonthFacts): FirstMonthStepId[] {
       facts.categorised >= 10 ||
       (facts.categorised > 0 && facts.uncategorised === 0),
     categories: hasRead('categories'),
-    assign: facts.unassigned === 0 && facts.assigned > 0,
+    // A little left over, or already set aside for next month, is fine
+    assign:
+      facts.unassigned !== null &&
+      facts.assigned > 0 &&
+      facts.unassigned >= 0 &&
+      facts.unassigned <= facts.assigned * 0.05,
     bills: facts.schedules > 0,
     targets: facts.targets > 0,
     weekly: hasRead('weekly-five'),
