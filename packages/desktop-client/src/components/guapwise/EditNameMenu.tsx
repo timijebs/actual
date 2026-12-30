@@ -127,6 +127,7 @@ export function EditNameMenu(props: EditNameMenuProps) {
         type="button"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
+        data-guide={props.kind === 'category' ? 'category-name' : undefined}
         title={t('Rename, hide or delete')}
         onClick={() => {
           setName(currentName);

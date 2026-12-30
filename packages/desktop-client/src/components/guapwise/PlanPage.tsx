@@ -20,6 +20,7 @@ import { BankLinkBanner } from './BankLinkBanner';
 import { CarryOverCard } from './CarryOverCard';
 import { CategoryPane } from './CategoryPane';
 import { FilterChips } from './FilterChips';
+import { FirstMonthCard } from './guides/FirstMonthCard';
 import { ImportCheckCard } from './ImportCheckCard';
 import { InstallBanner } from './InstallBanner';
 import { PlanHeader } from './PlanHeader';
@@ -204,6 +205,7 @@ function EnvelopePlan() {
           />
 
           <BankLinkBanner />
+          <FirstMonthCard />
           <InstallBanner />
 
           <div

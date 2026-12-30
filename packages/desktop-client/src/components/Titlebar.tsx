@@ -102,6 +102,7 @@ function PrivacyButton({ style }: PrivacyButtonProps) {
     >
       <Button
         variant="bare"
+        data-guide="privacy"
         aria-label={
           isPrivacyEnabled
             ? t('Disable privacy mode')

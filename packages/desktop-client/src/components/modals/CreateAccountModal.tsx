@@ -86,7 +86,7 @@ export function CreateAccountModal({
               </>
             ) : (
               <>
-                <View style={{ gap: 10 }}>
+                <View data-guide="account-form" style={{ gap: 10 }}>
                   <InitialFocus>
                     <Button
                       variant="primary"

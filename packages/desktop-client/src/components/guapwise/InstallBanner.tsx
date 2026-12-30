@@ -5,6 +5,7 @@ import { useLocalStorage } from 'usehooks-ts';
 
 import { useNavigate } from '#hooks/useNavigate';
 
+import { useIsFirstMonthBusy } from './guides/FirstMonthCard';
 import { promptInstall } from './installPrompt';
 import { gw } from './tokens';
 import { useInstall } from './useInstall';
@@ -28,12 +29,14 @@ export function InstallBanner({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { installed, canPrompt } = useInstall();
+  const isFirstMonthBusy = useIsFirstMonthBusy();
   const [hidden, setHidden] = useLocalStorage<boolean>(
     'guapwise-install-offer-hidden',
     false,
   );
 
-  if (installed || hidden) {
+  // One thing at a time: the guided first month goes first
+  if (installed || hidden || isFirstMonthBusy) {
     return null;
   }
 

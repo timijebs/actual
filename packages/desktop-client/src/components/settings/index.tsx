@@ -36,6 +36,7 @@ import { CurrencySettings } from './Currency';
 import { ExperimentalFeatures } from './Experimental';
 import { ExportBudget } from './Export';
 import { FormatSettings } from './Format';
+import { GuideSettings } from './GuideSettings';
 import { RepairTransactions } from './RepairTransactions';
 import { ResetCache, ResetSync } from './Reset';
 import { SettingsBackButton } from './SettingsBackButton';
@@ -224,6 +225,7 @@ export function GeneralSettings() {
           no budget type (always envelopes), no language picker. */}
       <FormatSettings />
       <SidebarSettings />
+      <GuideSettings />
       {isCurrencyExperimentalEnabled && <CurrencySettings />}
       {(serverURL || appLockStatus) && (
         <SettingsGroup title={t('Security')}>
@@ -253,7 +255,9 @@ export function AiSettings() {
 
   return (
     <SettingsSections title={t('Connect your AI')}>
-      <ConnectAi />
+      <View data-guide="connect-ai" style={{ gap: spacing.xl }}>
+        <ConnectAi />
+      </View>
     </SettingsSections>
   );
 }

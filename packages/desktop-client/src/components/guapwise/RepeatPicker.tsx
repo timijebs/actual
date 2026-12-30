@@ -48,6 +48,7 @@ export function RepeatPicker({ value, onChange }: RepeatPickerProps) {
     >
       <button
         type="button"
+        data-guide="repeat"
         onMouseDown={keepFocus}
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}

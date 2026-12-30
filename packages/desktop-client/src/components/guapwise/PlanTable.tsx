@@ -475,6 +475,7 @@ export function PlanTable({
 
   return (
     <div
+      data-guide="budget-table"
       style={{
         flex: '1 1 640px',
         minWidth: 0,
@@ -664,6 +665,7 @@ export function PlanTable({
               <Trans>Category</Trans>
             </span>
             <span
+              data-guide="add-group"
               style={{
                 marginLeft: 'auto',
                 letterSpacing: 0,
@@ -1585,6 +1587,8 @@ function CategoryMonthCells({
         <button
           ref={moveRef}
           type="button"
+          data-guide="available"
+          data-overspent={numbers.balance < 0}
           aria-haspopup="dialog"
           aria-expanded={isMoveOpen}
           aria-label={t('Move money for {{name}}', { name: category.name })}
@@ -1809,6 +1813,7 @@ function AssignedInput({ value, label, onSave }: AssignedInputProps) {
   return (
     <button
       type="button"
+      data-guide="assigned-cell"
       aria-label={t('Edit assigned for {{name}}', { name: label })}
       onClick={() => setDraft(format.forEdit(value))}
       className={`gw-assigned ${css({
@@ -1888,6 +1893,8 @@ type ToolbarButtonProps = {
   style?: CSSProperties;
   /** Greyed out and not pressable, for Undo with nothing to undo. */
   isDisabled?: boolean;
+  /** The name "Show me" points at it by. */
+  guide?: string;
   onPress: () => void;
 };
 
@@ -1953,7 +1960,7 @@ export function UndoRedoButtons({
   const { canUndo, canRedo } = useUndoAvailability();
   return (
     <>
-      <ToolbarButton onPress={onUndo} isDisabled={!canUndo}>
+      <ToolbarButton onPress={onUndo} isDisabled={!canUndo} guide="undo">
         <UndoIcon />
         <Trans>Undo</Trans>
       </ToolbarButton>
@@ -1973,11 +1980,13 @@ function ToolbarButton({
   label,
   style,
   isDisabled,
+  guide,
   onPress,
 }: ToolbarButtonProps) {
   return (
     <button
       type="button"
+      data-guide={guide}
       onClick={onPress}
       disabled={isDisabled}
       aria-label={label}

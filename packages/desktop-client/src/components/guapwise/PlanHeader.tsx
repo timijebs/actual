@@ -393,6 +393,7 @@ function ReadyToAssign({
 
   return (
     <div
+      data-guide="unassigned"
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -439,6 +440,7 @@ function ReadyToAssign({
           <button
             ref={triggerRef}
             type="button"
+            data-guide="assign-button"
             aria-haspopup="dialog"
             aria-expanded={isOpen}
             onClick={() => {
@@ -475,6 +477,7 @@ function ReadyToAssign({
           >
             <div
               role="tablist"
+              data-guide="assign-ways"
               aria-label={t('How to assign')}
               style={{
                 display: 'grid',

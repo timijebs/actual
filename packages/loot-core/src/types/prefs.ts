@@ -105,6 +105,10 @@ export type SyncedPrefs = Partial<
     | `guapwise-holdings-${string}`
     // GuapWise: the last prices fetched for those holdings (JSON).
     | 'guapwise-prices'
+    // GuapWise: how far someone is in the guided first month (JSON), and
+    // the guides they opened (JSON list). Kept out of Undo.
+    | 'guapwise-guide-first-month'
+    | 'guapwise-guide-read'
     // GuapWise: 'true' when a register hides its Market change rows.
     | `guapwise-hide-market-${string}`,
     string
@@ -140,7 +144,6 @@ export type LocalPrefs = Partial<{
   'budget.showHiddenCategories': boolean;
   'budget.startMonth': string;
   'flags.updateNotificationShownForVersion': string;
-  'tour.introSeen': boolean;
   'schedules.showCompleted': boolean;
   reportsViewLegend: boolean;
   reportsViewSummary: boolean;

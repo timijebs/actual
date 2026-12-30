@@ -149,7 +149,7 @@ export function CreateLocalAccountModal() {
             }
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
-          <View>
+          <View data-guide="account-form">
             {!isUsingServer && (
               <Text
                 style={{

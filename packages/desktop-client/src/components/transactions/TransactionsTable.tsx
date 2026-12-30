@@ -2533,6 +2533,8 @@ const Transaction = memo(function Transaction({
         ref={rowRef}
         {...dragProps}
         {...(pulse && { 'data-pulse': true })}
+        {...(!isPreview && { 'data-guide': 'transaction-row' })}
+        {...(selected && { 'data-guide-picked': true })}
         onClickCapture={onRowClickCapture}
         onMouseDownCapture={(e: ReactMouseEvent<HTMLDivElement>) => {
           // Stop Shift-click from also highlighting the text in between.

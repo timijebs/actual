@@ -71,6 +71,7 @@ export function MoveMoney({
 
   return (
     <form
+      data-guide="move-form"
       onSubmit={onSubmit}
       style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
     >

@@ -946,6 +946,7 @@ export function SelectedItemsButton<Name extends string>({
       <View
         ref={barRef}
         role="toolbar"
+        data-guide="selection-bar"
         aria-label={t('Selected transactions')}
         style={{
           position: 'fixed',

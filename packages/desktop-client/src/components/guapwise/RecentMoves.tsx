@@ -36,6 +36,7 @@ export function RecentMoves({
       <button
         ref={triggerRef}
         type="button"
+        data-guide="money-moves"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label={isIconOnly ? t('Money moves') : undefined}

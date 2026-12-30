@@ -372,7 +372,11 @@ function TargetCard({
               to stay on track.
             </Trans>
           </p>
-          <PaneButton onPress={() => setIsEditing(true)} isPrimary>
+          <PaneButton
+            onPress={() => setIsEditing(true)}
+            isPrimary
+            guide="target-button"
+          >
             <Trans>Create target</Trans>
           </PaneButton>
         </>
@@ -565,10 +569,11 @@ function TargetCard({
             value={format(result.eventually ?? need, 'financial')}
             isBold
           />
-          <PaneButton onPress={() => setIsEditing(true)}>
+          <PaneButton onPress={() => setIsEditing(true)} guide="target-button">
             <Trans>Edit target</Trans>
           </PaneButton>
           <label
+            data-guide="pause-target"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -884,15 +889,19 @@ function NotesCard({
 function PaneButton({
   children,
   isPrimary,
+  guide,
   onPress,
 }: {
   children: ReactNode;
   isPrimary?: boolean;
+  /** The name "Show me" points at it by. */
+  guide?: string;
   onPress: () => void;
 }) {
   return (
     <button
       type="button"
+      data-guide={guide}
       onClick={onPress}
       className={css({
         width: '100%',

@@ -3,6 +3,7 @@ import type { ComponentType, ReactNode, SVGProps } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import {
+  SvgBookReference,
   SvgCog,
   SvgLibrary,
   SvgPiggyBank,
@@ -16,6 +17,9 @@ import { View } from '@actual-app/components/view';
 import { css } from '@emotion/css';
 import { Command } from 'cmdk';
 
+import { GUIDE_IDS, isGuideId } from '#components/guapwise/guides/guideIds';
+import { openGuide } from '#components/guapwise/guides/guideStore';
+import { useGuideInfo } from '#components/guapwise/guides/useGuides';
 import { getSidebarMenuItemPath } from '#components/sidebar/sidebarMenu';
 import { useSidebarMenuItemDetails } from '#components/sidebar/useSidebarMenuItemDetails';
 import { useAccounts } from '#hooks/useAccounts';
@@ -34,7 +38,6 @@ import {
 } from '#spreadsheet/bindings';
 
 import { CellValue, CellValueText } from './spreadsheet/CellValue';
-import { useTour } from './tour/TourProvider';
 
 type SearchableItem = {
   id: string;
@@ -97,7 +100,7 @@ export function CommandBar() {
   const navigate = useNavigate();
   const [budgetName] = useMetadataPref('budgetName');
   const { modalStack } = useModalState();
-  const { startTour } = useTour();
+  const guides = useGuideInfo();
 
   const { availableItems: menuItems } = useSidebarMenu();
   const menuItemDetails = useSidebarMenuItemDetails();
@@ -232,17 +235,22 @@ export function CommandBar() {
     },
     {
       key: 'help',
-      heading: t('Help'),
+      heading: t('Guides'),
       items: [
-        {
-          id: 'start-tour',
-          name: t('Take a tour of {{appName}}', { appName: 'Actual' }),
-          Icon: SvgHelp,
-        },
+        { id: 'stuck', name: t('I am stuck'), Icon: SvgHelp },
+        ...GUIDE_IDS.map(id => ({
+          id,
+          name: guides[id].title,
+          Icon: SvgBookReference,
+        })),
       ],
-      onSelect: () => {
-        setOpen(false);
-        startTour();
+      onSelect: ({ id }) => {
+        if (isGuideId(id)) {
+          setOpen(false);
+          openGuide(id);
+        } else {
+          handleNavigate('/guides/stuck');
+        }
       },
     },
   ];

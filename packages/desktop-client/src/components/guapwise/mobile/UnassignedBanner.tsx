@@ -26,6 +26,7 @@ export function UnassignedBanner({ month }: { month: string }) {
 
   return (
     <div
+      data-guide="unassigned"
       style={{
         display: 'flex',
         alignItems: 'center',

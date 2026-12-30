@@ -8,6 +8,7 @@ import { css } from '@emotion/css';
 
 import { gw } from '#components/guapwise/tokens';
 import { useSidebarOnOpen } from '#components/guapwise/useSidebarOnOpen';
+import { MobileHeaderInSlot } from '#components/Page';
 import { useAccounts } from '#hooks/useAccounts';
 
 import {
@@ -97,6 +98,7 @@ export function ReflectPage() {
         fontFamily: gw.font,
       }}
     >
+      <MobileHeaderInSlot title={t('Insights')} />
       <main
         style={{
           boxSizing: 'border-box',
@@ -110,6 +112,7 @@ export function ReflectPage() {
       >
         <div
           role="tablist"
+          data-guide="insights-tabs"
           aria-label={t('Reports')}
           style={{
             display: 'flex',
@@ -124,6 +127,7 @@ export function ReflectPage() {
               <button
                 key={id}
                 type="button"
+                data-guide={`insights-${id}`}
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => setTab(id)}
