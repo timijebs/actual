@@ -239,7 +239,7 @@ export function InstallGuide() {
         <Card>
           <Text>
             {t(
-              'Installing does not copy your budget. If your budget lives on your own GuapWise server, open the same address on each device and sign in, and every device shows the same budget. If it lives only in this browser, it stays on this device. To move it, use Export under Settings, General, then Import on the other device.',
+              'Installing does not copy your budget. If your budget lives on your own GuapWise server, open the same address on each device and sign in, and every device shows the same budget. If it lives only in this browser, it stays on this device. To move it, use Export under Settings, General, then Import on the other device. In Chrome or Edge, Settings, General can also save a daily copy to a folder, so keep one: it is your safety net. See the guide Keeping a copy of your budget.',
             )}
           </Text>
         </Card>

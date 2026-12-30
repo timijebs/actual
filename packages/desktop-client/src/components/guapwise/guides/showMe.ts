@@ -45,6 +45,7 @@ export const GUIDE_TARGETS = {
   'insights-outlook': '[data-guide="insights-outlook"]',
   'switch-file': '[data-guide="switch-file"]',
   'connect-ai': '[data-guide="connect-ai"]',
+  'backup-folder': '[data-guide="backup-folder"]',
   'quick-add': '[data-guide="quick-add"]',
   'phone-accounts': '[data-guide="phone-accounts"]',
 } as const;
@@ -58,7 +59,13 @@ export type ShowMeStep = {
    * The screen it is on. 'account' is the first account's own screen.
    * Without one the step stays on the screen it is on.
    */
-  go?: '/budget' | '/accounts' | '/settings/ai' | '/reports' | 'account';
+  go?:
+    | '/budget'
+    | '/accounts'
+    | '/settings/ai'
+    | '/settings/general'
+    | '/reports'
+    | 'account';
   /** The Insights tab to open, with `go: '/reports'`. */
   tab?: 'breakdown' | 'age-of-money' | 'outlook';
   /** The user clicks the target themselves, which moves on. */
@@ -461,6 +468,15 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         target: 'account-menu',
         text: t('Unlink account is in this menu, for a linked account.'),
         missing: noAccount,
+      },
+    ],
+    backups: [
+      {
+        go: '/settings/general',
+        target: 'backup-folder',
+        text: t(
+          'Choose a folder here and GuapWise keeps a daily copy in it. Export, just above, saves one copy whenever you like.',
+        ),
       },
     ],
     'connect-ai': [
