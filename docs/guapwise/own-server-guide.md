@@ -89,6 +89,7 @@ Browsers and Enable Banking need a name with HTTPS, not a bare number.
    ```
 
    On the first connection it asks about a fingerprint: answer `yes`. On Windows, if it complains the key file is too open, right-click the key, Properties, Security, and remove every user except yourself.
+
 2. Download the setup script and run it (replace the address with yours):
 
    ```
@@ -97,6 +98,7 @@ Browsers and Enable Banking need a name with HTTPS, not a bare number.
    ```
 
    It does seven things, and prints each: checks your name points at this server, adds spare memory (small servers run short), installs Docker, opens ports 80 and 443 on the server's own firewall, writes the app's settings to `/opt/guapwise`, sets up a nightly backup, and starts everything. The first download is about 300 MB, so give it a few minutes.
+
 3. At the end it says `SUCCESS`. Open `https://mybudget.duckdns.org` in your browser. You should see the GuapWise start page with the padlock.
 4. The first time, GuapWise asks you to **choose a server password**. Pick a long one and store it in a password manager. There is no email reset: if you lose it, the data stays but you must reset it on the server by following the app's own instructions.
 
