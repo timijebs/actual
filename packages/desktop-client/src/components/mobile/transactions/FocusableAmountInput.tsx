@@ -15,18 +15,13 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import {
   amountToInteger,
-  appendDecimals,
   currencyToAmount,
-  reapplyThousandSeparators,
 } from '@actual-app/core/shared/util';
 import { css } from '@emotion/css';
 
 import { makeAmountFullStyle } from '#components/budget/util';
-import {
-  caretBeforeDigits,
-  getInputType,
-  useCaretAfterRender,
-} from '#hooks/useCaretAfterRender';
+import { formatTypedAmount } from '#components/guapwise/typedAmount';
+import { getInputType, useCaretAfterRender } from '#hooks/useCaretAfterRender';
 import { useFormat } from '#hooks/useFormat';
 import { useMergedRefs } from '#hooks/useMergedRefs';
 import { useSyncedPref } from '#hooks/useSyncedPref';
@@ -145,21 +140,17 @@ const AmountInput = memo(function AmountInput({
     caret: number | null,
     inputType: string,
   ) => {
-    let text = rawText;
-    if (format.currency.decimalPlaces === 0) {
-      // Typed digits are whole units, whatever the hideFraction setting
-      text = format.forEdit(amountToInteger(Number(text.replace(/\D/g, ''))));
-    } else {
-      text = appendDecimals(
-        reapplyThousandSeparators(text),
-        String(hideFraction) === 'true',
-      );
-    }
+    const typed = formatTypedAmount(rawText, caret ?? rawText.length, {
+      decimals:
+        format.currency.decimalPlaces === 0 || String(hideFraction) === 'true'
+          ? 0
+          : 2,
+      inputType,
+    });
     if (caret !== null) {
-      const digitsAfter = rawText.slice(caret).replace(/\D/g, '').length;
-      setCaret(caretBeforeDigits(text, digitsAfter, inputType));
+      setCaret(typed.caret);
     }
-    updateText(text);
+    updateText(typed.text);
   };
 
   const onPaste: HTMLProps<HTMLInputElement>['onPaste'] = e => {

@@ -44,6 +44,7 @@
     "#components/guapwise/planUtils": "./src/components/guapwise/planUtils.ts",
     "#components/guapwise/starterSetup": "./src/components/guapwise/starterSetup.ts",
     "#components/guapwise/tokens": "./src/components/guapwise/tokens.ts",
+    "#components/guapwise/typedAmount": "./src/components/guapwise/typedAmount.ts",
     "#components/guapwise/unassignedCategory": "./src/components/guapwise/unassignedCategory.ts",
     "#components/guapwise/useSidebarOnOpen": "./src/components/guapwise/useSidebarOnOpen.ts",
     "#components/guapwise/transferPick": "./src/components/guapwise/transferPick.ts",

@@ -19,7 +19,6 @@ import { AmountInput } from '#components/util/AmountInput';
 import { useCategories } from '#hooks/useCategories';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useInitialMount } from '#hooks/useInitialMount';
-import { useSyncedPref } from '#hooks/useSyncedPref';
 import { pushModal } from '#modals/modalsSlice';
 import type { Modal as ModalType } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
@@ -35,7 +34,6 @@ export function CoverModal({
   onSubmit,
 }: CoverModalProps) {
   const { t } = useTranslation();
-  const [hideFraction] = useSyncedPref('hideFraction');
   const mobileCalculatorEnabled = useFeatureFlag('mobileCalculator');
 
   const { data: { grouped: originalCategoryGroups } = { grouped: [] } } =
@@ -131,7 +129,6 @@ export function CoverModal({
               <InitialFocus>
                 <AmountInput
                   value={amount}
-                  autoDecimals={String(hideFraction) !== 'true'}
                   style={amountStyle}
                   inputStyle={{
                     height: styles.mobileMinHeight,

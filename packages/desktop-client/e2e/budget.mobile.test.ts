@@ -390,8 +390,7 @@ budgetTypes.forEach(budgetType => {
 
       const budgetAmount = 123;
 
-      // Set to 123.00
-      await budgetMenuModal.setBudgetAmount(`${budgetAmount}00`);
+      await budgetMenuModal.setBudgetAmount(String(budgetAmount));
 
       const budgetedButton =
         await budgetPage.getButtonForBudgeted(categoryName);

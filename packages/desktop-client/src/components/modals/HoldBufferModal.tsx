@@ -13,7 +13,6 @@ import { FieldLabel } from '#components/mobile/MobileForms';
 import { CalculatorAmountInput } from '#components/mobile/transactions/CalculatorAmountInput';
 import { AmountInput } from '#components/util/AmountInput';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
-import { useSyncedPref } from '#hooks/useSyncedPref';
 import type { Modal as ModalType } from '#modals/modalsSlice';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
@@ -24,7 +23,6 @@ type HoldBufferModalProps = Extract<
 
 export function HoldBufferModal({ onSubmit }: HoldBufferModalProps) {
   const { t } = useTranslation(); // Initialize i18next
-  const [hideFraction] = useSyncedPref('hideFraction');
   const mobileCalculatorEnabled = useFeatureFlag('mobileCalculator');
   const available = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
   const [amount, setAmount] = useState<number>(available);
@@ -75,7 +73,6 @@ export function HoldBufferModal({ onSubmit }: HoldBufferModalProps) {
               <InitialFocus>
                 <AmountInput
                   value={amount}
-                  autoDecimals={String(hideFraction) !== 'true'}
                   zeroSign="+"
                   style={amountStyle}
                   inputStyle={{

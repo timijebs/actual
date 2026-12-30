@@ -27,18 +27,14 @@ import { evalArithmetic } from '@actual-app/core/shared/arithmetic';
 import { isIOS } from '@actual-app/core/shared/platform';
 import {
   amountToInteger,
-  appendDecimals,
   currencyToInteger,
   getNumberFormat,
 } from '@actual-app/core/shared/util';
 import { css, cx } from '@emotion/css';
 
 import { makeAmountFullStyle } from '#components/budget/util';
-import {
-  caretBeforeDigits,
-  getInputType,
-  useCaretAfterRender,
-} from '#hooks/useCaretAfterRender';
+import { formatTypedAmount } from '#components/guapwise/typedAmount';
+import { getInputType, useCaretAfterRender } from '#hooks/useCaretAfterRender';
 import { useFormat } from '#hooks/useFormat';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 
@@ -503,31 +499,26 @@ const SINGLE_NUMBER = /^-?[^-+*/^()]+$/;
 const TRAILING_OPERATORS = /[-+*/^(\s]+$/;
 const NUMBER_CHAR = /[^-+*/^() ]/;
 
-// Typed digits fill in from the cents, like the amount input this replaces:
-// 1, 2, 3 reads 1.23. A number right after *, / or ^ is left as typed, so
-// "* 2" doubles instead of multiplying by 0.02.
+// Tidies the number being typed, like the plain amount input does. A number
+// right after *, / or ^ is a factor, not an amount, and is left as typed.
 function formatNumberAtCaret(text: string, caret: number, inputType: string) {
   const { start, end, isFactor } = findNumber(text, caret, caret);
   if (isFactor) {
     return null;
   }
 
-  const digits = text.slice(start, end).replace(/\D/g, '');
-  const isZeroed = inputType.startsWith('delete') && Number(digits) === 0;
-  // Deleting a number's last digit clears it. Inside an expression it stays
-  // 0.00 instead, so the expression still adds up.
+  const typed = formatTypedAmount(text.slice(start, end), caret - start, {
+    decimals: 2,
+    inputType,
+  });
+  // Deleting a number inside an expression leaves a zero, so the expression
+  // still adds up
   const isLast = text.slice(end).trim() === '';
-  const formatted =
-    isZeroed && !isLast
-      ? appendDecimals('0')
-      : digits === '' || isZeroed
-        ? ''
-        : appendDecimals(digits);
-  const digitsAfterCaret = text.slice(caret, end).replace(/\D/g, '').length;
+  const formatted = typed.text === '' && !isLast ? '0' : typed.text;
 
   return {
     text: text.slice(0, start) + formatted + text.slice(end),
-    caret: start + caretBeforeDigits(formatted, digitsAfterCaret, inputType),
+    caret: start + (typed.text === '' ? formatted.length : typed.caret),
   };
 }
 
