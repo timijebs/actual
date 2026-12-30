@@ -24,9 +24,9 @@ import type {
 } from '@actual-app/core/types/models';
 import { css, cx } from '@emotion/css';
 
-import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { makeAmountFullStyle } from '#components/budget/util';
 import { FinancialText } from '#components/FinancialText';
+import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { useCategories } from '#hooks/useCategories';
 import { useSheetValue } from '#hooks/useSheetValue';
 import { useSyncedPref } from '#hooks/useSyncedPref';
@@ -465,7 +465,6 @@ function CategoryItem({
   >(balanceBinding);
 
   const isToBudgetItem = item.id === 'to-budget' || !!asUnassigned;
-  const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget);
 
   return (
     <button
@@ -498,38 +497,37 @@ function CategoryItem({
           {asUnassigned ? t('Unassigned') : item.name}
           {item.hidden || item.group?.hidden ? ' ' + t('(hidden)') : ''}
         </TextOneLine>
-        <TextOneLine
-          style={{
-            display: !showBalances ? 'none' : undefined,
-            marginLeft: 5,
-            flexShrink: 0,
-            ...makeAmountFullStyle((isToBudgetItem ? toBudget : balance) || 0, {
-              positiveColor: theme.noticeTextMenu,
-              negativeColor: theme.errorTextMenu,
-              zeroColor: 'inherit',
-            }),
-          }}
-        >
-          {isToBudgetItem
-            ? toBudget != null && (
-                <>
-                  {' '}
-                  <FinancialText>
-                    {integerToCurrency(toBudget || 0)}
-                  </FinancialText>
-                </>
-              )
-            : balance != null && (
-                <>
-                  {' '}
-                  <FinancialText>
-                    {integerToCurrency(balance || 0)}
-                  </FinancialText>
-                </>
-              )}
-        </TextOneLine>
+        {showBalances &&
+          (isToBudgetItem ? (
+            <UnassignedAmount />
+          ) : (
+            balance != null && <ItemAmount amount={balance} />
+          ))}
       </View>
     </button>
+  );
+}
+
+function UnassignedAmount() {
+  return <ItemAmount amount={useUnassigned() ?? 0} />;
+}
+
+function ItemAmount({ amount }: { amount: number }) {
+  return (
+    <TextOneLine
+      style={{
+        marginLeft: 5,
+        flexShrink: 0,
+        ...makeAmountFullStyle(amount, {
+          positiveColor: theme.noticeTextMenu,
+          negativeColor: theme.errorTextMenu,
+          zeroColor: 'inherit',
+        }),
+      }}
+    >
+      {' '}
+      <FinancialText>{integerToCurrency(amount)}</FinancialText>
+    </TextOneLine>
   );
 }
 

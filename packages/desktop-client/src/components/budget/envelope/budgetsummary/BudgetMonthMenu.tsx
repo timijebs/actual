@@ -64,19 +64,19 @@ export function useBudgetMonthMenu({
   };
 
   const items: MenuItemObject<string>[] = [
-    { name: 'copy-last', text: t("Copy last month's budget") },
-    { name: 'set-zero', text: t('Set budgets to zero') },
+    { name: 'copy-last', text: t('Same as last month') },
+    { name: 'set-zero', text: t('Clear assigned amounts') },
     {
       name: 'set-3-avg',
-      text: t('Set budgets to 3 month average'),
+      text: t('Assign the 3 month average'),
     },
     {
       name: 'set-6-avg',
-      text: t('Set budgets to 6 month average'),
+      text: t('Assign the 6 month average'),
     },
     {
       name: 'set-12-avg',
-      text: t('Set budgets to 12 month average'),
+      text: t('Assign the 12 month average'),
     },
     ...(isGoalTemplatesEnabled
       ? [

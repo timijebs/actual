@@ -175,7 +175,7 @@ export function BudgetCell<
     <CellValue
       binding={binding}
       type="financial"
-      aria-label={t('Budgeted amount for {{categoryName}} category', {
+      aria-label={t('Assigned amount for {{categoryName}} category', {
         categoryName: category.name,
       })}
       {...props}

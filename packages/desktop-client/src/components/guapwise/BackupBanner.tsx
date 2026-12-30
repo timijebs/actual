@@ -135,7 +135,9 @@ export function BackupBanner({ compact = false }: { compact?: boolean }) {
         flexWrap: compact ? 'wrap' : 'nowrap',
       }}
     >
-      <span style={{ flex: 1, minWidth: 0 }}>{message}</span>
+      <span style={{ flex: compact ? '1 1 100%' : 1, minWidth: 0 }}>
+        {message}
+      </span>
       <button
         type="button"
         className={button}

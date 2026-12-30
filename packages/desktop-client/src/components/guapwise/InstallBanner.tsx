@@ -67,7 +67,7 @@ export function InstallBanner({ compact = false }: { compact?: boolean }) {
         flexWrap: compact ? 'wrap' : 'nowrap',
       }}
     >
-      <span style={{ flex: 1, minWidth: 0 }}>
+      <span style={{ flex: compact ? '1 1 100%' : 1, minWidth: 0 }}>
         {t(
           'Put GuapWise on this device: its own icon, its own window, faster to open.',
         )}

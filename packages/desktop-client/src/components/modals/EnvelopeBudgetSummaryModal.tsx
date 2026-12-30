@@ -12,7 +12,7 @@ import type { CategoryEntity } from '@actual-app/core/types/models/category';
 
 import { ToBudgetAmount } from '#components/budget/envelope/budgetsummary/ToBudgetAmount';
 import { TotalsList } from '#components/budget/envelope/budgetsummary/TotalsList';
-import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
+import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { ToBudgetSheetActions } from '#components/mobile/budget/ToBudgetSheetActions';
 import { MobileSheet } from '#components/mobile/MobileSheet';
 import { useCategoriesById } from '#hooks/useCategories';
@@ -23,7 +23,6 @@ import { useUndo } from '#hooks/useUndo';
 import { collapseModals, pushModal } from '#modals/modalsSlice';
 import type { Modal as ModalType } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
-import { envelopeBudget } from '#spreadsheet/bindings';
 
 type EnvelopeBudgetSummaryModalProps = Extract<
   ModalType,
@@ -39,11 +38,7 @@ export function EnvelopeBudgetSummaryModal({
   const locale = useLocale();
   const dispatch = useDispatch();
   const prevMonthName = formatMonth(prevMonth(month), 'MMM', locale);
-  const sheetValue =
-    useEnvelopeSheetValue({
-      name: envelopeBudget.toBudget,
-      value: 0,
-    }) ?? 0;
+  const unassigned = useUnassigned() ?? 0;
 
   const { showUndoNotification } = useUndo();
   const {
@@ -58,9 +53,9 @@ export function EnvelopeBudgetSummaryModal({
         modal: {
           name: 'transfer',
           options: {
-            title: t('Transfer to category'),
+            title: t('Move to a category'),
             month,
-            amount: sheetValue,
+            amount: unassigned,
             onSubmit: (amount, toCategoryId) => {
               void onBudgetAction(month, 'transfer-available', {
                 amount,
@@ -69,7 +64,7 @@ export function EnvelopeBudgetSummaryModal({
               });
               dispatch(collapseModals({ rootModalName: 'transfer' }));
               showUndoNotification({
-                message: t('Transferred {{amount}} to {{categoryName}}', {
+                message: t('Moved {{amount}} to {{categoryName}}', {
                   amount: format(amount, 'financial'),
                   categoryName: categoriesById[toCategoryId].name,
                 }),
@@ -87,10 +82,10 @@ export function EnvelopeBudgetSummaryModal({
         modal: {
           name: 'cover',
           options: {
-            title: t('Cover overbudgeted'),
+            title: t('Assigned too much'),
             month,
             showToBeBudgeted: false,
-            amount: sheetValue,
+            amount: unassigned,
             onSubmit: (amount, categoryId) => {
               void onBudgetAction(month, 'cover-overbudgeted', {
                 category: categoryId,
@@ -99,7 +94,7 @@ export function EnvelopeBudgetSummaryModal({
               });
               dispatch(collapseModals({ rootModalName: 'cover' }));
               showUndoNotification({
-                message: t('Covered overbudgeted from {{categoryName}}', {
+                message: t('Taken back from {{categoryName}}', {
                   categoryName: categoriesById[categoryId].name,
                 }),
               });
@@ -128,7 +123,7 @@ export function EnvelopeBudgetSummaryModal({
   };
 
   return (
-    <MobileSheet name="envelope-budget-summary" title={t('Budget Summary')}>
+    <MobileSheet name="envelope-budget-summary" title={t('Unassigned')}>
       {({ close }) => (
         <SheetNameProvider name={sheetForMonth(month)}>
           <View
