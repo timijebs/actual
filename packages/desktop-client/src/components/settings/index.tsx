@@ -16,6 +16,7 @@ import { isElectron } from '@actual-app/core/shared/environment';
 
 import { closeBudget } from '#budgetfiles/budgetfilesSlice';
 import { FormField, FormLabel } from '#components/forms';
+import { ConnectAi } from '#components/guapwise/ConnectAi';
 import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
 import { MobilePageHeader, Page } from '#components/Page';
 import { useServerURL, useServerVersion } from '#components/ServerContext';
@@ -242,6 +243,16 @@ export function GeneralSettings() {
         {isElectron() && <Backups />}
         <ExportBudget />
       </SettingsGroup>
+    </SettingsSections>
+  );
+}
+
+export function AiSettings() {
+  const { t } = useTranslation();
+
+  return (
+    <SettingsSections title={t('Connect your AI')}>
+      <ConnectAi />
     </SettingsSections>
   );
 }

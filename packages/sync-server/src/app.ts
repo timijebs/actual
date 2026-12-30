@@ -10,6 +10,7 @@ import rateLimit from 'express-rate-limit';
 import { bootstrap } from './account-db';
 import * as accountApp from './app-account';
 import * as adminApp from './app-admin';
+import { connectAi } from './app-ai/app-ai';
 import * as akahuApp from './app-akahu/app-akahu.js';
 import * as apiKeysApp from './app-api-keys';
 import * as corsApp from './app-cors-proxy';
@@ -80,6 +81,8 @@ if (config.get('corsProxy.enabled')) {
 
 app.use('/admin', adminApp.handlers);
 app.use('/openid', openidApp.handlers);
+
+connectAi(app);
 
 app.get('/mode', (req, res) => {
   res.send(config.get('mode'));

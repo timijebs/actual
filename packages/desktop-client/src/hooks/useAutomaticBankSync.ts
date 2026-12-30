@@ -50,6 +50,12 @@ const RETURN_MIN_GAP_MS = 5 * MINUTE_MS;
  */
 const STUCK_CHECK_MS = 3 * MINUTE_MS;
 
+/**
+ * GuapWise: coming back to the app also fetches what changed elsewhere, such
+ * as by the user's AI in the tab next to it. One return fires several events.
+ */
+const RETURN_BUDGET_SYNC_GAP_MS = 1000;
+
 /** Moments when someone is back at the app, or the connection is. */
 function onReturn(callback: () => void) {
   function onVisible() {
@@ -93,6 +99,25 @@ function useServerRecovery(
       stopListening();
     };
   }, [isOffline, dispatch]);
+}
+
+/** Keeps the budget in step with other devices, and with the user's AI. */
+function useBudgetSyncOnReturn(isOnline: boolean) {
+  const dispatch = useDispatch();
+
+  useEffect(() => {
+    if (!isOnline) {
+      return;
+    }
+    let lastRun = 0;
+    return onReturn(() => {
+      const now = Date.now();
+      if (now - lastRun >= RETURN_BUDGET_SYNC_GAP_MS) {
+        lastRun = now;
+        void dispatch(sync());
+      }
+    });
+  }, [isOnline, dispatch]);
 }
 
 /** Converts the `bank-sync-interval` preference (in minutes) to milliseconds. */
@@ -192,6 +217,7 @@ export function useAutomaticBankSync() {
   const checkStartedAt = useRef<number | null>(null);
   const isForecast = useForecast().status.active;
   useServerRecovery(serverStatus);
+  useBudgetSyncOnReturn(serverStatus === 'online' && !isForecast);
 
   const maybeSync = useEffectEvent(async (gapMs: number = intervalMs) => {
     const now = Date.now();

@@ -46,6 +46,7 @@ import { NarrowAlternate, WideComponent } from './responsive';
 import { useMultiuserEnabled } from './ServerContext';
 import {
   AdvancedSettings,
+  AiSettings,
   ExperimentalSettings,
   GeneralSettings,
   Settings,
@@ -517,6 +518,7 @@ export function FinancesApp() {
                           </SidebarMenuRoute>
                         }
                       />
+                      <Route path="ai" element={<AiSettings />} />
                       <Route path="advanced" element={<AdvancedSettings />} />
                       <Route
                         path="experimental"

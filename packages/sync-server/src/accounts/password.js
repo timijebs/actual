@@ -192,6 +192,9 @@ export async function changePassword(newPassword, currentPassword) {
     accountDb.mutate(
       "DELETE FROM api_keys WHERE user_id IN (SELECT id FROM users WHERE user_name = '')",
     );
+    accountDb.mutate(
+      "DELETE FROM ai_grants WHERE user_id IN (SELECT id FROM users WHERE user_name = '')",
+    );
     return {};
   });
 }

@@ -56,6 +56,7 @@ describe('SettingsNav', () => {
       '/settings/payees',
       '/settings/rules',
       '/settings/bank-sync',
+      '/settings/ai',
       '/settings/advanced',
     ]);
   });
@@ -76,6 +77,7 @@ describe('SettingsNav', () => {
       '/settings/schedules',
       '/settings/rules',
       '/settings/bank-sync',
+      '/settings/ai',
       '/settings/advanced',
     ]);
   });

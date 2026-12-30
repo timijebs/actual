@@ -5,12 +5,25 @@ import type { NextFunction, Request, Response } from 'express';
 import { getAccountDb } from '#account-db';
 import { canAccessActiveFile } from '#services/user-service';
 
+import { AI_WORKER_TOKEN_PREFIX, findWorkerAccess } from './ai-worker-token';
 import { validateSession } from './validate-user';
 
 // Only call this on endpoints that explicitly support budget-scoped keys.
 // All other endpoints must continue to require an ordinary session.
 export function validateBudgetSession(req: Request, res: Response) {
   const token = req.body?.token || req.headers['x-actual-token'];
+  if (typeof token === 'string' && token.startsWith(AI_WORKER_TOKEN_PREFIX)) {
+    const access = findWorkerAccess(token);
+    if (!access || !canAccessActiveFile(access.fileId, access.userId)) {
+      res.status(401).send({ status: 'error', reason: 'unauthorized' });
+      return null;
+    }
+    return {
+      user_id: access.userId,
+      apiKeyFileIds: [access.fileId],
+      allowGlobalBankSync: false,
+    };
+  }
   if (typeof token !== 'string' || !token.startsWith('actual_')) {
     return validateSession(req, res);
   }
