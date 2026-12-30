@@ -26,7 +26,7 @@ export function useBankSyncAccountSettings(accountId: string) {
   const [savedImportPending = true, setSavedImportPending] = useSyncedPref(
     `sync-import-pending-${accountId}`,
   );
-  const [savedReimportDeleted = true, setSavedReimportDeleted] = useSyncedPref(
+  const [savedReimportDeleted = false, setSavedReimportDeleted] = useSyncedPref(
     `sync-reimport-deleted-${accountId}`,
   );
   const [savedImportTransactions = true, setSavedImportTransactions] =

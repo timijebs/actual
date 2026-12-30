@@ -10,7 +10,6 @@ import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 
 import { createBudget } from '#budgetfiles/budgetfilesSlice';
-import { Link } from '#components/common/Link';
 import { useRefreshLoginMethods } from '#components/ServerContext';
 import { useNavigate } from '#hooks/useNavigate';
 import { useDispatch } from '#redux';
@@ -79,12 +78,8 @@ export function Bootstrap() {
 
       <Paragraph isLast style={{ fontSize: 16, color: theme.pageTextDark }}>
         <Trans>
-          Consider opening{' '}
-          <Link variant="external" to="https://actualbudget.org/docs/tour/">
-            our tour
-          </Link>{' '}
-          in a new tab for some guidance on what to do when you've set your
-          password.
+          Once you are in, open Guides for a tour of the app and help with every
+          screen.
         </Trans>
       </Paragraph>
 

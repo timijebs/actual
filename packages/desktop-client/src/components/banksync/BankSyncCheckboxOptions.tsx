@@ -201,11 +201,11 @@ export function BankSyncCheckboxOptions({
         onChange={() => setReimportDeleted(!reimportDeleted)}
         disabled={!importTransactions}
         helpText={t(
-          'By default imported transactions that you delete will be re-imported with the next bank sync operation. To disable this behaviour - untick this box.',
+          'Transactions that you delete stay deleted. Tick this box to have the next bank sync bring them back.',
         )}
         helpMode={helpMode}
       >
-        <Trans>Reimport deleted transactions</Trans>
+        <Trans>Bring back deleted transactions</Trans>
       </CheckboxOptionWithHelp>
 
       <CheckboxOptionWithHelp

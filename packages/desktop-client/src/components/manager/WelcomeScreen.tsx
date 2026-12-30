@@ -81,7 +81,7 @@ export function WelcomeScreen() {
             fontStyle: 'italic',
           }}
         >
-          <Trans>Give your money a job</Trans>
+          <Trans>Give your money a purpose</Trans>
         </Text>
       </View>
 
@@ -94,8 +94,8 @@ export function WelcomeScreen() {
         >
           <Trans>
             GuapWise is a budgeting app that keeps your money plan simple: every
-            bit of money gets a job. Start fresh, or bring your budget over from
-            another app in about a minute.
+            bit of money has a purpose. Start fresh, or bring your budget over
+            from another app in about a minute.
           </Trans>
         </Paragraph>
       </View>

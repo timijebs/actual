@@ -12,7 +12,7 @@ import { useDispatch } from '#redux';
 
 /**
  * The phone Budget's green Unassigned banner, like the desktop's: the money
- * still to give a job, with Quick fill one tap away. Negative amounts are
+ * still without a purpose, with Quick fill one tap away. Negative amounts are
  * left to the "assigned too much" banner below it.
  */
 export function UnassignedBanner({ month }: { month: string }) {

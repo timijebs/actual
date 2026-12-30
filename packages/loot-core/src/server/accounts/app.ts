@@ -1909,6 +1909,8 @@ async function unlinkAccount({
       [id],
     );
     for (const { id: transactionId } of imported) {
+      // Without its bank id, so that linking the bank again brings it back
+      await db.updateTransaction({ id: transactionId, imported_id: null });
       await db.deleteTransaction({ id: transactionId });
     }
   }
