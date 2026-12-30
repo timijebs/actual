@@ -89,7 +89,10 @@ export function BudgetCell<
           amount,
         });
         showUndoNotification({
-          message: `${category.name} budget has been updated to ${format(amount, 'financial')}.`,
+          message: t('{{category}} now has {{amount}} assigned', {
+            category: category.name,
+            amount: format(amount, 'financial'),
+          }),
         });
       },
       onCopyLastMonthAverage: () => {
@@ -97,7 +100,9 @@ export function BudgetCell<
           category: category.id,
         });
         showUndoNotification({
-          message: `${category.name} budget has been set to last month's budgeted amount.`,
+          message: t('{{category}} now has the same as last month', {
+            category: category.name,
+          }),
         });
       },
       onSetMonthsAverage: (numberOfMonths: number) => {
@@ -112,7 +117,10 @@ export function BudgetCell<
           category: category.id,
         });
         showUndoNotification({
-          message: `${category.name} budget has been set to ${numberOfMonths === 12 ? 'yearly' : `${numberOfMonths} month`} average.`,
+          message: t('{{category}} now has its {{count}} month average', {
+            category: category.name,
+            count: numberOfMonths,
+          }),
         });
       },
       onApplyBudgetTemplate: () => {

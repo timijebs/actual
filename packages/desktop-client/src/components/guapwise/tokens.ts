@@ -29,6 +29,8 @@ const shifting = {
   lilac: ['#C79BFF', '#9FB4FF'],
   lilacSoft: ['rgba(199, 155, 255, 0.14)', 'rgba(159, 180, 255, 0.14)'],
   zero: ['#3E3348', '#313B52'],
+  /** Words on a control that can't be used now: faint, but still readable. */
+  disabled: ['#8B7C94', '#7B87A1'],
   // Scheduled transactions in registers: a violet-blue tint apart from
   // real rows, with a lilac edge
   scheduledRow: ['#2A2447', '#1B2748'],
@@ -242,13 +244,13 @@ export const guapwiseThemeCss = `${forecastPaletteCss}
   --color-mobileNavItem: ${gw.muted};
   --color-mobileHeaderText: ${gw.text};
   --color-mobileHeaderTextHover: ${gw.tile};
-  --color-buttonBareDisabledText: ${gw.zero};
+  --color-buttonBareDisabledText: ${gw.disabled};
   --color-buttonMenuBorder: ${gw.line};
   --color-buttonMenuText: ${gw.text};
   --color-buttonMenuTextHover: ${gw.text};
   --color-buttonMenuSelectedText: ${gw.onGold};
   --color-buttonNormalDisabledBorder: ${gw.line};
-  --color-buttonNormalDisabledText: ${gw.zero};
+  --color-buttonNormalDisabledText: ${gw.disabled};
   --color-buttonPrimaryDisabledBackground: ${gw.tile};
   --color-buttonPrimaryDisabledBorder: ${gw.tile};
   --color-buttonPrimaryDisabledText: ${gw.muted};

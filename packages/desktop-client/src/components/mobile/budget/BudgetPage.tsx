@@ -762,7 +762,7 @@ function OverbudgetedBanner({ month, onBudgetAction, ...props }) {
         modal: {
           name: 'cover',
           options: {
-            title: t('Cover what you assigned too much'),
+            title: t('Assigned too much'),
             month,
             amount: toBudgetAmount,
             showToBeBudgeted: false,
