@@ -1,7 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { SvgChatBubbleDots, SvgCog } from '@actual-app/components/icons/v1';
+import {
+  SvgChatBubbleDots,
+  SvgCog,
+  SvgDownload,
+} from '@actual-app/components/icons/v1';
 import { SvgSettingsSliderAlternate } from '@actual-app/components/icons/v2';
 import { theme } from '@actual-app/components/theme';
 import { spacing } from '@actual-app/components/tokens';
@@ -68,6 +72,11 @@ export function SettingsNav() {
         title={t('Connect your AI')}
         Icon={SvgChatBubbleDots}
         to="/settings/ai"
+      />
+      <SettingsNavLink
+        title={t('Install GuapWise')}
+        Icon={SvgDownload}
+        to="/settings/install"
       />
       <SettingsNavLink
         title={t('Advanced')}

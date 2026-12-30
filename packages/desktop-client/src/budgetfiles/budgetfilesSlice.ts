@@ -270,6 +270,23 @@ export const importBudget = createAppAsyncThunk(
   },
 );
 
+type ImportFromTokenPayload = { token: string; planId: string };
+
+/** GuapWise: imports one budget straight from the old app with a token. */
+export const importBudgetFromToken = createAppAsyncThunk(
+  `${sliceName}/importBudgetFromToken`,
+  async ({ token, planId }: ImportFromTokenPayload, { dispatch }) => {
+    const result = await send('guapwise/old-app-import', { token, planId });
+    if (result.problem || result.error) {
+      return { problem: result.problem, error: result.error };
+    }
+
+    dispatch(closeModal());
+    await dispatch(loadPrefs());
+    return {};
+  },
+);
+
 type UploadBudgetPayload = {
   id?: string;
 };
@@ -504,6 +521,7 @@ export const actions = {
   createBudget,
   duplicateBudget,
   importBudget,
+  importBudgetFromToken,
   uploadBudget,
   closeAndLoadBudget,
   closeAndDownloadBudget,

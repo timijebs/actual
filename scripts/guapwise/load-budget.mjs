@@ -34,8 +34,8 @@ export async function openBudget({ source, file, width = 1500, height = 900 }) {
   if (source === 'demo') {
     await page.getByRole('button', { name: 'Try the demo' }).click();
   } else {
-    await page.getByRole('button', { name: 'Import my budget' }).click();
-    await page.getByRole('button', { name: /nYNAB/ }).click();
+    await page.getByRole('button', { name: 'Bring my budget over' }).click();
+    await page.getByRole('button', { name: /A saved budget file/ }).click();
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: /^Select file/ }).click();
     await (await chooser).setFiles(file);

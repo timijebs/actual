@@ -21,6 +21,7 @@ import { CarryOverCard } from './CarryOverCard';
 import { CategoryPane } from './CategoryPane';
 import { FilterChips } from './FilterChips';
 import { ImportCheckCard } from './ImportCheckCard';
+import { InstallBanner } from './InstallBanner';
 import { PlanHeader } from './PlanHeader';
 import { PlanTable, PlanToolbar } from './PlanTable';
 import type { PlanFilter } from './planUtils';
@@ -203,6 +204,7 @@ function EnvelopePlan() {
           />
 
           <BankLinkBanner />
+          <InstallBanner />
 
           <div
             style={{

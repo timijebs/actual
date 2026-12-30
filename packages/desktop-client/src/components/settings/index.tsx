@@ -17,6 +17,7 @@ import { isElectron } from '@actual-app/core/shared/environment';
 import { closeBudget } from '#budgetfiles/budgetfilesSlice';
 import { FormField, FormLabel } from '#components/forms';
 import { ConnectAi } from '#components/guapwise/ConnectAi';
+import { InstallGuide } from '#components/guapwise/InstallGuide';
 import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
 import { MobilePageHeader, Page } from '#components/Page';
 import { useServerURL, useServerVersion } from '#components/ServerContext';
@@ -253,6 +254,16 @@ export function AiSettings() {
   return (
     <SettingsSections title={t('Connect your AI')}>
       <ConnectAi />
+    </SettingsSections>
+  );
+}
+
+export function InstallSettings() {
+  const { t } = useTranslation();
+
+  return (
+    <SettingsSections title={t('Install GuapWise')}>
+      <InstallGuide />
     </SettingsSections>
   );
 }

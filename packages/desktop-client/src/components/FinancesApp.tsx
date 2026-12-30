@@ -49,6 +49,7 @@ import {
   AiSettings,
   ExperimentalSettings,
   GeneralSettings,
+  InstallSettings,
   Settings,
   SettingsIndex,
 } from './settings';
@@ -519,6 +520,7 @@ export function FinancesApp() {
                         }
                       />
                       <Route path="ai" element={<AiSettings />} />
+                      <Route path="install" element={<InstallSettings />} />
                       <Route path="advanced" element={<AdvancedSettings />} />
                       <Route
                         path="experimental"

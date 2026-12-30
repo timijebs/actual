@@ -10,7 +10,6 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 
 import { importBudget } from '#budgetfiles/budgetfilesSlice';
-import { Link } from '#components/common/Link';
 import { Modal, ModalCloseButton, ModalHeader } from '#components/common/Modal';
 import { ImportProgress } from '#components/modals/manager/ImportProgress';
 import { useNavigate } from '#hooks/useNavigate';
@@ -26,15 +25,15 @@ export function ImportYNAB5Modal() {
     switch (error) {
       case 'parse-error':
         return t(
-          'Unable to parse file. Please select a JSON file exported from nYNAB.',
+          'Unable to parse file. Please select a JSON file saved from the online app.',
         );
       case 'not-ynab5':
         return t(
-          'This file is not valid. Please select a JSON file exported from nYNAB.',
+          'This file is not valid. Please select a JSON file saved from the online app.',
         );
       default:
         return t(
-          'An unknown error occurred while importing. Please report this as a new issue on GitHub.',
+          'An unknown error occurred while importing. Please try again.',
         );
     }
   }
@@ -69,7 +68,7 @@ export function ImportYNAB5Modal() {
       {({ state }) => (
         <>
           <ModalHeader
-            title={t('Import from nYNAB')}
+            title={t('Import a saved budget file')}
             rightContent={
               !importing && <ModalCloseButton onPress={() => state.close()} />
             }
@@ -89,23 +88,11 @@ export function ImportYNAB5Modal() {
             >
               <Paragraph>
                 <Trans>
-                  <Link
-                    variant="external"
-                    to="https://actualbudget.org/docs/migration/nynab"
-                  >
-                    Read here
-                  </Link>{' '}
-                  for instructions on how to migrate your data from YNAB. You
-                  need to export your data as JSON, and that page explains how
-                  to do that.
-                </Trans>
-              </Paragraph>
-              <Paragraph>
-                <Trans>
-                  Once you have exported your data, select the file and Actual
+                  Select a JSON file you saved from the online app and GuapWise
                   will import it. Budgets may not match up exactly because
                   things work slightly differently, but you should be able to
-                  fix up any problems.
+                  fix up any problems. If you do not have a file, going back and
+                  pasting a token is quicker.
                 </Trans>
               </Paragraph>
               {!importing && (

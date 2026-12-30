@@ -54,6 +54,7 @@ UI: `packages/desktop-client/src/components/guapwise/` (call it `gw/`). Engine:
 | Sidebar, settings                  | `components/sidebar/redesign/*` (the old sidebar files are unused), `settings/SidebarSettings.tsx`; pref `guapwise-sidebar-<screen>`                                                                                                            |
 | Pop-ups                            | `gw/GwPopover.tsx`, `POP_UP_MODALS` in `components/common/Modal.tsx`                                                                                                                                                                            |
 | YNAB import                        | `server/importers/ynab5.ts`, `ynab5-targets.ts`                                                                                                                                                                                                 |
+| Import by token, install guide     | `shared/guapwise-token-import.ts`, `server/importers/guapwise-old-app.ts` (+ `sync-server/src/app-import-proxy.ts`), `gw/ImportFromToken`; `gw/InstallGuide`, `InstallBanner`, `installDevice.ts`, `installPrompt.ts` (`/settings/install`)     |
 
 Server handlers are named `guapwise/...` (`schedules/app.ts`, `budget/app.ts`).
 Settings live in synced prefs (`guapwise-*` keys, typed in `types/prefs.ts`).

@@ -18,13 +18,16 @@ export function ImportModal() {
   const dispatch = useDispatch();
   const [error] = useState(false);
 
-  function onSelectType(type: 'ynab4' | 'ynab5' | 'actual') {
+  function onSelectType(type: 'ynab4' | 'ynab5' | 'token' | 'actual') {
     switch (type) {
       case 'ynab4':
         dispatch(pushModal({ modal: { name: 'import-ynab4' } }));
         break;
       case 'ynab5':
         dispatch(pushModal({ modal: { name: 'import-ynab5' } }));
+        break;
+      case 'token':
+        dispatch(pushModal({ modal: { name: 'import-token' } }));
         break;
       case 'actual':
         dispatch(pushModal({ modal: { name: 'import-actual' } }));
@@ -68,23 +71,41 @@ export function ImportModal() {
 
             <Text style={{ marginBottom: 15 }}>
               <Trans>
-                Select an app to import from, and we'll guide you through the
+                Choose where your budget is now, and we'll guide you through the
                 process.
               </Trans>
             </Text>
 
-            <Button style={itemStyle} onPress={() => onSelectType('ynab4')}>
-              <span style={{ fontWeight: 700 }}>YNAB4</span>
+            <Button style={itemStyle} onPress={() => onSelectType('token')}>
+              <span style={{ fontWeight: 700 }}>
+                <Trans>Online budgeting app</Trans>
+              </span>
               <View style={{ color: theme.pageTextLight }}>
-                <Trans>The old unsupported desktop app</Trans>
+                <div>
+                  <Trans>
+                    Paste a token and GuapWise fetches everything for you
+                  </Trans>
+                </div>
               </View>
             </Button>
             <Button style={itemStyle} onPress={() => onSelectType('ynab5')}>
-              <span style={{ fontWeight: 700 }}>nYNAB</span>
+              <span style={{ fontWeight: 700 }}>
+                <Trans>A saved budget file</Trans>
+              </span>
               <View style={{ color: theme.pageTextLight }}>
                 <div>
-                  <Trans>The newer web app</Trans>
+                  <Trans>
+                    A JSON file you already saved from the online app
+                  </Trans>
                 </div>
+              </View>
+            </Button>
+            <Button style={itemStyle} onPress={() => onSelectType('ynab4')}>
+              <span style={{ fontWeight: 700 }}>
+                <Trans>Old desktop app</Trans>
+              </span>
+              <View style={{ color: theme.pageTextLight }}>
+                <Trans>The old unsupported desktop app</Trans>
               </View>
             </Button>
             <Button style={itemStyle} onPress={() => onSelectType('actual')}>

@@ -27,6 +27,11 @@ import {
 import { resetFormulaPreferencesCache } from '#server/formulas/bootstrap';
 import { handleBudgetImport } from '#server/importers';
 import type { ImportableBudgetType } from '#server/importers';
+import {
+  downloadPlan,
+  listPlans,
+  TokenImportError,
+} from '#server/importers/guapwise-old-app';
 import { app as mainApp } from '#server/main-app';
 import { mutator } from '#server/mutators';
 import * as prefs from '#server/prefs';
@@ -49,6 +54,11 @@ import {
   uniqueBudgetName,
   validateBudgetName,
 } from '#server/util/budget-name';
+import { cleanToken, isPlanId } from '#shared/guapwise-token-import';
+import type {
+  PlanChoice,
+  TokenImportProblem,
+} from '#shared/guapwise-token-import';
 import * as Platform from '#shared/platform';
 import type { Budget } from '#types/budget';
 
@@ -80,6 +90,8 @@ export type BudgetFileHandlers = {
   'create-budget': typeof createBudget;
   'import-budget': typeof importBudget;
   'export-budget': typeof exportBudget;
+  'guapwise/old-app-plans': typeof oldAppPlans;
+  'guapwise/old-app-import': typeof oldAppImport;
   'upload-file-web': typeof uploadFileWeb;
   'backups-get': typeof getBackups;
   'backup-load': typeof loadBackup;
@@ -104,6 +116,8 @@ app.method('duplicate-budget', duplicateBudget);
 app.method('create-budget', createBudget);
 app.method('import-budget', importBudget);
 app.method('export-budget', exportBudget);
+app.method('guapwise/old-app-plans', oldAppPlans);
+app.method('guapwise/old-app-import', oldAppImport);
 app.method('upload-file-web', uploadFileWeb);
 app.method('backups-get', getBackups);
 app.method('backup-load', loadBackup);
@@ -605,6 +619,46 @@ async function importBudget({
     captureException(err);
     return { error: 'internal-error' };
   }
+}
+
+/** GuapWise: the budgets a personal access token can bring over. */
+async function oldAppPlans({
+  token,
+}: {
+  token: string;
+}): Promise<{ plans: PlanChoice[] } | { problem: TokenImportProblem }> {
+  const clean = cleanToken(token);
+  if (!clean) return { problem: 'bad-token' };
+  try {
+    return { plans: await listPlans(clean) };
+  } catch (err) {
+    return { problem: problemOf(err) };
+  }
+}
+
+/** GuapWise: downloads one budget with the token and imports it. */
+async function oldAppImport({
+  token,
+  planId,
+}: {
+  token: string;
+  planId: string;
+}): Promise<{ id?: string; error?: string; problem?: TokenImportProblem }> {
+  const clean = cleanToken(token);
+  if (!clean || !isPlanId(planId)) return { problem: 'bad-token' };
+  let buffer: ArrayBuffer;
+  try {
+    buffer = await downloadPlan(clean, planId);
+  } catch (err) {
+    return { problem: problemOf(err) };
+  }
+  return importBudget({ buffer, filename: 'plan.json', type: 'ynab5' });
+}
+
+function problemOf(err: unknown): TokenImportProblem {
+  if (err instanceof TokenImportError) return err.problem;
+  logger.log('Import with a token failed', err);
+  return 'unknown';
 }
 
 async function exportBudget() {

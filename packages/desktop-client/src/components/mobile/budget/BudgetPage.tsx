@@ -49,6 +49,7 @@ import { clampMonth } from '#components/budget/MonthsContext';
 import { prewarmMonth } from '#components/budget/util';
 import { FinancialText } from '#components/FinancialText';
 import { GuapwiseLogo } from '#components/guapwise/GuapwiseLogo';
+import { InstallBanner } from '#components/guapwise/InstallBanner';
 import { UnassignedBanner } from '#components/guapwise/mobile/UnassignedBanner';
 import { MobilePageHeader, Page } from '#components/Page';
 import { SyncRefresh } from '#components/SyncRefresh';
@@ -609,6 +610,7 @@ export function BudgetPage() {
               {budgetType !== 'tracking' && (
                 <UnassignedBanner month={startMonth} />
               )}
+              <InstallBanner compact />
               <Banners month={startMonth} onBudgetAction={onBudgetAction} />
               <BudgetTable
                 // This key forces the whole table rerender when the number

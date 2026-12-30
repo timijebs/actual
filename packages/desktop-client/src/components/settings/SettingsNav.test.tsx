@@ -57,6 +57,7 @@ describe('SettingsNav', () => {
       '/settings/rules',
       '/settings/bank-sync',
       '/settings/ai',
+      '/settings/install',
       '/settings/advanced',
     ]);
   });
@@ -78,6 +79,7 @@ describe('SettingsNav', () => {
       '/settings/rules',
       '/settings/bank-sync',
       '/settings/ai',
+      '/settings/install',
       '/settings/advanced',
     ]);
   });
