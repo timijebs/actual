@@ -43,7 +43,7 @@ export function ImportYNAB5Modal() {
   async function onImport() {
     const res = await window.Actual.openFileDialog({
       properties: ['openFile'],
-      filters: [{ name: 'ynab', extensions: ['json'] }],
+      filters: [{ name: 'budget', extensions: ['json'] }],
     });
     if (res) {
       setImporting(true);

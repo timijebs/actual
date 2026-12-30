@@ -49,11 +49,11 @@ function useGetUserDirectoryErrors() {
         );
       case 'role-does-not-exists':
         return t(
-          'Selected role does not exists, possibly a bug? Visit https://actualbudget.org/contact/ for support.',
+          'Selected role does not exists, possibly a bug? Email hello@guapwise.eu for support.',
         );
       default:
         return t(
-          'An internal error occurred, sorry! Visit https://actualbudget.org/contact/ for support. (ref: {{reason}})',
+          'An internal error occurred, sorry! Email hello@guapwise.eu for support. (ref: {{reason}})',
           { reason },
         );
     }

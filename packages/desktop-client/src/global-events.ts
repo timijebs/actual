@@ -227,7 +227,7 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
           title: t('Local data was discarded'),
           sticky: true,
           message: t(
-            'This browser has discarded the data Actual keeps on this device, which can happen in private windows. Changes can no longer be saved in this tab. Reload the page; a budget on a sync server can then be downloaded again.',
+            'This browser has discarded the data GuapWise keeps on this device, which can happen in private windows. Changes can no longer be saved in this tab. Reload the page; a budget on a sync server can then be downloaded again.',
           ),
         },
       }),
@@ -237,7 +237,7 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
   const unlistenIndexeddbQuotaError = listen('indexeddb-quota-error', () => {
     alert(
       t(
-        'We hit a limit on the local storage available. Edits may not be saved. Please get in touch https://actualbudget.org/contact/ so we can help debug this.',
+        'We hit a limit on the local storage available. Edits may not be saved. Please get in touch at hello@guapwise.eu so we can help debug this.',
       ),
     );
   });

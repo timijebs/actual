@@ -84,7 +84,7 @@ export function NotificationsPage() {
             <Text>
               <Trans>
                 <strong>Notifications aren't available right now.</strong>{' '}
-                Actual couldn't load them, which usually means you're offline.
+                GuapWise couldn't load them, which usually means you're offline.
                 Everything else keeps working, and they'll load next time you're
                 connected.
               </Trans>
@@ -96,7 +96,9 @@ export function NotificationsPage() {
           <Setting>
             <Text>
               <Trans>
-                <strong>Update Actual to see the latest notifications.</strong>{' '}
+                <strong>
+                  Update GuapWise to see the latest notifications.
+                </strong>{' '}
                 This version can't read the newest notifications format.
               </Trans>
             </Text>

@@ -92,7 +92,7 @@ function useErrorMessage() {
     return (
       <Trans>
         An internal error occurred. Try to log in again, or get{' '}
-        <Link variant="external" to="https://actualbudget.org/contact/">
+        <Link variant="external" to="mailto:hello@guapwise.eu">
           in touch
         </Link>{' '}
         for support.

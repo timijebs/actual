@@ -1531,7 +1531,7 @@ function handleSyncError(
   return {
     accountId: acct.id,
     message:
-      'There was an internal error. Please get in touch https://actualbudget.org/contact for support.',
+      'There was an internal error. Please get in touch at hello@guapwise.eu for support.',
     internal: err.stack,
   };
 }

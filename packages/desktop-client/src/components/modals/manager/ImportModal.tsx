@@ -39,7 +39,9 @@ export function ImportModal() {
   function getErrorMessage(error: 'not-ynab4' | boolean) {
     switch (error) {
       case 'not-ynab4':
-        return t('This file is not valid. Please select a .ynab4 file');
+        return t(
+          'This file is not valid. Please select a zip of the old desktop app data folder',
+        );
       default:
         return t(
           'An unknown error occurred while importing. Please report this as a new issue on GitHub.',
