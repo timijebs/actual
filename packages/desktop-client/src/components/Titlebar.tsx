@@ -40,7 +40,6 @@ import { Link } from './common/Link';
 import { useShowGwSidebar } from './guapwise/GwSidebar';
 import { HelpMenu } from './HelpMenu';
 import { LoggedInUser } from './LoggedInUser';
-import { NotificationsButton } from './news/NotificationsButton';
 import { useServerURL } from './ServerContext';
 import { useSidebar } from './sidebar/SidebarProvider';
 import { ThemeSelector } from './ThemeSelector';
@@ -102,6 +101,7 @@ function PrivacyButton({ style }: PrivacyButtonProps) {
     >
       <Button
         variant="bare"
+        data-guide="privacy"
         aria-label={
           isPrivacyEnabled
             ? t('Disable privacy mode')
@@ -297,7 +297,6 @@ export function TitlebarActions() {
       <UncategorizedButton />
       {isDevelopmentEnvironment() && !isTestEnv && <ThemeSelector />}
       <PrivacyButton />
-      <NotificationsButton />
       {serverURL ? <ServerSyncButton /> : null}
       <SharedArrayBufferWarning />
       <LoggedInUser />

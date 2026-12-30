@@ -1,0 +1,490 @@
+import { useTranslation } from 'react-i18next';
+
+import type { GuideId } from './guideIds';
+
+/**
+ * What "Show me" can point at. Each name is a CSS selector for something
+ * on screen: a `data-guide` mark put there for the guides, or a test id the
+ * screen already had. A test checks that every mark still exists.
+ */
+export const GUIDE_TARGETS = {
+  unassigned: '[data-guide="unassigned"]',
+  'assign-button': '[data-guide="assign-button"]',
+  'assign-ways': '[data-guide="assign-ways"]',
+  'budget-table': '[data-guide="budget-table"]',
+  'category-row': '[data-guide="budget-table"] [role="rowheader"]',
+  'category-name': '[data-guide="category-name"]',
+  'add-group': '[data-guide="add-group"]',
+  'assigned-cell': '[data-guide="assigned-cell"]',
+  available: '[data-guide="available"]',
+  overspent: '[data-guide="available"][data-overspent="true"]',
+  'move-form': '[data-guide="move-form"]',
+  'target-button': '[data-guide="target-button"]',
+  'pause-target': '[data-guide="pause-target"]',
+  filters: '[data-guide="filters"]',
+  'money-moves': '[data-guide="money-moves"]',
+  undo: '[data-guide="undo"]',
+  forecast: '[data-guide="forecast"]',
+  privacy: '[data-guide="privacy"]',
+  help: '[data-guide="help"]',
+  'add-account': '[data-guide="add-account"]',
+  'account-form': '[data-guide="account-form"]',
+  'add-transaction': '[data-guide="add-transaction"]',
+  'import-file': '[data-guide="import-file"]',
+  'link-bank': '[data-guide="link-bank"]',
+  'account-menu': '[data-guide="account-menu"]',
+  'new-date': '[data-testid="new-transaction"] [data-testid="date"]',
+  'new-payee': '[data-testid="new-transaction"] [data-testid="payee"]',
+  repeat: '[data-guide="repeat"]',
+  'transaction-row':
+    '[data-testid="transaction-table"] [data-guide="transaction-row"]',
+  'transaction-category': '[data-guide-picked] [data-testid="category"]',
+  'selection-bar': '[data-guide="selection-bar"]',
+  'insights-tabs': '[data-guide="insights-tabs"]',
+  'insights-buffer': '[data-guide="insights-age-of-money"]',
+  'insights-outlook': '[data-guide="insights-outlook"]',
+  'switch-file': '[data-guide="switch-file"]',
+  'connect-ai': '[data-guide="connect-ai"]',
+  'backup-folder': '[data-guide="backup-folder"]',
+  'quick-add': '[data-guide="quick-add"]',
+  'phone-accounts': '[data-guide="phone-accounts"]',
+} as const;
+
+export type GuideTarget = keyof typeof GUIDE_TARGETS;
+
+export type ShowMeStep = {
+  target: GuideTarget;
+  text: string;
+  /**
+   * The screen it is on. 'account' is the first account's own screen.
+   * Without one the step stays on the screen it is on.
+   */
+  go?:
+    | '/budget'
+    | '/accounts'
+    | '/settings/ai'
+    | '/settings/general'
+    | '/reports'
+    | 'account';
+  /** The Insights tab to open, with `go: '/reports'`. */
+  tab?: 'breakdown' | 'age-of-money' | 'outlook';
+  /** The user clicks the target themselves, which moves on. */
+  isClick?: boolean;
+  /** What a click opens: with it open already, the step is passed over. */
+  opens?: GuideTarget;
+  /** Said instead when the target isn't there. */
+  missing?: string;
+};
+
+export type ShowMeId = GuideId | 'tour';
+
+type ShowMeScripts = Partial<Record<ShowMeId, ShowMeStep[]>>;
+
+/** The steps "Show me" walks through, for the guides that have them. */
+export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
+  const { t } = useTranslation();
+
+  const noAccount = t(
+    'There is no account to show yet. Add one first, then try this again.',
+  );
+  const noTransactions = t(
+    'There are no transactions here yet. Bring some in first, then try this again.',
+  );
+  const insightsTabs: ShowMeStep = {
+    go: '/reports',
+    tab: 'breakdown',
+    target: 'insights-tabs',
+    text: t('Each tab answers one question about your money.'),
+  };
+  const bufferTab: ShowMeStep = {
+    go: '/reports',
+    tab: 'age-of-money',
+    target: 'insights-buffer',
+    text: t('Buffer days has its own tab, with the number over time below it.'),
+  };
+  const outlookTab: ShowMeStep = {
+    go: '/reports',
+    tab: 'outlook',
+    target: 'insights-outlook',
+    text: t(
+      'Outlook shows where your balance is heading, with a calendar of your bills below it.',
+    ),
+  };
+
+  if (isPhone) {
+    const unassigned: ShowMeStep = {
+      go: '/budget',
+      target: 'unassigned',
+      text: t(
+        'Money waiting for a purpose. Quick fill hands it out for you. Or tap an amount in the Assigned column to do it yourself.',
+      ),
+      missing: t(
+        'Everything is assigned. When new money comes in, a green bar appears here at the top.',
+      ),
+    };
+    const quickAdd: ShowMeStep = {
+      go: '/budget',
+      target: 'quick-add',
+      text: t('Tap + to add a payment in a few seconds, wherever you are.'),
+    };
+    return {
+      tour: [
+        unassigned,
+        quickAdd,
+        {
+          target: 'phone-accounts',
+          text: t('Your accounts and their transactions live here.'),
+        },
+        {
+          target: 'help',
+          text: t('Lost? The question mark has a guide for every screen.'),
+        },
+      ],
+      'money-with-a-purpose': [unassigned],
+      'first-budget': [unassigned],
+      'first-account': [
+        {
+          go: '/accounts',
+          target: 'add-account',
+          text: t('Tap + to add an account.'),
+        },
+      ],
+      'privacy-phone': [quickAdd],
+      insights: [insightsTabs],
+      'buffer-days': [bufferTab],
+      forecast: [outlookTab],
+    };
+  }
+
+  const pickCategory: ShowMeStep = {
+    go: '/budget',
+    target: 'category-row',
+    text: t('Click a category here, beside its name, to open its details.'),
+    isClick: true,
+    opens: 'target-button',
+    missing: t('There are no categories yet. Add one on Budget first.'),
+  };
+  const targetButton: ShowMeStep = {
+    target: 'target-button',
+    text: t(
+      'This is where a category gets its target. Fill in the amount and when it is due, and GuapWise works out the rest.',
+    ),
+  };
+  const unassigned: ShowMeStep = {
+    go: '/budget',
+    target: 'unassigned',
+    text: t(
+      'This box shows the money that has no purpose yet. The aim is zero.',
+    ),
+  };
+  const assign: ShowMeStep = {
+    target: 'assign-button',
+    text: t('Click here to hand it out.'),
+    isClick: true,
+    opens: 'assign-ways',
+    missing: t(
+      'Everything is assigned right now, so there is no Assign button. It comes back when new money arrives.',
+    ),
+  };
+  const undo: ShowMeStep = {
+    go: '/budget',
+    target: 'undo',
+    text: t('Undo takes back your last change. You also find it in accounts.'),
+  };
+  const addTransaction: ShowMeStep = {
+    go: 'account',
+    target: 'add-transaction',
+    text: t('Click Add transaction. An empty row opens.'),
+    isClick: true,
+    opens: 'new-date',
+    missing: noAccount,
+  };
+  const pickTransaction: ShowMeStep = {
+    go: 'account',
+    target: 'transaction-row',
+    text: t('Click a transaction to select it.'),
+    isClick: true,
+    opens: 'selection-bar',
+    missing: noTransactions,
+  };
+
+  return {
+    tour: [
+      unassigned,
+      {
+        target: 'budget-table',
+        text: t(
+          'These are your categories, each with a purpose. Available is what a category can still spend.',
+        ),
+        missing: t('Your categories will be listed below.'),
+      },
+      {
+        target: 'add-account',
+        text: t('Your accounts live in this sidebar. Add them here.'),
+      },
+      {
+        target: 'help',
+        text: t(
+          'Lost? Help has guides for the screen you are on, a word list, and answers for when you are stuck.',
+        ),
+      },
+    ],
+    'money-with-a-purpose': [
+      unassigned,
+      assign,
+      {
+        target: 'assign-ways',
+        text: t(
+          'Quick fill does many categories at once. By hand does one at a time.',
+        ),
+      },
+    ],
+    categories: [
+      {
+        go: '/budget',
+        target: 'add-group',
+        text: t(
+          'Add a group here. To add a category, use the + on a group row.',
+        ),
+      },
+      {
+        target: 'category-name',
+        text: t('Click a name to rename, hide or delete the category.'),
+        missing: t('There are no categories yet.'),
+      },
+    ],
+    overspending: [
+      {
+        go: '/budget',
+        target: 'overspent',
+        text: t('This category is overspent. Click the red amount.'),
+        isClick: true,
+        opens: 'move-form',
+        missing: t(
+          'Good news: nothing is overspent. When it is, the amount in the Available column turns red, and a click on it lets you cover it.',
+        ),
+      },
+      {
+        target: 'move-form',
+        text: t(
+          'Choose the category that gives the money, then press OK. Not now? Press Cancel.',
+        ),
+      },
+    ],
+    'buffer-days': [bufferTab],
+    'money-for-later': [pickCategory, targetButton],
+    'first-account': [
+      {
+        target: 'add-account',
+        text: t('Click Add account.'),
+        isClick: true,
+        opens: 'account-form',
+      },
+      {
+        target: 'account-form',
+        text: t(
+          'Follow the window: a name, the type, and the balance your bank shows today.',
+        ),
+      },
+    ],
+    'bring-transactions': [
+      {
+        go: 'account',
+        target: 'add-transaction',
+        text: t('Type a transaction yourself with this button.'),
+        missing: noAccount,
+      },
+      {
+        target: 'import-file',
+        text: t('Or import a file you downloaded from your bank.'),
+        missing: noAccount,
+      },
+      {
+        target: 'link-bank',
+        text: t('Or link the bank, so new payments arrive by themselves.'),
+        missing: t(
+          'Link bank shows up here when you use your own GuapWise server and the account is not linked yet.',
+        ),
+      },
+    ],
+    'sort-transactions': [
+      pickTransaction,
+      {
+        target: 'transaction-category',
+        text: t('Now click its Category to choose what it was for.'),
+      },
+      {
+        target: 'selection-bar',
+        text: t(
+          'With several selected, Categorize in this bar does them all at once.',
+        ),
+      },
+    ],
+    'first-budget': [
+      unassigned,
+      {
+        target: 'assigned-cell',
+        text: t(
+          'Click an amount in the Assigned column and type what this category gets.',
+        ),
+        missing: t('Your categories will be listed below.'),
+      },
+      {
+        target: 'available',
+        text: t(
+          'Available is what the category holds right now. Click it to move money.',
+        ),
+        missing: t('Your categories will be listed below.'),
+      },
+    ],
+    'scheduled-bills': [
+      addTransaction,
+      {
+        target: 'new-date',
+        text: t('Click the date.'),
+        isClick: true,
+        opens: 'repeat',
+      },
+      {
+        target: 'repeat',
+        text: t(
+          'Repeat turns this into a scheduled transaction. Press Escape to close the empty row again.',
+        ),
+      },
+    ],
+    'weekly-five': [
+      unassigned,
+      {
+        target: 'filters',
+        text: t(
+          'Overspent and Needs money show you what to look at this week.',
+        ),
+      },
+    ],
+    targets: [
+      pickCategory,
+      targetButton,
+      {
+        target: 'filters',
+        text: t(
+          'Needs money lists every category that is short of its target.',
+        ),
+      },
+    ],
+    'pause-target': [
+      pickCategory,
+      {
+        target: 'pause-target',
+        text: t('Switch this on to let the target rest for a month.'),
+        missing: t(
+          'This category has no target yet, so there is nothing to pause. With a target, the switch sits in this panel.',
+        ),
+      },
+    ],
+    'moving-money': [
+      {
+        go: '/budget',
+        target: 'available',
+        text: t('Click an amount in the Available column.'),
+        isClick: true,
+        opens: 'move-form',
+        missing: t('There are no categories yet.'),
+      },
+      {
+        target: 'move-form',
+        text: t(
+          'Choose how much and where it goes, then press OK. Just looking? Press Cancel.',
+        ),
+      },
+      {
+        target: 'money-moves',
+        text: t('Everything you moved is listed here.'),
+      },
+      undo,
+    ],
+    transfers: [
+      addTransaction,
+      {
+        target: 'new-payee',
+        text: t(
+          'As payee, choose your other account under Transfer To/From. Press Escape to close the empty row again.',
+        ),
+      },
+    ],
+    splitting: [
+      pickTransaction,
+      {
+        target: 'transaction-category',
+        text: t(
+          'Click its Category. Split Transaction is at the bottom of the list.',
+        ),
+      },
+    ],
+    'pay-in-n': [
+      pickTransaction,
+      {
+        target: 'selection-bar',
+        text: t('Pay in N is in this bar, for payments going out.'),
+      },
+    ],
+    refunds: [
+      pickTransaction,
+      {
+        target: 'selection-bar',
+        text: t('Refund is in this bar, for payments going out.'),
+      },
+    ],
+    forecast: [
+      {
+        go: '/budget',
+        target: 'forecast',
+        text: t(
+          'Switch it on to try things out on a copy. Your real budget stays as it is.',
+        ),
+      },
+      outlookTab,
+    ],
+    insights: [insightsTabs],
+    'privacy-phone': [
+      {
+        go: '/budget',
+        target: 'privacy',
+        text: t('The eye hides every amount. Click it again to show them.'),
+      },
+    ],
+    switching: [
+      {
+        go: '/budget',
+        target: 'switch-file',
+        text: t(
+          'The logo takes you to your list of budgets. Import file is on that screen.',
+        ),
+      },
+    ],
+    'fixing-mistakes': [
+      undo,
+      {
+        go: 'account',
+        target: 'account-menu',
+        text: t('Unlink account is in this menu, for a linked account.'),
+        missing: noAccount,
+      },
+    ],
+    backups: [
+      {
+        go: '/settings/general',
+        target: 'backup-folder',
+        text: t(
+          'Choose a folder here and GuapWise keeps a daily copy in it. Export, just above, saves one copy whenever you like.',
+        ),
+      },
+    ],
+    'connect-ai': [
+      {
+        go: '/settings/ai',
+        target: 'connect-ai',
+        text: t('Everything about your own AI is on this page.'),
+      },
+    ],
+  };
+}

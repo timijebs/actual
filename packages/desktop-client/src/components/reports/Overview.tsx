@@ -596,7 +596,7 @@ export function Overview({ dashboard }: OverviewProps) {
                             },
                             {
                               name: 'age-of-money-card' as const,
-                              text: t('Age of Money'),
+                              text: t('Buffer days'),
                             },
                             {
                               name: 'spending-card' as const,

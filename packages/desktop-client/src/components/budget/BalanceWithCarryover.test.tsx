@@ -172,10 +172,10 @@ describe('BalanceWithCarryover goal progress ring', () => {
       setSheetValues(values);
       renderBalance();
       const ring = screen.getByRole('img', {
-        name: `Underfunded, ${progress}% of goal`,
+        name: `Needs money, ${progress}% of target`,
       });
       expect(ring.querySelector('title')).toHaveTextContent(
-        `Underfunded, ${progress}% of goal`,
+        `Needs money, ${progress}% of target`,
       );
       const amount = screen.getByTestId('budget202401!leftover-groceries');
       expect(amount).toHaveTextContent(/^[\d,.]+$/);
@@ -232,7 +232,9 @@ describe('BalanceWithCarryover goal progress ring', () => {
   it('reads as the amount followed by its status', () => {
     setSheetValues();
     renderBalance();
-    const ring = screen.getByRole('img', { name: 'Underfunded, 61% of goal' });
+    const ring = screen.getByRole('img', {
+      name: 'Needs money, 61% of target',
+    });
     const amount = screen.getByTestId('budget202401!leftover-groceries');
     expect(
       amount.compareDocumentPosition(ring) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -254,7 +256,7 @@ describe('BalanceCell goal progress ring', () => {
     setSheetValues();
     renderBalance({ isMobile: true });
     const button = screen.getByRole('button', {
-      name: 'Open balance menu for Groceries category, Underfunded, 61% of goal',
+      name: 'Open balance menu for Groceries category, Needs money, 61% of target',
     });
     expect(button.querySelector('svg')).not.toBeNull();
     expect(button).toHaveTextContent('400.00');
@@ -285,7 +287,7 @@ describe('MobileSheetBalanceHeader goal colour', () => {
   it('turns the balance green once the goal is funded', () => {
     setSheetValues({ budget: 65000, leftover: 65000 });
     renderBalance({ isSheetHeader: true });
-    expect(screen.getByText('Fully funded')).toBeInTheDocument();
+    expect(screen.getByText('Funded')).toBeInTheDocument();
     expect(screen.getByTestId('budget202401!leftover-groceries')).toHaveStyle({
       color: theme.templateNumberFunded,
     });
@@ -345,7 +347,7 @@ describe('Goals on income categories', () => {
       setIncomeSheetValues(values);
       renderBalance({ isMobile: true, isIncome: true, budgetType: 'tracking' });
       const button = screen.getByRole('button', {
-        name: `Show transactions for Salary category, Underfunded, ${progress} of goal`,
+        name: `Show transactions for Salary category, Needs money, ${progress} of target`,
       });
       expect(within(button).getByText('1,200.00')).toHaveStyle({
         color: theme.templateNumberUnderFunded,

@@ -186,7 +186,8 @@ export async function undo() {
   }
 }
 
-function undoMessage(message, oldData) {
+/** The message that puts back what `message` changed; null for nothing. */
+export function undoMessage(message, oldData) {
   const oldItem = getIn(oldData, [message.dataset, message.row]);
   if (oldItem) {
     let column = message.column;

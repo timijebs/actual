@@ -997,8 +997,18 @@ async function advanceSchedulesAfterSync(syncSuccess: boolean) {
   }
 }
 
+let isLeftToTheApp = false;
+
+/**
+ * GuapWise: the process a connected AI works through never posts scheduled
+ * transactions itself; the user's own app does.
+ */
+export function leaveSchedulesToTheApp() {
+  isLeftToTheApp = true;
+}
+
 app.events.on('sync', ({ type }) => {
-  if (advancingAfterSync) {
+  if (advancingAfterSync || isLeftToTheApp) {
     return;
   }
 

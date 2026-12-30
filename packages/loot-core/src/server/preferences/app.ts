@@ -36,7 +36,23 @@ const FORMULA_FORMAT_SYNCED_PREFS = new Set<keyof SyncedPrefs>([
   'currencySpaceBetweenAmountAndSymbol',
 ]);
 
-app.method('preferences/save', mutator(undoable(saveSyncedPrefs)));
+// GuapWise: which guides were read, cards that were closed and whether the
+// sidebar is open are not changes to the budget, so Undo passes over them.
+const PREFS_WITHOUT_UNDO = [
+  'guapwise-guide-',
+  'guapwise-import-check',
+  'guapwise-carry-over-done',
+  'guapwise-sidebar-',
+];
+const saveUndoablePrefs = undoable(saveSyncedPrefs);
+app.method(
+  'preferences/save',
+  mutator(async (pref: Parameters<typeof saveSyncedPrefs>[0]) =>
+    PREFS_WITHOUT_UNDO.some(prefix => pref.id?.startsWith(prefix))
+      ? saveSyncedPrefs(pref)
+      : saveUndoablePrefs(pref),
+  ),
+);
 app.method('preferences/get', getSyncedPrefs);
 app.method('save-global-prefs', saveGlobalPrefs);
 app.method('load-global-prefs', loadGlobalPrefs);

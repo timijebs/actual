@@ -11,6 +11,7 @@ type ServerConfig = {
   AKAHU_SERVER: string;
   ENABLEBANKING_SERVER: string;
   PRICES_SERVER: string;
+  IMPORT_SERVER: string;
 };
 
 let config: ServerConfig | null = null;
@@ -51,6 +52,7 @@ export function getServer(url?: string): ServerConfig | null {
         AKAHU_SERVER: joinURL(url, '/akahu'),
         ENABLEBANKING_SERVER: joinURL(url, '/enablebanking'),
         PRICES_SERVER: joinURL(url, '/prices'),
+        IMPORT_SERVER: joinURL(url, '/import-proxy'),
       };
     } catch (error) {
       logger.warn(

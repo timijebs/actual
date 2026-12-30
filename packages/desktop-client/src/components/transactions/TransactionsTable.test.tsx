@@ -1274,6 +1274,31 @@ describe('Transactions', () => {
     expect(queryNewField(container, 'debit').textContent).toBe('Outflow');
   });
 
+  test('Enter keeps the amount when the screen updates before the rules are done', async () => {
+    let finishRules: () => void = vi.fn();
+    const { container, getTransactions, updateProps } = renderTransactions({
+      onApplyRules: async transaction => {
+        await new Promise<void>(resolve => {
+          finishRules = resolve;
+        });
+        return transaction;
+      },
+    });
+    updateProps({ isAdding: true });
+
+    const input = await editNewField(container, 'debit');
+    await userEvent.clear(input);
+    await userEvent.type(input, '4.50[Enter]');
+    // For example the list of payees coming in
+    updateProps({ isAdding: true, payees: [...payees] });
+    expect(getTransactions().length).toBe(5);
+
+    finishRules();
+    await waitFor(() => expect(getTransactions().length).toBe(6));
+    expect(getTransactions()[0].amount).toBe(-450);
+    expect(queryNewField(container, 'debit').textContent).toBe('Outflow');
+  });
+
   test('clicking cleared while editing the amount keeps the amount', async () => {
     const { container, updateProps } = renderTransactions({
       // Rules run over the backend, so saving a new transaction only lands in

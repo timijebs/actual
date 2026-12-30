@@ -8,7 +8,13 @@ import { styles } from '@actual-app/components/styles';
 import { Tooltip } from '@actual-app/components/tooltip';
 import { View } from '@actual-app/components/view';
 
-import { EnvelopeCellValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
+import {
+  EnvelopeCellValue,
+  useEnvelopeSheetValue,
+} from '#components/budget/envelope/EnvelopeBudgetComponents';
+import { FinancialText } from '#components/FinancialText';
+import { useUnassigned } from '#components/guapwise/useUnassigned';
+import { PrivacyFilter } from '#components/PrivacyFilter';
 import { CellValueText } from '#components/spreadsheet/CellValue';
 import { useFormat } from '#hooks/useFormat';
 import type { FormatType } from '#hooks/useFormat';
@@ -28,7 +34,7 @@ function makeSignedFormatter(
   return (value: number, type?: FormatType) => {
     const v = format(Math.abs(value), type);
     if (value === 0) {
-      return '-' + v;
+      return v;
     }
     const isPositive = value > 0;
     return invert
@@ -50,6 +56,10 @@ export function TotalsList({ prevMonthName, style }: TotalsListProps) {
   const format = useFormat();
   const signedFormatter = makeSignedFormatter(format);
   const invertedSignedFormatter = makeSignedFormatter(format, true);
+  // GuapWise: Unassigned counts what later months already got, so say so
+  const unassigned = useUnassigned();
+  const leftThisMonth = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
+  const laterMonths = unassigned == null ? 0 : unassigned - leftThisMonth;
   return (
     <View
       style={{
@@ -139,6 +149,14 @@ export function TotalsList({ prevMonthName, style }: TotalsListProps) {
             />
           )}
         </EnvelopeCellValue>
+
+        {laterMonths !== 0 && (
+          <FinancialText style={{ fontWeight: 600 }}>
+            <PrivacyFilter>
+              {signedFormatter(laterMonths, 'financial')}
+            </PrivacyFilter>
+          </FinancialText>
+        )}
       </View>
 
       <View>
@@ -151,12 +169,18 @@ export function TotalsList({ prevMonthName, style }: TotalsListProps) {
         </Block>
 
         <Block>
-          <Trans>Budgeted</Trans>
+          <Trans>Assigned</Trans>
         </Block>
 
         <Block>
           <Trans>For next month</Trans>
         </Block>
+
+        {laterMonths !== 0 && (
+          <Block>
+            <Trans>In later months</Trans>
+          </Block>
+        )}
       </View>
     </View>
   );

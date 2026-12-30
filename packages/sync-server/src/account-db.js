@@ -167,6 +167,7 @@ export async function enableOpenID(loginSettings) {
   getAccountDb().transaction(() => {
     getAccountDb().mutate('DELETE FROM sessions');
     getAccountDb().mutate('DELETE FROM api_keys');
+    getAccountDb().mutate('DELETE FROM ai_grants');
   });
 }
 
@@ -204,6 +205,7 @@ export async function disableOpenID(loginSettings) {
     accountDb.transaction(() => {
       accountDb.mutate('DELETE FROM sessions');
       accountDb.mutate('DELETE FROM api_keys');
+      accountDb.mutate('DELETE FROM ai_grants');
       accountDb.mutate(
         `DELETE FROM user_access
                               WHERE user_access.user_id IN (

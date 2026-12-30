@@ -181,6 +181,7 @@ import {
   nextRepeatDate,
 } from '#util/schedule-actions';
 import type { RepeatChoice } from '#util/schedule-actions';
+import { getShownScheduleName } from '#util/schedule-names';
 
 import {
   isTransactionTableColumnAvailableInChildRows,
@@ -2059,7 +2060,9 @@ const Transaction = memo(function Transaction({
                 ? payInNRowNote(payInNPlan, transaction.date)
                 : (notes ?? '')
             }
-            scheduleNote={isPreview ? schedule?.name : null}
+            scheduleNote={
+              isPreview ? getShownScheduleName(schedule?.name) : null
+            }
             focused={focusedField === 'notes'}
             valueStyle={valueStyle}
             isReadOnly={isPreview}
@@ -2533,6 +2536,8 @@ const Transaction = memo(function Transaction({
         ref={rowRef}
         {...dragProps}
         {...(pulse && { 'data-pulse': true })}
+        {...(!isPreview && { 'data-guide': 'transaction-row' })}
+        {...(selected && { 'data-guide-picked': true })}
         onClickCapture={onRowClickCapture}
         onMouseDownCapture={(e: ReactMouseEvent<HTMLDivElement>) => {
           // Stop Shift-click from also highlighting the text in between.
@@ -3985,6 +3990,11 @@ export const TransactionTable = forwardRef(
     });
     const savePending = useRef(false);
     const afterSaveFunc = useRef<null | (() => void)>(null);
+    // GuapWise: a value typed in the new row lands only once the rules have
+    // run on it. Until then nothing that waits for the save may go ahead, or
+    // Enter would add the transaction without its amount.
+    const newRowSavesStarted = useRef(0);
+    const [newRowSavesDone, setNewRowSavesDone] = useState(0);
     const [_, forceRerender] = useState({});
     const selectedItems = useSelectedItems();
     // Fields the user explicitly emptied while entering the new transaction,
@@ -4189,6 +4199,9 @@ export const TransactionTable = forwardRef(
     });
 
     useEffect(() => {
+      if (newRowSavesStarted.current > newRowSavesDone) {
+        return;
+      }
       if (savePending.current && afterSaveFunc.current) {
         const func = afterSaveFunc.current;
         afterSaveFunc.current = null;
@@ -4197,7 +4210,7 @@ export const TransactionTable = forwardRef(
       } else {
         savePending.current = false;
       }
-    }, [newTransactions, props, props.transactions]);
+    }, [newTransactions, newRowSavesDone, props, props.transactions]);
 
     function columnToField(columnId: TransactionTableColumnId) {
       // The payment/deposit columns map to the debit/credit fields
@@ -4419,6 +4432,8 @@ export const TransactionTable = forwardRef(
           : transaction;
 
         if (isTemporaryId(transaction.id)) {
+          const onDone = () => setNewRowSavesDone(count => count + 1);
+          newRowSavesStarted.current++;
           if (onApplyRulesProp) {
             // Remember fields the user explicitly emptied so later rule runs
             // (triggered by edits to other fields) can't re-fill them either.
@@ -4436,7 +4451,10 @@ export const TransactionTable = forwardRef(
               groupedTransaction,
               updatedFieldName,
               clearedFields.current,
-            );
+            ).catch(error => {
+              onDone();
+              throw error;
+            });
           }
 
           // Future refactor: we shouldn't need to iterate through the entire
@@ -4449,11 +4467,12 @@ export const TransactionTable = forwardRef(
                 )
               : newTrans,
           );
+          onDone();
         } else {
           onSaveProp(groupedTransaction);
         }
       },
-      [onSaveProp, onApplyRulesProp],
+      [onSaveProp, onApplyRulesProp, setNewRowSavesDone],
     );
 
     const onDelete = useCallback(

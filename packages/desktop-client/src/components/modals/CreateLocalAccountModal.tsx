@@ -20,7 +20,6 @@ import {
 } from '@actual-app/core/shared/util';
 
 import { useCreateAccountMutation } from '#accounts';
-import { Link } from '#components/common/Link';
 import {
   Modal,
   ModalButtons,
@@ -37,6 +36,7 @@ import {
   useAccountTypeLabels,
 } from '#components/guapwise/accountTypes';
 import type { AccountType } from '#components/guapwise/accountTypes';
+import { GuideLink } from '#components/guapwise/guides/GuideText';
 import {
   emptyLoanDraft,
   LoanSetupFields,
@@ -149,7 +149,7 @@ export function CreateLocalAccountModal() {
             }
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
-          <View>
+          <View data-guide="account-form">
             {!isUsingServer && (
               <Text
                 style={{
@@ -160,13 +160,9 @@ export function CreateLocalAccountModal() {
               >
                 <Trans>
                   Once the account is created, you can also{' '}
-                  <Link
-                    variant="external"
-                    linkColor="muted"
-                    to="https://actualbudget.org/docs/transactions/importing"
-                  >
-                    import QIF/OFX/QFX files
-                  </Link>{' '}
+                  <GuideLink to="bring-transactions">
+                    import a file from your bank
+                  </GuideLink>{' '}
                   into it.
                 </Trans>
               </Text>

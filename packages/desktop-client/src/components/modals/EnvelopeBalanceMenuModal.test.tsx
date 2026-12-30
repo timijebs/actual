@@ -100,7 +100,7 @@ describe('EnvelopeBalanceMenuModal', () => {
     const { onFundGoal } = renderModal();
 
     expect(
-      await screen.findByText('Underfunded (-250.00)'),
+      await screen.findByText('Needs money (-250.00)'),
     ).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
@@ -115,7 +115,7 @@ describe('EnvelopeBalanceMenuModal', () => {
     setSheetValues({ goal: 100000, budget: 99600 });
     renderModal();
 
-    expect(await screen.findByText('Underfunded (-4.00)')).toBeInTheDocument();
+    expect(await screen.findByText('Needs money (-4.00)')).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
       '99',
@@ -137,7 +137,7 @@ describe('EnvelopeBalanceMenuModal', () => {
       renderModal();
 
       expect(
-        await screen.findByText('Underfunded (-250.00)'),
+        await screen.findByText('Needs money (-250.00)'),
       ).toBeInTheDocument();
       expect(screen.queryByText(fundGoalLabel)).not.toBeInTheDocument();
     },
@@ -147,7 +147,7 @@ describe('EnvelopeBalanceMenuModal', () => {
     setSheetValues({ budget: 65000 });
     renderModal();
 
-    expect(await screen.findByText('Fully funded')).toBeInTheDocument();
+    expect(await screen.findByText('Funded')).toBeInTheDocument();
     expect(screen.queryByText(fundGoalLabel)).not.toBeInTheDocument();
   });
 
@@ -156,7 +156,7 @@ describe('EnvelopeBalanceMenuModal', () => {
     renderModal();
 
     expect(
-      await screen.findByText('Underfunded (-500.00)'),
+      await screen.findByText('Needs money (-500.00)'),
     ).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
@@ -188,7 +188,7 @@ describe('EnvelopeBalanceMenuModal', () => {
     setSheetValues({ goal: 0 });
     renderModal();
 
-    expect(await screen.findByText('Overfunded (400.00)')).toBeInTheDocument();
+    expect(await screen.findByText('Over target (400.00)')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.queryByText(fundGoalLabel)).not.toBeInTheDocument();
   });

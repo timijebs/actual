@@ -803,6 +803,41 @@ describe('Account sync', () => {
     expect((await getAllTransactions()).map(t => t.amount)).toEqual([-450]);
   });
 
+  test('a bank transaction the user deleted stays deleted', async () => {
+    const { id } = await prepareDatabase();
+    const fromBank = () => [
+      {
+        transactionId: 'bank-1',
+        transactionAmount: { amount: '-4.50' },
+        date: '2024-04-05',
+        payeeName: 'Bakery',
+        booked: true,
+      },
+    ];
+    const sync = () =>
+      reconcileTransactions(id, fromBank(), {
+        isBankSyncAccount: true,
+        strictIdChecking: false,
+      });
+
+    await sync();
+    const [first] = await getAllTransactions();
+    await db.deleteTransaction(first);
+    expect((await sync()).added).toHaveLength(0);
+
+    // Unless the account asks to bring them back
+    const pref = `sync-reimport-deleted-${id}` satisfies keyof SyncedPrefs;
+    await db.update('preferences', { id: pref, value: 'true' });
+    expect((await sync()).added).toHaveLength(1);
+
+    // The one that is back counts, not the deleted one with the same bank id
+    await db.update('preferences', { id: pref, value: 'false' });
+    const again = await sync();
+    expect(again.added).toHaveLength(0);
+    const alive = (await getAllTransactions()).filter(t => !t.tombstone);
+    expect(alive).toHaveLength(1);
+  });
+
   test("first bank sync after a YNAB import starts at the end of YNAB's own import", async () => {
     const { id } = await prepareDatabase();
     // The oldest transaction and a manual one on 2017-10-14 don't count: only

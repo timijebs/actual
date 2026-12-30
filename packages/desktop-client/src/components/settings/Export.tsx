@@ -7,6 +7,7 @@ import { theme } from '@actual-app/components/theme';
 import { send } from '@actual-app/core/platform/client/connection';
 import { format } from 'date-fns';
 
+import { noteManualCopy } from '#components/guapwise/backupRunner';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 
 import { SettingsRow } from './SettingsRow';
@@ -17,6 +18,7 @@ export function ExportBudget() {
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [budgetName] = useMetadataPref('budgetName');
+  const [budgetId] = useMetadataPref('id');
   const [encryptKeyId] = useMetadataPref('encryptKeyId');
 
   async function onExport() {
@@ -41,6 +43,8 @@ export function ExportBudget() {
           `${format(new Date(), 'yyyy-MM-dd')}-${budgetName}.zip`,
           t('Export budget'),
         );
+        // A copy saved by hand counts as the last copy this device knows of
+        if (budgetId) noteManualCopy(budgetId);
       } catch {
         setError('export-error');
       }
@@ -78,8 +82,8 @@ export function ExportBudget() {
       {error && (
         <Text style={{ color: theme.errorText }}>
           <Trans>
-            An unknown error occurred while exporting. Please report this as a
-            new issue on GitHub.
+            An unknown error occurred while exporting. Please tell us at
+            hello@guapwise.eu.
           </Trans>
         </Text>
       )}

@@ -16,11 +16,14 @@ import { useSpreadsheet } from '#hooks/useSpreadsheet';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { redo, undo } from '#undo';
 
+import { BackupBanner } from './BackupBanner';
 import { BankLinkBanner } from './BankLinkBanner';
 import { CarryOverCard } from './CarryOverCard';
 import { CategoryPane } from './CategoryPane';
 import { FilterChips } from './FilterChips';
+import { FirstMonthCard } from './guides/FirstMonthCard';
 import { ImportCheckCard } from './ImportCheckCard';
+import { InstallBanner } from './InstallBanner';
 import { PlanHeader } from './PlanHeader';
 import { PlanTable, PlanToolbar } from './PlanTable';
 import type { PlanFilter } from './planUtils';
@@ -203,6 +206,9 @@ function EnvelopePlan() {
           />
 
           <BankLinkBanner />
+          <FirstMonthCard />
+          <BackupBanner />
+          <InstallBanner />
 
           <div
             style={{

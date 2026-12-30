@@ -16,9 +16,9 @@ export function Backups() {
           Backups are taken every {{ BACKUP_FREQUENCY_MINS }} minutes and stored
           in{' '}
           <span>
-            <span>Actual's data directory</span>
+            <span>GuapWise's data directory</span>
           </span>
-          . Actual retains a maximum of {{ MAX_BACKUPS }} backups at any time.
+          . GuapWise retains a maximum of {{ MAX_BACKUPS }} backups at any time.
         </Trans>
       }
     />

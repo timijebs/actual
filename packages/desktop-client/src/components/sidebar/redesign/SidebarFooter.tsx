@@ -1,7 +1,11 @@
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
-import { SvgAdd, SvgCog } from '@actual-app/components/icons/v1';
+import {
+  SvgAdd,
+  SvgBookReference,
+  SvgCog,
+} from '@actual-app/components/icons/v1';
 import { theme } from '@actual-app/components/theme';
 import { radius, spacing } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
@@ -46,6 +50,7 @@ export function SidebarFooter() {
         <SvgAdd width={13} height={13} style={{ flexShrink: 0 }} />
         <Trans>Add account</Trans>
       </Button>
+      <NavRow title={t('Guides')} Icon={SvgBookReference} to="/guides" />
       <NavRow title={t('Settings')} Icon={SvgCog} to="/settings" />
     </View>
   );

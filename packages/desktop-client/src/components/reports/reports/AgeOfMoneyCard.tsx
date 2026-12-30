@@ -108,7 +108,7 @@ export function AgeOfMoneyCard({
         <View style={{ flexDirection: 'row', padding: 20 }}>
           <View style={{ flex: 1 }}>
             <ReportCardName
-              name={meta?.name || t('Age of Money')}
+              name={meta?.name || t('Buffer days')}
               isEditing={nameMenuOpen}
               onChange={newName => {
                 onMetaChange({

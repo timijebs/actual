@@ -137,6 +137,7 @@ export function ForecastSwitch({
       <button
         ref={switchRef}
         type="button"
+        data-guide="forecast"
         role="switch"
         aria-checked={isOn}
         title={t(

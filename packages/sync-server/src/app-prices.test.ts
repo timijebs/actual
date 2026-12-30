@@ -196,4 +196,163 @@ describe('GuapWise prices', () => {
     ]);
     expect(orderListings(found, 'NGN')[0].symbol).toBe('AAPL');
   });
+
+  describe('with your own Twelve Data key', () => {
+    const source = { provider: 'twelvedata', key: 'abcd1234efgh' };
+
+    /** A pretend Twelve Data: quotes by ticker, plus a search answer. */
+    function twelve(
+      quotes: Record<string, unknown>,
+      search: unknown = { data: [], status: 'ok' },
+    ) {
+      const answer = (status: number, body: unknown) =>
+        ({ ok: status < 400, status, json: async () => body }) as never;
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        const url = new URL(String(input));
+        expect(url.hostname).toBe('api.twelvedata.com');
+        // The key travels in a header, never in the address.
+        expect(url.search).not.toContain('abcd1234efgh');
+        expect((init?.headers as Record<string, string>).Authorization).toBe(
+          'apikey abcd1234efgh',
+        );
+        if (url.pathname === '/symbol_search') return answer(200, search);
+        const symbol = url.searchParams.get('symbol') ?? '';
+        const found = quotes[symbol];
+        if (found === 'bad-key') {
+          return answer(200, {
+            code: 401,
+            message: 'bad key',
+            status: 'error',
+          });
+        }
+        if (found === 'limit') {
+          return answer(429, { code: 429, message: 'limit', status: 'error' });
+        }
+        return found
+          ? answer(200, found)
+          : answer(200, { code: 404, message: 'none', status: 'error' });
+      });
+    }
+
+    const apple = {
+      symbol: 'AAPL',
+      name: 'Apple Inc',
+      exchange: 'NASDAQ',
+      currency: 'USD',
+      timestamp: 1631772000,
+      close: '148.85001',
+    };
+
+    it('reads a quote and never asks Yahoo', async () => {
+      twelve({ AAPL: apple });
+      const { body } = await request(app)
+        .post('/prices/quotes')
+        .send({ symbols: ['AAPL', 'NOPE'], source });
+      expect(body.data.quotes.AAPL).toEqual({
+        symbol: 'AAPL',
+        name: 'Apple Inc',
+        exchange: 'NASDAQ',
+        price: 148.85001,
+        currency: 'USD',
+        time: 1631772000000,
+      });
+      expect(body.data.missing).toEqual(['NOPE']);
+      expect(body.data.problem).toBeUndefined();
+    });
+
+    it('says when the key is refused', async () => {
+      twelve({ AAPL: 'bad-key', MSFT: 'bad-key' });
+      const { body } = await request(app)
+        .post('/prices/quotes')
+        .send({ symbols: ['AAPL', 'MSFT'], source });
+      expect(body.data.problem).toBe('bad-key');
+      expect(body.data.quotes).toEqual({});
+      expect(body.data.failed.sort()).toEqual(['AAPL', 'MSFT']);
+    });
+
+    it('says when the free limit is used up', async () => {
+      twelve({ AAPL: 'limit' });
+      const { body } = await request(app)
+        .post('/prices/quotes')
+        .send({ symbols: ['AAPL'], source });
+      expect(body.data.problem).toBe('limit');
+      expect(body.data.failed).toEqual(['AAPL']);
+    });
+
+    it('keeps one key from sharing answers with another', async () => {
+      twelve({ AAPL: apple });
+      await request(app)
+        .post('/prices/quotes')
+        .send({ symbols: ['AAPL'], source });
+      await request(app)
+        .post('/prices/quotes')
+        .send({ symbols: ['AAPL'], source });
+      expect(fetch).toHaveBeenCalledTimes(1);
+      vi.mocked(fetch).mockClear();
+      const other = { provider: 'twelvedata', key: 'zzzz9999yyyy' };
+      vi.mocked(fetch).mockImplementation(
+        async () =>
+          ({ ok: true, status: 200, json: async () => apple }) as never,
+      );
+      await request(app)
+        .post('/prices/quotes')
+        .send({ symbols: ['AAPL'], source: other });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('searches, leaving out what the free plan cannot price', async () => {
+      const hit = (symbol: string, access: string, name = 'Apple Inc') => ({
+        symbol,
+        instrument_name: name,
+        exchange: 'NASDAQ',
+        instrument_type: 'Common Stock',
+        currency: 'USD',
+        access: { global: access, plan: 'Basic' },
+      });
+      twelve(
+        { AAPL: apple, 'BTC/USD': { ...apple, symbol: 'BTC/USD', close: '1' } },
+        {
+          status: 'ok',
+          data: [
+            hit('AAPL', 'Basic'),
+            hit('AAPL', 'Basic', 'Apple Inc (again)'),
+            hit('APC', 'Grow', 'Apple Germany'),
+            { ...hit('SPX', 'Basic'), instrument_type: 'Index' },
+            hit('BTC/USD', 'Basic', 'Bitcoin'),
+          ],
+        },
+      );
+      const { body } = await request(app)
+        .post('/prices/search')
+        .send({ query: 'apple', currency: 'EUR', source });
+      expect(
+        body.data.results.map((each: { symbol: string }) => each.symbol),
+      ).toEqual(['AAPL', 'BTC/USD']);
+      expect(body.data.results[0].name).toBe('Apple Inc');
+    });
+
+    it('reports a refused key from a search', async () => {
+      twelve({}, { code: 401, message: 'bad key', status: 'error' });
+      const { body } = await request(app)
+        .post('/prices/search')
+        .send({ query: 'apple', currency: 'EUR', source });
+      expect(body.data).toMatchObject({
+        results: [],
+        failed: true,
+        problem: 'bad-key',
+      });
+    });
+
+    it('turns away a source or key it does not understand', async () => {
+      const ask = (bad: unknown) =>
+        request(app)
+          .post('/prices/quotes')
+          .send({ symbols: ['AAPL'], source: bad });
+      expect((await ask({ provider: 'twelvedata', key: 'a b/c' })).status).toBe(
+        400,
+      );
+      expect((await ask({ provider: 'other' })).status).toBe(400);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+  });
 });

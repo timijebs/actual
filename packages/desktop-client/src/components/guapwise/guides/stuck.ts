@@ -1,0 +1,108 @@
+import { useTranslation } from 'react-i18next';
+
+import type { GuideId } from './guideIds';
+
+export type StuckInfo = { problem: string; answer: string; guides: GuideId[] };
+
+/** "I am stuck": what someone sees, what to do about it, where to read on. */
+export function useStuck(): StuckInfo[] {
+  const { t } = useTranslation();
+  return [
+    {
+      problem: t('Unassigned is not zero'),
+      answer: t(
+        'Press Assign and give the money to your categories. If you do not know where, put it in savings for now.',
+      ),
+      guides: ['money-with-a-purpose'],
+    },
+    {
+      problem: t('It says Assigned too much'),
+      answer: t(
+        'You gave out more than you have. Press Fix and take some back from a category.',
+      ),
+      guides: ['money-with-a-purpose'],
+    },
+    {
+      problem: t('A category is red'),
+      answer: t(
+        'You spent more than it held. Click the red amount and cover it from another category.',
+      ),
+      guides: ['overspending'],
+    },
+    {
+      problem: t('My balance does not match my bank'),
+      answer: t(
+        'Open the account, press Reconcile and type what your bank says. GuapWise shows the difference.',
+      ),
+      guides: ['first-account'],
+    },
+    {
+      problem: t('Transactions are missing'),
+      answer: t(
+        'Press Sync now in the account. If the bank link has ended, reconnect it. Banks can be a day behind.',
+      ),
+      guides: ['bring-transactions', 'bank-link-ends'],
+    },
+    {
+      problem: t('A payment is there twice'),
+      answer: t(
+        'Select both and choose More, then Merge. If Merge is not there, delete one of them.',
+      ),
+      guides: ['fixing-mistakes'],
+    },
+    {
+      problem: t('Moving money to savings counts as spending'),
+      answer: t(
+        'It should be a transfer. Select both sides and choose More, then Make transfer.',
+      ),
+      guides: ['transfers'],
+    },
+    {
+      problem: t('I did something by mistake'),
+      answer: t('Press Undo, on Budget or in the account, until it is back.'),
+      guides: ['fixing-mistakes'],
+    },
+    {
+      problem: t('I cannot pay for everything this month'),
+      answer: t(
+        'Fund what must be paid first: home, food, power. Pause the targets that can wait a month.',
+      ),
+      guides: ['pause-target', 'first-budget'],
+    },
+    {
+      problem: t('A bill caught me by surprise'),
+      answer: t(
+        'Cover it now from other categories. Then give it a target, so next time the money is waiting.',
+      ),
+      guides: ['money-for-later', 'scheduled-bills'],
+    },
+    {
+      problem: t('I have not looked at it for weeks'),
+      answer: t(
+        'Nothing is broken. Bring in the new transactions, sort them, cover the red, and go on from today.',
+      ),
+      guides: ['weekly-five'],
+    },
+    {
+      problem: t('A category is gone'),
+      answer: t(
+        'It may be hidden. Look for Hidden categories at the bottom of Budget, or press Undo if you just deleted it.',
+      ),
+      guides: ['categories'],
+    },
+    {
+      problem: t('I am afraid of losing my budget'),
+      answer: t(
+        'Keep a copy somewhere else. In Chrome or Edge, choose a backup folder under Settings, General. Elsewhere, press Export data now and then.',
+      ),
+      guides: ['backups'],
+    },
+    {
+      problem: t('My phone and my computer show different things'),
+      answer: t(
+        'Without your own GuapWise server each device keeps its own budget. With one, check that both are signed in to it.',
+      ),
+      guides: ['privacy-phone'],
+    },
+  ];
+}

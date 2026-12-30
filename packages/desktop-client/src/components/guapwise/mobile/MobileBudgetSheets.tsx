@@ -3,7 +3,6 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import { css } from '@emotion/css';
 
-import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import {
   AutoAssignList,
   useAutoAssignPreview,
@@ -14,7 +13,6 @@ import { gw } from '#components/guapwise/tokens';
 import { MobileSheet } from '#components/mobile/MobileSheet';
 import { useCategories } from '#hooks/useCategories';
 import { useNavigate } from '#hooks/useNavigate';
-import { envelopeBudget } from '#spreadsheet/bindings';
 
 type MobileCategorySheetProps = {
   categoryId: string;
@@ -103,11 +101,6 @@ export function MobileQuickFillSheet({ month }: { month: string }) {
       )}
     </MobileSheet>
   );
-}
-
-/** Unassigned money for the month, for the phone Budget's banner. */
-export function useUnassigned() {
-  return useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
 }
 
 function SheetButton({

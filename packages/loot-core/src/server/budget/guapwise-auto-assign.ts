@@ -252,6 +252,43 @@ export async function previewAutoAssign({
   return totals;
 }
 
+/**
+ * What each visible category still asks for in a month, with the target that
+ * applies and the scheduled bills still to come (positive cents).
+ */
+export async function getCategoryNeeds(month: string) {
+  const ids = await getExpenseCategoryIds();
+  const snoozed = await getSnoozedIds(month);
+  const targets = await getTargets();
+  const { bills, payInN } = await getBillsAndPayInN(month);
+  return new Map(
+    ids.map(id => {
+      const { budgeted, values } = targetsForCategory(
+        month,
+        id,
+        snoozed.has(id),
+        targets.get(id),
+        bills.get(id),
+        payInN.get(id)?.month,
+      );
+      return [
+        id,
+        {
+          target: targetForMonth(targets.get(id) ?? [], month),
+          isPaused: snoozed.has(id),
+          need: values.underfunded - budgeted,
+          upcoming: Math.max(0, -(bills.get(id)?.upcoming ?? 0)),
+        },
+      ];
+    }),
+  );
+}
+
+/** A category's saved targets, as `getCategoryNeeds` reads them. */
+export async function getCategoryTargets(id: string): Promise<GwTarget[]> {
+  return (await getTargets()).get(id) ?? [];
+}
+
 export async function applyAutoAssign({
   month,
   option,

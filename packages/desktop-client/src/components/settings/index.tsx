@@ -16,6 +16,9 @@ import { isElectron } from '@actual-app/core/shared/environment';
 
 import { closeBudget } from '#budgetfiles/budgetfilesSlice';
 import { FormField, FormLabel } from '#components/forms';
+import { BackupSettings } from '#components/guapwise/BackupSettings';
+import { ConnectAi } from '#components/guapwise/ConnectAi';
+import { InstallGuide } from '#components/guapwise/InstallGuide';
 import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
 import { MobilePageHeader, Page } from '#components/Page';
 import { useServerURL, useServerVersion } from '#components/ServerContext';
@@ -34,6 +37,7 @@ import { CurrencySettings } from './Currency';
 import { ExperimentalFeatures } from './Experimental';
 import { ExportBudget } from './Export';
 import { FormatSettings } from './Format';
+import { GuideSettings } from './GuideSettings';
 import { RepairTransactions } from './RepairTransactions';
 import { ResetCache, ResetSync } from './Reset';
 import { SettingsBackButton } from './SettingsBackButton';
@@ -222,6 +226,7 @@ export function GeneralSettings() {
           no budget type (always envelopes), no language picker. */}
       <FormatSettings />
       <SidebarSettings />
+      <GuideSettings />
       {isCurrencyExperimentalEnabled && <CurrencySettings />}
       {(serverURL || appLockStatus) && (
         <SettingsGroup title={t('Security')}>
@@ -241,7 +246,30 @@ export function GeneralSettings() {
       <SettingsGroup title={t('Data')}>
         {isElectron() && <Backups />}
         <ExportBudget />
+        {!isElectron() && <BackupSettings />}
       </SettingsGroup>
+    </SettingsSections>
+  );
+}
+
+export function AiSettings() {
+  const { t } = useTranslation();
+
+  return (
+    <SettingsSections title={t('Connect your AI')}>
+      <View data-guide="connect-ai" style={{ gap: spacing.xl }}>
+        <ConnectAi />
+      </View>
+    </SettingsSections>
+  );
+}
+
+export function InstallSettings() {
+  const { t } = useTranslation();
+
+  return (
+    <SettingsSections title={t('Install GuapWise')}>
+      <InstallGuide />
     </SettingsSections>
   );
 }

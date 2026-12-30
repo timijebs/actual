@@ -46,7 +46,7 @@ export function useBudgetMenu({
   const items: MenuItemObject<string>[] = [
     {
       name: 'copy-single-last',
-      text: t("Copy last month's budget"),
+      text: t('Same as last month'),
     },
     {
       name: 'set-single-3-avg',

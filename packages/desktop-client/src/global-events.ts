@@ -127,14 +127,20 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
         undo.setUndoState('undoEvent', undoState);
 
         // GuapWise: an undone or redone budget amount brings its month on screen.
-        const budgetRow = undoState.messages.find(
-          message =>
-            (message.dataset === 'zero_budgets' ||
-              message.dataset === 'reflect_budgets') &&
-            /^\d{6}-/.test(String(message.row)),
+        // A change across months, such as a deleted category, has no month of
+        // its own, so the screen stays where it is.
+        const months = new Set(
+          undoState.messages
+            .filter(
+              message =>
+                (message.dataset === 'zero_budgets' ||
+                  message.dataset === 'reflect_budgets') &&
+                /^\d{6}-/.test(String(message.row)),
+            )
+            .map(message => String(message.row).slice(0, 6)),
         );
-        if (budgetRow) {
-          const id = String(budgetRow.row);
+        if (months.size === 1) {
+          const [id] = months;
           const budgetId = store.getState().prefs.local?.id;
           const key = `${budgetId}-budget.startMonth`;
           localStorage.setItem(
@@ -227,7 +233,7 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
           title: t('Local data was discarded'),
           sticky: true,
           message: t(
-            'This browser has discarded the data Actual keeps on this device, which can happen in private windows. Changes can no longer be saved in this tab. Reload the page; a budget on a sync server can then be downloaded again.',
+            'This browser has discarded the data GuapWise keeps on this device, which can happen in private windows. Changes can no longer be saved in this tab. Reload the page; a budget on a sync server can then be downloaded again.',
           ),
         },
       }),
@@ -237,7 +243,7 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
   const unlistenIndexeddbQuotaError = listen('indexeddb-quota-error', () => {
     alert(
       t(
-        'We hit a limit on the local storage available. Edits may not be saved. Please get in touch https://actualbudget.org/contact/ so we can help debug this.',
+        'We hit a limit on the local storage available. Edits may not be saved. Please get in touch at hello@guapwise.eu so we can help debug this.',
       ),
     );
   });

@@ -23,6 +23,7 @@
     "#load-config": "./src/load-config.js",
     "#migrations": "./src/migrations.ts",
     "#accounts/*": "./src/accounts/*.js",
+    "#app-sync": "./src/app-sync.ts",
     "#app-enablebanking/services/*": "./src/app-enablebanking/services/*.ts",
     "#app-enablebanking/banks/*": "./src/app-enablebanking/banks/*.ts",
     "#app-enablebanking/utils/*": "./src/app-enablebanking/utils/*.ts",
@@ -52,6 +53,7 @@
       "#load-config": "./build/src/load-config.js",
       "#migrations": "./build/src/migrations.js",
       "#accounts/*": "./build/src/accounts/*.js",
+      "#app-sync": "./build/src/app-sync.js",
       "#app-enablebanking/services/*": "./build/src/app-enablebanking/services/*.js",
       "#app-enablebanking/banks/*": "./build/src/app-enablebanking/banks/*.js",
       "#app-enablebanking/utils/*": "./build/src/app-enablebanking/utils/*.js",
@@ -78,7 +80,7 @@
   "scripts": {
     "start": "yarn build && node build/app.js",
     "start-monitor": "nodemon --exec 'yarn build && node build/app.js' --ignore './build/**/*' --ext 'ts,js' build/app.js",
-    "build": "vite build",
+    "build": "vite build && yarn workspace @actual-app/api build:ai-worker",
     "typecheck": "tsgo -b && tsc-strict",
     "test": "NODE_ENV=test NODE_OPTIONS='--experimental-vm-modules --trace-warnings' vitest --run",
     "db:migrate": "yarn build && cross-env NODE_ENV=development node build/scripts/run-migrations.js up",
@@ -92,6 +94,7 @@
   "dependencies": {
     "@actual-app/crdt": "workspace:*",
     "@actual-app/web": "workspace:*",
+    "@modelcontextprotocol/server": "^2.6.0",
     "akahu": "^2.6.0",
     "argon2": "^0.45.1",
     "bcrypt": "^6.0.0",
@@ -113,6 +116,8 @@
     "winston": "^3.19.0"
   },
   "devDependencies": {
+    "@actual-app/core": "workspace:*",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/bcrypt": "^6.0.0",
     "@types/better-sqlite3": "^9.6.0",
     "@types/convict": "^6",

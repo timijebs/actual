@@ -11,6 +11,9 @@ import * as bindings from '#spreadsheet/bindings';
 
 import { TransactionListWithBalances } from './TransactionListWithBalances';
 
+vi.mock('#hooks/useAccountBalances', () => ({
+  useAccountBalances: () => ({}),
+}));
 vi.mock('#components/spreadsheet/CellValue', () => ({
   CellValue: () => null,
   CellValueText: () => null,

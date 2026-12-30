@@ -99,6 +99,13 @@ function waitForAutocomplete() {
   return new Promise(resolve => setTimeout(resolve, 0));
 }
 
+function highlightedPayee() {
+  return screen
+    .getByTestId('autocomplete')
+    .querySelector('[aria-selected="true"]')
+    ?.getAttribute('data-testid');
+}
+
 async function clickAutocomplete(autocomplete: HTMLElement) {
   const input = autocomplete.querySelector(`input`);
   if (input != null) {
@@ -437,5 +444,30 @@ describe('PayeeAutocomplete.getPayeeSuggestions', () => {
         .map(e => e.getAttribute('data-testid'))
         .flatMap(firstOrIncorrect),
     ).toStrictEqual(['Google', 'AAA Google']);
+  });
+
+  test('offers to create the payee first when only lookalikes match', async () => {
+    // The letters of "Bakery" are all in there, in order
+    const payees = [makePayee('Bank card SARL ferry'), makePayee('Alice')];
+    const autocomplete = renderPayeeAutocomplete({ payees });
+    await clickAutocomplete(autocomplete);
+
+    const input = autocomplete.querySelector('input')!;
+    await userEvent.type(input, 'Bakery');
+    await waitForAutocomplete();
+
+    expect(highlightedPayee()).toBe('create-payee-button');
+  });
+
+  test('highlights a payee that has the typed words', async () => {
+    const payees = [makePayee('Bank card SARL ferry'), makePayee('Le Bakery')];
+    const autocomplete = renderPayeeAutocomplete({ payees });
+    await clickAutocomplete(autocomplete);
+
+    const input = autocomplete.querySelector('input')!;
+    await userEvent.type(input, 'bakery');
+    await waitForAutocomplete();
+
+    expect(highlightedPayee()).toBe('Le Bakery-payee-item');
   });
 });

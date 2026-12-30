@@ -51,7 +51,7 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
           <strong>{payload[0].payload.date}</strong>
         </div>
         <div>
-          {t('Age of Money: {{days}} days', {
+          {t('Buffer days: {{days}}', {
             days: payload[0].payload.ageOfMoney,
           })}
         </div>

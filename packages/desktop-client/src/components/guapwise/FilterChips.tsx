@@ -65,6 +65,7 @@ export function FilterChips({ filters, value, onChange }: FilterChipsProps) {
   return (
     <div
       ref={ref}
+      data-guide="filters"
       role="group"
       aria-label={t('Filter categories')}
       style={{

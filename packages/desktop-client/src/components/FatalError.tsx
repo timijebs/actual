@@ -53,7 +53,7 @@ function RenderSimple({ error }: RenderSimpleProps) {
       <Text>
         <Trans>
           Your browser doesn't support IndexedDB in this environment, a feature
-          that Actual requires to run. This might happen if you are in private
+          that GuapWise requires to run. This might happen if you are in private
           browsing mode. Please try a different browser or turn off private
           browsing.
         </Trans>
@@ -67,7 +67,7 @@ function RenderSimple({ error }: RenderSimpleProps) {
     msg = (
       <Text>
         <Trans>
-          Actual requires access to <code>SharedArrayBuffer</code> in order to
+          GuapWise requires access to <code>SharedArrayBuffer</code> in order to
           function properly. If you're seeing this error, either your browser
           does not support <code>SharedArrayBuffer</code>, or your server is not
           sending the appropriate headers, or you are not using HTTPS. See{' '}
@@ -86,9 +86,9 @@ function RenderSimple({ error }: RenderSimpleProps) {
     msg = isElectron() ? (
       <Text>
         <Trans>
-          Actual's backend process failed to start or stopped unexpectedly.
+          GuapWise's backend process failed to start or stopped unexpectedly.
           Restart the app to try again; if the problem persists, please get{' '}
-          <Link variant="external" to="https://actualbudget.org/contact">
+          <Link variant="external" to="mailto:hello@guapwise.eu">
             in touch
           </Link>{' '}
           so it can be investigated.
@@ -97,9 +97,9 @@ function RenderSimple({ error }: RenderSimpleProps) {
     ) : (
       <Text>
         <Trans>
-          Actual couldn't load a critical backend worker. Reload the page to try
-          again; if the problem persists, do a hard refresh to clear any stale
-          cached assets.
+          GuapWise couldn't load a critical backend worker. Reload the page to
+          try again; if the problem persists, do a hard refresh to clear any
+          stale cached assets.
         </Trans>
       </Text>
     );
@@ -146,7 +146,7 @@ function RenderDocumentDirError({ path, code }: RenderDocumentDirErrorProps) {
     >
       <Text>
         <Trans>
-          Actual couldn't access the folder where it stores your budget files:
+          GuapWise couldn't access the folder where it stores your budget files:
         </Trans>
       </Text>
       {path && <DirectoryDisplay directory={path} />}
@@ -155,8 +155,8 @@ function RenderDocumentDirError({ path, code }: RenderDocumentDirErrorProps) {
           <Trans>
             Access to this folder was denied. This is usually caused by folder
             permissions, or by security software (such as ransomware protection
-            or antivirus) blocking Actual. Allow Actual to use this folder, or
-            choose a different folder below.
+            or antivirus) blocking GuapWise. Allow GuapWise to use this folder,
+            or choose a different folder below.
           </Trans>
         </Text>
       ) : (
@@ -165,8 +165,8 @@ function RenderDocumentDirError({ path, code }: RenderDocumentDirErrorProps) {
             <Trans>The system reported the error code {{ code }}. </Trans>
           ) : null}
           <Trans>
-            Check that this location exists and that Actual is allowed to write
-            to it, or choose a different folder below.
+            Check that this location exists and that GuapWise is allowed to
+            write to it, or choose a different folder below.
           </Trans>
         </Text>
       )}
@@ -214,7 +214,7 @@ function ChooseDocumentDirButton() {
       console.error('Could not change the data folder', error);
       setChooseError(
         t(
-          "That folder can't be used. Make sure it exists and that Actual is allowed to create files in it.",
+          "That folder can't be used. Make sure it exists and that GuapWise is allowed to create files in it.",
         ),
       );
       setIsChanging(false);
@@ -270,7 +270,7 @@ function RenderUIError() {
       <Paragraph>
         <Trans>
           If this error persists, please get{' '}
-          <Link variant="external" to="https://actualbudget.org/contact">
+          <Link variant="external" to="mailto:hello@guapwise.eu">
             in touch
           </Link>{' '}
           so it can be investigated.
@@ -288,7 +288,7 @@ function SharedArrayBufferOverride() {
     <>
       <Paragraph style={{ marginTop: 10 }}>
         <Trans>
-          Actual uses <code>SharedArrayBuffer</code> to allow usage from
+          GuapWise uses <code>SharedArrayBuffer</code> to allow usage from
           multiple tabs at once and to ensure correct behavior when switching
           files. While it can run without access to
           <code>SharedArrayBuffer</code>, you may encounter data loss or notice
@@ -303,7 +303,7 @@ function SharedArrayBufferOverride() {
           onChange={() => setUnderstand(!understand)}
         />{' '}
         <Trans>
-          I understand the risks, run Actual in the unsupported fallback mode
+          I understand the risks, run GuapWise in the unsupported fallback mode
         </Trans>
       </label>
       <Button
@@ -313,7 +313,7 @@ function SharedArrayBufferOverride() {
           window.location.reload();
         }}
       >
-        <Trans>Open Actual</Trans>
+        <Trans>Open GuapWise</Trans>
       </Button>
     </>
   ) : (

@@ -40,6 +40,8 @@ export function describePreviousStorageError(
   error: PreviousStorageError,
 ): string {
   return error === 'budget-in-use'
-    ? t('Close Actual in your other tabs first, then try again.')
-    : t('Switching back failed. Actual is still using the new storage engine.');
+    ? t('Close GuapWise in your other tabs first, then try again.')
+    : t(
+        'Switching back failed. GuapWise is still using the new storage engine.',
+      );
 }

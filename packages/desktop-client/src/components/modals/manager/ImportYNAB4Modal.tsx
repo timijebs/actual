@@ -18,9 +18,9 @@ import { useDispatch } from '#redux';
 function getErrorMessage(error: string): string {
   switch (error) {
     case 'not-ynab4':
-      return 'This file is not valid. Please select a compressed ynab4 zip file.';
+      return 'This file is not valid. Please select a compressed zip file of the old desktop app data folder.';
     default:
-      return 'An unknown error occurred while importing. Please report this as a new issue on GitHub.';
+      return 'An unknown error occurred while importing. Please tell us at hello@guapwise.eu.';
   }
 }
 
@@ -34,7 +34,7 @@ export function ImportYNAB4Modal() {
   async function onImport() {
     const res = await window.Actual.openFileDialog({
       properties: ['openFile'],
-      filters: [{ name: 'ynab', extensions: ['zip'] }],
+      filters: [{ name: 'budget', extensions: ['zip'] }],
     });
     if (res) {
       setImporting(true);
@@ -59,7 +59,7 @@ export function ImportYNAB4Modal() {
       {({ state }) => (
         <>
           <ModalHeader
-            title={t('Import from YNAB4')}
+            title={t('Import from the old desktop app')}
             rightContent={
               !importing && <ModalCloseButton onPress={() => state.close()} />
             }
@@ -74,10 +74,10 @@ export function ImportYNAB4Modal() {
             <View style={{ alignItems: 'center' }}>
               <Paragraph>
                 <Trans>
-                  To import data from YNAB4, locate where your YNAB4 data is
-                  stored. It is usually in your Documents folder under YNAB.
-                  Your data is a directory inside that with the
-                  <code>.ynab4</code> suffix.
+                  To import data from the old desktop app, locate where its data
+                  is stored. It is usually in your Documents folder, in a folder
+                  named after the app. Your data is a directory inside that with
+                  the <code>.ynab4</code> suffix.
                 </Trans>
               </Paragraph>
               <Paragraph>

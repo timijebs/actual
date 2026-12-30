@@ -41,10 +41,14 @@ export function EnvelopeIncomeBalanceMenuModal({
         isIncome
       />
       <MobileSheetSection>
-        <MobileSheetRow
-          label={carryover ? t('Disable auto hold') : t('Enable auto hold')}
-          onPress={() => onCarryover(!carryover)}
-        />
+        {/* GuapWise sets money aside per month, so holding income back can
+            only be switched off here, for budgets that already use it. */}
+        {carryover && (
+          <MobileSheetRow
+            label={t('Disable auto hold')}
+            onPress={() => onCarryover(false)}
+          />
+        )}
         <MobileSheetRow
           label={t('View transactions')}
           onPress={() => onShowActivity()}

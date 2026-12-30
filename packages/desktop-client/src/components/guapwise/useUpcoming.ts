@@ -12,6 +12,7 @@ import {
 import type { ScheduleEntity } from '@actual-app/core/types/models';
 
 import { useSchedules } from '#hooks/useSchedules';
+import { getShownScheduleName } from '#util/schedule-names';
 
 import { usePayInNMonth } from './usePayInNMonth';
 
@@ -90,7 +91,7 @@ export function useUpcoming(month: string) {
           payee: transaction.payee ?? null,
           account: transaction.account ?? null,
           amount: transaction.amount ?? 0,
-          scheduleName: schedule.name ?? null,
+          scheduleName: getShownScheduleName(schedule.name),
         });
         next.set(category, list);
       }

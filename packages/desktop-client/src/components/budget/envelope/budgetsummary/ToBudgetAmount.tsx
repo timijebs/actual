@@ -9,11 +9,9 @@ import { Tooltip } from '@actual-app/components/tooltip';
 import { View } from '@actual-app/components/view';
 import { css } from '@emotion/css';
 
-import {
-  useEnvelopeSheetName,
-  useEnvelopeSheetValue,
-} from '#components/budget/envelope/EnvelopeBudgetComponents';
+import { useEnvelopeSheetName } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { FinancialText } from '#components/FinancialText';
+import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
 import { envelopeBudget } from '#spreadsheet/bindings';
@@ -39,24 +37,14 @@ export function ToBudgetAmount({
 }: ToBudgetAmountProps) {
   const { t } = useTranslation();
   const sheetName = useEnvelopeSheetName(envelopeBudget.toBudget);
-  const sheetValue = useEnvelopeSheetValue({
-    name: envelopeBudget.toBudget,
-    value: 0,
-  });
   const format = useFormat();
-  const availableValue = sheetValue;
-  if (typeof availableValue !== 'number' && availableValue !== null) {
-    throw new Error(
-      'Expected availableValue to be a number but got ' + availableValue,
-    );
-  }
-  const num = availableValue ?? 0;
+  const num = useUnassigned() ?? 0;
   const isNegative = num < 0;
   const isPositive = num > 0;
 
   return (
     <View style={{ alignItems: 'center', ...style }}>
-      <Block>{isNegative ? t('Overbudgeted:') : t('To Budget:')}</Block>
+      <Block>{isNegative ? t('Assigned too much') : t('Unassigned')}</Block>
       <View>
         <Tooltip
           content={

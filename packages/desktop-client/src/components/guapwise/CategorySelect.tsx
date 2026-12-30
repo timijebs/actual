@@ -1,11 +1,15 @@
 import { Trans, useTranslation } from 'react-i18next';
 
+import * as monthUtils from '@actual-app/core/shared/months';
+
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { useCategories } from '#hooks/useCategories';
 import { useFormat } from '#hooks/useFormat';
+import { SheetNameProvider, useMonthSheet } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { inputClass } from './TargetEditor';
+import { useUnassigned } from './useUnassigned';
 
 /** The special choice that sends money back to Ready to Assign. */
 export const READY_TO_ASSIGN = 'to-budget';
@@ -19,8 +23,23 @@ type CategorySelectProps = {
   hasReadyToAssign?: boolean;
 };
 
-/** A plain picker of the budget's visible categories, grouped like the Plan. */
-export function CategorySelect({
+/**
+ * A plain picker of the budget's visible categories, grouped like the Plan.
+ * The balances are those of the month around it; outside the Budget screen
+ * there is none, so there it shows this month's.
+ */
+export function CategorySelect(props: CategorySelectProps) {
+  const month = useMonthSheet();
+  return (
+    <SheetNameProvider
+      name={month ?? monthUtils.sheetForMonth(monthUtils.currentMonth())}
+    >
+      <CategoryOptions {...props} />
+    </SheetNameProvider>
+  );
+}
+
+function CategoryOptions({
   value,
   onChange,
   excludeId,
@@ -75,7 +94,7 @@ function CategoryOption({ id, name }: { id: string; name: string }) {
 function ReadyToAssignOption() {
   const { t } = useTranslation();
   const format = useFormat();
-  const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
+  const toBudget = useUnassigned() ?? 0;
   return (
     <option value={READY_TO_ASSIGN}>
       {t('Unassigned   {{amount}}', {

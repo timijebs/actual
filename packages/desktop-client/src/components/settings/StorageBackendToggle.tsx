@@ -93,8 +93,8 @@ export function StorageBackendToggle() {
           <Trans>
             Keeps budget files in the browser's private file system using
             SQLite's own WebAssembly build. Budgets move over when they are next
-            opened. Close Actual in all other tabs before changing this; the app
-            reloads.
+            opened. Close GuapWise in all other tabs before changing this; the
+            app reloads.
           </Trans>{' '}
           {backendDescription && (
             <Trans>Currently active: {{ backendDescription }}.</Trans>

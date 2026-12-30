@@ -19,6 +19,7 @@ import { del, get, post } from '#server/post';
 import { getPrefs } from '#server/prefs';
 import { getServer } from '#server/server-config';
 import { batchMessages } from '#server/sync';
+import * as transfer from '#server/transactions/transfer';
 import { undoable, withUndo } from '#server/undo';
 import { isNonProductionEnvironment } from '#shared/environment';
 import {
@@ -82,6 +83,7 @@ export type AccountHandlers = {
   'guapwise/holdings-save': typeof holdings.saveHoldings;
   'guapwise/market-refresh': typeof holdings.refreshMarket;
   'guapwise/price-search': typeof holdings.searchPrices;
+  'guapwise/price-source-save': typeof holdings.savePriceSource;
   'account-create': typeof createAccount;
   'account-close': typeof closeAccount;
   'account-reopen': typeof reopenAccount;
@@ -1531,7 +1533,7 @@ function handleSyncError(
   return {
     accountId: acct.id,
     message:
-      'There was an internal error. Please get in touch https://actualbudget.org/contact for support.',
+      'There was an internal error. Please get in touch at hello@guapwise.eu for support.',
     internal: err.stack,
   };
 }
@@ -1909,6 +1911,9 @@ async function unlinkAccount({
       [id],
     );
     for (const { id: transactionId } of imported) {
+      await transfer.onBankEntryRemoved(await db.getTransaction(transactionId));
+      // Without its bank id, so that linking the bank again brings it back
+      await db.updateTransaction({ id: transactionId, imported_id: null });
       await db.deleteTransaction({ id: transactionId });
     }
   }
@@ -2010,6 +2015,7 @@ app.method(
 app.method('guapwise/holdings-save', mutator(undoable(holdings.saveHoldings)));
 app.method('guapwise/market-refresh', holdings.refreshMarket);
 app.method('guapwise/price-search', holdings.searchPrices);
+app.method('guapwise/price-source-save', holdings.savePriceSource);
 app.method('account-create', mutator(undoable(createAccount)));
 app.method('account-close', mutator(closeAccount));
 app.method('account-reopen', mutator(undoable(reopenAccount)));

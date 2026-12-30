@@ -226,6 +226,17 @@ async function releaseBankHalf(transaction, stillWith?: string) {
 }
 
 /**
+ * GuapWise: before a bank entry is removed together with its bank link. If it
+ * was half of a transfer, a half that came from another bank stays as an
+ * ordinary entry; any other half goes with it.
+ */
+export async function onBankEntryRemoved(transaction) {
+  if (transaction.transfer_id && !(await releaseBankHalf(transaction))) {
+    await removeTransfer(transaction);
+  }
+}
+
+/**
  * GuapWise: the other side's amount when the two accounts hold different
  * currencies. A change typed in the budget's currency (euros sent) moves
  * the other side to that day's rate; a change typed in the other currency

@@ -7,13 +7,13 @@ import { animated, config, useSpring } from 'react-spring';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import {
   SvgAdd,
+  SvgBookReference,
   SvgCog,
   SvgCreditCard,
   SvgDotsHorizontalTriple,
   SvgPiggyBank,
   SvgReports,
   SvgStoreFront,
-  SvgTuning,
   SvgWallet,
 } from '@actual-app/components/icons/v1';
 import { SvgCalendar3 } from '@actual-app/components/icons/v2';
@@ -152,6 +152,7 @@ export function MobileNavTabs() {
       key="/accounts"
       name={t('Accounts')}
       path="/accounts"
+      guide="phone-accounts"
       style={navTabStyle}
       Icon={SvgPiggyBank}
       onClick={() => openDefault()}
@@ -192,7 +193,8 @@ export function MobileNavTabs() {
         Icon: SvgCalendar3,
       },
       { name: t('Payees'), path: '/payees', Icon: SvgStoreFront },
-      { name: t('Rules'), path: '/rules', Icon: SvgTuning },
+      // Rules are in Settings; a phone rarely needs them
+      { name: t('Guides'), path: '/guides', Icon: SvgBookReference },
       { name: t('Bank sync'), path: '/bank-sync', Icon: SvgCreditCard },
       {
         name: t('Settings'),
@@ -317,13 +319,23 @@ type NavTabProps = {
   path: string;
   Icon: ComponentType<NavTabIconProps>;
   style?: CSSProperties;
+  /** The name "Show me" points at it by. */
+  guide?: string;
   onClick: ComponentProps<typeof NavLink>['onClick'];
 };
 
-function NavTab({ Icon: TabIcon, name, path, style, onClick }: NavTabProps) {
+function NavTab({
+  Icon: TabIcon,
+  name,
+  path,
+  style,
+  guide,
+  onClick,
+}: NavTabProps) {
   return (
     <NavLink
       to={path}
+      data-guide={guide}
       style={({ isActive }) => ({
         ...styles.noTapHighlight,
         alignItems: 'center',
@@ -352,6 +364,7 @@ function QuickAddTab({ style }: { style: CSSProperties }) {
     <button
       type="button"
       aria-label={t('Add a transaction')}
+      data-guide="quick-add"
       onClick={() =>
         dispatch(
           pushModal({ modal: { name: 'guapwise-quick-add', options: {} } }),

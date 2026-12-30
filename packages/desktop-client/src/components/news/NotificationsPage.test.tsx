@@ -162,7 +162,7 @@ describe('NotificationsPage', () => {
     renderPage();
 
     expect(
-      screen.getByText('Update Actual to see the latest notifications.'),
+      screen.getByText('Update GuapWise to see the latest notifications.'),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Try again' }),

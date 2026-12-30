@@ -895,7 +895,12 @@ export async function matchTransactions(
           q('preferences')
             .filter({ id: `sync-reimport-deleted-${acctId}` })
             .select('value'),
-        ).then(data => String(data?.data?.[0]?.value ?? 'true') === 'true');
+        ).then(data => {
+          // GuapWise: what you delete stays deleted. The bank sends the same
+          // entry again with every sync, and syncs run every few minutes.
+          const byDefault = isBankSyncAccount ? 'false' : 'true';
+          return String(data?.data?.[0]?.value ?? byDefault) === 'true';
+        });
 
   const hasMatched = new Set();
   const exactMatchedParentIds = new Set<db.DbViewTransaction['id']>();
@@ -946,7 +951,9 @@ export async function matchTransactions(
         ? 'v_transactions'
         : 'v_transactions_internal';
       match = await db.first<db.DbViewTransaction>(
-        `SELECT * FROM ${table} WHERE imported_id = ? AND account = ?`,
+        // One that is still there goes before a deleted one with the same id
+        `SELECT * FROM ${table} WHERE imported_id = ? AND account = ?
+         ORDER BY IFNULL(tombstone, 0)`,
         [trans.imported_id, acctId],
       );
 
@@ -1348,6 +1355,10 @@ async function removeDroppedPending(
     row => !sent.has(row.financial_id) && !touched.has(row.id),
   );
   if (dropped.length > 0) {
+    // Without its bank id, so that it comes back if the bank sends it again
+    await batchUpdateTransactions({
+      updated: dropped.map(row => ({ id: row.id, imported_id: null })),
+    });
     await batchUpdateTransactions({
       deleted: dropped.map(row => ({ id: row.id })),
     });

@@ -11,7 +11,12 @@ import { NavLink, useMatch } from 'react-router';
 
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { SvgAdd, SvgCog, SvgCreditCard } from '@actual-app/components/icons/v1';
+import {
+  SvgAdd,
+  SvgBookReference,
+  SvgCog,
+  SvgCreditCard,
+} from '@actual-app/components/icons/v1';
 import {
   SvgArrowButtonLeft1,
   SvgArrowButtonRight1,
@@ -276,6 +281,7 @@ export function GwSidebar() {
           <Button
             variant="bare"
             aria-label={t('Switch file')}
+            data-guide="switch-file"
             className={css({
               backgroundColor: 'transparent',
               '&[data-hovered], &[data-focus-visible]': {
@@ -359,6 +365,7 @@ export function GwSidebar() {
         <BarButton
           isOpen={isOpen}
           title={t('Add account')}
+          guide="add-account"
           Icon={SvgAdd}
           iconSize={14}
           onClick={() =>
@@ -366,6 +373,12 @@ export function GwSidebar() {
               replaceModal({ modal: { name: 'add-account', options: {} } }),
             )
           }
+        />
+        <BarLink
+          isOpen={isOpen}
+          title={t('Guides')}
+          Icon={SvgBookReference}
+          to="/guides"
         />
         <BarLink
           isOpen={isOpen}
@@ -522,12 +535,15 @@ function BarButton({
   title,
   Icon,
   iconSize,
+  guide,
   onClick,
 }: {
   isOpen: boolean;
   title: string;
   Icon: IconType;
   iconSize?: number;
+  /** The name "Show me" points at it by. */
+  guide?: string;
   onClick: () => void;
 }) {
   return (
@@ -538,6 +554,7 @@ function BarButton({
     >
       <button
         type="button"
+        data-guide={guide}
         aria-label={title}
         onClick={onClick}
         className={rowClass(false)}

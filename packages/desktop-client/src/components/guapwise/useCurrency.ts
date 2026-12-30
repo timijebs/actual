@@ -19,12 +19,13 @@ import type {
   FxTable,
 } from '@actual-app/core/shared/guapwise-currency';
 import * as monthUtils from '@actual-app/core/shared/months';
-import { q } from '@actual-app/core/shared/query';
+import { q, Query } from '@actual-app/core/shared/query';
 import { integerToCurrency } from '@actual-app/core/shared/util';
 import type { AccountEntity } from '@actual-app/core/types/models';
 
 import { useAccountBalances } from '#hooks/useAccountBalances';
 import { useAccounts } from '#hooks/useAccounts';
+import { useQuery } from '#hooks/useQuery';
 import { saveSyncedPrefs } from '#prefs/prefsSlice';
 import { aqlQuery } from '#queries/aqlQuery';
 import { useDispatch, useSelector, useStore } from '#redux';
@@ -148,6 +149,34 @@ export function useFxAdjustment(
   for (const id of ids) {
     const balance = balances[id] ?? 0;
     adjustment += fx.toBase(id, balance) - balance;
+  }
+  return adjustment;
+}
+
+/**
+ * The same for any query that adds up transactions over several accounts,
+ * such as the balances above "All accounts". Null adds nothing.
+ */
+export function useFxQueryAdjustment(query: Query | null): number {
+  const fx = useFx();
+  const ids = [...fx.foreign.keys()].sort();
+  // As text, so the same question isn't asked again on every render.
+  const key =
+    query && ids.length > 0
+      ? query
+          .filter({ account: { $oneof: ids } })
+          .groupBy('account')
+          .select(['account', { amount: { $sum: '$amount' } }])
+          .serializeAsString()
+      : null;
+  const { data } = useQuery<{ account: string; amount: number | null }>(
+    () => (key ? new Query(JSON.parse(key)) : null),
+    [key],
+  );
+  if (!key) return 0;
+  let adjustment = 0;
+  for (const { account, amount } of data ?? []) {
+    adjustment += fx.toBase(account, amount ?? 0) - (amount ?? 0);
   }
   return adjustment;
 }

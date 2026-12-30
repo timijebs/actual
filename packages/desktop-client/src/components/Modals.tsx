@@ -6,6 +6,7 @@ import * as monthUtils from '@actual-app/core/shared/months';
 
 // @ts-strict-ignore
 import { BankLinkModal } from '#components/guapwise/BankLinkModal';
+import { ImportFromToken } from '#components/guapwise/ImportFromToken';
 import {
   MobileCategorySheet,
   MobileQuickFillSheet,
@@ -461,6 +462,8 @@ export function Modals() {
           return <ImportYNAB4Modal key={key} />;
         case 'import-ynab5':
           return <ImportYNAB5Modal key={key} />;
+        case 'import-token':
+          return <ImportFromToken key={key} />;
         case 'import-actual':
           return <ImportActualModal key={key} />;
 

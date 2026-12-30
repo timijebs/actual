@@ -269,6 +269,9 @@ export type Modal =
       name: 'import-ynab5';
     }
   | {
+      name: 'import-token';
+    }
+  | {
       name: 'import-actual';
     }
   | {

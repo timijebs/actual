@@ -27,6 +27,11 @@ export function SheetNameProvider({ children, name }: SheetNameProviderProps) {
   );
 }
 
+/** GuapWise: the month sheet around a component, or undefined outside one. */
+export function useMonthSheet(): string | undefined {
+  return useContext(SheetNameContext);
+}
+
 export function useSheetName<
   SheetName extends SheetNames,
   FieldName extends SheetFields<SheetName>,

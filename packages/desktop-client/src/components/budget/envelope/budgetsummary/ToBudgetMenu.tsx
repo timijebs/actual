@@ -6,6 +6,7 @@ import { Menu } from '@actual-app/components/menu';
 import type { MenuItemObject } from '@actual-app/components/menu';
 
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
+import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 export type ToBudgetMenuActions = {
@@ -27,11 +28,12 @@ export function useToBudgetMenu({
 }: ToBudgetMenuActions) {
   const { t } = useTranslation();
 
-  const toBudget = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
+  // GuapWise: no "Hold for next month". Money can be assigned in later months,
+  // and Unassigned is one number for all of them.
+  const toBudget = useUnassigned() ?? 0;
   const forNextMonth = useEnvelopeSheetValue(envelopeBudget.forNextMonth) ?? 0;
   const manualBuffered =
     useEnvelopeSheetValue(envelopeBudget.manualBuffered) ?? 0;
-  const autoBuffered = useEnvelopeSheetValue(envelopeBudget.autoBuffered) ?? 0;
 
   const availableItems: MenuItemObject<string>[] = [
     ...(toBudget > 0
@@ -39,14 +41,6 @@ export function useToBudgetMenu({
           {
             name: 'transfer',
             text: t('Move to a category'),
-          },
-        ]
-      : []),
-    ...(autoBuffered === 0 && toBudget > 0
-      ? [
-          {
-            name: 'buffer',
-            text: t('Hold for next month'),
           },
         ]
       : []),

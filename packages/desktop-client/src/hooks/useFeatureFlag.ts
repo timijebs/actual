@@ -5,9 +5,10 @@ import { useSyncedPref } from './useSyncedPref';
 const DEFAULT_FEATURE_FLAG_STATE: Record<FeatureFlag, boolean> = {
   // GuapWise: the grouped-accounts sidebar is the default.
   newSidebarUI: true,
-  // GuapWise: targets (Actual's goal templates and their editor) are on.
-  goalTemplatesEnabled: true,
-  goalTemplatesUIEnabled: true,
+  // GuapWise: off, because GuapWise has its own targets and Quick fill. These
+  // two add a second set of menus and shortcuts that overwrite what is assigned.
+  goalTemplatesEnabled: false,
+  goalTemplatesUIEnabled: false,
   actionTemplating: false,
   formulaMode: false,
   // GuapWise: amounts show the budget's currency symbol, like YNAB.

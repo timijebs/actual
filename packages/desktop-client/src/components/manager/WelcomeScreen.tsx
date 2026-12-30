@@ -3,7 +3,6 @@ import { Trans } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { SvgLogo } from '@actual-app/components/icons/logo';
 import { Paragraph } from '@actual-app/components/paragraph';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
@@ -12,7 +11,7 @@ import { View } from '@actual-app/components/view';
 import { css, keyframes } from '@emotion/css';
 
 import { createBudget } from '#budgetfiles/budgetfilesSlice';
-import { Link } from '#components/common/Link';
+import { GuapwiseLogo } from '#components/guapwise/GuapwiseLogo';
 import { useServerURL } from '#components/ServerContext';
 import { useNavigate } from '#hooks/useNavigate';
 import { useReducedMotion } from '#hooks/useReducedMotion';
@@ -71,13 +70,9 @@ export function WelcomeScreen() {
         className={entranceClass(0)}
         style={{ alignItems: 'center', gap: 10, flexShrink: 0 }}
       >
-        <SvgLogo
-          width={45}
-          height={45}
-          style={{ color: theme.pageTextPositive }}
-        />
+        <GuapwiseLogo size={56} />
         <Text style={{ ...styles.veryLargeText, textAlign: 'center' }}>
-          <Trans>Welcome to Actual</Trans>
+          <Trans>Welcome to GuapWise</Trans>
         </Text>
         <Text
           style={{
@@ -86,7 +81,7 @@ export function WelcomeScreen() {
             fontStyle: 'italic',
           }}
         >
-          <Trans>Your finances - made simple</Trans>
+          <Trans>Give your money a purpose</Trans>
         </Text>
       </View>
 
@@ -98,9 +93,9 @@ export function WelcomeScreen() {
           style={{ textAlign: 'center', maxWidth: 400, marginBottom: 0 }}
         >
           <Trans>
-            Actual is a super fast, privacy-focused app for managing your
-            finances. It is 100% free and open source: everything stays on your
-            device, no data is collected, and there is nothing to sign up for.
+            GuapWise is a budgeting app that keeps your money plan simple: every
+            bit of money has a purpose. Start fresh, or bring your budget over
+            from another app in about a minute.
           </Trans>
         </Paragraph>
       </View>
@@ -128,7 +123,7 @@ export function WelcomeScreen() {
           style={buttonStyle}
           onPress={() => dispatch(pushModal({ modal: { name: 'import' } }))}
         >
-          <Trans>Import my budget</Trans>
+          <Trans>Bring my budget over</Trans>
         </Button>
         <Button
           style={buttonStyle}
@@ -154,30 +149,7 @@ export function WelcomeScreen() {
           flexShrink: 0,
           marginTop: 10,
         }}
-      >
-        <Paragraph
-          style={{
-            color: theme.pageTextLight,
-            fontSize: 13,
-            textAlign: 'center',
-            maxWidth: 400,
-            marginTop: 10,
-            marginBottom: 0,
-          }}
-        >
-          <Trans>
-            New to budgeting? Take the{' '}
-            <Link
-              variant="external"
-              to="https://actualbudget.org/docs/tour/"
-              linkColor="purple"
-            >
-              guided tour
-            </Link>{' '}
-            to learn how Actual works.
-          </Trans>
-        </Paragraph>
-      </View>
+      />
     </View>
   );
 }

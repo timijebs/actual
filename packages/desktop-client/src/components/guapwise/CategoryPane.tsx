@@ -47,6 +47,7 @@ import { gw, scrollAreaClass } from './tokens';
 import { usePayInNMonth } from './usePayInNMonth';
 import { useSnoozed } from './useSnoozed';
 import { evaluateFor, useTarget, useTargets } from './useTarget';
+import { useUnassigned } from './useUnassigned';
 import { useUpcoming } from './useUpcoming';
 import type { Upcoming } from './useUpcoming';
 
@@ -347,7 +348,7 @@ function TargetCard({
   const isMet = result != null && (need === 0 || isSnoozed);
   // Assign never pushes Unassigned below zero: with less than the target asks
   // for, it puts in just what is there.
-  const unassigned = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
+  const unassigned = useUnassigned() ?? 0;
   const give = Math.min(need, Math.max(0, unassigned));
 
   return (
@@ -372,7 +373,11 @@ function TargetCard({
               to stay on track.
             </Trans>
           </p>
-          <PaneButton onPress={() => setIsEditing(true)} isPrimary>
+          <PaneButton
+            onPress={() => setIsEditing(true)}
+            isPrimary
+            guide="target-button"
+          >
             <Trans>Create target</Trans>
           </PaneButton>
         </>
@@ -565,10 +570,11 @@ function TargetCard({
             value={format(result.eventually ?? need, 'financial')}
             isBold
           />
-          <PaneButton onPress={() => setIsEditing(true)}>
+          <PaneButton onPress={() => setIsEditing(true)} guide="target-button">
             <Trans>Edit target</Trans>
           </PaneButton>
           <label
+            data-guide="pause-target"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -884,15 +890,19 @@ function NotesCard({
 function PaneButton({
   children,
   isPrimary,
+  guide,
   onPress,
 }: {
   children: ReactNode;
   isPrimary?: boolean;
+  /** The name "Show me" points at it by. */
+  guide?: string;
   onPress: () => void;
 }) {
   return (
     <button
       type="button"
+      data-guide={guide}
       onClick={onPress}
       className={css({
         width: '100%',

@@ -85,6 +85,7 @@ type AccountHeaderProps = {
   reconcileAmount?: number | null;
   isFiltered: boolean;
   filteredAmount?: number | null;
+  filteredQuery?: ComponentProps<typeof Balances>['filteredQuery'];
   isSorted: boolean;
   search: string;
   filterConditions: RuleConditionEntity[];
@@ -163,6 +164,7 @@ export function AccountHeader({
   reconcileAmount,
   isFiltered,
   filteredAmount,
+  filteredQuery,
   isSorted,
   search,
   filterConditions,
@@ -343,6 +345,7 @@ export function AccountHeader({
               account={account}
               isFiltered={isFiltered}
               filteredAmount={filteredAmount}
+              filteredQuery={filteredQuery}
             />
           </View>
 
@@ -382,7 +385,11 @@ export function AccountHeader({
           )}
 
           {!showEmptyMessage && (
-            <Button variant="primary" onPress={onAddTransaction}>
+            <Button
+              variant="primary"
+              data-guide="add-transaction"
+              onPress={onAddTransaction}
+            >
               <SvgAdd width={10} height={10} style={{ marginRight: 5 }} />
               <Trans>Add transaction</Trans>
             </Button>
@@ -393,6 +400,7 @@ export function AccountHeader({
             syncServerStatus === 'online' && (
               <Button
                 aria-label={t('Link bank')}
+                data-guide="link-bank"
                 onPress={() => onMenuSelect('link')}
                 style={{
                   color: gw.gold,
@@ -408,7 +416,7 @@ export function AccountHeader({
             <PayInNButton account={account} />
           )}
           {account && !account.closed && (
-            <Button variant="bare" onPress={onImport}>
+            <Button variant="bare" data-guide="import-file" onPress={onImport}>
               <SvgDownloadThickBottom
                 width={13}
                 height={13}
@@ -555,7 +563,11 @@ export function AccountHeader({
           {account ? (
             <View style={{ flex: '0 0 auto' }}>
               <DialogTrigger>
-                <Button variant="bare" aria-label={t('Account menu')}>
+                <Button
+                  variant="bare"
+                  aria-label={t('Account menu')}
+                  data-guide="account-menu"
+                >
                   <SvgDotsHorizontalTriple
                     width={15}
                     height={15}

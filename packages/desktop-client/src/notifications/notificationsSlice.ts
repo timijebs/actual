@@ -73,7 +73,7 @@ const notificationsSlice = createSlice({
         type: 'error',
         message: t(
           'Something internally went wrong. You may want to restart the app if anything looks wrong. ' +
-            'Please report this as a new issue on GitHub.',
+            'Please tell us at hello@guapwise.eu.',
         ),
       };
       state.notifications = [...state.notifications, notification];

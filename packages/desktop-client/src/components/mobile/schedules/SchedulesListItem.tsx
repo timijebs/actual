@@ -19,6 +19,8 @@ import { StatusBadge } from '#components/schedules/StatusBadge';
 import { DisplayId } from '#components/util/DisplayId';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useFormat } from '#hooks/useFormat';
+import { usePayeesById } from '#hooks/usePayees';
+import { getShownScheduleName } from '#util/schedule-names';
 
 type SchedulesListItemProps = {
   onDelete: () => void;
@@ -35,6 +37,8 @@ export function SchedulesListItem({
   const { t } = useTranslation();
   const format = useFormat();
   const dateFormat = useDateFormat() || 'MM/dd/yyyy';
+  const { data: payees } = usePayeesById();
+  const payeeName = schedule._payee ? payees?.[schedule._payee]?.name : null;
 
   const amount = getScheduledAmount(schedule._amount);
   const amountStr =
@@ -44,11 +48,15 @@ export function SchedulesListItem({
     (amount > 0 ? '+' : '') +
     format(Math.abs(amount || 0), 'financial');
 
+  // Most schedules have no name of their own: who is paid says enough
+  const title =
+    getShownScheduleName(schedule.name) || payeeName || t('Unnamed schedule');
+
   return (
     <ActionableGridListItem
       id={schedule.id}
       value={schedule}
-      textValue={schedule.name || t('Unnamed schedule')}
+      textValue={title}
       style={{ ...styles.mobileListItem, padding: '8px 16px', ...style }}
       actions={
         <Button
@@ -80,12 +88,10 @@ export function SchedulesListItem({
             size="large"
             style={{
               fontWeight: 600,
-              color: schedule.name
-                ? theme.pageText
-                : theme.buttonNormalDisabledText,
+              color: theme.pageText,
             }}
           >
-            {schedule.name || t('Unnamed schedule')}
+            {title}
           </Text>
 
           {/* Payee and Account */}

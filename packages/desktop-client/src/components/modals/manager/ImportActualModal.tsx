@@ -25,27 +25,27 @@ export function ImportActualModal() {
     switch (error) {
       case 'parse-error':
         return t(
-          'Unable to parse file. Please select a JSON file exported from nYNAB.',
+          'Unable to parse file. Please select a JSON file saved from the old app.',
         );
       case 'not-ynab5':
         return t(
-          'This file is not valid. Please select a JSON file exported from nYNAB.',
+          'This file is not valid. Please select a JSON file saved from the old app.',
         );
       case 'not-zip-file':
         return t(
-          'This file is not valid. Please select an unencrypted archive of Actual data.',
+          'This file is not valid. Please select an unencrypted archive of GuapWise or Actual data.',
         );
       case 'invalid-zip-file':
-        return t('This archive is not a valid Actual export file.');
+        return t('This archive is not a valid GuapWise or Actual backup file.');
       case 'invalid-metadata-file':
         return t('The metadata file in the given archive is corrupted.');
       case 'zip-too-large':
         return t(
-          'This file is too large to import, sorry! Visit https://actualbudget.org/contact/ for support.',
+          'This file is too large to import, sorry! Email hello@guapwise.eu for support.',
         );
       default:
         return t(
-          'An unknown error occurred while importing. Please report this as a new issue on GitHub.',
+          'An unknown error occurred while importing. Please tell us at hello@guapwise.eu.',
         );
     }
   }
@@ -74,7 +74,7 @@ export function ImportActualModal() {
       {({ state }) => (
         <>
           <ModalHeader
-            title={t('Import from Actual export')}
+            title={t('Import from a GuapWise or Actual backup')}
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
           <View style={{ ...styles.smallText, lineHeight: 1.5, marginTop: 20 }}>
@@ -87,7 +87,7 @@ export function ImportActualModal() {
             <View style={{ '& > div': { lineHeight: '1.7em' } }}>
               <Paragraph>
                 <Trans>
-                  You can import data from another Actual account or instance.
+                  You can import data from another GuapWise or Actual budget.
                   First export your data from a different account, and it will
                   give you a compressed file. This file is a simple zip file
                   that contains the <code>db.sqlite</code> and{' '}

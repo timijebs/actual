@@ -1,12 +1,15 @@
 import {
   isTracked,
+  keyHint,
   marketNote,
   NO_HOLDINGS,
   parseDecimal,
   priceDigits,
   readHoldings,
   readPrices,
+  readPriceSource,
   serializeHoldings,
+  serializePriceSource,
   valueHoldings,
   writeDecimal,
 } from './guapwise-holdings';
@@ -160,5 +163,26 @@ describe('typed quantities', () => {
         expect(parseDecimal(writeDecimal(value, format), format)).toBe(value);
       }
     }
+  });
+});
+
+describe('price source', () => {
+  it('is the keyless default unless a valid key is saved', () => {
+    expect(readPriceSource(undefined)).toEqual({ provider: 'yahoo' });
+    expect(readPriceSource('not json')).toEqual({ provider: 'yahoo' });
+    expect(
+      readPriceSource(JSON.stringify({ provider: 'twelvedata', key: ' ' })),
+    ).toEqual({ provider: 'yahoo' });
+    expect(
+      readPriceSource(JSON.stringify({ provider: 'other', key: 'abc' })),
+    ).toEqual({ provider: 'yahoo' });
+  });
+
+  it('keeps a key and saves nothing for the default', () => {
+    const source = { provider: 'twelvedata', key: 'abcd1234' } as const;
+    expect(readPriceSource(serializePriceSource(source))).toEqual(source);
+    expect(serializePriceSource({ provider: 'yahoo' })).toBe('');
+    expect(keyHint('abcd1234')).toBe('…1234');
+    expect(keyHint('abc')).toBe('');
   });
 });

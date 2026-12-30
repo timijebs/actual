@@ -3,6 +3,7 @@ import type { AccountEntity } from '@actual-app/core/types/models';
 import { renderHook, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 
+import { sync } from '#app/appSlice';
 import { useAccounts } from '#hooks/useAccounts';
 import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 
@@ -316,6 +317,19 @@ describe('useAutomaticBankSync', () => {
     renderHook(() => useAutomaticBankSync());
     document.dispatchEvent(new Event('visibilitychange'));
     await settle();
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('fetches the budget once each time the user comes back', async () => {
+    // Their AI may have changed something in the tab next to this one
+    mockAccounts([]);
+    renderHook(() => useAutomaticBankSync());
+    await settle();
+    expect(sync).not.toHaveBeenCalled();
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+    expect(sync).toHaveBeenCalledTimes(1);
     expect(mutate).not.toHaveBeenCalled();
   });
 

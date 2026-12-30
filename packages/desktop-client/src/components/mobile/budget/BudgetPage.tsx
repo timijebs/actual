@@ -48,8 +48,12 @@ import { closeBudget } from '#budgetfiles/budgetfilesSlice';
 import { clampMonth } from '#components/budget/MonthsContext';
 import { prewarmMonth } from '#components/budget/util';
 import { FinancialText } from '#components/FinancialText';
+import { BackupBanner } from '#components/guapwise/BackupBanner';
 import { GuapwiseLogo } from '#components/guapwise/GuapwiseLogo';
+import { FirstMonthCard } from '#components/guapwise/guides/FirstMonthCard';
+import { InstallBanner } from '#components/guapwise/InstallBanner';
 import { UnassignedBanner } from '#components/guapwise/mobile/UnassignedBanner';
+import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { MobilePageHeader, Page } from '#components/Page';
 import { SyncRefresh } from '#components/SyncRefresh';
 import { useCategories } from '#hooks/useCategories';
@@ -60,7 +64,6 @@ import { useLocalPref } from '#hooks/useLocalPref';
 import { useNavigate } from '#hooks/useNavigate';
 import { useOverspentCategories } from '#hooks/useOverspentCategories';
 import { SheetNameProvider } from '#hooks/useSheetName';
-import { useSheetValue } from '#hooks/useSheetValue';
 import { useSpreadsheet } from '#hooks/useSpreadsheet';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useTransactions } from '#hooks/useTransactions';
@@ -68,7 +71,6 @@ import { useUndo } from '#hooks/useUndo';
 import { collapseModals, pushModal } from '#modals/modalsSlice';
 import { uncategorizedTransactions } from '#queries';
 import { useDispatch } from '#redux';
-import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { BudgetTable, PILL_STYLE } from './BudgetTable';
 
@@ -609,6 +611,9 @@ export function BudgetPage() {
               {budgetType !== 'tracking' && (
                 <UnassignedBanner month={startMonth} />
               )}
+              <FirstMonthCard />
+              <BackupBanner compact />
+              <InstallBanner compact />
               <Banners month={startMonth} onBudgetAction={onBudgetAction} />
               <BudgetTable
                 // This key forces the whole table rerender when the number
@@ -745,10 +750,7 @@ function UncategorizedTransactionsBanner(props) {
 function OverbudgetedBanner({ month, onBudgetAction, ...props }) {
   const { t } = useTranslation();
   const format = useFormat();
-  const toBudgetAmount = useSheetValue<
-    'envelope-budget',
-    typeof envelopeBudget.toBudget
-  >(envelopeBudget.toBudget);
+  const toBudgetAmount = useUnassigned();
   const dispatch = useDispatch();
   const { showUndoNotification } = useUndo();
   const { data: { list: categories } = { list: [] } } = useCategories();
@@ -760,7 +762,7 @@ function OverbudgetedBanner({ month, onBudgetAction, ...props }) {
         modal: {
           name: 'cover',
           options: {
-            title: t('Cover what you assigned too much'),
+            title: t('Assigned too much'),
             month,
             amount: toBudgetAmount,
             showToBeBudgeted: false,

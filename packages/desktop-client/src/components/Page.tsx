@@ -8,6 +8,8 @@ import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 
+import { HelpMenu } from './HelpMenu';
+
 const HEADER_HEIGHT = 50;
 
 type PageHeaderProps = {
@@ -111,6 +113,8 @@ export function MobilePageHeader({
         }}
       >
         {rightContent}
+        {/* GuapWise: help is on every phone screen, as on the desktop */}
+        <HelpMenu />
       </View>
     </View>
   );
@@ -139,6 +143,16 @@ export function MobilePageHeaderProvider({
       </MobilePageHeaderSlotContext.Provider>
     </MobilePageHeaderSlotRefContext.Provider>
   );
+}
+
+/** A phone header for a screen that isn't built on `<Page>`. */
+export function MobileHeaderInSlot({ title }: { title: string }) {
+  const { isNarrowWidth } = useResponsive();
+  const slot = useContext(MobilePageHeaderSlotContext);
+  if (!isNarrowWidth || !slot) {
+    return null;
+  }
+  return createPortal(<MobilePageHeader title={title} />, slot);
 }
 
 type MobilePageHeaderSlotProps = {
