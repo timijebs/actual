@@ -2,13 +2,21 @@
 //
 // The browser can't ask Yahoo itself (Yahoo sends no CORS header), so this
 // server asks for it. Only tickers and search words come in; quantities and
-// balances never leave the budget. Yahoo's service is unofficial: this file
-// is the only place to change if another source has to take over.
+// balances never leave the budget. Yahoo's service is unofficial and meant
+// for personal use, so it is only the default for someone's own server: a
+// person can instead bring their own Twelve Data key (app-prices-twelvedata).
+import { createHash } from 'crypto';
+
 import createDebug from 'debug';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { fetch } from 'undici';
 
+import {
+  PriceProviderError,
+  twelveQuote,
+  twelveSearch,
+} from './app-prices-twelvedata';
 import {
   requestLoggerMiddleware,
   validateSessionMiddleware,
@@ -25,7 +33,9 @@ const MAX_SYMBOLS = 200;
 const MAX_RESULTS = 8;
 const PARALLEL = 6;
 
-const SYMBOL = /^[A-Z0-9][A-Z0-9.^=-]{0,23}$/;
+// A ticker, or a crypto pair written BTC/USD.
+const SYMBOL = /^[A-Z0-9][A-Z0-9.^=-]{0,23}(?:\/[A-Z0-9]{1,10})?$/;
+const KEY = /^[A-Za-z0-9_-]{8,80}$/;
 const CURRENCY = /^[A-Z]{3}$/;
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
 
@@ -55,6 +65,37 @@ type SearchHit = {
   exchange: string;
   type: string;
 };
+
+/** Where prices come from, as asked for by the budget that wants them. */
+type Source = { provider: 'yahoo' } | { provider: 'twelvedata'; key: string };
+const YAHOO_SOURCE: Source = { provider: 'yahoo' };
+
+export type PriceProblem = 'bad-key' | 'limit';
+
+/** The source in a request body: absent means Yahoo; null means invalid. */
+function readSource(value: unknown): Source | null {
+  if (value == null) return YAHOO_SOURCE;
+  if (!isRecord(value)) return null;
+  if (value.provider === 'yahoo') return YAHOO_SOURCE;
+  if (
+    value.provider === 'twelvedata' &&
+    typeof value.key === 'string' &&
+    KEY.test(value.key)
+  ) {
+    return { provider: 'twelvedata', key: value.key };
+  }
+  return null;
+}
+
+/** Answers are only shared between requests made with the same key. */
+function cacheKey(symbol: string, source: Source) {
+  if (source.provider === 'yahoo') return `yahoo:${symbol}`;
+  const who = createHash('sha256')
+    .update(source.key)
+    .digest('hex')
+    .slice(0, 12);
+  return `twelvedata:${who}:${symbol}`;
+}
 
 type CacheEntry = { at: number; quote: PriceQuote | null };
 const cache = new Map<string, CacheEntry>();
@@ -118,43 +159,59 @@ export function parseChart(body: unknown): PriceQuote | null {
   };
 }
 
-function remember(symbol: string, quote: PriceQuote | null) {
+function remember(id: string, quote: PriceQuote | null) {
   if (cache.size >= MAX_CACHED) cache.clear();
-  cache.set(symbol, { at: Date.now(), quote });
+  cache.set(id, { at: Date.now(), quote });
 }
 
-/** A ticker's price: null when Yahoo doesn't know it; throws when it's down. */
-async function getQuote(symbol: string): Promise<PriceQuote | null> {
-  const cached = cache.get(symbol);
+/** A ticker's price: null when the source doesn't know it; throws when it's down. */
+async function getQuote(
+  symbol: string,
+  source: Source,
+): Promise<PriceQuote | null> {
+  const id = cacheKey(symbol, source);
+  const cached = cache.get(id);
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.quote;
-  const { body } = await askYahoo(
-    `/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`,
-  );
-  const quote = parseChart(body);
-  remember(symbol, quote);
+  let quote: PriceQuote | null;
+  if (source.provider === 'twelvedata') {
+    quote = await twelveQuote(symbol, source.key);
+  } else {
+    const { body } = await askYahoo(
+      `/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`,
+    );
+    quote = parseChart(body);
+  }
+  remember(id, quote);
   return quote;
 }
 
 /** Prices for many tickers, a few at a time. */
-async function getQuotes(symbols: string[]) {
+async function getQuotes(symbols: string[], source: Source) {
   const quotes: Record<string, PriceQuote> = {};
   const missing: string[] = [];
   const failed: string[] = [];
+  let problem: PriceProblem | undefined;
   const queue = [...symbols];
   async function work() {
     for (let next = queue.shift(); next; next = queue.shift()) {
+      // A wrong key or a used-up limit won't get better within this request.
+      if (problem) {
+        failed.push(next);
+        continue;
+      }
       try {
-        const quote = await getQuote(next);
+        const quote = await getQuote(next, source);
         if (quote) quotes[next] = quote;
         else missing.push(next);
       } catch (error) {
         debug('No price for a ticker: %O', error);
+        if (error instanceof PriceProviderError) problem = error.problem;
         failed.push(next);
       }
     }
   }
   await Promise.all(Array.from({ length: PARALLEL }, work));
-  return { quotes, missing, failed };
+  return { quotes, missing, failed, ...(problem ? { problem } : {}) };
 }
 
 async function searchYahoo(query: string): Promise<SearchHit[]> {
@@ -185,7 +242,12 @@ async function searchYahoo(query: string): Promise<SearchHit[]> {
 async function findListings(
   query: string,
   currency: string,
+  source: Source,
 ): Promise<SearchHit[]> {
+  if (source.provider === 'twelvedata') {
+    const hits = await twelveSearch(query, source.key);
+    return hits.map(hit => ({ ...hit, type: '' }));
+  }
   let hits = await searchYahoo(query);
   if (ISIN.test(query.toUpperCase()) && hits.length > 0) {
     const [first] = hits;
@@ -245,7 +307,15 @@ app.use(express.json());
 app.use(validateSessionMiddleware);
 
 app.post('/quotes', async (req, res) => {
-  const { symbols } = (req.body ?? {}) as { symbols?: unknown };
+  const { symbols, source: asked } = (req.body ?? {}) as {
+    symbols?: unknown;
+    source?: unknown;
+  };
+  const source = readSource(asked);
+  if (!source) {
+    res.status(400).send({ status: 'error', reason: 'invalid-source' });
+    return;
+  }
   if (
     !Array.isArray(symbols) ||
     symbols.length > MAX_SYMBOLS ||
@@ -257,11 +327,23 @@ app.post('/quotes', async (req, res) => {
     res.status(400).send({ status: 'error', reason: 'invalid-symbols' });
     return;
   }
-  res.send({ status: 'ok', data: await getQuotes([...new Set(symbols)]) });
+  res.send({
+    status: 'ok',
+    data: await getQuotes([...new Set(symbols)], source),
+  });
 });
 
 app.post('/search', async (req, res) => {
-  const body = (req.body ?? {}) as { query?: unknown; currency?: unknown };
+  const body = (req.body ?? {}) as {
+    query?: unknown;
+    currency?: unknown;
+    source?: unknown;
+  };
+  const source = readSource(body.source);
+  if (!source) {
+    res.status(400).send({ status: 'error', reason: 'invalid-source' });
+    return;
+  }
   const query = typeof body.query === 'string' ? body.query.trim() : '';
   const currency =
     typeof body.currency === 'string' && CURRENCY.test(body.currency)
@@ -273,14 +355,29 @@ app.post('/search', async (req, res) => {
   }
   let listings: SearchHit[];
   try {
-    listings = (await findListings(query, currency)).slice(0, MAX_RESULTS + 4);
+    listings = (await findListings(query, currency, source)).slice(
+      0,
+      MAX_RESULTS + 4,
+    );
   } catch (error) {
     debug('Search failed: %O', error);
-    res.send({ status: 'ok', data: { results: [], failed: true } });
+    res.send({
+      status: 'ok',
+      data: {
+        results: [],
+        failed: true,
+        ...(error instanceof PriceProviderError
+          ? { problem: error.problem }
+          : {}),
+      },
+    });
     return;
   }
-  // The search answer has no currency or price, so look each one up.
-  const { quotes } = await getQuotes(listings.map(hit => hit.symbol));
+  // The search answer has no price (and Yahoo's no currency), so look each up.
+  const { quotes, problem } = await getQuotes(
+    listings.map(hit => hit.symbol),
+    source,
+  );
   const results = listings.flatMap(hit => {
     const quote = quotes[hit.symbol];
     return quote ? [{ ...quote, name: hit.name || quote.name }] : [];
@@ -290,6 +387,7 @@ app.post('/search', async (req, res) => {
     data: {
       results: orderListings(results, currency).slice(0, MAX_RESULTS),
       failed: listings.length > 0 && results.length === 0,
+      ...(problem ? { problem } : {}),
     },
   });
 });

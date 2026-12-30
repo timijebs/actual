@@ -34,12 +34,20 @@ import {
   liveSymbols,
   marketChangeId,
   marketNote,
+  PRICE_SOURCE_PREF,
   PRICES_PREF,
   readHoldings,
   readPrices,
+  readPriceSource,
+  serializePriceSource,
   valueHoldings,
 } from '#shared/guapwise-holdings';
-import type { Holdings, SavedPrices } from '#shared/guapwise-holdings';
+import type {
+  Holdings,
+  PriceProblem,
+  PriceSource,
+  SavedPrices,
+} from '#shared/guapwise-holdings';
 import * as monthUtils from '#shared/months';
 
 import { createPayee } from './payees';
@@ -64,6 +72,8 @@ type ServerQuotes = {
   quotes: Record<string, PriceListing>;
   missing: string[];
   failed: string[];
+  /** Why the provider refused, when it did (wrong key, limit used up). */
+  problem?: PriceProblem;
 };
 
 type HoldingAccount = {
@@ -79,6 +89,8 @@ export type MarketRefresh = {
    * couldn't be fetched. forecast: nothing moves while forecasting.
    */
   status: 'ok' | 'no-server' | 'failed' | 'forecast';
+  /** With `failed`: the provider turned the request down. */
+  problem?: PriceProblem;
 };
 
 async function readPref(id: string): Promise<string | null> {
@@ -106,13 +118,20 @@ async function holdingAccounts(): Promise<HoldingAccount[]> {
   );
 }
 
-async function askServer<T>(path: string, data: unknown): Promise<T | null> {
+/** Where this budget gets its prices from (its own key, or the default). */
+async function priceSource(): Promise<PriceSource> {
+  return readPriceSource(await readPref(PRICE_SOURCE_PREF));
+}
+
+async function askServer<T>(path: string, data: object): Promise<T | null> {
   const token = await asyncStorage.getItem('user-token');
   const server = getServer();
   if (!token || !server) return null;
+  const source = await priceSource();
   return (await post(
     `${server.PRICES_SERVER}${path}`,
-    data,
+    // The default needs nothing sent, so an older server still understands.
+    source.provider === 'yahoo' ? data : { ...data, source },
     { 'X-ACTUAL-TOKEN': token },
     TIMEOUT_MS,
   )) as T;
@@ -126,9 +145,9 @@ const confirmed = new Map<string, number>();
 async function refreshPrices(
   accounts: HoldingAccount[],
   minAgeMs: number,
-): Promise<MarketRefresh['status']> {
+): Promise<MarketRefresh> {
   const symbols = liveSymbols(accounts.map(account => account.holdings));
-  if (symbols.length === 0) return 'ok';
+  if (symbols.length === 0) return { status: 'ok' };
   const now = Date.now();
   const saved = readPrices(await readPref(PRICES_PREF));
   const isDue = (symbol: string) => {
@@ -137,16 +156,16 @@ async function refreshPrices(
     const checked = Math.max(price.checked, confirmed.get(symbol) ?? 0);
     return now - checked >= minAgeMs;
   };
-  if (!symbols.some(isDue)) return 'ok';
+  if (!symbols.some(isDue)) return { status: 'ok' };
 
   let answer: ServerQuotes | null;
   try {
     answer = await askServer<ServerQuotes>('/quotes', { symbols });
   } catch (error) {
     logger.log('GuapWise prices could not be fetched', error);
-    return 'failed';
+    return { status: 'failed' };
   }
-  if (!answer) return 'no-server';
+  if (!answer) return { status: 'no-server' };
 
   const { quotes } = answer;
   await runMutator(async () => {
@@ -183,7 +202,12 @@ async function refreshPrices(
       notify();
     }
   });
-  return symbols.every(symbol => quotes[symbol]) ? 'ok' : 'failed';
+  return symbols.every(symbol => quotes[symbol])
+    ? { status: 'ok' }
+    : {
+        status: 'failed',
+        ...(answer.problem ? { problem: answer.problem } : {}),
+      };
 }
 
 const rateAttempts = new Map<string, number>();
@@ -357,13 +381,13 @@ export async function refreshMarket({
   if (isForecastActive()) return { status: 'forecast' };
   const accounts = await holdingAccounts();
   if (accounts.length === 0) return { status: 'ok' };
-  const status = await refreshPrices(accounts, minAgeMs);
+  const result = await refreshPrices(accounts, minAgeMs);
   await refreshRates(accounts, await budgetCurrency());
   // Not in a forecast: that is a pretend copy, thrown away afterwards.
   await runMutator(async () => {
     if (!isForecastActive()) await applyMarketChanges();
   });
-  return { status };
+  return result;
 }
 
 /** Saves what an account holds, as one step that Undo reverses. */
@@ -387,16 +411,46 @@ export async function searchPrices({
   query: string;
   /** The account's currency, whose listings come first. */
   currency: string;
-}): Promise<{ results: PriceListing[] } | { error: 'no-server' | 'failed' }> {
+}): Promise<
+  | { results: PriceListing[] }
+  | { error: 'no-server' | 'failed'; problem?: PriceProblem }
+> {
   try {
     const answer = await askServer<{
       results: PriceListing[];
       failed: boolean;
+      problem?: PriceProblem;
     }>('/search', { query, currency });
     if (!answer) return { error: 'no-server' };
-    return answer.failed ? { error: 'failed' } : { results: answer.results };
+    return answer.failed
+      ? {
+          error: 'failed',
+          ...(answer.problem ? { problem: answer.problem } : {}),
+        }
+      : { results: answer.results };
   } catch (error) {
     logger.log('GuapWise price search failed', error);
     return { error: 'failed' };
   }
+}
+
+/**
+ * Saves where prices come from: the user's own key, or the default. Kept out
+ * of Undo (a key is not something to take back by accident), and the answers
+ * kept from the old source are dropped so no old price is shown as new.
+ */
+export async function savePriceSource({
+  source,
+}: {
+  source: PriceSource;
+}): Promise<void> {
+  await runMutator(async () => {
+    await db.update('preferences', {
+      id: PRICE_SOURCE_PREF,
+      value: serializePriceSource(source),
+    });
+    await db.update('preferences', { id: PRICES_PREF, value: '' });
+    notify();
+  });
+  confirmed.clear();
 }

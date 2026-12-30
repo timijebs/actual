@@ -15,7 +15,10 @@ import {
   STALE_MS,
   writeDecimal,
 } from '@actual-app/core/shared/guapwise-holdings';
-import type { Holding } from '@actual-app/core/shared/guapwise-holdings';
+import type {
+  Holding,
+  PriceProblem,
+} from '@actual-app/core/shared/guapwise-holdings';
 import { getNumberFormat } from '@actual-app/core/shared/util';
 import type { AccountEntity } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
@@ -28,6 +31,7 @@ import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 
 import { GwPopover } from './GwPopover';
 import { ChevronDownIcon } from './PlanTable';
+import { PriceSourceForm, usePriceSource, useProblemText } from './PriceSource';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw, scrollAreaClass } from './tokens';
 import { useBankText } from './useBankStatus';
@@ -195,7 +199,11 @@ export function HoldingsPopover({
   );
 }
 
-type View = { kind: 'list' } | { kind: 'add' } | { kind: 'edit'; id: string };
+type View =
+  | { kind: 'list' }
+  | { kind: 'add' }
+  | { kind: 'source' }
+  | { kind: 'edit'; id: string };
 
 function HoldingsBody({ account }: { account: AccountEntity }) {
   const data = useHoldings(account.id);
@@ -218,6 +226,7 @@ function HoldingsBody({ account }: { account: AccountEntity }) {
       </div>
     );
   }
+  if (view.kind === 'source') return <PriceSourceForm onBack={onBack} />;
   if (view.kind === 'add') {
     return (
       <AddHolding
@@ -269,6 +278,7 @@ function HoldingsBody({ account }: { account: AccountEntity }) {
       data={data}
       onAdd={() => setView({ kind: 'add' })}
       onEdit={id => setView({ kind: 'edit', id })}
+      onSource={() => setView({ kind: 'source' })}
     />
   );
 }
@@ -278,11 +288,13 @@ function HoldingsList({
   data,
   onAdd,
   onEdit,
+  onSource,
 }: {
   account: AccountEntity;
   data: AccountHoldings;
   onAdd: () => void;
   onEdit: (id: string) => void;
+  onSource: () => void;
 }) {
   const { t } = useTranslation();
   const { money, priced } = useMoney();
@@ -294,6 +306,9 @@ function HoldingsList({
   const [refreshing, setRefreshing] = useState<'idle' | 'busy' | 'failed'>(
     'idle',
   );
+  const [problem, setProblem] = useState<PriceProblem>();
+  const problemText = useProblemText();
+  const source = usePriceSource();
   const hasLive = liveSymbols([holdings]).length > 0;
   const tracked = isTracked(holdings);
   const isForeign = currency !== fx.base;
@@ -302,6 +317,7 @@ function HoldingsList({
     setRefreshing('busy');
     const result = await send('guapwise/market-refresh', { minAgeMs: 0 });
     setRefreshing(result.status === 'failed' ? 'failed' : 'idle');
+    setProblem(result.problem);
   };
 
   return (
@@ -441,10 +457,12 @@ function HoldingsList({
       )}
       {refreshing === 'failed' && (
         <span role="alert" style={{ ...noteStyle, color: gw.gold }}>
-          <Trans>
-            Some prices couldn't be fetched. They stay as they were; try again
-            in a few minutes.
-          </Trans>
+          {problemText(problem) ?? (
+            <Trans>
+              Some prices couldn't be fetched. They stay as they were; try again
+              in a few minutes.
+            </Trans>
+          )}
         </span>
       )}
       {tracked && (
@@ -473,6 +491,14 @@ function HoldingsList({
           <Trans>Add a holding</Trans>
         </EditorButton>
       </div>
+
+      <button type="button" onClick={onSource} className={linkClass}>
+        {source.provider === 'twelvedata' ? (
+          <Trans>Prices from Twelve Data, with your key. Change</Trans>
+        ) : (
+          <Trans>Prices from Yahoo. Use your own price key instead</Trans>
+        )}
+      </button>
     </div>
   );
 }
@@ -556,6 +582,7 @@ function AddHolding({
   onAdd: (holding: Holding) => void;
 }) {
   const { t } = useTranslation();
+  const problemText = useProblemText();
   const { priced } = useMoney();
   const { parse } = useDecimals();
   const worthOf = useWorth(accountId, currency);
@@ -566,6 +593,7 @@ function AddHolding({
     query: string;
     listings: Listing[];
     error: 'no-server' | 'failed' | null;
+    problem?: PriceProblem;
   } | null>(null);
   const [picked, setPicked] = useState<Listing | null>(null);
   const [name, setName] = useState('');
@@ -589,6 +617,7 @@ function AddHolding({
         query: words,
         listings,
         error: 'error' in answer ? answer.error : null,
+        problem: 'error' in answer ? answer.problem : undefined,
       });
       setPicked(listings[0] ?? null);
     }, 400);
@@ -747,10 +776,12 @@ function AddHolding({
             ) : (
               <span style={noteStyle}>
                 {found.error ? (
-                  <Trans>
-                    Prices can't be reached right now. Try again in a few
-                    minutes, or type a price by hand.
-                  </Trans>
+                  (problemText(found.problem) ?? (
+                    <Trans>
+                      Prices can't be reached right now. Try again in a few
+                      minutes, or type a price by hand.
+                    </Trans>
+                  ))
                 ) : (
                   <Trans>
                     Nothing found. Try the ticker or the ISIN, or type a price
