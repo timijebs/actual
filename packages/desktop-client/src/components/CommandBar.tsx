@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ComponentType, ReactNode, SVGProps } from 'react';
+import type { ComponentProps, ComponentType, ReactNode, SVGProps } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import {
@@ -20,6 +20,7 @@ import { Command } from 'cmdk';
 import { GUIDE_IDS, isGuideId } from '#components/guapwise/guides/guideIds';
 import { openGuide } from '#components/guapwise/guides/guideStore';
 import { useGuideInfo } from '#components/guapwise/guides/useGuides';
+import { SidebarBalance } from '#components/sidebar/redesign/SidebarBalance';
 import { getSidebarMenuItemPath } from '#components/sidebar/sidebarMenu';
 import { useSidebarMenuItemDetails } from '#components/sidebar/useSidebarMenuItemDetails';
 import { useAccounts } from '#hooks/useAccounts';
@@ -29,15 +30,13 @@ import { useModalState } from '#hooks/useModalState';
 import { useNavigate } from '#hooks/useNavigate';
 import { useReports } from '#hooks/useReports';
 import { useSidebarMenu } from '#hooks/useSidebarMenu';
-import type { Binding, SheetFields, SheetNames } from '#spreadsheet';
+import type { Binding, SheetFields } from '#spreadsheet';
 import {
   accountBalance,
   allAccountBalance,
   offBudgetAccountBalance,
   onBudgetAccountBalance,
 } from '#spreadsheet/bindings';
-
-import { CellValue, CellValueText } from './spreadsheet/CellValue';
 
 type SearchableItem = {
   id: string;
@@ -61,34 +60,38 @@ type SearchSection = {
   onSelect: (item: Pick<SearchableItem, 'id'>) => void;
 };
 
-function BalanceRow<
-  SheetName extends SheetNames,
-  FieldName extends SheetFields<SheetName>,
->({
+type BalanceRowProps<FieldName extends SheetFields<'account'>> = {
+  label: string;
+  binding: Binding<'account', FieldName>;
+} & Pick<
+  ComponentProps<typeof SidebarBalance<FieldName>>,
+  'includes' | 'accountId'
+>;
+
+function BalanceRow<FieldName extends SheetFields<'account'>>({
   label,
   binding,
-}: {
-  label: string;
-  binding: Binding<SheetName, FieldName>;
-}) {
+  includes,
+  accountId,
+}: BalanceRowProps<FieldName>) {
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        gap: 6,
         flex: 1,
       }}
     >
-      <Text>{label}</Text>
-      <CellValue binding={binding} type="financial">
-        {props => (
-          <CellValueText
-            {...props}
-            style={{ ...styles.tnum, whiteSpace: 'nowrap', opacity: 0.9 }}
-          />
-        )}
-      </CellValue>
+      <Text style={{ flex: 1 }}>{label}</Text>
+      {/* GuapWise: counts other currencies in the budget's, as the sidebar
+          does. */}
+      <SidebarBalance
+        binding={binding}
+        includes={includes}
+        accountId={accountId}
+        style={{ ...styles.tnum, opacity: 0.9 }}
+      />
     </View>
   );
 }
@@ -119,9 +122,10 @@ export function CommandBar() {
         name: t('All Accounts'),
         path: '/accounts',
         content: (
-          <BalanceRow<'account', 'accounts-balance'>
+          <BalanceRow<'accounts-balance'>
             label={t('All Accounts')}
             binding={allAccountBalance()}
+            includes={account => !account.closed}
           />
         ),
         Icon: SvgLibrary,
@@ -184,9 +188,10 @@ export function CommandBar() {
           id: 'onbudget',
           name: t('On Budget'),
           content: (
-            <BalanceRow<'account', 'onbudget-accounts-balance'>
+            <BalanceRow<'onbudget-accounts-balance'>
               label={t('On Budget')}
               binding={onBudgetAccountBalance()}
+              includes={account => !account.offbudget && !account.closed}
             />
           ),
           Icon: SvgLibrary,
@@ -195,9 +200,10 @@ export function CommandBar() {
           id: 'offbudget',
           name: t('Off Budget'),
           content: (
-            <BalanceRow<'account', 'offbudget-accounts-balance'>
+            <BalanceRow<'offbudget-accounts-balance'>
               label={t('Off Budget')}
               binding={offBudgetAccountBalance()}
+              includes={account => !!account.offbudget && !account.closed}
             />
           ),
           Icon: SvgLibrary,
@@ -205,9 +211,10 @@ export function CommandBar() {
         ...accounts.map(account => ({
           ...account,
           content: (
-            <BalanceRow<'account', 'balance'>
+            <BalanceRow<'balance'>
               label={account.name}
               binding={accountBalance(account.id)}
+              accountId={account.id}
             />
           ),
           Icon: SvgPiggyBank,

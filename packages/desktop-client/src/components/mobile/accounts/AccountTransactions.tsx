@@ -343,6 +343,7 @@ function TransactionListWithPreviews({
             : isTransactionsLoading || isPreviewTransactionsLoading
         }
         transactions={transactionsToDisplay}
+        accountId={account.id}
         balance={balanceBindings.balance}
         balanceCleared={balanceBindings.cleared}
         balanceUncleared={balanceBindings.uncleared}

@@ -101,7 +101,7 @@ describe('Tracking budget income category goal', () => {
     const { onShowActivity } = await renderCategoryMonth(incomeCategory);
     const spent = screen.getByTestId('category-month-spent');
     const ring = within(spent).getByRole('img', {
-      name: 'Underfunded, 60% of goal',
+      name: 'Needs money, 60% of target',
     });
     // Kept out of the row itself so the ring can't move before a schedule
     // indicator
@@ -160,7 +160,7 @@ describe('Tracking budget expense category goal', () => {
     ).toBeNull();
     expect(
       within(screen.getByTestId('balance')).getByRole('img', {
-        name: 'Underfunded, 61% of goal',
+        name: 'Needs money, 61% of target',
       }),
     ).toBeInTheDocument();
   });

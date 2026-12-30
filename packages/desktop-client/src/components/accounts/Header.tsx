@@ -85,6 +85,7 @@ type AccountHeaderProps = {
   reconcileAmount?: number | null;
   isFiltered: boolean;
   filteredAmount?: number | null;
+  filteredQuery?: ComponentProps<typeof Balances>['filteredQuery'];
   isSorted: boolean;
   search: string;
   filterConditions: RuleConditionEntity[];
@@ -163,6 +164,7 @@ export function AccountHeader({
   reconcileAmount,
   isFiltered,
   filteredAmount,
+  filteredQuery,
   isSorted,
   search,
   filterConditions,
@@ -343,6 +345,7 @@ export function AccountHeader({
               account={account}
               isFiltered={isFiltered}
               filteredAmount={filteredAmount}
+              filteredQuery={filteredQuery}
             />
           </View>
 

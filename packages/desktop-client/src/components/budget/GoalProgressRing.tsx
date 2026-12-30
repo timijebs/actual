@@ -14,7 +14,7 @@ type GoalProgressRingProps = {
 const STROKE = 1.5;
 
 export function getGoalRingLabel(progress: number, t: TFunction) {
-  return t('Underfunded, {{progress}}% of goal', { progress });
+  return t('Needs money, {{progress}}% of target', { progress });
 }
 
 /**

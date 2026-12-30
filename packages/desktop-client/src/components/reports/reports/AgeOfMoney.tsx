@@ -227,14 +227,14 @@ function AgeOfMoneyInner({ widget }: AgeOfMoneyInnerProps) {
   const navigate = useNavigate();
   const { isNarrowWidth } = useResponsive();
 
-  const title = widget?.meta?.name || t('Age of Money');
+  const title = widget?.meta?.name || t('Buffer days');
   const onSaveWidgetName = useCallback(
     async (newName: string) => {
       if (!widget) {
         throw new Error('No widget that could be saved.');
       }
 
-      const name = newName || t('Age of Money');
+      const name = newName || t('Buffer days');
       await updateDashboardWidgetMutation.mutateAsync({
         widget: {
           id: widget.id,
@@ -362,23 +362,20 @@ function AgeOfMoneyInner({ widget }: AgeOfMoneyInnerProps) {
         <View style={{ marginTop: 30, userSelect: 'none' }}>
           <Paragraph>
             <strong>
-              <Trans>What is Age of Money?</Trans>
+              <Trans>What are buffer days?</Trans>
             </strong>
           </Paragraph>
           <Paragraph>
             <Trans>
-              Age of Money shows how many days, on average, your money sits in
-              your budget before you spend it. It measures the gap between when
-              you earn money and when you spend it.
+              Buffer days show how many days, on average, your money sits in
+              your budget before you spend it: the gap between the day it came
+              in and the day it went out.
             </Trans>
           </Paragraph>
           <Paragraph>
             <Trans>
-              A higher Age of Money means you're spending older money, which
-              indicates you're living on last month's income rather than
-              paycheck-to-paycheck. An age of 30 days or more is considered
-              ideal—it means you're typically spending money you earned a month
-              ago.
+              The higher the number, the further ahead your money reaches. At 30
+              days or more, you pay this month with last month's income.
             </Trans>
           </Paragraph>
           <Paragraph>

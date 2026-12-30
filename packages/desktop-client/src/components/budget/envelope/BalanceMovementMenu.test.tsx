@@ -75,7 +75,7 @@ describe('BalanceMovementMenu', () => {
     const { onBudgetAction, onClose } = renderMenu();
 
     expect(
-      await screen.findByText('Underfunded (-250.00)'),
+      await screen.findByText('Needs money (-250.00)'),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByText('Fund goal from To Budget'));
 
@@ -93,7 +93,7 @@ describe('BalanceMovementMenu', () => {
     try {
       renderMenu({ hideFraction: 'true' });
 
-      expect(await screen.findByText('Fully funded')).toBeInTheDocument();
+      expect(await screen.findByText('Funded')).toBeInTheDocument();
       expect(
         screen.queryByText('Fund goal from To Budget'),
       ).not.toBeInTheDocument();
@@ -109,7 +109,7 @@ describe('BalanceMovementMenu', () => {
     try {
       renderMenu({ hideFraction: 'true' });
 
-      expect(await screen.findByText('Underfunded (-1)')).toBeInTheDocument();
+      expect(await screen.findByText('Needs money (-1)')).toBeInTheDocument();
       expect(screen.getByText('Fund goal from To Budget')).toBeInTheDocument();
     } finally {
       setNumberFormat({ format: 'comma-dot', hideFraction: false });
@@ -121,7 +121,7 @@ describe('BalanceMovementMenu', () => {
     renderMenu();
 
     expect(
-      await screen.findByText('Underfunded (-250.00)'),
+      await screen.findByText('Needs money (-250.00)'),
     ).toBeInTheDocument();
     expect(
       screen.queryByText('Fund goal from To Budget'),

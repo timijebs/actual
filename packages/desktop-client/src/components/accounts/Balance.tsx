@@ -12,7 +12,11 @@ import type { AccountEntity } from '@actual-app/core/types/models';
 
 import { FinancialText } from '#components/FinancialText';
 import { AccountTypeBar } from '#components/guapwise/LoanPlanner';
-import { formatIn, useFx } from '#components/guapwise/useCurrency';
+import {
+  formatIn,
+  useFx,
+  useFxQueryAdjustment,
+} from '#components/guapwise/useCurrency';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useCachedSchedules } from '#hooks/useCachedSchedules';
 import { useFormat } from '#hooks/useFormat';
@@ -23,12 +27,15 @@ type DetailedBalanceProps = {
   name: string;
   balance: number;
   isExactBalance?: boolean;
+  /** GuapWise: the account's own currency, when not the budget's. */
+  currencyCode?: string;
 };
 
 function DetailedBalance({
   name,
   balance,
   isExactBalance = true,
+  currencyCode,
 }: DetailedBalanceProps) {
   const format = useFormat();
   return (
@@ -44,7 +51,9 @@ function DetailedBalance({
       <PrivacyFilter>
         <FinancialText style={{ fontWeight: 600 }}>
           {!isExactBalance && '~ '}
-          {format(balance, 'financial')}
+          {currencyCode
+            ? formatIn(balance, currencyCode)
+            : format(balance, 'financial')}
         </FinancialText>
       </PrivacyFilter>
     </Text>
@@ -61,6 +70,7 @@ export function SelectedBalance({
   account,
 }: SelectedBalanceProps) {
   const { t } = useTranslation();
+  const fx = useFx();
 
   const name = `selected-balance-${[...selectedItems].join('-')}`;
 
@@ -76,13 +86,17 @@ export function SelectedBalance({
   const ids = new Set((rows || []).map((r: { id: string }) => r.id));
 
   const finalIds = [...selectedItems].filter(id => !ids.has(id));
+  const selectedQuery = q('transactions')
+    .filter({ id: { $oneof: finalIds } })
+    .options({ splits: 'all' })
+    .calculate({ $sum: '$amount' });
   let balance = useSheetValue<'balance', `selected-balance-${string}`>({
     name: (name + '-sum') as `selected-balance-${string}`,
-    query: q('transactions')
-      .filter({ id: { $oneof: finalIds } })
-      .options({ splits: 'all' })
-      .calculate({ $sum: '$amount' }),
+    query: selectedQuery,
   });
+  // GuapWise: over several accounts, the ones in another currency count in
+  // the budget's currency.
+  const adjustment = useFxQueryAdjustment(account ? null : selectedQuery);
 
   let scheduleBalance = 0;
 
@@ -115,7 +129,7 @@ export function SelectedBalance({
   if (typeof balance !== 'number' && !scheduleBalance) {
     return null;
   } else {
-    balance = (balance ?? 0) + scheduleBalance;
+    balance = (balance ?? 0) + adjustment + scheduleBalance;
   }
 
   return (
@@ -123,22 +137,34 @@ export function SelectedBalance({
       name={t('Selected balance:')}
       balance={balance}
       isExactBalance={isExactBalance}
+      currencyCode={fx.currencyOf(account?.id)?.code}
     />
   );
 }
 
 type FilteredBalanceProps = {
   filteredAmount?: number | null;
+  filteredQuery?: Query;
+  account?: AccountEntity;
 };
 
-function FilteredBalance({ filteredAmount }: FilteredBalanceProps) {
+function FilteredBalance({
+  filteredAmount,
+  filteredQuery,
+  account,
+}: FilteredBalanceProps) {
   const { t } = useTranslation();
+  const fx = useFx();
+  const adjustment = useFxQueryAdjustment(
+    account ? null : (filteredQuery ?? null),
+  );
 
   return (
     <DetailedBalance
       name={t('Filtered balance:')}
-      balance={filteredAmount ?? 0}
+      balance={(filteredAmount ?? 0) + adjustment}
       isExactBalance
+      currencyCode={fx.currencyOf(account?.id)?.code}
     />
   );
 }
@@ -239,6 +265,13 @@ function BalanceStrip({ balanceQuery, account }: BalanceStripProps) {
     query: balanceQuery.query.filter({ cleared: false }),
   });
 
+  // A total over several accounts counts them all in the budget's currency.
+  const total = account ? null : balanceQuery.query;
+  const workingAdjustment = useFxQueryAdjustment(total);
+  const clearedAdjustment = useFxQueryAdjustment(
+    total && total.filter({ cleared: true }),
+  );
+
   const operator = (sign: string) => (
     <Text
       aria-hidden="true"
@@ -255,19 +288,19 @@ function BalanceStrip({ balanceQuery, account }: BalanceStripProps) {
     >
       <BalanceTile
         label={t('Cleared balance')}
-        amount={cleared ?? 0}
+        amount={(cleared ?? 0) + clearedAdjustment}
         currencyCode={currencyCode}
       />
       {operator('+')}
       <BalanceTile
         label={t('Uncleared balance')}
-        amount={uncleared ?? 0}
+        amount={(uncleared ?? 0) + workingAdjustment - clearedAdjustment}
         currencyCode={currencyCode}
       />
       {operator('=')}
       <BalanceTile
         label={t('Working balance')}
-        amount={working ?? 0}
+        amount={(working ?? 0) + workingAdjustment}
         isMain
         currencyCode={currencyCode}
         inBudgetCurrency={
@@ -287,6 +320,7 @@ type BalancesProps = {
   account?: AccountEntity;
   isFiltered: boolean;
   filteredAmount?: number | null;
+  filteredQuery?: Query;
 };
 
 export function Balances({
@@ -294,6 +328,7 @@ export function Balances({
   account,
   isFiltered,
   filteredAmount,
+  filteredQuery,
 }: BalancesProps) {
   const selectedItems = useSelectedItems();
 
@@ -315,7 +350,13 @@ export function Balances({
       {selectedItems.size > 0 && (
         <SelectedBalance selectedItems={selectedItems} account={account} />
       )}
-      {isFiltered && <FilteredBalance filteredAmount={filteredAmount} />}
+      {isFiltered && (
+        <FilteredBalance
+          filteredAmount={filteredAmount}
+          filteredQuery={filteredQuery}
+          account={account}
+        />
+      )}
     </View>
   );
 }

@@ -36,10 +36,9 @@ export function IncomeMenu({
               onShowActivity(categoryId, month);
               break;
             case 'carryover':
-              if (!carryover) onBudgetAction(month, 'reset-hold');
               onBudgetAction(month, 'carryover', {
                 category: categoryId,
-                flag: !carryover,
+                flag: false,
               });
               onClose();
               break;
@@ -48,10 +47,11 @@ export function IncomeMenu({
           }
         }}
         items={[
-          {
-            name: 'carryover',
-            text: carryover ? t('Disable auto hold') : t('Enable auto hold'),
-          },
+          // GuapWise sets money aside per month, so holding income back can
+          // only be switched off here, for budgets that already use it.
+          ...(carryover
+            ? [{ name: 'carryover', text: t('Disable auto hold') }]
+            : []),
           {
             name: 'view',
             text: t('View transactions'),

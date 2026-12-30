@@ -32,6 +32,7 @@ import {
 
 import { makeAmountFullStyle } from '#components/budget/util';
 import { TransferDirectionIcon } from '#components/common/TransferDirectionIcon';
+import { formatIn, useFx } from '#components/guapwise/useCurrency';
 import { useAccount } from '#hooks/useAccount';
 import { useCachedSchedules } from '#hooks/useCachedSchedules';
 import { useCategories } from '#hooks/useCategories';
@@ -94,6 +95,7 @@ export function TransactionListItem({
   const displayPayee = useDisplayPayee({ transaction });
 
   const account = useAccount(transaction?.account || '');
+  const currencyCode = useFx().currencyOf(transaction?.account)?.code;
   const transferAccount = useAccount(payee?.transfer_acct || '');
   const isPreview = isPreviewId(transaction?.id || '');
   const { schedules = [] } = useCachedSchedules();
@@ -321,7 +323,9 @@ export function TransactionListItem({
                   ...textStyle,
                 }}
               >
-                {integerToCurrency(amount)}
+                {currencyCode
+                  ? formatIn(amount, currencyCode)
+                  : integerToCurrency(amount)}
               </Text>
               {showRunningBalance && runningBalance !== undefined && (
                 <Text

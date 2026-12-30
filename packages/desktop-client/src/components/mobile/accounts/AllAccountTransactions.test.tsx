@@ -15,6 +15,9 @@ vi.mock(
   '@actual-app/core/platform/client/connection',
   () => import('#mocks/connection'),
 );
+vi.mock('#hooks/useAccountBalances', () => ({
+  useAccountBalances: () => ({}),
+}));
 vi.mock('#components/spreadsheet/CellValue', () => ({
   CellValue: () => null,
   CellValueText: () => null,

@@ -28,6 +28,8 @@ import { css } from '@emotion/css';
 import { useMoveAccountMutation, useSyncAndDownloadMutation } from '#accounts';
 import { isAccountFailedSync } from '#accounts/syncStatus';
 import { makeAmountFullStyle } from '#components/budget/util';
+import { gw } from '#components/guapwise/tokens';
+import { useFx, useFxAdjustment } from '#components/guapwise/useCurrency';
 import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
 import { MobilePageHeader, Page } from '#components/Page';
@@ -50,6 +52,8 @@ type AccountHeaderProps<SheetFieldName extends SheetFields<'account'>> = {
   id: string;
   name: string;
   amount: Binding<'account', SheetFieldName>;
+  /** GuapWise: which accounts the total adds up. */
+  includes: (account: AccountEntity) => boolean;
   style?: CSSProperties;
   showCheveronDown?: boolean;
   onPress?: () => void;
@@ -59,12 +63,16 @@ function AccountHeader<SheetFieldName extends SheetFields<'account'>>({
   id,
   name,
   amount,
+  includes,
   style = {},
   showCheveronDown = false,
   onPress,
 }: AccountHeaderProps<SheetFieldName>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+
+  // Accounts in another currency count in the budget's currency.
+  const adjustment = useFxAdjustment(includes);
 
   const Cheveron = showCheveronDown ? SvgCheveronDown : SvgCheveronRight;
 
@@ -108,6 +116,11 @@ function AccountHeader<SheetFieldName extends SheetFields<'account'>>({
         {props => (
           <CellValueText<'account', SheetFieldName>
             {...props}
+            value={
+              (typeof props.value === 'number'
+                ? props.value + adjustment
+                : props.value) as typeof props.value
+            }
             style={{ ...styles.text }}
           />
         )}
@@ -139,6 +152,8 @@ function AccountListItem({
   ...props
 }: AccountListItemProps) {
   const { value: account } = props;
+  const fx = useFx();
+  const currency = fx.currencyOf(account?.id);
 
   if (!account) {
     return null;
@@ -203,10 +218,29 @@ function AccountListItem({
               {account.name}
             </TextOneLine>
           </View>
+          {/* GuapWise: a small tag says the account itself holds another
+              currency; the balance counts in the budget's. */}
+          {currency && (
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                padding: '1px 5px',
+                marginRight: 6,
+                borderRadius: 4,
+                color: gw.gold,
+                backgroundColor: gw.goldSoft,
+                flexShrink: 0,
+              }}
+            >
+              {currency.code}
+            </Text>
+          )}
           <CellValue binding={getBalanceQuery(account.id)} type="financial">
             {props => (
               <CellValueText<'account', 'balance'>
                 {...props}
+                value={fx.toBase(account.id, props.value ?? 0)}
                 style={{
                   fontSize: 16,
                   ...makeAmountFullStyle(props.value, {
@@ -365,12 +399,14 @@ function AllAccountList({
               id={ALL_ACCOUNTS_ID}
               name={t('All accounts')}
               amount={getAllAccountsBalance()}
+              includes={account => !account.closed}
             />
             {onBudgetAccounts.length > 0 && (
               <AccountHeader
                 id="onbudget"
                 name={t('On budget')}
                 amount={getOnBudgetBalance()}
+                includes={account => !account.offbudget && !account.closed}
               />
             )}
             <AccountList
@@ -384,6 +420,7 @@ function AllAccountList({
                 id="offbudget"
                 name={t('Off budget')}
                 amount={getOffBudgetBalance()}
+                includes={account => !!account.offbudget && !account.closed}
               />
             )}
             <AccountList
@@ -398,6 +435,7 @@ function AllAccountList({
                 name={t('Closed')}
                 onPress={onToggleClosedAccounts}
                 amount={getClosedAccountsBalance()}
+                includes={account => !!account.closed}
                 style={{ marginTop: 30 }}
                 showCheveronDown={showClosedAccounts}
               />

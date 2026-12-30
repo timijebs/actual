@@ -8,11 +8,22 @@ import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { IntegerAmount } from '@actual-app/core/shared/util';
-import type { TransactionEntity } from '@actual-app/core/types/models';
+import type {
+  AccountEntity,
+  TransactionEntity,
+} from '@actual-app/core/types/models';
 
+import { FinancialText } from '#components/FinancialText';
+import {
+  formatIn,
+  useFx,
+  useFxAdjustment,
+} from '#components/guapwise/useCurrency';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
+import { PrivacyFilter } from '#components/PrivacyFilter';
 import { CellValue, CellValueText } from '#components/spreadsheet/CellValue';
 import { DisplayPayeeProvider } from '#hooks/useDisplayPayee';
+import { useFormat } from '#hooks/useFormat';
 import { SelectedProvider, useSelected } from '#hooks/useSelected';
 import { useSheetValue } from '#hooks/useSheetValue';
 import type { Binding, SheetFields, SheetNames } from '#spreadsheet';
@@ -49,6 +60,10 @@ type TransactionListWithBalancesProps = {
   isReconciling?: boolean;
   onToggleTransactionCleared?: (transaction: TransactionEntity) => void;
   filtered?: boolean;
+  /** GuapWise: the one account listed, which may hold another currency. */
+  accountId?: AccountEntity['id'];
+  /** GuapWise: for a total, which accounts it adds up. */
+  includes?: (account: AccountEntity) => boolean;
 };
 
 export function TransactionListWithBalances({
@@ -69,7 +84,10 @@ export function TransactionListWithBalances({
   isReconciling = false,
   onToggleTransactionCleared,
   filtered = false,
+  accountId,
+  includes,
 }: TransactionListWithBalancesProps) {
+  const currencyCode = useFx().currencyOf(accountId)?.code;
   const selectedInst = useSelected('transactions', [...transactions], []);
 
   return (
@@ -92,12 +110,19 @@ export function TransactionListWithBalances({
                 balance={balance}
                 balanceCleared={balanceCleared}
                 balanceUncleared={balanceUncleared}
+                accountId={accountId}
+                currencyCode={currencyCode}
                 alwaysShowCleared={isReconciling}
               />
             ) : (
               <>
                 <View style={{ flexBasis: '33%' }} />
-                <Balance balance={balance} />
+                <Balance
+                  balance={balance}
+                  accountId={accountId}
+                  currencyCode={currencyCode}
+                  includes={includes}
+                />
                 <View
                   style={{
                     flexBasis: '33%',
@@ -185,6 +210,8 @@ type BalanceWithClearedProps = {
   >;
   balance: TransactionListWithBalancesProps['balance'];
   alwaysShowCleared?: boolean;
+  accountId?: AccountEntity['id'];
+  currencyCode?: string;
 };
 
 function BalanceWithCleared({
@@ -192,12 +219,17 @@ function BalanceWithCleared({
   balanceCleared,
   balance,
   alwaysShowCleared = false,
+  accountId,
+  currencyCode,
 }: BalanceWithClearedProps) {
   const { t } = useTranslation();
   const unclearedAmount = useSheetValue<
     'account' | 'category',
     'balanceUncleared'
   >(balanceUncleared);
+  const formatter = currencyCode
+    ? (value: number | null) => formatIn(value ?? 0, currencyCode)
+    : undefined;
   const showCleared = !!unclearedAmount || alwaysShowCleared;
 
   return (
@@ -219,6 +251,7 @@ function BalanceWithCleared({
           {props => (
             <CellValueText
               {...props}
+              formatter={formatter}
               style={{
                 fontSize: 12,
                 textAlign: 'center',
@@ -229,7 +262,11 @@ function BalanceWithCleared({
           )}
         </TransactionListBalanceCellValue>
       </View>
-      <Balance balance={balance} />
+      <Balance
+        balance={balance}
+        accountId={accountId}
+        currencyCode={currencyCode}
+      />
       <View
         style={{
           display: !showCleared ? 'none' : undefined,
@@ -247,6 +284,7 @@ function BalanceWithCleared({
           {props => (
             <CellValueText
               {...props}
+              formatter={formatter}
               style={{
                 fontSize: 12,
                 textAlign: 'center',
@@ -263,31 +301,59 @@ function BalanceWithCleared({
 
 type BalanceProps = {
   balance: TransactionListWithBalancesProps['balance'];
+  accountId?: AccountEntity['id'];
+  currencyCode?: string;
+  includes?: (account: AccountEntity) => boolean;
 };
 
-function Balance({ balance }: BalanceProps) {
+function Balance({ balance, accountId, currencyCode, includes }: BalanceProps) {
   const { t } = useTranslation();
+  const format = useFormat();
+  const fx = useFx();
+  const adjustment = useFxAdjustment(includes ?? (() => false));
   return (
     <View style={{ flexBasis: '33%' }}>
       <Label title={t('Balance')} style={{ textAlign: 'center' }} />
       <TransactionListBalanceCellValue binding={balance} type="financial">
-        {props => (
-          <CellValueText
-            {...props}
-            style={{
-              fontSize: 18,
-              textAlign: 'center',
-              fontWeight: '500',
-              color:
-                props.value < 0
-                  ? theme.numberNegative
-                  : props.value > 0
-                    ? theme.numberPositive
-                    : theme.numberNeutral,
-            }}
-            data-testid="transactions-balance"
-          />
-        )}
+        {props => {
+          const value = (props.value ?? 0) + adjustment;
+          return (
+            <>
+              <CellValueText
+                {...props}
+                value={value}
+                formatter={
+                  currencyCode ? () => formatIn(value, currencyCode) : undefined
+                }
+                style={{
+                  fontSize: 18,
+                  textAlign: 'center',
+                  fontWeight: '500',
+                  color:
+                    value < 0
+                      ? theme.numberNegative
+                      : value > 0
+                        ? theme.numberPositive
+                        : theme.numberNeutral,
+                }}
+                data-testid="transactions-balance"
+              />
+              {currencyCode && accountId && (
+                <PrivacyFilter>
+                  <FinancialText
+                    style={{
+                      fontSize: 12,
+                      textAlign: 'center',
+                      color: theme.pageTextSubdued,
+                    }}
+                  >
+                    {'≈ ' + format(fx.toBase(accountId, value), 'financial')}
+                  </FinancialText>
+                </PrivacyFilter>
+              )}
+            </>
+          );
+        }}
       </TransactionListBalanceCellValue>
     </View>
   );

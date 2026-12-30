@@ -4,9 +4,11 @@ import type { ScheduleEntity } from '@actual-app/core/types/models';
 import { render, screen } from '@testing-library/react';
 
 import { useCachedSchedules } from '#hooks/useCachedSchedules';
+import { useQuery } from '#hooks/useQuery';
 import { useSelectedItems } from '#hooks/useSelected';
 import { useSheetValue } from '#hooks/useSheetValue';
-import { TestProviders } from '#mocks';
+import { createTestAppStore, TestProviders } from '#mocks';
+import { mergeSyncedPrefs } from '#prefs/prefsSlice';
 
 import { SelectedBalance } from './Balance';
 
@@ -21,6 +23,16 @@ vi.mock('#hooks/useSheetValue', () => ({
 vi.mock('#hooks/useCachedSchedules', () => ({
   useCachedSchedules: vi.fn(),
 }));
+
+vi.mock('#hooks/useQuery', () => ({
+  useQuery: vi.fn(() => ({ data: null, isLoading: false })),
+}));
+
+function mockSelectedSum(sum: number) {
+  vi.mocked(useSheetValue).mockImplementation(binding =>
+    typeof binding === 'object' && binding.name.endsWith('-sum') ? sum : null,
+  );
+}
 
 function makeSchedule(
   id: string,
@@ -60,9 +72,7 @@ describe('SelectedBalance – normal transactions', () => {
   });
 
   test('shows balance for selected normal transactions', () => {
-    vi.mocked(useSheetValue)
-      .mockReturnValueOnce(null)
-      .mockReturnValueOnce(-5000);
+    mockSelectedSum(-5000);
 
     render(
       <TestProviders>
@@ -75,7 +85,7 @@ describe('SelectedBalance – normal transactions', () => {
   });
 
   test('shows balance when balance is falsy', () => {
-    vi.mocked(useSheetValue).mockReturnValueOnce(null).mockReturnValueOnce(0);
+    mockSelectedSum(0);
 
     render(
       <TestProviders>
@@ -84,6 +94,33 @@ describe('SelectedBalance – normal transactions', () => {
     );
 
     expect(screen.getByText('Selected balance:')).toBeInTheDocument();
+  });
+
+  test('counts accounts in another currency in the currency of the budget', () => {
+    const store = createTestAppStore();
+    store.dispatch(
+      mergeSyncedPrefs({
+        defaultCurrencyCode: 'EUR',
+        'guapwise-account-currency-naira': JSON.stringify({
+          code: 'NGN',
+          rate: 1600,
+        }),
+      }),
+    );
+    // 20.00 in euros, and 160,000.00 naira worth 100.00 euros.
+    mockSelectedSum(2000 + 16000000);
+    vi.mocked(useQuery).mockReturnValue({
+      data: [{ account: 'naira', amount: 16000000 }],
+      isLoading: false,
+    });
+
+    render(
+      <TestProviders store={store}>
+        <SelectedBalance selectedItems={new Set(['tx-1', 'tx-2'])} />
+      </TestProviders>,
+    );
+
+    expect(screen.getByText(/120\.00/)).toBeInTheDocument();
   });
 });
 

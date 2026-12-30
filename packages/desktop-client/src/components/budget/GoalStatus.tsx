@@ -61,12 +61,12 @@ export function GoalStatus({
       <span style={{ fontWeight: 'bold' }}>
         {diff === 0 ? (
           <span style={{ color: theme.templateNumberFunded }}>
-            <Trans>Fully funded</Trans>
+            <Trans>Funded</Trans>
           </span>
         ) : diff > 0 ? (
           <span style={{ color: theme.templateNumberFunded }}>
             <Trans>
-              Overfunded (
+              Over target (
               {{
                 amount: format(diff, 'financial'),
               }}
@@ -76,7 +76,7 @@ export function GoalStatus({
         ) : (
           <span style={{ color: theme.templateNumberUnderFunded }}>
             <Trans>
-              Underfunded (
+              Needs money (
               {{
                 amount: format(diff, 'financial'),
               }}
