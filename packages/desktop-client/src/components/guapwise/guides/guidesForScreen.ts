@@ -52,6 +52,7 @@ export function guidesForScreen({
     return ['bring-transactions', 'bank-link-ends'];
   }
   if (pathname === '/settings/ai') return ['connect-ai'];
+  if (pathname === '/settings/general') return ['backups', 'privacy-phone'];
   if (pathname === '/settings/install') return ['privacy-phone'];
   if (pathname.startsWith('/payees') || pathname.startsWith('/rules')) {
     return ['sort-transactions', 'transfers'];

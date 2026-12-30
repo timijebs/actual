@@ -16,6 +16,7 @@ import { isElectron } from '@actual-app/core/shared/environment';
 
 import { closeBudget } from '#budgetfiles/budgetfilesSlice';
 import { FormField, FormLabel } from '#components/forms';
+import { BackupSettings } from '#components/guapwise/BackupSettings';
 import { ConnectAi } from '#components/guapwise/ConnectAi';
 import { InstallGuide } from '#components/guapwise/InstallGuide';
 import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
@@ -245,6 +246,7 @@ export function GeneralSettings() {
       <SettingsGroup title={t('Data')}>
         {isElectron() && <Backups />}
         <ExportBudget />
+        {!isElectron() && <BackupSettings />}
       </SettingsGroup>
     </SettingsSections>
   );

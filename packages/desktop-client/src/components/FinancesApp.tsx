@@ -39,6 +39,7 @@ import { GwSidebar } from './guapwise/GwSidebar';
 import { PendingBankLinkNote } from './guapwise/PendingBankLinkNote';
 import { PlanPage } from './guapwise/PlanPage';
 import { UndoNote } from './guapwise/UndoNote';
+import { useBackupKeeper } from './guapwise/useBackupKeeper';
 import { MobileBankSyncAccountEditPage } from './mobile/banksync/MobileBankSyncAccountEditPage';
 import { MobileNavTabs } from './mobile/MobileNavTabs';
 import { TransactionEdit } from './mobile/transactions/TransactionEdit';
@@ -215,6 +216,7 @@ export function FinancesApp() {
     versionInfo,
   ]);
 
+  useBackupKeeper();
   const scrollableRef = useRef<HTMLDivElement>(null);
 
   return (

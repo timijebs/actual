@@ -31,6 +31,13 @@ export function useWords(): WordInfo[] {
       guide: 'first-budget',
     },
     {
+      word: t('Backup'),
+      meaning: t(
+        'A copy of your whole budget, kept somewhere else in case this device is lost.',
+      ),
+      guide: 'backups',
+    },
+    {
       word: t('Budget account'),
       meaning: t(
         'An account whose money you plan with, such as your current account.',

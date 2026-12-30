@@ -58,7 +58,7 @@ export const GUIDE_LEVELS = [
   },
   {
     id: 'switching',
-    guides: ['switching', 'fixing-mistakes', 'connect-ai'],
+    guides: ['switching', 'fixing-mistakes', 'backups', 'connect-ai'],
   },
 ] as const;
 

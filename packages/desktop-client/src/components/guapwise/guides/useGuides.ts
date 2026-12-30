@@ -43,6 +43,7 @@ export const GUIDE_BODIES: Record<GuideId, ComponentType> = {
   'bank-link-ends': features.BankLinkEnds,
   switching: switching.Switching,
   'fixing-mistakes': switching.FixingMistakes,
+  backups: switching.BackupsGuide,
   'connect-ai': switching.ConnectAiGuide,
 };
 
@@ -229,6 +230,13 @@ export function useGuideInfo(): Record<GuideId, GuideInfo> {
       line: t('Nearly everything can be undone.'),
       words: t(
         'undo wrong delete duplicate unlink reconcile start again reset',
+      ),
+    },
+    backups: {
+      title: t('Keeping a copy of your budget'),
+      line: t('A copy somewhere safe, so a lost laptop is not a lost budget.'),
+      words: t(
+        'backup back up export restore folder copy save lost browser data clear',
       ),
     },
     'connect-ai': {

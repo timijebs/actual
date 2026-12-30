@@ -159,6 +159,107 @@ export function FixingMistakes() {
   );
 }
 
+export function BackupsGuide() {
+  return (
+    <>
+      <P>
+        <Trans>
+          Without your own GuapWise server, your budget lives in this browser on
+          this device. That is private and fast, but if the laptop is lost, or
+          the browser&apos;s data is cleared, the budget goes with it. A copy
+          somewhere else fixes that, and takes a minute to set up.
+        </Trans>
+      </P>
+      <H>
+        <Trans>The easy way: a backup folder</Trans>
+      </H>
+      <Steps>
+        <li>
+          <Trans>
+            Make a new, empty folder, ideally inside one that your cloud drive
+            keeps safe (OneDrive, iCloud Drive, Google Drive, Dropbox).
+          </Trans>
+        </li>
+        <li>
+          <Trans>
+            Open <strong>Settings</strong>, <strong>General</strong>, and under{' '}
+            <strong>Backup folder</strong> press <strong>Choose folder</strong>.
+          </Trans>
+        </li>
+        <li>
+          <Trans>
+            That is all. About once a day, while GuapWise is open, it saves a
+            copy there and keeps the latest 14.
+          </Trans>
+        </li>
+      </Steps>
+      <Points>
+        <li>
+          <Trans>
+            This works in <strong>Chrome</strong>, <strong>Edge</strong> and
+            other browsers built on them, on a computer. Firefox, Safari and
+            phones cannot write to a folder.
+          </Trans>
+        </li>
+        <li>
+          <Trans>
+            A copy is only made while GuapWise is open. If you have not opened
+            it for a week, you have a week-old copy.
+          </Trans>
+        </li>
+        <li>
+          <Trans>
+            Now and then the browser asks for a tap before it lets GuapWise
+            write to the folder again. A small note on Budget has an{' '}
+            <strong>Allow</strong> button.
+          </Trans>
+        </li>
+        <li>
+          <Trans>
+            The copies are not protected by a password. Keep the folder
+            somewhere only you can reach.
+          </Trans>
+        </li>
+      </Points>
+      <H>
+        <Trans>Other browsers, and phones</Trans>
+      </H>
+      <P>
+        <Trans>
+          Press <strong>Export data</strong> under <strong>Settings</strong>,{' '}
+          <strong>General</strong>, and keep the file somewhere safe. About once
+          a week, a note on Budget reminds you to do it again.
+        </Trans>
+      </P>
+      <H>
+        <Trans>Getting a copy back</Trans>
+      </H>
+      <Steps>
+        <li>
+          <Trans>
+            Press the logo at the top of the sidebar (
+            <strong>Switch file</strong>
+            ), then <strong>Import file</strong>.
+          </Trans>
+        </li>
+        <li>
+          <Trans>
+            Choose <strong>GuapWise backup</strong> and pick the zip file. It
+            comes back as a new budget, so nothing you have now is overwritten.
+          </Trans>
+        </li>
+      </Steps>
+      <P>
+        <Trans>
+          If your budget lives on your own GuapWise server, the budget is not
+          only on your device. Keep a copy anyway, unless you know the server is
+          backed up too.
+        </Trans>
+      </P>
+    </>
+  );
+}
+
 export function ConnectAiGuide() {
   return (
     <>

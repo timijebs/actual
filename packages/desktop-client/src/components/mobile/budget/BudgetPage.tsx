@@ -48,6 +48,7 @@ import { closeBudget } from '#budgetfiles/budgetfilesSlice';
 import { clampMonth } from '#components/budget/MonthsContext';
 import { prewarmMonth } from '#components/budget/util';
 import { FinancialText } from '#components/FinancialText';
+import { BackupBanner } from '#components/guapwise/BackupBanner';
 import { GuapwiseLogo } from '#components/guapwise/GuapwiseLogo';
 import { FirstMonthCard } from '#components/guapwise/guides/FirstMonthCard';
 import { InstallBanner } from '#components/guapwise/InstallBanner';
@@ -612,6 +613,7 @@ export function BudgetPage() {
                 <UnassignedBanner month={startMonth} />
               )}
               <FirstMonthCard />
+              <BackupBanner compact />
               <InstallBanner compact />
               <Banners month={startMonth} onBudgetAction={onBudgetAction} />
               <BudgetTable

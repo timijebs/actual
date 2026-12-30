@@ -39,6 +39,7 @@
     "#mocks": "./src/mocks.tsx",
     "#mocks/*": "./src/mocks/*.ts",
     "#components/forms": "./src/components/forms/index.tsx",
+    "#components/guapwise/backupRunner": "./src/components/guapwise/backupRunner.ts",
     "#components/guapwise/accountTypes": "./src/components/guapwise/accountTypes.ts",
     "#components/guapwise/planUtils": "./src/components/guapwise/planUtils.ts",
     "#components/guapwise/tokens": "./src/components/guapwise/tokens.ts",

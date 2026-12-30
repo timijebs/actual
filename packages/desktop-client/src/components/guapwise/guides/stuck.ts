@@ -91,6 +91,13 @@ export function useStuck(): StuckInfo[] {
       guides: ['categories'],
     },
     {
+      problem: t('I am afraid of losing my budget'),
+      answer: t(
+        'Keep a copy somewhere else. In Chrome or Edge, choose a backup folder under Settings, General. Elsewhere, press Export data now and then.',
+      ),
+      guides: ['backups'],
+    },
+    {
       problem: t('My phone and my computer show different things'),
       answer: t(
         'Without your own GuapWise server each device keeps its own budget. With one, check that both are signed in to it.',
