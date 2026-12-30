@@ -5,11 +5,13 @@ import type { AccountEntity } from '@actual-app/core/types/models';
 
 import { useSyncAndDownloadMutation } from '#accounts';
 import { sync } from '#app/appSlice';
+import { useForecast } from '#components/guapwise/forecast/forecastStore';
 import { useAccounts } from '#hooks/useAccounts';
 import { useLocalPref } from '#hooks/useLocalPref';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 import { useDispatch } from '#redux';
+import { getUserData } from '#users/usersSlice';
 
 // How often we check whether a sync is due. A sync can only ever be late by up
 // to one check, so this just needs to stay comfortably shorter than
@@ -40,6 +42,58 @@ export const DEFAULT_SYNC_INTERVAL_MINUTES = 15;
  * this old, so switching between tabs does not ask the bank every time.
  */
 const RETURN_MIN_GAP_MS = 5 * MINUTE_MS;
+
+/**
+ * GuapWise: a check that has not finished after this long is stuck, for
+ * example because the computer went to sleep in the middle of it. It no
+ * longer holds back the next one.
+ */
+const STUCK_CHECK_MS = 3 * MINUTE_MS;
+
+/** Moments when someone is back at the app, or the connection is. */
+function onReturn(callback: () => void) {
+  function onVisible() {
+    if (document.visibilityState === 'visible') {
+      callback();
+    }
+  }
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('focus', callback);
+  window.addEventListener('online', callback);
+  return () => {
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('focus', callback);
+    window.removeEventListener('online', callback);
+  };
+}
+
+/**
+ * GuapWise: one failed connection, such as a laptop waking up before its
+ * Wi-Fi does, marks the server as offline. Nothing used to check it again,
+ * so automatic syncs stayed off until the user synced by hand. This asks the
+ * server again until it answers.
+ */
+function useServerRecovery(
+  serverStatus: ReturnType<typeof useSyncServerStatus>,
+) {
+  const dispatch = useDispatch();
+  const isOffline = serverStatus === 'offline';
+
+  useEffect(() => {
+    if (!isOffline) {
+      return;
+    }
+    function check() {
+      void dispatch(getUserData());
+    }
+    const timer = setInterval(check, CHECK_INTERVAL_MS);
+    const stopListening = onReturn(check);
+    return () => {
+      clearInterval(timer);
+      stopListening();
+    };
+  }, [isOffline, dispatch]);
+}
 
 /** Converts the `bank-sync-interval` preference (in minutes) to milliseconds. */
 export function parseBankSyncInterval(interval: string | undefined) {
@@ -134,7 +188,10 @@ export function useAutomaticBankSync() {
   );
 
   const dispatch = useDispatch();
-  const isChecking = useRef(false);
+  // When the check that is running now started, or null
+  const checkStartedAt = useRef<number | null>(null);
+  const isForecast = useForecast().status.active;
+  useServerRecovery(serverStatus);
 
   const maybeSync = useEffectEvent(async (gapMs: number = intervalMs) => {
     const now = Date.now();
@@ -147,20 +204,27 @@ export function useAutomaticBankSync() {
         isServerOnline: serverStatus === 'online',
       });
 
-    if (isChecking.current || !isDue(accounts)) {
+    const isChecking =
+      checkStartedAt.current != null &&
+      now - checkStartedAt.current < STUCK_CHECK_MS;
+    // Bank data never goes into a forecast, so wait until it is closed
+    if (isChecking || isForecast || !isDue(accounts)) {
       return;
     }
 
     // The local `last_sync` can be stale: the first check runs before the
     // budget syncs, and the mobile apps wake up with what they had when
     // suspended. Sync and re-check so another device's sync isn't repeated.
-    isChecking.current = true;
+    checkStartedAt.current = now;
     try {
       const { error } = await dispatch(sync()).unwrap();
       if (error) {
         // A failed budget sync still counts as an attempt, so it is retried
-        // once per interval rather than on every check.
-        setLastAutomaticRun(now);
+        // once per interval rather than on every check. No connection does
+        // not: the bank was never asked, so sync as soon as it is back.
+        if (error.reason !== 'network-failure') {
+          setLastAutomaticRun(now);
+        }
         return;
       }
 
@@ -173,7 +237,9 @@ export function useAutomaticBankSync() {
     } catch {
       setLastAutomaticRun(now);
     } finally {
-      isChecking.current = false;
+      if (checkStartedAt.current === now) {
+        checkStartedAt.current = null;
+      }
     }
   });
 
@@ -196,16 +262,13 @@ export function useAutomaticBankSync() {
 
     // Timers of a tab in the background run rarely, so sync as soon as the
     // user comes back instead of waiting for the next tick.
-    function onVisible() {
-      if (document.visibilityState === 'visible') {
-        void maybeSync(Math.min(intervalMs, RETURN_MIN_GAP_MS));
-      }
-    }
-    document.addEventListener('visibilitychange', onVisible);
+    const stopListening = onReturn(
+      () => void maybeSync(Math.min(intervalMs, RETURN_MIN_GAP_MS)),
+    );
 
     return () => {
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+      stopListening();
     };
   }, [isReady, intervalMs]);
 }

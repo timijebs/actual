@@ -16,15 +16,22 @@ const mutate = vi.fn();
 const syncBudget = vi.fn();
 const setLastAutomaticRun = vi.fn();
 // What the user chose in Settings; unset until they choose.
+const checkServer = vi.hoisted(() => vi.fn());
+const forecast = vi.hoisted(() => ({ active: false }));
 const chosen = vi.hoisted(() => ({ interval: '60' as string | undefined }));
 
 vi.mock('@actual-app/core/platform/client/connection', () => ({
   send: vi.fn(),
 }));
 vi.mock('#app/appSlice', () => ({ sync: vi.fn() }));
-vi.mock('#redux', () => ({
-  useDispatch: () => () => ({ unwrap: syncBudget }),
+vi.mock('#users/usersSlice', () => ({ getUserData: checkServer }));
+vi.mock('#components/guapwise/forecast/forecastStore', () => ({
+  useForecast: () => ({ status: { active: forecast.active } }),
 }));
+vi.mock('#redux', () => {
+  const dispatch = () => ({ unwrap: syncBudget });
+  return { useDispatch: () => dispatch };
+});
 
 vi.mock('#accounts', () => ({
   useSyncAndDownloadMutation: () => ({ mutate }),
@@ -259,6 +266,7 @@ describe('useAutomaticBankSync', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     chosen.interval = '60';
+    forecast.active = false;
     vi.mocked(useSyncServerStatus).mockReturnValue('online');
     syncBudget.mockResolvedValue({});
   });
@@ -363,5 +371,39 @@ describe('useAutomaticBankSync', () => {
     await waitFor(() => expect(setLastAutomaticRun).toHaveBeenCalledTimes(1));
     expect(send).not.toHaveBeenCalled();
     expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('tries again soon when there was no connection', async () => {
+    // A laptop that wakes up before its Wi-Fi does must not wait out a whole
+    // interval, because the bank was never asked.
+    mockAccounts([account()]);
+    syncBudget.mockResolvedValueOnce({ error: { reason: 'network-failure' } });
+    renderHook(() => useAutomaticBankSync());
+    await settle();
+    expect(mutate).not.toHaveBeenCalled();
+    expect(setLastAutomaticRun).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+  });
+
+  it('asks an offline server again when the connection is back', async () => {
+    mockAccounts([account()]);
+    vi.mocked(useSyncServerStatus).mockReturnValue('offline');
+    renderHook(() => useAutomaticBankSync());
+    await settle();
+    expect(checkServer).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event('online'));
+    expect(checkServer).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits until a forecast is closed', async () => {
+    forecast.active = true;
+    mockAccounts([account()]);
+    renderHook(() => useAutomaticBankSync());
+    await settle();
+    expect(mutate).not.toHaveBeenCalled();
+    expect(setLastAutomaticRun).not.toHaveBeenCalled();
   });
 });

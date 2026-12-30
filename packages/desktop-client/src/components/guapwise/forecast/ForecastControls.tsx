@@ -5,10 +5,6 @@ import { Trans, useTranslation } from 'react-i18next';
 import { send } from '@actual-app/core/platform/client/connection';
 import type { ForecastInflow } from '@actual-app/core/server/forecast/guapwise-forecast';
 import * as monthUtils from '@actual-app/core/shared/months';
-import {
-  amountToInteger,
-  currencyToAmount,
-} from '@actual-app/core/shared/util';
 import { css } from '@emotion/css';
 
 import { GwPopover } from '#components/guapwise/GwPopover';
@@ -30,13 +26,19 @@ import {
   useIncomeIdeas,
 } from './IncomeIdeas';
 
-function readAmount(text: string) {
-  const amount = currencyToAmount(text.trim());
-  return amount == null ? 0 : amountToInteger(Math.abs(amount));
+/** Reads an amount or a sum, such as "(800+100)*2", in integer cents. */
+function readAmount(text: string, format: ReturnType<typeof useFormat>) {
+  return Math.abs(format.fromEdit(text, 0) ?? 0);
 }
 
-function defaultName() {
-  return monthUtils.format(monthUtils.currentDay(), 'd MMM');
+/** "Until Mar 2027", with a number when that name is taken. */
+function freeName(name: string, saved: SavedForecast[]) {
+  const names = new Set(saved.map(forecast => forecast.name));
+  let free = name;
+  for (let number = 2; names.has(free); number++) {
+    free = `${name} (${number})`;
+  }
+  return free;
 }
 
 type SavedForecast = {
@@ -50,7 +52,12 @@ type SavedForecast = {
  * The forecast switch, on the Budget's header row just left of the
  * Unassigned card. Beside it, a small arrow lists saved forecasts.
  */
-export function ForecastSwitch() {
+export function ForecastSwitch({
+  shownMonth,
+}: {
+  /** The last month on screen, for the name of a forecast without changes. */
+  shownMonth: string;
+}) {
   const { t } = useTranslation();
   const { status, isSwitching } = useForecast();
   const { start, stop } = useForecastSwitch();
@@ -88,12 +95,22 @@ export function ForecastSwitch() {
     };
   }, [isOn]);
 
-  function toggle() {
+  /** Named after the last month planned, which is what sets it apart. */
+  async function suggestName() {
+    const [lastMonth, list] = await Promise.all([
+      send('guapwise/forecast-last-month'),
+      send('guapwise/forecast-list'),
+    ]);
+    const month = monthUtils.format(lastMonth ?? shownMonth, 'MMM yyyy');
+    return freeName(t('Until {{month}}', { month }), list);
+  }
+
+  async function toggle() {
     if (isSwitching) {
       return;
     }
     if (isOn) {
-      setName(status.name ?? t('Forecast {{date}}', { date: defaultName() }));
+      setName(status.name ?? (await suggestName()));
       setNotes(status.notes ?? '');
       setIsLeaving(true);
     } else if (saved.length > 0 || hasDraft) {
@@ -109,7 +126,9 @@ export function ForecastSwitch() {
     event?.preventDefault();
     setIsLeaving(false);
     await stop(
-      save ? { name: name.trim() || defaultName(), notes: notes.trim() } : null,
+      save
+        ? { name: name.trim() || (await suggestName()), notes: notes.trim() }
+        : null,
     );
   }
 
@@ -124,7 +143,7 @@ export function ForecastSwitch() {
           'Forecast is a pretend copy of your budget. Undo and redo only work on changes made inside it, and your normal undo history comes back when you switch it off.',
         )}
         disabled={isSwitching}
-        onClick={toggle}
+        onClick={() => void toggle()}
         className={css({
           display: 'flex',
           alignItems: 'center',
@@ -490,7 +509,7 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
 
   async function add(event: FormEvent) {
     event.preventDefault();
-    const amount = readAmount(text);
+    const amount = readAmount(text, format);
     if (amount === 0) {
       return;
     }
@@ -800,7 +819,7 @@ function InflowRow({ inflow }: { inflow: ForecastInflow }) {
           inputMode="decimal"
           onChange={event => setAmount(event.target.value)}
           onBlur={() => {
-            const value = readAmount(amount);
+            const value = readAmount(amount, format);
             if (value !== 0 && value !== inflow.amount) {
               void update({ amount: value });
             }

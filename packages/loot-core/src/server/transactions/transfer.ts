@@ -1,5 +1,6 @@
 // @ts-strict-ignore
 import * as db from '#server/db';
+import { tidyPayeeName } from '#shared/guapwise-smart-sync';
 import * as monthUtils from '#shared/months';
 
 import {
@@ -197,6 +198,34 @@ export async function removeTransfer(transaction) {
 }
 
 /**
+ * GuapWise: unlinks a transfer whose other half came from the bank. That
+ * entry really happened, so it stays as an ordinary entry under the bank's
+ * own name instead of being deleted with the link.
+ */
+async function releaseBankHalf(transaction, stillWith?: string) {
+  const other = await db.getTransaction(transaction.transfer_id);
+  if (
+    !other ||
+    other.imported_id == null ||
+    other.is_child ||
+    other.account === stillWith
+  ) {
+    return false;
+  }
+  const payee = other.imported_payee
+    ? ((await db.getPayeeByName(tidyPayeeName(other.imported_payee))) ??
+      (await db.getPayeeByName(other.imported_payee)))
+    : null;
+  await db.updateTransaction({
+    id: other.id,
+    transfer_id: null,
+    payee: payee?.id ?? null,
+  });
+  await db.updateTransaction({ id: transaction.id, transfer_id: null });
+  return true;
+}
+
+/**
  * GuapWise: the other side's amount when the two accounts hold different
  * currencies. A change typed in the budget's currency (euros sent) moves
  * the other side to that day's rate; a change typed in the other currency
@@ -276,10 +305,19 @@ export async function onUpdate(transaction, changed?: Record<string, unknown>) {
   }
 
   if (!transferredAccount && transaction.transfer_id) {
+    if (await releaseBankHalf(transaction)) {
+      return { id: transaction.id, transfer_id: null };
+    }
     return removeTransfer(transaction);
   }
 
   if (transferredAccount && transaction.transfer_id) {
+    if (await releaseBankHalf(transaction, transferredAccount)) {
+      return addTransfer(
+        { ...transaction, transfer_id: null },
+        transferredAccount,
+      );
+    }
     return updateTransfer(transaction, transferredAccount, changed);
   }
 }

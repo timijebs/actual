@@ -57,6 +57,8 @@ export function describeCategory({
   const snoozed = target != null && isSnoozed === true;
   const outflow = Math.max(0, -spent);
   const forBills = false;
+  // Everything this category had is spent, and nothing more is asked for
+  const isSpent = balance === 0 && outflow > 0;
 
   if (balance < 0) {
     return {
@@ -66,6 +68,7 @@ export function describeCategory({
       outflow,
       snoozed,
       forBills,
+      isSpent: false,
     };
   }
 
@@ -77,6 +80,7 @@ export function describeCategory({
       outflow,
       snoozed,
       forBills,
+      isSpent: false,
     };
   }
 
@@ -89,6 +93,7 @@ export function describeCategory({
       outflow,
       snoozed,
       forBills: true,
+      isSpent: false,
     };
   }
 
@@ -97,19 +102,21 @@ export function describeCategory({
   if (balance === 0 && (budgeted === 0 || !hasTarget || snoozed)) {
     return {
       status: 'empty' as CategoryStatus,
-      progress: target?.isBalance ? target.progress : 0,
+      progress: target?.isBalance ? target.progress : isSpent ? 100 : 0,
       need: 0,
       outflow,
       snoozed,
       forBills,
+      isSpent,
     };
   }
 
   // Funded: a balance target shows the whole way to its amount; others show
-  // how much of what was assigned is left, full while nothing is spent.
+  // how much of what was assigned is left, full while nothing is spent and
+  // full again once the job is done to the last cent.
   const progress = target?.isBalance
     ? target.progress
-    : outflow > 0 && budgeted > 0
+    : outflow > 0 && !isSpent && budgeted > 0
       ? Math.min(100, Math.round(((budgeted - outflow) / budgeted) * 100))
       : 100;
   return {
@@ -119,6 +126,7 @@ export function describeCategory({
     outflow,
     snoozed,
     forBills,
+    isSpent,
   };
 }
 

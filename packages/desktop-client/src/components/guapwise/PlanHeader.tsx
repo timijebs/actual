@@ -57,19 +57,81 @@ export function PlanHeader({
   const { t } = useTranslation();
   const { status } = useForecast();
   const isForecast = status.active;
-  // The header's own width picks one of three layouts, so nothing is cut off
-  // or covered on a smaller window (Ibk's 15 Dec report):
+  // What fits beside Unassigned picks one of three layouts, so nothing is cut
+  // off or covered on a smaller window:
   // wide: one row, Unassigned in the middle;
   // tight: in a forecast, Expected money gets its own row under the tools;
-  // narrow: month and tools on top, Unassigned and Expected money below.
+  // narrow: month and tools on top, Unassigned, Expected money and the 1 or 2
+  // months buttons below.
   const [width, setWidth] = useState(Number.POSITIVE_INFINITY);
   const headerRef = useResizeObserver<HTMLElement>(
     rect => setWidth(rect.width),
     { measureOnAttach: true },
   );
+  // What sits at the right differs: "3 uncategorized transactions", the sync
+  // button and the user's name come and go. So it is measured.
+  const [readyWidth, setReadyWidth] = useState(0);
+  const readyRef = useResizeObserver<HTMLDivElement>(
+    rect => setReadyWidth(rect.width),
+    { measureOnAttach: true },
+  );
+  const [actionsWidth, setActionsWidth] = useState(0);
+  const actionsRef = useResizeObserver<HTMLDivElement>(
+    rect => setActionsWidth(rect.width),
+    { measureOnAttach: true },
+  );
+  const sideRoom = (width - readyWidth) / 2 - COLUMN_GAP;
+  const toolsWidth = MONTHS_WIDTH + TOOLS_GAP + actionsWidth;
+  const monthWidth =
+    MONTH_WIDTH + (month === monthUtils.currentMonth() ? 0 : TODAY_WIDTH);
   const layout =
-    width < NARROW_HEADER ? 'narrow' : width < TIGHT_HEADER ? 'tight' : 'wide';
+    width < monthWidth + readyWidth + toolsWidth + 2 * COLUMN_GAP
+      ? 'narrow'
+      : sideRoom < EXPECTED_WIDTH + TOOLS_GAP + toolsWidth
+        ? 'tight'
+        : 'wide';
+  // Unassigned moves off the exact middle before anything has to wrap
+  const isCentred = sideRoom >= Math.max(monthWidth, toolsWidth);
   const hasExpectedRow = isForecast && layout !== 'wide';
+
+  const monthsShown = (
+    <div
+      role="group"
+      aria-label={t('Months shown')}
+      style={{
+        display: 'flex',
+        flexShrink: 0,
+        padding: 3,
+        borderRadius: 10,
+        background: gw.surface,
+        border: `1px solid ${gw.line}`,
+      }}
+    >
+      {[1, 2].map(count => (
+        <button
+          key={count}
+          type="button"
+          aria-pressed={monthCount === count}
+          aria-label={t('Show {{count}} months', { count })}
+          onClick={() => onChangeMonthCount(count)}
+          className={css({
+            minWidth: 36,
+            minHeight: 36,
+            borderRadius: 8,
+            border: 0,
+            background: monthCount === count ? gw.surfaceRaised : 'transparent',
+            color: monthCount === count ? gw.text : gw.muted,
+            font: 'inherit',
+            fontSize: 13,
+            fontWeight: 700,
+            cursor: 'pointer',
+          })}
+        >
+          {count}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <header
@@ -79,15 +141,17 @@ export function PlanHeader({
         gridTemplateColumns:
           layout === 'narrow'
             ? 'auto minmax(0, 1fr)'
-            : 'minmax(0, 1fr) auto minmax(0, 1fr)',
+            : isCentred
+              ? 'minmax(0, 1fr) auto minmax(0, 1fr)'
+              : 'auto minmax(0, 1fr) auto',
         gridTemplateAreas:
           layout === 'narrow'
             ? '"left tools" "ready expected"'
             : hasExpectedRow
-              ? '"left ready tools" ". . expected"'
+              ? '"left ready tools" "expected expected expected"'
               : '"left ready tools"',
         alignItems: 'center',
-        columnGap: 16,
+        columnGap: COLUMN_GAP,
         rowGap: layout === 'narrow' || hasExpectedRow ? 10 : 0,
       }}
     >
@@ -148,7 +212,9 @@ export function PlanHeader({
             </button>
           )}
         </div>
-        <ForecastSwitch />
+        <ForecastSwitch
+          shownMonth={monthUtils.addMonths(month, monthCount - 1)}
+        />
       </div>
 
       {/* Like YNAB, Ready to Assign is one number for the whole budget: what
@@ -157,6 +223,7 @@ export function PlanHeader({
           this month on: like YNAB, it only comes out of Unassigned once the
           month is over (or when covered by hand). */}
       <div
+        ref={readyRef}
         style={{
           gridArea: 'ready',
           justifySelf: layout === 'narrow' ? 'start' : 'center',
@@ -183,74 +250,57 @@ export function PlanHeader({
           display: 'flex',
           justifyContent: 'flex-end',
           alignItems: 'center',
-          gap: 10,
+          gap: TOOLS_GAP,
           minWidth: 0,
-          // lets the Expected money card adapt to this column's width
-          containerType: 'inline-size',
         }}
       >
         {layout === 'wide' && <ExpectedMoneyCard month={activeMonth} />}
-        <div
-          role="group"
-          aria-label={t('Months shown')}
-          style={{
-            display: 'flex',
-            flexShrink: 0,
-            padding: 3,
-            borderRadius: 10,
-            background: gw.surface,
-            border: `1px solid ${gw.line}`,
-          }}
-        >
-          {[1, 2].map(count => (
-            <button
-              key={count}
-              type="button"
-              aria-pressed={monthCount === count}
-              aria-label={t('Show {{count}} months', { count })}
-              onClick={() => onChangeMonthCount(count)}
-              className={css({
-                minWidth: 36,
-                minHeight: 36,
-                borderRadius: 8,
-                border: 0,
-                background:
-                  monthCount === count ? gw.surfaceRaised : 'transparent',
-                color: monthCount === count ? gw.text : gw.muted,
-                font: 'inherit',
-                fontSize: 13,
-                fontWeight: 700,
-                cursor: 'pointer',
-              })}
-            >
-              {count}
-            </button>
-          ))}
-        </div>
-        <div style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+        {layout !== 'narrow' && monthsShown}
+        <div ref={actionsRef} style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
           <TitlebarActions />
         </div>
       </div>
-      {hasExpectedRow && (
+      {(hasExpectedRow || layout === 'narrow') && (
         <div
           style={{
             gridArea: 'expected',
             display: 'flex',
             justifyContent: 'flex-end',
+            alignItems: 'center',
+            gap: TOOLS_GAP,
             minWidth: 0,
-            containerType: 'inline-size',
           }}
         >
-          <ExpectedMoneyCard month={activeMonth} />
+          {isForecast && (
+            <div
+              style={{
+                display: 'flex',
+                flex: 1,
+                justifyContent: 'flex-end',
+                minWidth: 0,
+                // lets the Expected money card adapt to the room it has
+                containerType: 'inline-size',
+              }}
+            >
+              <ExpectedMoneyCard month={activeMonth} />
+            </div>
+          )}
+          {layout === 'narrow' && monthsShown}
         </div>
       )}
     </header>
   );
 }
 
-/** Header widths (px) below which the tight and narrow layouts are used. */
-const TIGHT_HEADER = 1240;
-const NARROW_HEADER = 980;
+/** The month with its arrows and the Forecast switch. */
+const MONTH_WIDTH = 345;
+const TODAY_WIDTH = 70;
+const COLUMN_GAP = 16;
+const TOOLS_GAP = 10;
+/** The 1 or 2 months buttons. */
+const MONTHS_WIDTH = 80;
+/** Expected money with its ideas button and a total of five figures. */
+const EXPECTED_WIDTH = 330;
 
 /**
  * The months whose "overspent last month" the last month's leftover already
