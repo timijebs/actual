@@ -25,6 +25,7 @@ import { useContextMenu } from '#hooks/useContextMenu';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useFormat } from '#hooks/useFormat';
 import { usePayees } from '#hooks/usePayees';
+import { getShownScheduleName } from '#util/schedule-names';
 
 import { StatusBadge } from './StatusBadge';
 type SchedulesTableProps = {
@@ -223,13 +224,13 @@ function ScheduleRow({
       <Field width="flex" name="name">
         <Text
           style={
-            schedule.name == null
+            getShownScheduleName(schedule.name) == null
               ? { color: theme.buttonNormalDisabledText }
               : null
           }
-          title={schedule.name ? schedule.name : ''}
+          title={getShownScheduleName(schedule.name) ?? ''}
         >
-          {schedule.name ? schedule.name : t('None')}
+          {getShownScheduleName(schedule.name) ?? t('None')}
         </Text>
       </Field>
       <Field width="flex" name="payee">

@@ -181,6 +181,7 @@ import {
   nextRepeatDate,
 } from '#util/schedule-actions';
 import type { RepeatChoice } from '#util/schedule-actions';
+import { getShownScheduleName } from '#util/schedule-names';
 
 import {
   isTransactionTableColumnAvailableInChildRows,
@@ -2059,7 +2060,9 @@ const Transaction = memo(function Transaction({
                 ? payInNRowNote(payInNPlan, transaction.date)
                 : (notes ?? '')
             }
-            scheduleNote={isPreview ? schedule?.name : null}
+            scheduleNote={
+              isPreview ? getShownScheduleName(schedule?.name) : null
+            }
             focused={focusedField === 'notes'}
             valueStyle={valueStyle}
             isReadOnly={isPreview}

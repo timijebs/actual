@@ -19,6 +19,7 @@ import { MobileSheetSection } from '#components/mobile/MobileSheetSection';
 import { useLocale } from '#hooks/useLocale';
 import { useSchedules } from '#hooks/useSchedules';
 import type { Modal as ModalType } from '#modals/modalsSlice';
+import { getShownScheduleName } from '#util/schedule-names';
 
 type ScheduledTransactionMenuModalProps = Extract<
   ModalType,
@@ -59,7 +60,7 @@ export function ScheduledTransactionMenuModal({
   return (
     <MobileSheet
       name="scheduled-transaction-menu"
-      title={schedule.name || t('Schedule')}
+      title={getShownScheduleName(schedule.name) || t('Schedule')}
     >
       <View
         style={{

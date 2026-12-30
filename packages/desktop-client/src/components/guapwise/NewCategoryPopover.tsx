@@ -34,21 +34,28 @@ export function NewCategoryPopover({
   const createCategory = useCreateCategoryMutation();
   const pickedGroup = groupId || groups[0]?.id || '';
 
-  const onSubmit = async (event: FormEvent) => {
+  const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed || !pickedGroup) {
       return;
     }
-    const id = await createCategory.mutateAsync({
-      name: trimmed,
-      groupId: pickedGroup,
-      isIncome: false,
-      isHidden: false,
-    });
-    setName('');
-    onOpenChange(false);
-    onCreated(id);
+    // A name that is taken keeps the pop-up open, beside the message about it
+    createCategory.mutate(
+      {
+        name: trimmed,
+        groupId: pickedGroup,
+        isIncome: false,
+        isHidden: false,
+      },
+      {
+        onSuccess: id => {
+          setName('');
+          onOpenChange(false);
+          onCreated(id);
+        },
+      },
+    );
   };
 
   return (
@@ -60,7 +67,7 @@ export function NewCategoryPopover({
       width={300}
     >
       <form
-        onSubmit={event => void onSubmit(event)}
+        onSubmit={onSubmit}
         style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
       >
         <Field label={t('New category')}>

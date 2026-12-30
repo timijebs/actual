@@ -82,8 +82,8 @@ export function ExportBudget() {
       {error && (
         <Text style={{ color: theme.errorText }}>
           <Trans>
-            An unknown error occurred while exporting. Please report this as a
-            new issue on GitHub.
+            An unknown error occurred while exporting. Please tell us at
+            hello@guapwise.eu.
           </Trans>
         </Text>
       )}

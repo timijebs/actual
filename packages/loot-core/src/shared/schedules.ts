@@ -199,6 +199,61 @@ type ScheduleRuleOptions = IRuleOptions & {
   byHourOfDay?: number[];
 };
 
+/** The months that do not have a day `day`, for example February for the 30th. */
+function getMonthsWithoutDay(day: number) {
+  if (day <= 28) return [];
+  return day === 31 ? [2, 4, 6, 9, 11] : [2];
+}
+
+/** The date of the nth time a monthly schedule on these days of the month falls. */
+function getNthMonthlyDate(
+  start: Date,
+  days: number[],
+  interval: number,
+  count: number,
+) {
+  let left = count;
+  // Far more months than any schedule needs, so this always ends
+  for (let months = 0; months < 12000; months += interval) {
+    const month = d.addMonths(d.startOfMonth(start), months);
+    const last = d.getDaysInMonth(month);
+    const inMonth = new Set(
+      days.map(day => (day < 0 ? last + 1 + day : Math.min(day, last))),
+    );
+    for (const day of [...inMonth].sort((a, b) => a - b)) {
+      const date = d.setHours(d.setDate(month, day), 12);
+      if (date < d.startOfDay(start)) continue;
+      left--;
+      if (left <= 0) return date;
+    }
+  }
+  return start;
+}
+
+/**
+ * A bill on the 29th, 30th or 31st still falls due in a shorter month, on its
+ * last day. The plain rule leaves such a month out, so a second one fills it.
+ */
+function onDaysOfMonth(base: ScheduleRuleOptions, days: number[]) {
+  const shortMonths = [
+    ...new Set(days.flatMap(day => getMonthsWithoutDay(day))),
+  ];
+  const rule = { ...base, byDayOfMonth: days };
+  if (shortMonths.length === 0) return [rule];
+
+  if (rule.count != null) {
+    // A count would run in each of the two rules on its own
+    rule.end = getNthMonthlyDate(
+      base.start,
+      days,
+      base.interval ?? 1,
+      rule.count,
+    );
+    delete rule.count;
+  }
+  return [rule, { ...rule, byDayOfMonth: [-1], byMonthOfYear: shortMonths }];
+}
+
 export function recurConfigToRSchedule(config) {
   const base: ScheduleRuleOptions = {
     start: monthUtils.parseDate(config.start),
@@ -236,18 +291,26 @@ export function recurConfigToRSchedule(config) {
         const dayNames = config.patterns.filter(p => p.type !== 'day');
 
         return [
-          days.length > 0 && { ...base, byDayOfMonth: days.map(p => p.value) },
+          ...(days.length > 0
+            ? onDaysOfMonth(
+                base,
+                days.map(p => p.value),
+              )
+            : []),
           dayNames.length > 0 && {
             ...base,
             byDayOfWeek: dayNames.map(p => [abbrevDay(p.type), p.value]),
           },
         ].filter(Boolean);
       } else {
-        // Nothing to do
-        return [base];
+        const day = d.getDate(base.start);
+        return day > 28 ? onDaysOfMonth(base, [day]) : [base];
       }
     case 'yearly':
-      return [base];
+      // Once a year on 29 February: the last day of February in other years
+      return d.getMonth(base.start) === 1 && d.getDate(base.start) === 29
+        ? [{ ...base, byMonthOfYear: [2], byDayOfMonth: [-1] }]
+        : [base];
     default:
       throw new Error('Invalid recurring date config');
   }

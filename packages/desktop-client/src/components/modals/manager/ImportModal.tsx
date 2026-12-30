@@ -44,7 +44,7 @@ export function ImportModal() {
         );
       default:
         return t(
-          'An unknown error occurred while importing. Please report this as a new issue on GitHub.',
+          'An unknown error occurred while importing. Please tell us at hello@guapwise.eu.',
         );
     }
   }

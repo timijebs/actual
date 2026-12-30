@@ -92,9 +92,12 @@ function format(
         );
       }
 
+      // Minus nothing (-0) is written as nothing
+      const numericValue: number = localValue === 0 ? 0 : localValue;
+
       return {
-        numericValue: localValue,
-        formattedString: integerToCurrency(localValue, formatter),
+        numericValue,
+        formattedString: integerToCurrency(numericValue, formatter),
       };
     }
     default:

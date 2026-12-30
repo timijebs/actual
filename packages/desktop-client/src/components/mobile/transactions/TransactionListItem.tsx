@@ -39,6 +39,7 @@ import { useDisplayPayee } from '#hooks/useDisplayPayee';
 import { usePayee } from '#hooks/usePayee';
 import { NotesTagFormatter } from '#notes/NotesTagFormatter';
 import { useSelector } from '#redux';
+import { getShownScheduleName } from '#util/schedule-names';
 
 import { lookupName, Status } from './TransactionEdit';
 
@@ -138,7 +139,8 @@ export function TransactionListItem({
   const schedule = scheduleId
     ? schedules.find(s => s.id === scheduleId)
     : undefined;
-  const displayedNotes = notes || (isPreview ? schedule?.name : undefined);
+  const displayedNotes =
+    notes || (isPreview ? getShownScheduleName(schedule?.name) : undefined);
 
   const previewStatus = forceUpcoming ? 'upcoming' : categoryId;
 

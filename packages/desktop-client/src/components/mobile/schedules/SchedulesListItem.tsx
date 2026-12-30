@@ -19,6 +19,7 @@ import { StatusBadge } from '#components/schedules/StatusBadge';
 import { DisplayId } from '#components/util/DisplayId';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useFormat } from '#hooks/useFormat';
+import { getShownScheduleName } from '#util/schedule-names';
 
 type SchedulesListItemProps = {
   onDelete: () => void;
@@ -48,7 +49,7 @@ export function SchedulesListItem({
     <ActionableGridListItem
       id={schedule.id}
       value={schedule}
-      textValue={schedule.name || t('Unnamed schedule')}
+      textValue={getShownScheduleName(schedule.name) || t('Unnamed schedule')}
       style={{ ...styles.mobileListItem, padding: '8px 16px', ...style }}
       actions={
         <Button
@@ -80,12 +81,12 @@ export function SchedulesListItem({
             size="large"
             style={{
               fontWeight: 600,
-              color: schedule.name
+              color: getShownScheduleName(schedule.name)
                 ? theme.pageText
                 : theme.buttonNormalDisabledText,
             }}
           >
-            {schedule.name || t('Unnamed schedule')}
+            {getShownScheduleName(schedule.name) || t('Unnamed schedule')}
           </Text>
 
           {/* Payee and Account */}

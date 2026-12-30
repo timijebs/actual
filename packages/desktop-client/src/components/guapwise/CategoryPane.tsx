@@ -47,6 +47,7 @@ import { gw, scrollAreaClass } from './tokens';
 import { usePayInNMonth } from './usePayInNMonth';
 import { useSnoozed } from './useSnoozed';
 import { evaluateFor, useTarget, useTargets } from './useTarget';
+import { useUnassigned } from './useUnassigned';
 import { useUpcoming } from './useUpcoming';
 import type { Upcoming } from './useUpcoming';
 
@@ -347,7 +348,7 @@ function TargetCard({
   const isMet = result != null && (need === 0 || isSnoozed);
   // Assign never pushes Unassigned below zero: with less than the target asks
   // for, it puts in just what is there.
-  const unassigned = useEnvelopeSheetValue(envelopeBudget.toBudget) ?? 0;
+  const unassigned = useUnassigned() ?? 0;
   const give = Math.min(need, Math.max(0, unassigned));
 
   return (

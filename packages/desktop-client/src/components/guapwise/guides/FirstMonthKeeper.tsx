@@ -6,6 +6,7 @@ import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
 
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
+import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { useAccounts } from '#hooks/useAccounts';
 import { useNotes } from '#hooks/useNotes';
 import { useQuery } from '#hooks/useQuery';
@@ -53,7 +54,7 @@ function useFacts() {
   );
   // Null while they load, which must not read as zero
   const uncategorised = useSheetValue(uncategorizedCount());
-  const unassigned = useEnvelopeSheetValue(envelopeBudget.toBudget);
+  const unassigned = useUnassigned();
   const assigned = useEnvelopeSheetValue(envelopeBudget.totalBudgeted);
   const moves = useNotes(`budget-moves-${month}`);
   const targets = useSelector(state => state.prefs.synced);

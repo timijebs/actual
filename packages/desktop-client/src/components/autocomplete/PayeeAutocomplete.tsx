@@ -51,6 +51,8 @@ type PayeeAutocompleteItem = PayeeEntity &
   PayeeItemType & {
     nearbyLocationId?: string;
     distance?: number;
+    /** On "Create payee": no known payee has the typed words. */
+    isBestMatch?: boolean;
   };
 
 const MAX_AUTO_SUGGESTIONS = 5;
@@ -106,6 +108,14 @@ function filterActivePayees<T extends PayeeEntity>(
 
 function filterTransferPayees<T extends PayeeEntity>(payees: T[]): T[] {
   return payees.filter(payee => !!payee.transfer_acct);
+}
+
+/** Whether every word typed is somewhere in the payee's name. */
+function hasTypedWords(name: string, typed: string) {
+  const normalised = getNormalisedString(name ?? '');
+  return getNormalisedString(typed)
+    .split(/\s+/)
+    .every(word => normalised.includes(word));
 }
 
 function makeNew(id, rawPayee) {
@@ -535,6 +545,11 @@ export function PayeeAutocomplete({
       })
         .find(value)
         .map(result => result.item);
+      // Names that really have the typed words go before lookalikes
+      filtered = [
+        ...filtered.filter(item => hasTypedWords(item.name, value)),
+        ...filtered.filter(item => !hasTypedWords(item.name, value)),
+      ];
     }
 
     // Re-prepend 'new' when the user has typed something
@@ -550,6 +565,12 @@ export function PayeeAutocomplete({
       ) {
         // Exact match found, remove the 'Create payee' option.
         return results.slice(1);
+      }
+      // GuapWise: the search also finds names that merely have the typed
+      // letters somewhere in order, which long bank texts nearly always do.
+      // Those stay in the list, but Tab or Enter then creates the new payee.
+      if (!hasTypedWords(firstFiltered.name, value)) {
+        return [{ ...results[0], isBestMatch: true }, ...filtered];
       }
     }
     return results;
@@ -596,6 +617,9 @@ export function PayeeAutocomplete({
         if (suggestions.length === 0) {
           return null;
         } else if (suggestions[0].id === 'new') {
+          if (suggestions[0].isBestMatch) {
+            return 0;
+          }
           // Highlight the first payee since the create payee option is at index 0.
           return suggestions.length > 1 ? 1 : 0;
         }

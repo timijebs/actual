@@ -37,6 +37,7 @@ import type { CSSProperties } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
+import { css } from '@emotion/css';
 
 import { useFormat } from '#hooks/useFormat';
 import type { FormatType } from '#hooks/useFormat';
@@ -915,13 +916,16 @@ export function SelectedItemsButton<Name extends string>({
     typeof name === 'function' ? name(selectedItems.size) : name;
 
   if (isBar) {
-    const barButton = {
+    const barButton = css({
       color: theme.buttonPrimaryText,
       fontWeight: 600,
       padding: '6px 10px',
       borderRadius: 8,
-      ':hover': { backgroundColor: theme.buttonPrimaryBackgroundHover },
-    };
+      '&[data-hovered], &[data-pressed]': {
+        color: theme.buttonPrimaryText,
+        backgroundColor: theme.buttonPrimaryBackgroundHover,
+      },
+    });
     const divider = (
       <View
         style={{
@@ -966,7 +970,7 @@ export function SelectedItemsButton<Name extends string>({
         <Button
           variant="bare"
           aria-label={t('Clear selection')}
-          style={barButton}
+          className={barButton}
           onPress={() => dispatchSelected({ type: 'select-none' })}
         >
           <SvgDelete width={9} height={9} style={{ marginRight: 8 }} />
@@ -977,7 +981,7 @@ export function SelectedItemsButton<Name extends string>({
           <Button
             key={action.name}
             variant="bare"
-            style={barButton}
+            className={barButton}
             onPress={() => onSelect(action.name, [...selectedItems])}
           >
             {action.text}
@@ -987,7 +991,7 @@ export function SelectedItemsButton<Name extends string>({
         <Button
           ref={triggerRef}
           variant="bare"
-          style={barButton}
+          className={barButton}
           onPress={() => setMenuOpen(true)}
           data-testid={id + '-select-button'}
         >

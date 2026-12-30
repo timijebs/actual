@@ -644,6 +644,121 @@ describe('schedules', () => {
     });
   });
 
+  describe('bills late in the month', () => {
+    function getDates(
+      start: string,
+      from: string,
+      to: string,
+      config: Record<string, unknown> = {},
+    ) {
+      return getOccurrencesBetween(
+        {
+          op: 'is',
+          field: 'date',
+          value: { start, frequency: 'monthly', patterns: [], ...config },
+        },
+        from,
+        to,
+      );
+    }
+
+    it('falls on the last day of a shorter month', () => {
+      expect(getDates('2026-12-30', '2026-12-01', '2027-05-01')).toEqual([
+        '2026-12-30',
+        '2027-01-30',
+        '2027-02-28',
+        '2027-03-30',
+        '2027-04-30',
+      ]);
+      expect(getDates('2026-12-31', '2026-12-01', '2027-07-01')).toEqual([
+        '2026-12-31',
+        '2027-01-31',
+        '2027-02-28',
+        '2027-03-31',
+        '2027-04-30',
+        '2027-05-31',
+        '2027-06-30',
+      ]);
+    });
+
+    it('falls once in a leap February', () => {
+      expect(getDates('2028-01-29', '2028-01-01', '2028-04-01')).toEqual([
+        '2028-01-29',
+        '2028-02-29',
+        '2028-03-29',
+      ]);
+    });
+
+    it('keeps the days picked by hand', () => {
+      expect(
+        getDates('2027-01-15', '2027-01-01', '2027-04-01', {
+          patterns: [
+            { type: 'day', value: 15 },
+            { type: 'day', value: 30 },
+          ],
+        }),
+      ).toEqual([
+        '2027-01-15',
+        '2027-01-30',
+        '2027-02-15',
+        '2027-02-28',
+        '2027-03-15',
+        '2027-03-30',
+      ]);
+    });
+
+    it('keeps the interval', () => {
+      expect(
+        getDates('2026-12-31', '2026-12-01', '2027-09-01', { interval: 2 }),
+      ).toEqual([
+        '2026-12-31',
+        '2027-02-28',
+        '2027-04-30',
+        '2027-06-30',
+        '2027-08-31',
+      ]);
+    });
+
+    it('stops after the number of times asked for', () => {
+      expect(
+        getDates('2026-12-30', '2026-12-01', '2028-01-01', {
+          endMode: 'after_n_occurrences',
+          endOccurrences: 4,
+        }),
+      ).toEqual(['2026-12-30', '2027-01-30', '2027-02-28', '2027-03-30']);
+      // On the day the clocks go back
+      expect(
+        getDates('2027-08-31', '2027-08-01', '2028-01-01', {
+          endMode: 'after_n_occurrences',
+          endOccurrences: 3,
+        }),
+      ).toEqual(['2027-08-31', '2027-09-30', '2027-10-31']);
+    });
+
+    it('stops on the end date', () => {
+      expect(
+        getDates('2026-12-30', '2026-12-01', '2028-01-01', {
+          endMode: 'on_date',
+          endDate: '2027-02-28',
+        }),
+      ).toEqual(['2026-12-30', '2027-01-30', '2027-02-28']);
+    });
+
+    it('comes every year when it started on 29 February', () => {
+      expect(
+        getDates('2028-02-29', '2028-01-01', '2033-01-01', {
+          frequency: 'yearly',
+        }),
+      ).toEqual([
+        '2028-02-29',
+        '2029-02-28',
+        '2030-02-28',
+        '2031-02-28',
+        '2032-02-29',
+      ]);
+    });
+  });
+
   describe('getOccurrencesBetween', () => {
     it('returns every monthly occurrence within the range', () => {
       const dateCond = {

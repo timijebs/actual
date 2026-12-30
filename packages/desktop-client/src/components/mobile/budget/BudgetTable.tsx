@@ -19,6 +19,7 @@ import type {
 } from '@actual-app/core/types/models';
 import { AutoTextSize } from 'auto-text-size';
 
+import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
 import { PrivacyFilter } from '#components/PrivacyFilter';
@@ -28,7 +29,6 @@ import { useFormat } from '#hooks/useFormat';
 import { useLocalPref } from '#hooks/useLocalPref';
 import { useSheetValue } from '#hooks/useSheetValue';
 import { useSyncedPref } from '#hooks/useSyncedPref';
-import type { Binding } from '#spreadsheet';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
 import { ExpenseGroupList } from './ExpenseGroupList';
@@ -60,14 +60,14 @@ export function getColumnWidth({
 }
 
 type ToBudgetProps = {
-  toBudget: Binding<'envelope-budget', 'to-budget'>;
   onPress: () => void;
   show3Columns: boolean;
 };
 
-function ToBudget({ toBudget, onPress, show3Columns }: ToBudgetProps) {
+function ToBudget({ onPress, show3Columns }: ToBudgetProps) {
   const { t } = useTranslation();
-  const amount = useSheetValue(toBudget) ?? 0;
+  // GuapWise: the same number as the desktop header and the green banner
+  const amount = useUnassigned() ?? 0;
   const format = useFormat();
   const sidebarColumnWidth = getColumnWidth({ show3Columns, isSidebar: true });
 
@@ -97,34 +97,28 @@ function ToBudget({ toBudget, onPress, show3Columns }: ToBudgetProps) {
               }}
             />
           </View>
-          <CellValue binding={toBudget} type="financial">
-            {({ type, value }) => (
-              <View>
-                <PrivacyFilter>
-                  <AutoTextSize
-                    key={value}
-                    as={Text}
-                    minFontSizePx={6}
-                    maxFontSizePx={12}
-                    mode="oneline"
-                    style={{
-                      ...styles.tnum,
-                      fontSize: 12,
-                      fontWeight: '700',
-                      color:
-                        amount < 0
-                          ? theme.toBudgetNegative
-                          : amount > 0
-                            ? theme.toBudgetPositive
-                            : theme.budgetNumberNeutral,
-                    }}
-                  >
-                    {format(value, type)}
-                  </AutoTextSize>
-                </PrivacyFilter>
-              </View>
-            )}
-          </CellValue>
+          <PrivacyFilter>
+            <AutoTextSize
+              key={amount}
+              as={Text}
+              minFontSizePx={6}
+              maxFontSizePx={12}
+              mode="oneline"
+              style={{
+                ...styles.tnum,
+                fontSize: 12,
+                fontWeight: '700',
+                color:
+                  amount < 0
+                    ? theme.toBudgetNegative
+                    : amount > 0
+                      ? theme.toBudgetPositive
+                      : theme.budgetNumberNeutral,
+              }}
+            >
+              {format(amount, 'financial')}
+            </AutoTextSize>
+          </PrivacyFilter>
         </View>
         <SvgCheveronRight
           style={{
@@ -469,11 +463,7 @@ function BudgetTableHeader({
             show3Columns={show3Columns}
           />
         ) : (
-          <ToBudget
-            toBudget={envelopeBudget.toBudget}
-            onPress={onShowBudgetSummary}
-            show3Columns={show3Columns}
-          />
+          <ToBudget onPress={onShowBudgetSummary} show3Columns={show3Columns} />
         )}
       </View>
       <View

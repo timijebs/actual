@@ -61,6 +61,36 @@ function dispatchCategoryNameAlreadyExistsNotification(
   );
 }
 
+function dispatchGroupNameAlreadyExistsNotification(
+  dispatch: AppDispatch,
+  t: TFunction,
+  name: CategoryGroupEntity['name'],
+) {
+  dispatch(
+    addNotification({
+      notification: {
+        type: 'error',
+        message: t(
+          'There already is a group called "{{name}}" (it may be hidden)',
+          { name },
+        ),
+      },
+    }),
+  );
+}
+
+/** Someone picked a name that is in use: said plainly, not as a crash. */
+class NameTakenError extends Error {}
+
+function hasSameName(one: string, other: string) {
+  return one.trim().toUpperCase() === other.trim().toUpperCase();
+}
+
+async function getGroups(queryClient: QueryClient) {
+  const { grouped } = await queryClient.ensureQueryData(categoryQueries.list());
+  return grouped;
+}
+
 export type BudgetTemplateNotification = Notification & {
   count?: number | undefined;
   sourceCount?: number | undefined;
@@ -155,6 +185,11 @@ export function useCreateCategoryMutation() {
       isIncome,
       isHidden,
     }: CreateCategoryPayload) => {
+      const groups = await getGroups(queryClient);
+      const group = groups.find(each => each.id === groupId);
+      if (group?.categories?.some(each => hasSameName(each.name, name))) {
+        throw new NameTakenError();
+      }
       const id = await send('category-create', {
         name,
         groupId,
@@ -164,7 +199,11 @@ export function useCreateCategoryMutation() {
       return id;
     },
     onSuccess: () => invalidateQueries(queryClient),
-    onError: error => {
+    onError: (error, { name }) => {
+      if (error instanceof NameTakenError) {
+        dispatchCategoryNameAlreadyExistsNotification(dispatch, t, name);
+        return;
+      }
       console.error('Error creating category:', error);
       dispatchErrorNotification(
         dispatch,
@@ -387,11 +426,19 @@ export function useCreateCategoryGroupMutation() {
 
   return useMutation({
     mutationFn: async ({ name }: CreateCategoryGroupPayload) => {
+      const groups = await getGroups(queryClient);
+      if (groups.some(each => hasSameName(each.name, name))) {
+        throw new NameTakenError();
+      }
       const id = await send('category-group-create', { name });
       return id;
     },
     onSuccess: () => invalidateQueries(queryClient),
-    onError: error => {
+    onError: (error, { name }) => {
+      if (error instanceof NameTakenError) {
+        dispatchGroupNameAlreadyExistsNotification(dispatch, t, name);
+        return;
+      }
       console.error('Error creating category group:', error);
       dispatchErrorNotification(
         dispatch,

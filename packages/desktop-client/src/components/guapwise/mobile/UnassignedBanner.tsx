@@ -4,12 +4,11 @@ import { css } from '@emotion/css';
 
 import { FinancialText } from '#components/FinancialText';
 import { gw } from '#components/guapwise/tokens';
+import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
-
-import { useUnassigned } from './MobileBudgetSheets';
 
 /**
  * The phone Budget's green Unassigned banner, like the desktop's: the money
@@ -17,7 +16,7 @@ import { useUnassigned } from './MobileBudgetSheets';
  * left to the "assigned too much" banner below it.
  */
 export function UnassignedBanner({ month }: { month: string }) {
-  const amount = useUnassigned();
+  const amount = useUnassigned() ?? 0;
   const format = useFormat();
   const dispatch = useDispatch();
   if (amount <= 0) {
