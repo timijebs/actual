@@ -181,6 +181,11 @@ function canBeReached(address: string) {
   return address.startsWith('https://');
 }
 
+/** Claude's own install link: opens "Add custom connector", already filled in. */
+export function claudeConnectLink(address: string) {
+  return `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=GuapWise&connectorUrl=${encodeURIComponent(address)}`;
+}
+
 function AddressRow({ address }: { address: string }) {
   const { t } = useTranslation();
   const [isCopied, setIsCopied] = useState(false);
@@ -213,6 +218,22 @@ function AddressRow({ address }: { address: string }) {
         >
           {address}
         </Text>
+        {canBeReached(address) && (
+          <View style={{ alignItems: 'flex-start' }}>
+            <Button
+              variant="primary"
+              onPress={() =>
+                window.open(
+                  claudeConnectLink(address),
+                  '_blank',
+                  'noopener,noreferrer',
+                )
+              }
+            >
+              <Trans>Connect Claude</Trans>
+            </Button>
+          </View>
+        )}
         {!canBeReached(address) && (
           <Text style={{ color: gw.red }}>
             <Trans>
@@ -223,9 +244,8 @@ function AddressRow({ address }: { address: string }) {
         )}
         <Text style={{ color: gw.muted }}>
           <Trans>
-            <strong>Claude:</strong> open Customize, then Connectors, choose Add
-            custom connector and paste the address. The free plan takes one
-            custom connector.
+            <strong>Claude:</strong> press the button, then Add. Or paste the
+            address under Customize, Connectors. The free plan takes one.
           </Trans>
         </Text>
         <Text style={{ color: gw.muted }}>
