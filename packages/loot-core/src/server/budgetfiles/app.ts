@@ -46,6 +46,7 @@ import {
 } from '#server/sync';
 import * as syncMigrations from '#server/sync/migrate';
 import { replayPendingMessages } from '#server/sync/replay';
+import * as halfTransfers from '#server/transactions/guapwise-half-transfers';
 import * as rules from '#server/transactions/transaction-rules';
 import { clearUndo } from '#server/undo';
 import { updateVersion } from '#server/update';
@@ -862,6 +863,7 @@ async function _loadBudget(id: Budget['id']): Promise<{
   await mappings.loadMappings();
   await rules.loadRules();
   syncMigrations.listen();
+  halfTransfers.listen();
   mainApp.startServices();
 
   clearUndo();

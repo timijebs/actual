@@ -15,7 +15,7 @@ async function getPayee(acct) {
   ]);
 }
 
-async function getTransferredAccount(transaction) {
+export async function getTransferredAccount(transaction) {
   if (transaction.payee) {
     const result = await db.first<Pick<db.DbViewPayee, 'transfer_acct'>>(
       'SELECT transfer_acct FROM v_payees WHERE id = ?',
@@ -205,7 +205,7 @@ export async function removeTransfer(transaction) {
  * entry really happened, so it stays as an ordinary entry under the bank's
  * own name instead of being deleted with the link.
  */
-async function releaseBankHalf(transaction, stillWith?: string) {
+export async function releaseBankHalf(transaction, stillWith?: string) {
   const other = await db.getTransaction(transaction.transfer_id);
   if (
     !other ||
