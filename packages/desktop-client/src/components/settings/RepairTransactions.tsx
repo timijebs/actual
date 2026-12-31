@@ -133,11 +133,8 @@ export function RepairTransactions() {
       title={t('Split transactions and transfers')}
       description={
         <Trans>
-          If you are experiencing bugs relating to split transactions or
-          transfers and the "Reset budget cache" button above does not help,
-          this tool may fix them. Some examples of bugs include seeing blank
-          payees on splits or incorrect account balances. This tool does six
-          things:
+          Fixes splits or transfers that look wrong, such as an empty payee or a
+          wrong balance. Try the button above first.
         </Trans>
       }
       control={

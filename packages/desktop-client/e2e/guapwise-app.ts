@@ -91,7 +91,7 @@ const SCREENS: [path: string, says: string][] = [
   ['/guides', 'first month'],
   ['/settings/general', 'Export data'],
   ['/settings/ai', 'server'],
-  ['/settings/install', 'home screen'],
+  ['/settings/install', 'Put GuapWise on your'],
   ['/settings/advanced', 'Reset budget cache'],
 ];
 

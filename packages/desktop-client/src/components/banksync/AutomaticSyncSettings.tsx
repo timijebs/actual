@@ -111,12 +111,7 @@ export function AutomaticSyncSettings() {
         <Paragraph
           style={{ fontSize: 15, color: theme.pageTextSubdued, margin: 0 }}
         >
-          <Trans>
-            Download new transactions from your linked accounts in the
-            background while GuapWise is open. A sync runs when any account
-            hasn't synced within the chosen interval, including syncs from other
-            devices.
-          </Trans>
+          <Trans>Brings in new payments while GuapWise is open.</Trans>
         </Paragraph>
       </View>
 

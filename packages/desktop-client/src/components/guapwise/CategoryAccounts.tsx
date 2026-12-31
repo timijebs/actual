@@ -134,8 +134,7 @@ export function CategoryAccountsCard({
       {accounts.length === 0 ? (
         <p style={{ margin: 0, fontSize: 14, color: gw.muted }}>
           <Trans>
-            Which account do you usually pay these from, or keep this money in?
-            Only a reminder: you can still use any account.
+            Where do you pay these from, or keep this money? Only a reminder.
           </Trans>
         </p>
       ) : (

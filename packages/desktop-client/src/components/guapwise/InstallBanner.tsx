@@ -69,9 +69,9 @@ export function InstallBanner({ compact = false }: { compact?: boolean }) {
       }}
     >
       <span style={{ flex: compact ? '1 1 100%' : 1, minWidth: 0 }}>
-        {t(
-          'Put GuapWise on this device: its own icon, its own window, faster to open.',
-        )}
+        {compact
+          ? t('Keep GuapWise on your home screen?')
+          : t('Give GuapWise its own icon and window?')}
       </span>
       <button
         type="button"

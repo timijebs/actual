@@ -25,11 +25,7 @@ export function ResetCache() {
       title={t('Budget cache')}
       description={
         <Trans>
-          <span>Reset budget cache</span> will clear all cached values for the
-          budget and recalculate the entire budget. All values in the budget are
-          cached for performance reasons, and if there is a bug in the cache you
-          won't see correct values. There is no danger in resetting the cache.
-          Hopefully you never have to do this.
+          Works out every number again, if one looks wrong. Safe to do.
         </Trans>
       }
       control={
@@ -63,11 +59,8 @@ export function ResetSync() {
       title={t('Sync')}
       description={
         <Trans>
-          Reset sync will remove all local data used to track changes for
-          syncing, and create a fresh sync ID on the server. This file on other
-          devices will have to be re-downloaded to use the new sync ID. Use this
-          if there is a problem with syncing and you want to start fresh. This
-          can also improve performance on large budgets.
+          A fresh start for syncing, if it is stuck. Your other devices then
+          have to download this budget again.
         </Trans>
       }
       control={

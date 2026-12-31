@@ -93,7 +93,7 @@ export function CarryOverCard() {
       await queryClient.invalidateQueries();
       setResult(
         t(
-          'Done. Bank links brought over: {{accounts}}. Saved forecasts brought over: {{forecasts}}. Once everything looks right, you can delete "{{name}}".',
+          'Done. Bank links: {{accounts}}. Forecasts: {{forecasts}}. If everything looks right, you can delete "{{name}}".',
           {
             accounts: outcome.linked.length,
             forecasts: outcome.forecasts,
@@ -145,9 +145,9 @@ export function CarryOverCard() {
           <>
             <div className={css({ color: gw.muted })}>
               <Trans>
-                Copy your bank links and saved forecasts from a budget on this
-                device, so you don't have to approve your banks again. Pick
-                which account here each link belongs to.
+                Copy bank links and forecasts from another budget, so you don't
+                have to approve your banks again. Pick the account for each
+                link.
               </Trans>
             </div>
             {sources.length > 1 && (

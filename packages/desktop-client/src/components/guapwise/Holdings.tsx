@@ -338,8 +338,8 @@ function HoldingsList({
       {!tracked && (
         <span style={noteStyle}>
           <Trans>
-            List your shares, funds or coins and the balance follows their
-            prices by itself. Each day's move shows as one Market change row.
+            List your shares, funds or coins, and the balance follows their
+            prices.
           </Trans>
         </span>
       )}
@@ -444,8 +444,8 @@ function HoldingsList({
         <span style={{ ...noteStyle, color: gw.gold }}>
           {serverStatus === 'no-server' ? (
             <Trans>
-              Live prices come through your GuapWise server, and this copy isn't
-              connected to one. Prices typed by hand work without it.
+              Live prices need your GuapWise server. Prices you type work
+              without it.
             </Trans>
           ) : (
             <Trans>
@@ -684,8 +684,8 @@ function AddHolding({
           {!isOnline && (
             <span style={noteStyle}>
               <Trans>
-                Searching for live prices needs your GuapWise server. Until it's
-                connected, add holdings with a price you type.
+                Live prices need your GuapWise server. Until then, type the
+                price yourself.
               </Trans>
             </span>
           )}

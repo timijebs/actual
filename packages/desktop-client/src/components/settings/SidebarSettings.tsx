@@ -18,7 +18,7 @@ export function SidebarSettings() {
     <SettingsGroup
       title={t('Sidebar')}
       description={t(
-        'Choose whether the sidebar is pinned or tucked away when you open each screen. You can still pin or hide it any time.',
+        'Open or tucked away, for each screen. You can still change it any time.',
       )}
     >
       <SidebarRow screen="budget" title={t('Budget')} />

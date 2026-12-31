@@ -90,11 +90,8 @@ export function ImportYNAB5Modal() {
             >
               <Paragraph>
                 <Trans>
-                  Select a JSON file you saved from the online app and GuapWise
-                  will import it. Budgets may not match up exactly because
-                  things work slightly differently, but you should be able to
-                  fix up any problems. If you do not have a file, going back and
-                  pasting a token is quicker.
+                  Choose the JSON file you saved from the online app. No file?
+                  Go back and paste a token, which is quicker.
                 </Trans>
               </Paragraph>
               {!importing && (

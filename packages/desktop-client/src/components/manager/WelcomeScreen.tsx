@@ -93,9 +93,7 @@ export function WelcomeScreen() {
           style={{ textAlign: 'center', maxWidth: 400, marginBottom: 0 }}
         >
           <Trans>
-            GuapWise is a budgeting app that keeps your money plan simple: every
-            bit of money has a purpose. Start fresh, or bring your budget over
-            from another app in about a minute.
+            Start fresh, or bring your budget over in about a minute.
           </Trans>
         </Paragraph>
       </View>

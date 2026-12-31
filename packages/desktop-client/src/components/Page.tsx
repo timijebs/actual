@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import type { SwipeableHandlers } from 'react-swipeable';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { styles } from '@actual-app/components/styles';
@@ -52,6 +53,8 @@ type MobilePageHeaderProps = {
   style?: CSSProperties;
   leftContent?: ReactNode;
   rightContent?: ReactNode;
+  /** What a swipe along the whole header does. */
+  swipe?: SwipeableHandlers;
 };
 
 export function MobilePageHeader({
@@ -59,13 +62,17 @@ export function MobilePageHeader({
   style,
   leftContent,
   rightContent,
+  swipe,
 }: MobilePageHeaderProps) {
   // GuapWise: the main screens open with a big title on the left; a screen
   // you can go back from has its button there and the title in the middle.
   const hasLeft = leftContent != null && leftContent !== false;
   return (
     <View
+      {...swipe}
       style={{
+        // Sideways belongs to the swipe
+        touchAction: swipe ? 'pan-y' : undefined,
         alignItems: 'center',
         flexDirection: 'row',
         flexShrink: 0,

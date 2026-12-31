@@ -75,15 +75,11 @@ export function UpcomingLength() {
           />
           <Paragraph>
             <Trans>
-              Change how many days in advance of the scheduled date a scheduled
-              transaction appears in the account ledger as upcoming.
+              How many days ahead a scheduled payment shows in its account.
             </Trans>
           </Paragraph>
           <Paragraph>
-            <Trans>
-              This only affects how schedules are displayed and not how budget
-              data is stored. It can be changed at any time.
-            </Trans>
+            <Trans>You can change it at any time.</Trans>
           </Paragraph>
           <View>
             <Select

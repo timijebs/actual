@@ -31,10 +31,8 @@ export function AccountEmptyMessage({ onAdd }: AccountEmptyMessageProps) {
       >
         <Text style={{ textAlign: 'center', lineHeight: '1.4em' }}>
           <Trans>
-            <strong>Let's add your first account.</strong> Accounts hold your
-            transactions, like everyday spending, savings, credit cards, or
-            cash. You can connect to your bank to import transactions
-            automatically, or add them yourself.
+            <strong>Let's add your first account.</strong> Start with the one
+            you use every day.
           </Trans>
         </Text>
 

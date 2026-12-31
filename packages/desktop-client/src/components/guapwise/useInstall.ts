@@ -5,6 +5,7 @@ import {
   detectDevice,
   installRoute,
   isInstalledApp,
+  safariVersion,
 } from './installDevice';
 import { getInstallSnapshot, subscribeInstall } from './installPrompt';
 
@@ -29,7 +30,11 @@ export function useInstall() {
   return {
     device,
     browser,
-    route: installRoute(device, browser),
+    route: installRoute(
+      device,
+      browser,
+      browser === 'safari' ? safariVersion(ua) : undefined,
+    ),
     installed: alreadyInstalled,
     canPrompt: offer.canPrompt,
   };

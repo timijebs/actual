@@ -205,8 +205,8 @@ function SplitOwedForm({
           </Trans>
         ) : (
           <Trans>
-            Their part is marked Refund due: when they pay you back, GuapWise
-            finds the money and puts it back in the same category.
+            Their part is marked Refund due. When they pay you back, GuapWise
+            puts it back in the same category.
           </Trans>
         )}
       </p>

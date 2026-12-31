@@ -475,8 +475,7 @@ function SavingsCard({
       ) : (
         <p style={{ margin: 0, fontSize: 14, color: gw.muted }}>
           <Trans>
-            Saving up to repay this loan? Link the category you save in to see
-            how much of the debt your savings already cover.
+            Saving up to repay this loan? Link the category you save in.
           </Trans>
         </p>
       )}
