@@ -1,4 +1,5 @@
 import { currentCountry, rememberCountryFromAddress } from './country';
+import { demoHasOpened } from './demo';
 
 function openAt(address: string) {
   window.history.replaceState(null, '', address);
@@ -17,8 +18,10 @@ describe('the country of a new budget', () => {
   it('is the one the home page asked for, until the other page opens', () => {
     openAt('/?country=ng&demo');
     expect(currentCountry('Europe/Paris')).toBe('NG');
-    // The demo itself still has to be opened
-    expect(window.location.search).toBe('?demo=');
+    // The demo itself still has to be opened, and a refresh opens the same one
+    expect(window.location.search).toBe('?country=ng&demo');
+    demoHasOpened();
+    expect(window.location.search).toBe('');
 
     openAt('/');
     expect(currentCountry('Europe/Paris')).toBe('NG');

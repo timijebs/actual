@@ -147,8 +147,10 @@ async function _readFile(
     }
 
     // Grab contents from IDB
-    const { store } = idb.getStore(await idb.getDatabase(), 'files');
-    const item = await idb.get(store, filepath);
+    const { trans, store } = idb.getStore(await idb.getDatabase(), 'files');
+    const request = idb.get(store, filepath);
+    idb.commit(trans);
+    const item = await request;
 
     if (item == null) {
       throw new Error('File does not exist: ' + filepath);
@@ -197,7 +199,7 @@ async function _writeFile(filepath: string, contents): Promise<boolean> {
     const isDb = filepath.endsWith('.sqlite');
 
     // Write to IDB
-    const { store } = idb.getStore(await idb.getDatabase(), 'files');
+    const { trans, store } = idb.getStore(await idb.getDatabase(), 'files');
 
     if (isDb) {
       // We never write the contents of the database to idb ourselves.
@@ -205,7 +207,9 @@ async function _writeFile(filepath: string, contents): Promise<boolean> {
       // `_createFile` above). However, we still need to record an
       // entry for the db file so the fs gets properly constructed on
       // startup
-      await idb.set(store, { filepath, contents: '' });
+      const request = idb.set(store, { filepath, contents: '' });
+      idb.commit(trans);
+      await request;
 
       // Actually persist the data by going the FS, which will pass
       // the data through the symlink to the blocked fs. For some
@@ -213,7 +217,9 @@ async function _writeFile(filepath: string, contents): Promise<boolean> {
       await Promise.resolve();
       FS.writeFile(resolveLink(filepath), contents);
     } else {
-      await idb.set(store, { filepath, contents });
+      const request = idb.set(store, { filepath, contents });
+      idb.commit(trans);
+      await request;
     }
   } else {
     FS.writeFile(resolveLink(filepath), contents);
@@ -227,9 +233,13 @@ async function _copySqlFile(
 ): Promise<boolean> {
   _createFile(topath);
 
-  const { store } = idb.getStore(await idb.getDatabase(), 'files');
-  await idb.set(store, { filepath: topath, contents: '' });
-  const fromitem = await idb.get(store, frompath);
+  const { trans, store } = idb.getStore(await idb.getDatabase(), 'files');
+  const requests = Promise.all([
+    idb.set(store, { filepath: topath, contents: '' }),
+    idb.get(store, frompath),
+  ]);
+  idb.commit(trans);
+  const [, fromitem] = await requests;
   const fromDbPath = pathToId(fromitem.filepath);
   const toDbPath = pathToId(topath);
 
@@ -269,8 +279,10 @@ async function _removeFile(filepath: string) {
     const isDb = filepath.endsWith('.sqlite');
 
     // Remove from IDB
-    const { store } = idb.getStore(await idb.getDatabase(), 'files');
-    await idb.del(store, filepath);
+    const { trans, store } = idb.getStore(await idb.getDatabase(), 'files');
+    const request = idb.del(store, filepath);
+    idb.commit(trans);
+    await request;
 
     // If this is the database, is has been symlinked and we want to
     // remove the actual contents
@@ -316,8 +328,9 @@ async function populateDefaultFilesystem() {
 }
 
 const populateFileHierarchy = async function () {
-  const { store } = idb.getStore(await idb.getDatabase(), 'files');
+  const { trans, store } = idb.getStore(await idb.getDatabase(), 'files');
   const req = store.getAllKeys();
+  idb.commit(trans);
   const paths: string[] = await new Promise((resolve, reject) => {
     // @ts-expect-error fix me
     req.onsuccess = e => resolve(e.target.result);

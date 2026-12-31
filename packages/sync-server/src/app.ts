@@ -199,9 +199,26 @@ if (isDev) {
 } else {
   console.log('Running in production mode - Serving static React app');
 
-  app.use(express.static(config.get('webRoot'), { index: false }));
+  // GuapWise: the page is never kept by the browser's back button. Safari
+  // would freeze it with the budget's storage still open, and the next page
+  // would wait for that forever. The offline copy (service worker) stays.
+  const webRoot = config.get('webRoot');
+  app.use(
+    express.static(webRoot, {
+      index: false,
+      setHeaders: (res, file) => {
+        if (file.endsWith('index.html')) {
+          res.set('Cache-Control', 'no-store');
+        }
+      },
+    }),
+  );
   app.get('/{*splat}', (req, res) =>
-    res.sendFile('index.html', { root: config.get('webRoot') }),
+    res.sendFile('index.html', {
+      root: webRoot,
+      cacheControl: false,
+      headers: { 'Cache-Control': 'no-store' },
+    }),
   );
 }
 

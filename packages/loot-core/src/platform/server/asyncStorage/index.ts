@@ -19,6 +19,7 @@ export const getItem: T.GetItem = async function (key) {
     req.onerror = e => reject(e);
     // @ts-expect-error fix me
     req.onsuccess = e => resolve(e.target.result);
+    transaction.commit?.();
   });
 };
 
