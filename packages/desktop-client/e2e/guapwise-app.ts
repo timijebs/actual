@@ -40,7 +40,13 @@ export async function openBudget(browser: Browser, size: keyof typeof SIZES) {
   // The app compares its own numbers with the ones in the file
   const check = page.getByRole('region', { name: 'Import check' });
   await expect(check).toContainText('everything matches', { timeout: 30_000 });
-  await check.getByRole('button', { name: 'Got it' }).click();
+  // Right after an import the budget still settles, which can bring it back
+  await expect(async () => {
+    if (await check.isVisible()) {
+      await check.getByRole('button', { name: 'Got it' }).click();
+    }
+    await expect(check).toBeHidden({ timeout: 1000 });
+  }).toPass();
   await page
     .getByRole('region', { name: 'Guided first month' })
     .getByRole('button', { name: 'Not now' })

@@ -34,6 +34,7 @@ import type {
   TransactionEntity,
   TransactionFilterEntity,
 } from '@actual-app/core/types/models';
+import { css } from '@emotion/css';
 import { format as formatDate } from 'date-fns';
 
 import { isAccountFailedSync } from '#accounts/syncStatus';
@@ -303,7 +304,6 @@ export function AccountHeader({
         <View
           style={{
             flexDirection: 'column',
-            marginTop: 2,
             justifyContent: 'space-between',
             gap: 10,
           }}
@@ -320,6 +320,7 @@ export function AccountHeader({
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 3,
+                minHeight: 36,
               }}
             >
               {!!account?.bank && (
@@ -361,7 +362,11 @@ export function AccountHeader({
         </View>
         {/* GuapWise: the loan screen, for loans and other debts. */}
         {account && <LoanPanel account={account} />}
-        <SpaceBetween gap={10} style={{ marginTop: 12 }}>
+        <SpaceBetween
+          gap={6}
+          className={toolbarClass}
+          style={{ marginTop: 14 }}
+        >
           {canSync && (
             <Button
               variant="bare"
@@ -446,12 +451,17 @@ export function AccountHeader({
             />
           </View>
 
-          <View data-guide="search">
+          <View
+            data-guide="search"
+            style={{ flex: '1000 1 120px', maxWidth: 220 }}
+          >
             <Search
               placeholder={t('Search')}
               value={search}
               onChange={onSearch}
               ref={searchInput}
+              width="100%"
+              style={{ backgroundColor: gw.surface }}
             />
           </View>
           {workingHard ? (
@@ -671,6 +681,23 @@ export function AccountHeader({
   );
 }
 
+/** Every tool of the register as one of GuapWise's soft tiles. */
+const toolbarClass = css({
+  '& button[data-variant]': {
+    minHeight: 36,
+    minWidth: 36,
+    padding: '0 12px',
+    borderRadius: 11,
+    fontSize: 14,
+    fontWeight: 600,
+    border: 0,
+  },
+  '& button[data-variant="bare"]': {
+    backgroundColor: gw.surface,
+    '&[data-hovered]': { backgroundColor: gw.tile },
+  },
+});
+
 type AccountSyncSidebarProps = {
   account: AccountEntity;
   accountsSyncing: string[];
@@ -731,8 +758,8 @@ function AccountNameField({
               onUpdate={handleSave}
               onEscape={() => setEditingName(false)}
               style={{
-                fontSize: 25,
-                fontWeight: 500,
+                fontSize: 24,
+                fontWeight: 700,
                 marginTop: -3,
                 marginBottom: -4,
                 marginLeft: -6,
@@ -764,8 +791,9 @@ function AccountNameField({
         >
           <View
             style={{
-              fontSize: 25,
-              fontWeight: 500,
+              fontSize: 24,
+              fontWeight: 700,
+              letterSpacing: '-0.02em',
               marginRight: 5,
               marginBottom: -1,
             }}
@@ -776,7 +804,7 @@ function AccountNameField({
               : accountName}
           </View>
 
-          <View style={{ flexDirection: 'row', width: 50 }}>
+          <View style={{ flexDirection: 'row' }}>
             {isNameEditable && account && (
               <NotesButton
                 id={`account-${account.id}`}

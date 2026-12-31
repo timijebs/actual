@@ -113,7 +113,7 @@ function ActivityBody({
 
   return (
     <TransactionsSheet
-      title={t('Activity')}
+      title={t('Payments')}
       categoryName={categoryName}
       subtitle={monthUtils.format(month, 'MMMM yyyy')}
       rows={(rows ?? []).map(row => ({

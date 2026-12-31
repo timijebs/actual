@@ -28,6 +28,8 @@ const SHAPES = {
   ),
   down: <path d="M6 9l6 6 6-6" />,
   up: <path d="M6 15l6-6 6 6" />,
+  collapse: <path d="M18 6l-6 6 6 6M11 6l-6 6 6 6" />,
+  expand: <path d="M6 6l6 6-6 6M13 6l6 6-6 6" />,
   left: <path d="M15 5l-7 7 7 7" />,
   right: <path d="M9 5l7 7-7 7" />,
   bolt: <path d="M13 3L5 14h6l-1 7 8-11h-6z" />,
@@ -58,6 +60,31 @@ const SHAPES = {
       <path d="M3 11h18" />
     </>
   ),
+  addCard: (
+    <>
+      <path d="M21 11V9a3 3 0 00-3-3H6a3 3 0 00-3 3v7a3 3 0 003 3h7" />
+      <path d="M3 11h18M19 15v6M16 18h6" />
+    </>
+  ),
+  help: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2M12 17h.01" />
+    </>
+  ),
+  cloud: (
+    <path d="M7 18a4 4 0 01-.5-7.97A6 6 0 0118 9.5 4.3 4.3 0 0117.5 18z" />
+  ),
+  cloudOff: (
+    <path d="M7 18a4 4 0 01-.5-7.97A6 6 0 0118 9.5 4.3 4.3 0 0117.5 18zM4 4l16 16" />
+  ),
+  eyeOff: (
+    <>
+      <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+      <path d="M4 4l16 16" />
+    </>
+  ),
   cash: (
     <>
       <rect x="3" y="6" width="18" height="12" rx="3" />
@@ -75,6 +102,17 @@ const SHAPES = {
     <>
       <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
       <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  chat: (
+    <path d="M7 5h10a3 3 0 013 3v6a3 3 0 01-3 3h-5l-4 3.5V17H7a3 3 0 01-3-3V8a3 3 0 013-3z" />
+  ),
+  download: <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />,
+  sliders: (
+    <>
+      <path d="M4 8h9M19 8h1M4 16h1M11 16h9" />
+      <circle cx="16" cy="8" r="2.4" />
+      <circle cx="8" cy="16" r="2.4" />
     </>
   ),
   close: <path d="M6 6l12 12M18 6L6 18" />,

@@ -26,15 +26,16 @@ export type Budget = {
 // Source: https://api.ynab.com/papi/open_api_spec.yaml#/components/schemas/DateFormat
 // Description: The date format setting for the budget. In some cases the format will
 // not be available and will be specified as null.
-export type DateFormat =
-  | 'YYYY/MM/DD'
-  | 'YYYY-MM-DD'
-  | 'DD-MM-YYYY'
-  | 'DD/MM/YYYY'
-  | 'DD.MM.YYYY'
-  | 'MM/DD/YYYY'
-  | 'YYYY.MM.DD'
-  | null;
+export type DateFormat = {
+  format:
+    | 'YYYY/MM/DD'
+    | 'YYYY-MM-DD'
+    | 'DD-MM-YYYY'
+    | 'DD/MM/YYYY'
+    | 'DD.MM.YYYY'
+    | 'MM/DD/YYYY'
+    | 'YYYY.MM.DD';
+} | null;
 
 // Source: https://api.ynab.com/papi/open_api_spec.yaml#/components/schemas/CurrencyFormat
 // Description: The currency format setting for the budget. In some cases the format will

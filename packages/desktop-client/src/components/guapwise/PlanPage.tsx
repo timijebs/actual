@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
 
 import * as monthUtils from '@actual-app/core/shared/months';
 import { useQuery } from '@tanstack/react-query';
@@ -24,15 +25,18 @@ import { FilterChips } from './FilterChips';
 import { FirstMonthCard } from './guides/FirstMonthCard';
 import { ImportCheckCard } from './ImportCheckCard';
 import { InstallBanner } from './InstallBanner';
+import { useBudgetNumbers } from './phone/useBudgetNumbers';
 import { PlanHeader } from './PlanHeader';
 import { PlanTable, PlanToolbar } from './PlanTable';
+import { matchesFilter } from './planUtils';
 import type { PlanFilter } from './planUtils';
 import { SideCards } from './SideCards';
-import { gw, PLAN_TAB_ROW_HEIGHT, SIDE_PANE_WIDTH } from './tokens';
+import { gw, noticesClass, SIDE_PANE_WIDTH } from './tokens';
+import { UnassignedCard } from './UnassignedCard';
 import { useSidebarOnOpen } from './useSidebarOnOpen';
 
 /**
- * GuapWise Plan screen: a YNAB-style layout over Actual's envelope budget.
+ * GuapWise's Budget screen, over Actual's envelope budget.
  * Tracking budgets keep Actual's own screen.
  */
 export function PlanPage() {
@@ -59,6 +63,16 @@ function EnvelopePlan() {
   const [filter, setFilter] = useState<PlanFilter>('all');
   const [isCompact, setIsCompact] = useState(readCompactView);
   const [selected, setSelected] = useState<string[]>([]);
+  // The search opens the Budget with a category picked
+  const { key: visit, state: visitState } = useLocation();
+  const [seenVisit, setSeenVisit] = useState<string | null>(null);
+  if (visit !== seenVisit) {
+    setSeenVisit(visit);
+    if (typeof visitState?.categoryId === 'string') {
+      setSelected([visitState.categoryId]);
+      setFilter('all');
+    }
+  }
   const [activeMonthChoice, setActiveMonthChoice] = useState<string | null>(
     null,
   );
@@ -71,6 +85,11 @@ function EnvelopePlan() {
 
   const monthCount = Math.min(2, Math.max(1, maxMonthsPref || 1));
   const collapsed = collapsedPref ?? [];
+  const setGroupOpen = useEffectEvent((id: string) => {
+    if (collapsed.includes(id)) {
+      setCollapsedPref(collapsed.filter(other => other !== id));
+    }
+  });
 
   let month = startMonthPref || currentMonth;
   if (bounds) {
@@ -104,13 +123,38 @@ function EnvelopePlan() {
     };
   }, [bounds, month, spreadsheet]);
 
+  const groups = (categories?.grouped ?? []).filter(
+    group => !group.is_income && !group.hidden,
+  );
+  const numbers = useBudgetNumbers(
+    activeMonth,
+    groups.flatMap(group =>
+      (group.categories ?? []).filter(category => !category.hidden),
+    ),
+  );
+
+  // A category picked in the search is shown, also when its group is folded
+  const isReady = bounds != null && categories != null && isWarm;
+  const wantedId: unknown = visitState?.categoryId;
+  const wantedGroup = groups.find(group =>
+    group.categories?.some(category => category.id === wantedId),
+  )?.id;
+  useEffect(() => {
+    if (!isReady || typeof wantedId !== 'string') return;
+    if (wantedGroup) setGroupOpen(wantedGroup);
+    // Once the row is there
+    const timer = setTimeout(() =>
+      document
+        .querySelector(`[data-category="${CSS.escape(wantedId)}"]`)
+        ?.scrollIntoView({ block: 'center' }),
+    );
+    return () => clearTimeout(timer);
+  }, [isReady, visit, wantedId, wantedGroup]);
+
   if (!bounds || !categories || !isWarm) {
     return null;
   }
 
-  const groups = categories.grouped.filter(
-    group => !group.is_income && !group.hidden,
-  );
   const selectedCategory =
     selected.length === 1
       ? categories.list.find(category => category.id === selected[0])
@@ -135,6 +179,16 @@ function EnvelopePlan() {
     });
   };
 
+  // Counted for the month the rows are filtered by. Hidden categories have
+  // no row, so they don't count.
+  const countOf = (wanted: PlanFilter) =>
+    [...numbers.values()].filter(each =>
+      matchesFilter(wanted, each.status, each.numbers),
+    ).length;
+  const counts = {
+    overspent: countOf('overspent'),
+    underfunded: countOf('underfunded'),
+  };
   const filters: Array<[PlanFilter, string]> = [
     ['all', t('All')],
     ['overspent', t('Overspent')],
@@ -145,13 +199,18 @@ function EnvelopePlan() {
   ];
 
   const filterBar = (
-    <FilterChips filters={filters} value={filter} onChange={setFilter} />
+    <FilterChips
+      filters={filters}
+      counts={counts}
+      value={filter}
+      onChange={setFilter}
+    />
   );
 
   return (
     <SheetNameProvider name={monthUtils.sheetForMonth(month)}>
-      {/* Like YNAB, the header and filters stay put while the budget and
-          the side pane each scroll on their own. */}
+      {/* The header and filters stay put while the budget and the side pane
+          each scroll on their own. */}
       <div
         style={{
           flex: 1,
@@ -169,25 +228,32 @@ function EnvelopePlan() {
             boxSizing: 'border-box',
             flex: 1,
             minHeight: 0,
-            // One top row holds the menu, months, Unassigned and the app buttons.
-            padding: '12px 24px 0',
+            padding: '14px 24px 0',
             display: 'flex',
             flexDirection: 'column',
-            gap: 12,
+            gap: 14,
             minWidth: 0,
           }}
         >
-          <ImportCheckCard />
-          <CarryOverCard />
-
           <PlanHeader
             month={month}
             activeMonth={activeMonth}
             monthCount={monthCount}
-            selectedCategoryId={selectedCategory?.id}
             canGoBack={month > bounds.start}
             canGoForward={month < bounds.end}
             bounds={bounds}
+            toolbar={
+              <PlanToolbar
+                activeMonth={activeMonth}
+                isCompact={isCompact}
+                onUndo={undo}
+                onRedo={redo}
+                onToggleCompact={() => {
+                  setIsCompact(!isCompact);
+                  saveCompactView(!isCompact);
+                }}
+              />
+            }
             // Every month is already warmed up, so switching months keeps
             // the screen in place and only the numbers change.
             onChangeMonth={setStartMonthPref}
@@ -205,17 +271,21 @@ function EnvelopePlan() {
             }}
           />
 
-          <BankLinkBanner />
-          <FirstMonthCard />
-          <BackupBanner />
-          <InstallBanner />
+          <div className={noticesClass}>
+            <BankLinkBanner />
+            <ImportCheckCard />
+            <CarryOverCard />
+            <FirstMonthCard />
+            <BackupBanner />
+            <InstallBanner />
+          </div>
 
           <div
             style={{
               flex: 1,
               minHeight: 0,
               display: 'flex',
-              gap: 16,
+              gap: 20,
               alignItems: 'stretch',
             }}
           >
@@ -279,8 +349,6 @@ function EnvelopePlan() {
               }}
               filterBar={filterBar}
             />
-            {/* The side pane, with the Budget's actions in the strip above
-                it, level with the filters. */}
             <div
               style={{
                 // On smaller screens the pane gives up width before the
@@ -291,36 +359,21 @@ function EnvelopePlan() {
                 minHeight: 0,
                 display: 'flex',
                 flexDirection: 'column',
+                gap: 12,
               }}
             >
-              <div
-                style={{
-                  height: PLAN_TAB_ROW_HEIGHT,
-                  flexShrink: 0,
-                  display: 'flex',
-                  // Level with the filter chips beside it.
-                  alignItems: 'center',
-                }}
-              >
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <PlanToolbar
-                    activeMonth={activeMonth}
-                    isCompact={isCompact}
-                    onUndo={undo}
-                    onRedo={redo}
-                    onToggleCompact={() => {
-                      setIsCompact(!isCompact);
-                      saveCompactView(!isCompact);
-                    }}
-                  />
-                </div>
-              </div>
               {/* The pane follows the active month, in one- or two-month view. */}
               <SheetNameProvider name={monthUtils.sheetForMonth(activeMonth)}>
+                <UnassignedCard
+                  month={activeMonth}
+                  selectedCategoryId={selectedCategory?.id}
+                  hasTotals={selected.length === 0}
+                />
                 {selectedCategory ? (
                   <CategoryPane
                     key={selectedCategory.id}
                     category={selectedCategory}
+                    onClose={() => setSelected([])}
                     month={activeMonth}
                     months={months}
                     isBothMonths={isBothMonths && months.length > 1}
@@ -345,6 +398,7 @@ function EnvelopePlan() {
   );
 }
 
+/** Only the first notice there is to show, so the budget stays in sight. */
 const COMPACT_KEY = 'guapwise-compact-view';
 
 /** Compact view is a per-device choice, so it lives in this browser only. */

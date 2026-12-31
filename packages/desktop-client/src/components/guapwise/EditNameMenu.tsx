@@ -20,6 +20,7 @@ import { useSelector } from '#redux';
 
 import { AccountPicker } from './CategoryAccounts';
 import { GwPopover } from './GwPopover';
+import { PhoneIcon } from './phone/icons';
 import { PlusIcon } from './PlanTable';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw } from './tokens';
@@ -34,8 +35,9 @@ type EditNameMenuProps =
   | { kind: 'group'; group: CategoryGroupEntity; children: ReactNode };
 
 /**
- * Like YNAB, clicking a category or group name opens a small menu to
- * rename it, hide it or delete it.
+ * A category's or group's name with a pencil that shows while you point at
+ * the row. The pencil, or a right-click anywhere on the row, opens a small
+ * menu to rename it, hide it or delete it.
  */
 export function EditNameMenu(props: EditNameMenuProps) {
   const { t } = useTranslation();
@@ -122,33 +124,37 @@ export function EditNameMenu(props: EditNameMenuProps) {
 
   return (
     <>
+      {props.children}
       <button
         ref={triggerRef}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        data-guide={props.kind === 'category' ? 'category-name' : undefined}
+        aria-label={t('Rename, hide or delete {{name}}', { name: currentName })}
         title={t('Rename, hide or delete')}
+        data-guide={props.kind === 'category' ? 'category-name' : undefined}
         onClick={() => {
           setName(currentName);
           setIsOpen(true);
         }}
-        className={css({
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          minWidth: 0,
+        className={`gw-edit-name ${css({
+          display: 'grid',
+          placeItems: 'center',
+          flexShrink: 0,
+          width: 22,
+          height: 22,
           padding: 0,
           border: 0,
+          borderRadius: 999,
           background: 'transparent',
-          color: gw.text,
-          font: 'inherit',
+          color: gw.muted,
           cursor: 'pointer',
-          textAlign: 'left',
-          '&:hover': { color: gw.gold },
-        })}
+          opacity: 0,
+          '&:focus-visible, &[aria-expanded="true"]': { opacity: 1 },
+          '&:hover': { background: gw.tile, color: gw.gold },
+        })}`}
       >
-        {props.children}
+        <PhoneIcon name="pencil" size={13} />
       </button>
       <GwPopover
         triggerRef={triggerRef}
@@ -365,6 +371,7 @@ export function AddGroupButton() {
       <button
         ref={triggerRef}
         type="button"
+        aria-label={t('Category group')}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => {
@@ -391,7 +398,9 @@ export function AddGroupButton() {
         })}
       >
         <PlusIcon />
-        <Trans>Category group</Trans>
+        <span className="gw-roomy-only">
+          <Trans>Category group</Trans>
+        </span>
       </button>
       <GwPopover
         triggerRef={triggerRef}

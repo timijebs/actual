@@ -1,4 +1,4 @@
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 
 import * as monthUtils from '@actual-app/core/shared/months';
 
@@ -9,6 +9,7 @@ import { SheetNameProvider, useMonthSheet } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { inputClass } from './TargetEditor';
+import { isUnassignedCategory } from './unassignedCategory';
 import { useUnassigned } from './useUnassigned';
 
 /** The special choice that sends money back to Ready to Assign. */
@@ -21,6 +22,10 @@ type CategorySelectProps = {
   excludeId?: string;
   /** Offer "Ready to Assign" as a choice at the top. */
   hasReadyToAssign?: boolean;
+  /** Offer the income categories too. */
+  hasIncome?: boolean;
+  /** Allows no category, and what to call that. */
+  noneLabel?: string;
 };
 
 /**
@@ -44,10 +49,13 @@ function CategoryOptions({
   onChange,
   excludeId,
   hasReadyToAssign,
+  hasIncome = false,
+  noneLabel,
 }: CategorySelectProps) {
+  const { t } = useTranslation();
   const { data: categories } = useCategories();
   const groups = (categories?.grouped ?? [])
-    .filter(group => !group.is_income && !group.hidden)
+    .filter(group => (hasIncome || !group.is_income) && !group.hidden)
     .map(group => ({
       ...group,
       categories: (group.categories ?? []).filter(
@@ -63,8 +71,8 @@ function CategoryOptions({
       onChange={event => onChange(event.target.value)}
       className={inputClass}
     >
-      <option value="" disabled>
-        <Trans>Choose a category</Trans>
+      <option value="" disabled={noneLabel == null}>
+        {noneLabel ?? t('Choose a category')}
       </option>
       {hasReadyToAssign && <ReadyToAssignOption />}
       {groups.map(group => (
@@ -73,7 +81,10 @@ function CategoryOptions({
             <CategoryOption
               key={category.id}
               id={category.id}
-              name={category.name}
+              name={
+                isUnassignedCategory(category) ? t('Unassigned') : category.name
+              }
+              hasBalance={!category.is_income}
             />
           ))}
         </optgroup>
@@ -82,12 +93,22 @@ function CategoryOptions({
   );
 }
 
-/** Each choice shows what the category has available, like YNAB's picker. */
-function CategoryOption({ id, name }: { id: string; name: string }) {
+/** Each choice shows what the category has available. */
+function CategoryOption({
+  id,
+  name,
+  hasBalance,
+}: {
+  id: string;
+  name: string;
+  hasBalance: boolean;
+}) {
   const format = useFormat();
   const balance = useEnvelopeSheetValue(envelopeBudget.catBalance(id)) ?? 0;
   return (
-    <option value={id}>{`${name}   ${format(balance, 'financial')}`}</option>
+    <option value={id}>
+      {hasBalance ? `${name}   ${format(balance, 'financial')}` : name}
+    </option>
   );
 }
 

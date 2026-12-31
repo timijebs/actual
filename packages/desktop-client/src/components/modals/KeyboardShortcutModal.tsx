@@ -173,8 +173,13 @@ export function KeyboardShortcutModal() {
           {
             id: 'command-palette',
             shortcut: 'K',
-            description: t('Open the Command Palette'),
+            description: t('Search everything'),
             meta: ctrl,
+          },
+          {
+            id: 'add-payment',
+            shortcut: 'Q',
+            description: t('Add a payment from any screen'),
           },
           {
             id: 'close-budget',

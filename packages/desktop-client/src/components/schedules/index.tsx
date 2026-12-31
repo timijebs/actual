@@ -102,12 +102,12 @@ export function Schedules() {
               height={10}
               style={{ marginRight: spacing.xs }}
             />
-            <Trans>Add new schedule</Trans>
+            <Trans>Add a bill</Trans>
           </Button>
         }
         search={
           <Search
-            placeholder={t('Filter schedules…')}
+            placeholder={t('Find a bill…')}
             width="100%"
             value={filter}
             onChange={setFilter}
@@ -118,12 +118,12 @@ export function Schedules() {
             items={[
               {
                 name: 'discover',
-                text: t('Find schedules'),
+                text: t('Find bills in my payments'),
                 icon: SvgSearchAlternate,
               },
               {
                 name: 'upcoming-length',
-                text: t('Change upcoming length'),
+                text: t('How far ahead bills show'),
                 icon: SvgCalendar,
               },
             ]}

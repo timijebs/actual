@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { Button as PressableTile } from 'react-aria-components';
 import { Trans, useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
@@ -23,15 +24,24 @@ import { useNavigate } from '#hooks/useNavigate';
 import { useDispatch, useSelector } from '#redux';
 import { getUserData, signOut } from '#users/usersSlice';
 
+import { iconTileClass } from './guapwise/IconTile';
+import { PhoneIcon } from './guapwise/phone/icons';
+import { gw } from './guapwise/tokens';
 import { PrivacyFilter } from './PrivacyFilter';
 import { useMultiuserEnabled, useServerURL } from './ServerContext';
 
 type LoggedInUserProps = {
+  /** Just an icon, for the row of icons at the top of each screen. */
+  isTile?: boolean;
   hideIfNoServer?: boolean;
   style?: CSSProperties;
 };
 
-export function LoggedInUser({ hideIfNoServer, style }: LoggedInUserProps) {
+export function LoggedInUser({
+  hideIfNoServer,
+  isTile = false,
+  style,
+}: LoggedInUserProps) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -151,7 +161,7 @@ export function LoggedInUser({ hideIfNoServer, style }: LoggedInUserProps) {
 
   if (hideIfNoServer && !serverUrl) return null;
 
-  if (loading && serverUrl) {
+  if (loading && serverUrl && !isTile) {
     return (
       <Text
         style={{
@@ -226,6 +236,7 @@ export function LoggedInUser({ hideIfNoServer, style }: LoggedInUserProps) {
   };
 
   const serverStatus = getServerStatus();
+  const isServerOnline = !!serverUrl && !userData?.offline;
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', ...style }}>
@@ -234,13 +245,25 @@ export function LoggedInUser({ hideIfNoServer, style }: LoggedInUserProps) {
         content={serverStatus.tooltip}
         triggerProps={{ isDisabled: menuOpen }}
       >
-        <Button
-          ref={triggerRef}
-          variant="bare"
-          onPress={() => setMenuOpen(true)}
-        >
-          {serverStatus.message}
-        </Button>
+        {isTile ? (
+          <PressableTile
+            ref={triggerRef}
+            aria-label={serverStatus.message}
+            className={iconTileClass}
+            style={{ color: isServerOnline ? gw.text : gw.disabled }}
+            onPress={() => setMenuOpen(true)}
+          >
+            <PhoneIcon name={isServerOnline ? 'cloud' : 'cloudOff'} size={18} />
+          </PressableTile>
+        ) : (
+          <Button
+            ref={triggerRef}
+            variant="bare"
+            onPress={() => setMenuOpen(true)}
+          >
+            {serverStatus.message}
+          </Button>
+        )}
       </Tooltip>
       {!loading &&
         multiuserEnabled &&

@@ -98,8 +98,7 @@ export function AutomaticSyncSettings() {
   return (
     <View
       style={{
-        border: `1px solid ${theme.tableBorder}`,
-        borderRadius: 8,
+        borderRadius: 18,
         padding: spacing.lg,
         backgroundColor: theme.tableBackground,
         gap: spacing.md,

@@ -104,8 +104,8 @@ const searchClass = css({
   width: '100%',
   minHeight: 44,
   padding: '0 14px',
-  borderRadius: 12,
-  border: `1px solid ${gw.line}`,
+  borderRadius: 14,
+  border: '1px solid transparent',
   background: gw.surface,
   color: gw.text,
   font: 'inherit',
@@ -233,8 +233,8 @@ function Tile({
       className={css({
         flex: '1 1 200px',
         padding: '14px 16px',
-        borderRadius: 14,
-        border: `1px solid ${gw.line}`,
+        borderRadius: 18,
+        border: '1px solid transparent',
         background: gw.surface,
         color: gw.text,
         font: 'inherit',
@@ -266,8 +266,7 @@ function Section({
       <div
         className={css({
           marginTop: 10,
-          borderRadius: 14,
-          border: `1px solid ${gw.line}`,
+          borderRadius: 20,
           background: gw.surface,
           overflow: 'hidden',
           ...softCard,

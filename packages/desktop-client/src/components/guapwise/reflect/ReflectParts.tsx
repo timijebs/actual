@@ -70,9 +70,8 @@ export function Card({
         minWidth: 0,
         padding: isNarrowWidth ? Math.min(padding, 18) : padding,
         // The phone's cards are soft panels without a line around them
-        borderRadius: isNarrowWidth ? 22 : 18,
+        borderRadius: isNarrowWidth ? 22 : 20,
         background: gw.surface,
-        border: isNarrowWidth ? 0 : `1px solid ${gw.line}`,
         display: 'flex',
         flexDirection: 'column',
         gap: 16,
@@ -222,9 +221,8 @@ export function Segmented<T extends string>({
         display: 'flex',
         flex: isNarrowWidth ? 1 : undefined,
         padding: 3,
-        borderRadius: isNarrowWidth ? 13 : 10,
+        borderRadius: isNarrowWidth ? 13 : 11,
         background: gw.page,
-        border: `1px solid ${gw.line}`,
       }}
     >
       {options.map(([option, text]) => (
@@ -407,13 +405,9 @@ export function FilterButton({
           minWidth: 0,
           minHeight: isNarrowWidth ? 44 : 36,
           padding: '6px 14px',
-          borderRadius: isNarrowWidth ? 15 : 999,
-          border: `1px solid ${isActive ? gw.gold : isNarrowWidth ? 'transparent' : gw.line}`,
-          background: isActive
-            ? gw.goldSoft
-            : isNarrowWidth
-              ? gw.surface
-              : gw.surfaceRaised,
+          borderRadius: isNarrowWidth ? 15 : 11,
+          border: `1px solid ${isActive ? gw.gold : 'transparent'}`,
+          background: isActive ? gw.goldSoft : gw.surface,
           color: isActive ? gw.gold : gw.text,
           font: 'inherit',
           fontSize: isNarrowWidth ? 14.5 : 13,

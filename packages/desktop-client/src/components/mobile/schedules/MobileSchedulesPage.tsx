@@ -126,7 +126,7 @@ export function MobileSchedulesPage() {
     >
       <PhoneSearch
         isOnPage
-        placeholder={t('Filter schedules…')}
+        placeholder={t('Find a bill…')}
         value={filter}
         onChange={setFilter}
       />

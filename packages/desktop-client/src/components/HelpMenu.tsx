@@ -4,9 +4,7 @@ import { useHotkeys } from 'react-hotkeys-hook';
 import { Trans, useTranslation } from 'react-i18next';
 import { useLocation, useSearchParams } from 'react-router';
 
-import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { SvgHelp } from '@actual-app/components/icons/v2';
 import { css } from '@emotion/css';
 import { useToggle } from 'usehooks-ts';
 
@@ -20,6 +18,8 @@ import {
 } from '#components/guapwise/guides/guideStore';
 import { useGuideInfo } from '#components/guapwise/guides/useGuides';
 import { GwPopover } from '#components/guapwise/GwPopover';
+import { IconTile } from '#components/guapwise/IconTile';
+import { IconButton } from '#components/guapwise/phone/ui';
 import { gw } from '#components/guapwise/tokens';
 import { useAccount } from '#hooks/useAccount';
 import { useNavigate } from '#hooks/useNavigate';
@@ -100,26 +100,26 @@ export const HelpMenu = () => {
 
   return (
     <>
-      <Button
-        variant="bare"
-        ref={menuButtonRef}
-        onPress={toggleMenuOpen}
-        aria-label={t('Help')}
-        data-testid="help-menu-button"
-        data-guide="help"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-          ...(isNarrowWidth && { margin: '10px 4px', padding: 6 }),
-        }}
-      >
-        <SvgHelp
-          width={isNarrowWidth ? 19 : 15}
-          height={isNarrowWidth ? 19 : 15}
+      {isNarrowWidth ? (
+        <IconButton
+          ref={menuButtonRef}
+          icon="help"
+          label={t('Help')}
+          data-guide="help"
+          data-testid="help-menu-button"
+          onClick={toggleMenuOpen}
+          style={{ marginLeft: 8 }}
         />
-        {!isNarrowWidth && <Trans>Help</Trans>}
-      </Button>
+      ) : (
+        <IconTile
+          ref={menuButtonRef}
+          icon="help"
+          label={t('Help')}
+          guide="help"
+          data-testid="help-menu-button"
+          onClick={toggleMenuOpen}
+        />
+      )}
 
       <GwPopover
         placement="bottom end"

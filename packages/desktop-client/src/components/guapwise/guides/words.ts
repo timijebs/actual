@@ -16,11 +16,6 @@ export function useWords(): WordInfo[] {
       guide: 'accounts',
     },
     {
-      word: t('Activity'),
-      meaning: t('What went out of a category, or back in, this month.'),
-      guide: 'first-budget',
-    },
-    {
       word: t('Assign'),
       meaning: t('Give money to a category.'),
       guide: 'money-with-a-purpose',
@@ -168,6 +163,11 @@ export function useWords(): WordInfo[] {
       word: t('Set aside for later months'),
       meaning: t('Money you already gave to a month that is still to come.'),
       guide: 'months-ahead',
+    },
+    {
+      word: t('Spent'),
+      meaning: t('What went out of a category, or back in, this month.'),
+      guide: 'first-budget',
     },
     {
       word: t('Target'),

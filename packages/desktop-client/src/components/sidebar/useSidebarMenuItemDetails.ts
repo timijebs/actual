@@ -2,14 +2,14 @@ import type { ComponentType, SVGProps } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
-  SvgLibrary,
-  SvgReports,
-  SvgTag,
-  SvgTuning,
-  SvgUserGroup,
-  SvgWallet,
-} from '@actual-app/components/icons/v1';
-import { SvgCalendar3 } from '@actual-app/components/icons/v2';
+  LineBank,
+  LineBills,
+  LineBudget,
+  LineInsights,
+  LinePayees,
+  LineRules,
+  LineTag,
+} from '#components/guapwise/lineIcons';
 
 import type { SidebarMenuItemId } from './sidebarMenu';
 
@@ -27,12 +27,12 @@ export function useSidebarMenuItemDetails(): Record<
   const { t } = useTranslation();
 
   return {
-    budget: { title: t('Budget'), Icon: SvgWallet },
-    reports: { title: t('Insights'), Icon: SvgReports },
-    schedules: { title: t('Schedules'), Icon: SvgCalendar3 },
-    payees: { title: t('Payees'), Icon: SvgUserGroup },
-    tags: { title: t('Tags'), Icon: SvgTag },
-    rules: { title: t('Rules'), Icon: SvgTuning },
-    'bank-sync': { title: t('Bank Sync'), Icon: SvgLibrary },
+    budget: { title: t('Budget'), Icon: LineBudget },
+    reports: { title: t('Insights'), Icon: LineInsights },
+    schedules: { title: t('Bills and repeats'), Icon: LineBills },
+    payees: { title: t('Payees'), Icon: LinePayees },
+    tags: { title: t('Tags'), Icon: LineTag },
+    rules: { title: t('Rules'), Icon: LineRules },
+    'bank-sync': { title: t('Bank connections'), Icon: LineBank },
   };
 }

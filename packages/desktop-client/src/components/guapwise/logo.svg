@@ -1,14 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <!-- The GuapWise logo: a winking owl. This file is the only copy the app
-       uses. To change the logo, replace it and run
-       node scripts/guapwise/make-icons.mjs to rebuild every app icon. -->
-  <mask id="face">
-    <rect width="120" height="120" fill="#fff" />
-    <circle cx="37" cy="60" r="20.5" />
-    <circle cx="83" cy="60" r="20.5" />
-    <path d="M60 74 L68 82.5 L60 95 L52 82.5 Z" stroke="#000" stroke-width="3" stroke-linejoin="round" />
-  </mask>
-  <path d="M14 10 C27 23 43 21 60 34 C77 21 93 23 106 10 C112 27 111 44 111 60 C111 91 88 111 60 111 C32 111 9 91 9 60 C9 44 8 27 14 10 Z" fill="#DDB02E" mask="url(#face)" />
-  <circle cx="37" cy="60" r="10" fill="#F3D06A" />
-  <path d="M72.5 63.5 Q83 50 93.5 63.5" stroke="#F3D06A" stroke-width="7.5" stroke-linecap="round" fill="none" />
+  <!-- The GuapWise logo: a g whose bowl is a coin with a face, and whose
+       tail is its smile. This file is the only copy the app uses. To change
+       the logo, replace it and run node scripts/guapwise/make-icons.mjs to
+       rebuild every app icon. -->
+  <path d="M105 12 V73 C105 98 84 112 58 112 C38 112 23 105 12 93" fill="none" stroke="#DDB02E" stroke-width="14.5" stroke-linecap="round"/>
+  <path d="M54 41.5L47 50.5" stroke="#A9781A" stroke-width="71" stroke-linecap="round"/>
+  <g class="fine">
+    <path d="M72.35 70.72l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
+    <path d="M62.71 74.88l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
+    <path d="M52.27 75.96l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
+    <path d="M41.99 73.84l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
+    <path d="M32.82 68.73l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
+    <path d="M25.61 61.10l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
+    <path d="M21.03 51.66l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
+    <path d="M19.50 41.27l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
+    <path d="M21.17 30.91l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
+  </g>
+  <circle cx="54" cy="41.5" r="35.5" fill="#F6D672"/>
+  <circle cx="54" cy="41.5" r="26.5" fill="none" stroke="#DDB02E" stroke-width="4.5"/>
+  <rect x="41" y="31.5" width="8.5" height="18" rx="4.25" fill="#4A2E08"/>
+  <rect x="58.5" y="31.5" width="8.5" height="18" rx="4.25" fill="#4A2E08"/>
 </svg>

@@ -98,7 +98,7 @@ const _getPadding = (variant: ButtonVariant): string => {
     case 'bare':
       return '5px';
     default:
-      return '5px 10px';
+      return '7px 13px';
   }
 };
 
@@ -222,13 +222,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           margin: 0,
           overflow: 'hidden',
           display: 'flex',
-          borderRadius: 4,
+          borderRadius: 10,
           backgroundColor: backgroundColor[variantWithDisabled],
           border: _getBorder(variant, variantWithDisabled),
           color: textColor[variantWithDisabled],
           transition: 'box-shadow .25s',
           WebkitAppRegion: 'no-drag',
           ...styles.smallText,
+          ...(variant === 'normal' || variant === 'primary'
+            ? { fontWeight: 600 }
+            : null),
           ...sizeOverrides,
           '&[data-hovered]': _getHoveredStyles(variant),
           '&[data-pressed]': _getActiveStyles(variant, bounce),
@@ -241,6 +244,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <ReactAriaButton
         ref={ref}
+        data-variant={variant}
         {...restProps}
         className={
           typeof className === 'function'

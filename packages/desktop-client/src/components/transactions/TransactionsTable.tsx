@@ -432,7 +432,7 @@ const TransactionHeader = memo(
           color: theme.tableHeaderText,
           backgroundColor: theme.tableHeaderBackground,
           paddingRight: `${5 + (scrollWidth ?? 0)}px`,
-          borderTopWidth: 1,
+          borderTopWidth: 0,
           borderBottomWidth: 1,
           borderColor: theme.tableBorder,
         }}
@@ -669,11 +669,8 @@ function HeaderCell({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     color: theme.tableHeaderText,
-    // GuapWise: uppercase column headings, like YNAB.
-    fontWeight: 600,
-    fontSize: 12,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase' as CSSProperties['textTransform'],
+    fontWeight: 500,
+    fontSize: 13,
     marginLeft,
     marginRight,
   };

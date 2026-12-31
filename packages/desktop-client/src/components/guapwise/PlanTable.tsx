@@ -22,6 +22,7 @@ import {
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
+import type { UseFormatResult } from '#hooks/useFormat';
 import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
@@ -35,8 +36,11 @@ import {
 } from './EditNameMenu';
 import { GwPopover } from './GwPopover';
 import { HiddenCategories } from './HiddenCategories';
+import { IconTile } from './IconTile';
 import { LoanLinkChip } from './LoanPanel';
 import { MoveMoney } from './MoveMoney';
+import { PhoneIcon } from './phone/icons';
+import { CategoryRing } from './phone/ui';
 import { describeCategory, matchesFilter, splitEmoji } from './planUtils';
 import type { CategoryNumbers, CategoryStatus, PlanFilter } from './planUtils';
 import { RecentMoves } from './RecentMoves';
@@ -81,37 +85,65 @@ type PlanTableProps = {
 
 /** Space between the two cards in two-month view. */
 const CARD_GAP = 12;
-const CARD_RADIUS = 16;
+const CARD_RADIUS = 18;
 
 export function gridColumns(monthCount: number) {
   // Like YNAB, the category column gives the numbers room: names don't need
   // more than about a third of the width. With two months, the first month
   // shares the category card and the second gets a card of its own.
   return monthCount === 1
-    ? 'minmax(240px, 1.15fr) minmax(330px, 1fr)'
-    : // Two months show no hints by the names, so the names take less room.
-      `minmax(200px, 1.1fr) minmax(240px, 1fr) ${CARD_GAP}px minmax(240px, 1fr)`;
+    ? 'var(--gw-columns, minmax(240px, 1.2fr) minmax(330px, 1fr))'
+    : `var(--gw-columns, minmax(200px, 1.1fr) minmax(240px, 1fr) ${CARD_GAP}px minmax(240px, 1fr))`;
+}
+
+/**
+ * In a small window the numbers that matter stay in view: Spent makes room
+ * for Assigned and Available (the side pane still has it).
+ */
+function narrowColumns(monthCount: number) {
+  return {
+    [`@container (max-width: ${monthCount === 1 ? 570 : 690}px)`]: {
+      '& > *': {
+        '--gw-columns':
+          monthCount === 1
+            ? 'minmax(170px, 1fr) minmax(210px, 1fr)'
+            : `minmax(150px, 1fr) minmax(170px, 1fr) ${CARD_GAP}px minmax(170px, 1fr)`,
+        '--gw-numbers': 'minmax(0, 1fr) minmax(0, 1.1fr)',
+      },
+      // The rows set their display themselves, so this must win.
+      '& .gw-roomy-only': { display: 'none !important' },
+      // Names get the room of the buttons that only show under the mouse.
+      '@media (hover: hover)': {
+        [`&:not([data-selecting="true"]) [role="row"]:not(:hover):not(:focus-within) :is(.gw-pick-all, .gw-add-category, .gw-edit-name):not([aria-expanded="true"])`]:
+          { display: 'none' },
+      },
+    },
+  };
 }
 
 /**
  * Rows have fixed heights, so nothing shifts when a month has more hints,
  * an icon appears or an amount is being typed.
  */
-const ROW_HEIGHT = 44;
-const COMPACT_ROW_HEIGHT = 34;
-const GROUP_ROW_HEIGHT = 38;
-/** The column headings are a row like any other. */
-const HEADER_ROW_HEIGHT = ROW_HEIGHT;
+const ROW_HEIGHT = 52;
+const COMPACT_ROW_HEIGHT = 36;
+const GROUP_ROW_HEIGHT = 40;
+const HEADER_ROW_HEIGHT = 34;
+/** The space under a group's card, before the next group's name. */
+const GROUP_GAP = 6;
+/** The column with a category's ring; chevrons sit in it too. */
+const RING_SIZE = 36;
+const COMPACT_RING_SIZE = 24;
 const TAB_ROW_HEIGHT = PLAN_TAB_ROW_HEIGHT;
 /** A month's tab: as tall as a filter chip plus the space under it. */
 const TAB_HEIGHT = 36;
 
 /**
- * Like the tables in Reflect, row lines and row colours stop a little short
- * of each card's edges, with rounded ends.
+ * Row lines and row colours stop a little short of each card's edges, with
+ * rounded ends.
  */
-const INSET = 10;
-const TILE_RADIUS = 8;
+const INSET = 6;
+const TILE_RADIUS = 12;
 
 /** Where a cell sits in its card: the first cell, the last, or both. */
 type Edge = { isStart: boolean; isEnd: boolean };
@@ -130,7 +162,8 @@ const cellClass = css({
   minWidth: 0,
   position: 'relative',
   isolation: 'isolate',
-  background: gw.surface,
+  // Group names and headings sit on the page itself, categories on a card.
+  background: `var(--gw-card, ${gw.surface})`,
   '&::before': {
     content: '""',
     position: 'absolute',
@@ -166,16 +199,9 @@ function edgeStyle({ isStart, isEnd }: Edge): CSSProperties {
     ['--gw-inset-r' as string]: isEnd ? `${INSET}px` : '0px',
     ['--gw-radius-l' as string]: isStart ? `${TILE_RADIUS}px` : '0px',
     ['--gw-radius-r' as string]: isEnd ? `${TILE_RADIUS}px` : '0px',
+    ['--gw-corner-l' as string]: isStart ? `${CARD_RADIUS}px` : '0px',
+    ['--gw-corner-r' as string]: isEnd ? `${CARD_RADIUS}px` : '0px',
   };
-}
-
-/** Rounds a card's outer corners, on its first or last row. */
-function cornerRadius(side: 'top' | 'bottom', { isStart, isEnd }: Edge) {
-  const left = isStart ? CARD_RADIUS : 0;
-  const right = isEnd ? CARD_RADIUS : 0;
-  return side === 'top'
-    ? `${left}px ${right}px 0 0`
-    : `0 0 ${right}px ${left}px`;
 }
 
 /**
@@ -227,13 +253,13 @@ function MonthBlock({
         // Two months: Activity gives up some width so Available keeps
         // clear of the card's edge.
         gridTemplateColumns: isTight
-          ? 'minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.1fr)'
-          : 'repeat(3, minmax(0, 1fr))',
+          ? 'var(--gw-numbers, minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.1fr))'
+          : 'var(--gw-numbers, repeat(3, minmax(0, 1fr)))',
         alignItems: 'center',
         columnGap: isTight ? 6 : 12,
         padding: isTight
-          ? `0 ${INSET + 12}px 0 12px`
-          : `0 ${INSET + 18}px 0 18px`,
+          ? `0 ${INSET + 16}px 0 12px`
+          : `0 ${INSET + 20}px 0 18px`,
         fontSize: isTight ? 14 : undefined,
         // Numbers line up on their right edge in every column, like a
         // ledger, from the header down.
@@ -266,8 +292,8 @@ function CategoryCell({
       className={cellClass}
       style={{
         ...edgeStyle(CATEGORY_EDGE),
-        gap: 6,
-        padding: `0 12px 0 ${INSET + 4}px`,
+        gap: 12,
+        padding: `0 12px 0 ${INSET + 14}px`,
         ...style,
       }}
     >
@@ -293,6 +319,8 @@ function rowStyle(
   };
 }
 
+/** A row that sits on the page, not on a card. */
+const ON_PAGE = { ['--gw-card' as string]: 'transparent' };
 const NO_LINE = { ['--gw-row-line' as string]: 'transparent' };
 
 const numberStyle: CSSProperties = {
@@ -487,51 +515,57 @@ export function PlanTable({
       aria-multiselectable
       data-guide="budget-table"
       data-testid="budget-table"
+      data-selecting={selectedCount > 0}
       style={{
         flex: '1 1 640px',
         minWidth: 0,
         // Always room for the scroll bar, so nothing shifts when it appears.
         overflowY: 'scroll',
         overflowX: 'auto',
+        containerType: 'inline-size',
         paddingBottom: 24,
         color: gw.text,
       }}
       className={css([
         scrollAreaClass,
         {
-          // Group rows are tinted tiles with rounded ends, so no straight
-          // lines run along them: none on the group row, none on the row
-          // just above it, none under the headings.
+          // Each group's categories are one card, with the group's name on
+          // the page above it. No lines above the first or under the last.
           [`& [role="rowgroup"] > [role="row"]:first-child > *,
             & [role="rowgroup"] > [role="row"]:last-child > *,
             & .gw-heading-row > *`]: {
             '--gw-row-line': 'transparent',
           },
-          // A soft, glowing gold rule sets the headings apart from the
-          // budget rows below.
-          '& .gw-heading-row > *::after': {
-            height: 2,
-            // A hair above the first group's tile, so the two don't touch.
-            bottom: 3,
-            borderRadius: 2,
-            background: gw.goldRule,
-            boxShadow: `0 0 10px ${gw.goldGlow}`,
+          '& [role="rowgroup"]': { paddingBottom: GROUP_GAP },
+          '& [role="rowgroup"] > :first-child + * > *': {
+            borderTopLeftRadius: 'var(--gw-corner-l)',
+            borderTopRightRadius: 'var(--gw-corner-r)',
+          },
+          '& [role="rowgroup"] > :last-child:not(:first-child) > *': {
+            borderBottomLeftRadius: 'var(--gw-corner-l)',
+            borderBottomRightRadius: 'var(--gw-corner-r)',
           },
           // Selected rows next to each other read as one rounded block:
           // no rounded corners where they touch, but the row lines stay.
-          [`& [role="row"][aria-selected="true"]:has(+ [role="row"][aria-selected="true"]),
-            & [role="rowgroup"]:has(+ [role="rowgroup"] > [role="row"]:first-child[aria-selected="true"]) > [role="row"][aria-selected="true"]:last-child`]:
+          [`& [role="row"][aria-selected="true"]:not(:first-child):has(+ [role="row"][aria-selected="true"])`]:
             {
               '--gw-join-bl': '0px',
               '--gw-join-br': '0px',
             },
-          [`& [role="row"][aria-selected="true"] + [role="row"][aria-selected="true"],
-            & [role="rowgroup"]:has(> [role="row"]:last-child[aria-selected="true"]) + [role="rowgroup"] > [role="row"]:first-child[aria-selected="true"]`]:
+          [`& [role="row"][aria-selected="true"]:not(:first-child) + [role="row"][aria-selected="true"]`]:
             {
               '--gw-join-tl': '0px',
               '--gw-join-tr': '0px',
             },
+          // The boxes that select a whole group stay out of the way until
+          // you point at the row, or while something is selected. Without a
+          // mouse they always show.
+          '@media (hover: hover)': {
+            '&:not([data-selecting="true"]) [role="row"]:not(:hover) .gw-pick-all:not(:focus-visible)':
+              { opacity: 0 },
+          },
         },
+        narrowColumns(months.length),
         // While a filter is on, a group with no matching category disappears,
         // and a short note shows when nothing at all matches.
         isFiltered && {
@@ -554,7 +588,7 @@ export function PlanTable({
           background: gw.page,
         }}
       >
-        {/* Each month's name is a tab on top of its card, level with the
+        {/* Each month's name sits above its numbers, level with the
           filters; with two months, a click on one makes it the month
           Assign, the filters and the side pane work on. */}
         <div
@@ -573,7 +607,7 @@ export function PlanTable({
               display: 'flex',
               alignItems: 'center',
               minWidth: 0,
-              paddingBottom: 8,
+              paddingBottom: 6,
               paddingRight: 12,
             }}
           >
@@ -590,10 +624,7 @@ export function PlanTable({
                     height: TAB_HEIGHT,
                     display: 'flex',
                     alignItems: 'stretch',
-                    // No bottom padding: the pill runs down to the headings.
-                    padding: '5px 10px 0',
-                    background: gw.surface,
-                    borderRadius: `${CARD_RADIUS}px ${CARD_RADIUS}px 0 0`,
+                    paddingBottom: 6,
                   }}
                 >
                   <button
@@ -612,16 +643,14 @@ export function PlanTable({
                     className={css({
                       flex: 1,
                       padding: 0,
-                      borderRadius: '8px 8px 0 0',
+                      borderRadius: 11,
                       border: 0,
                       font: 'inherit',
                       fontSize: 14,
                       fontWeight: 600,
                       cursor: 'pointer',
-                      // The month's name always sits on a tile shaded like a
-                      // group row; in two-month view the month Assign works
-                      // on turns gold.
-                      background: isActive ? gw.goldSoft : gw.surfaceRaised,
+                      // The month Assign works on turns gold.
+                      background: isActive ? gw.goldSoft : gw.surface,
                       color: isActive ? gw.gold : gw.text,
                       '&:hover': {
                         background: isActive ? gw.goldSoft : gw.tile,
@@ -640,26 +669,28 @@ export function PlanTable({
           role="row"
           className="gw-heading-row"
           style={{
-            ...rowStyle(columns, gw.surface, HEADER_ROW_HEIGHT),
-            fontSize: 12,
-            fontWeight: 600,
-            letterSpacing: '0.07em',
-            textTransform: 'uppercase',
+            ...rowStyle(columns, 'transparent', HEADER_ROW_HEIGHT),
+            ...ON_PAGE,
+            fontSize: 13,
+            fontWeight: 500,
             color: gw.muted,
           }}
         >
-          <CategoryCell
-            role="columnheader"
-            style={{ borderRadius: `${CARD_RADIUS}px 0 0 0` }}
-          >
-            <span style={{ width: 14, flexShrink: 0 }} />
-            <CollapseToggle
-              isCollapsed={allCollapsed}
-              label={
-                allCollapsed ? t('Expand all groups') : t('Collapse all groups')
-              }
-              onToggle={onToggleAllGroups}
-            />
+          <CategoryCell role="columnheader">
+            <RingColumn isCompact={isCompact}>
+              <CollapseToggle
+                isCollapsed={allCollapsed}
+                label={
+                  allCollapsed
+                    ? t('Expand all groups')
+                    : t('Collapse all groups')
+                }
+                onToggle={onToggleAllGroups}
+              />
+            </RingColumn>
+            <span className="gw-roomy-only">
+              <Trans>Category</Trans>
+            </span>
             <SelectBox
               label={t('Select all categories')}
               isChecked={
@@ -670,15 +701,10 @@ export function PlanTable({
               }
               onChange={isSelected => onSelect(visibleIds, isSelected)}
             />
-            <span style={{ marginLeft: 4 }}>
-              <Trans>Category</Trans>
-            </span>
             <span
               data-guide="add-group"
               style={{
                 marginLeft: 'auto',
-                letterSpacing: 0,
-                textTransform: 'none',
                 whiteSpace: 'nowrap',
               }}
             >
@@ -690,15 +716,7 @@ export function PlanTable({
               <MonthBlock
                 isTight={isTight}
                 edge={edge}
-                style={
-                  isTight
-                    ? { fontSize: 11, letterSpacing: '0.04em' }
-                    : {
-                        fontSize: 12,
-                        // No month tab above, so this is the card's top corner.
-                        borderTopRightRadius: CARD_RADIUS,
-                      }
-                }
+                style={{ fontSize: 13 }}
               >
                 <MonthHeaders />
               </MonthBlock>
@@ -730,6 +748,7 @@ export function PlanTable({
                 selected={selected}
                 onSelect={onSelect}
                 drag={drag}
+                isCompact={isCompact}
               />
               {isCollapsed && isCategoryGap(group.id, categories[0]?.id ?? null)
                 ? placeholder
@@ -778,7 +797,11 @@ export function PlanTable({
       {isFiltered && (
         <div
           className="gw-no-matches"
-          style={rowStyle(columns, gw.surface, ROW_HEIGHT)}
+          style={{
+            ...rowStyle(columns, 'transparent', ROW_HEIGHT),
+            ...ON_PAGE,
+            ...NO_LINE,
+          }}
         >
           <CategoryCell style={{ color: gw.muted }}>
             <Trans>No categories match this filter in this month.</Trans>
@@ -789,28 +812,7 @@ export function PlanTable({
         </div>
       )}
 
-      <div style={{ ...rowStyle(columns, gw.surface, 40), ...NO_LINE }}>
-        <CategoryCell
-          style={{
-            display: 'block',
-            padding: `0 0 0 ${INSET}px`,
-            borderRadius: cornerRadius('bottom', CATEGORY_EDGE),
-          }}
-        >
-          <HiddenCategories />
-        </CategoryCell>
-        <MonthCells months={months}>
-          {(month, edge) => (
-            <div
-              className={cellClass}
-              style={{
-                ...edgeStyle(edge),
-                borderRadius: cornerRadius('bottom', edge),
-              }}
-            />
-          )}
-        </MonthCells>
-      </div>
+      <HiddenCategories />
     </div>
   );
 }
@@ -846,7 +848,7 @@ function DropPlaceholder({
     >
       <CategoryCell
         style={{
-          paddingLeft: 60,
+          paddingLeft: INSET + 14 + RING_SIZE + 12,
           color: gw.gold,
           fontWeight: 500,
           opacity: 0.8,
@@ -869,8 +871,12 @@ function MonthHeaders() {
       <div role="columnheader" style={{ textAlign: 'right' }}>
         <Trans>Assigned</Trans>
       </div>
-      <div role="columnheader" style={{ textAlign: 'right' }}>
-        <Trans>Activity</Trans>
+      <div
+        role="columnheader"
+        className="gw-roomy-only"
+        style={{ textAlign: 'right' }}
+      >
+        <Trans>Spent</Trans>
       </div>
       <div role="columnheader" style={{ textAlign: 'right' }}>
         <Trans>Available</Trans>
@@ -892,6 +898,7 @@ type GroupRowProps = {
   selected: string[];
   onSelect: (categoryIds: string[], isSelected: boolean) => void;
   drag: DragProps;
+  isCompact: boolean;
 };
 
 function GroupRow({
@@ -907,6 +914,7 @@ function GroupRow({
   selected,
   onSelect,
   drag,
+  isCompact,
 }: GroupRowProps) {
   const { t } = useTranslation();
   const selectedCount = categoryIds.filter(id => selected.includes(id)).length;
@@ -919,16 +927,15 @@ function GroupRow({
       role="row"
       aria-selected={isAllSelected}
       style={{
-        ...rowStyle(
-          columns,
-          isAllSelected ? gw.rowSelected : gw.surfaceRaised,
-          GROUP_ROW_HEIGHT,
-        ),
+        ...rowStyle(columns, 'transparent', GROUP_ROW_HEIGHT),
+        ...ON_PAGE,
         fontWeight: 600,
         opacity: isDragged ? 0.4 : undefined,
       }}
       className={css({
-        '&:hover .gw-add-category, &:hover .gw-grip': { opacity: 1 },
+        '&:hover .gw-add-category, &:hover .gw-grip, &:hover .gw-edit-name': {
+          opacity: 1,
+        },
       })}
       onDragOver={event => {
         if (!drag.dragging) return;
@@ -958,27 +965,48 @@ function GroupRow({
           onStart={() => drag.onDragStart({ kind: 'group', id: group.id })}
           onEnd={drag.onDragEnd}
         />
-        <CollapseToggle
-          isCollapsed={isCollapsed || !hasCategories}
-          label={
-            isCollapsed
-              ? t('Expand {{name}}', { name: group.name })
-              : t('Collapse {{name}}', { name: group.name })
-          }
-          onToggle={onToggle}
-        />
-        <SelectBox
-          label={t('Select {{name}}', { name: group.name })}
-          isChecked={isAllSelected}
-          isIndeterminate={
-            selectedCount > 0 && selectedCount < categoryIds.length
-          }
-          isDisabled={categoryIds.length === 0}
-          onChange={isSelected => onSelect(categoryIds, isSelected)}
-        />
-        <span style={{ marginLeft: 4, display: 'flex', minWidth: 0 }}>
+        <RingColumn isCompact={isCompact}>
+          <CollapseToggle
+            isCollapsed={isCollapsed || !hasCategories}
+            label={
+              isCollapsed
+                ? t('Expand {{name}}', { name: group.name })
+                : t('Collapse {{name}}', { name: group.name })
+            }
+            onToggle={onToggle}
+          />
+        </RingColumn>
+        <span
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            minWidth: 0,
+          }}
+        >
           <EditNameMenu kind="group" group={group}>
-            <span style={{ fontSize: 15 }}>{group.name}</span>
+            {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a bigger mouse target; the chevron does the same from the keyboard */}
+            <span
+              onClick={onToggle}
+              style={{
+                fontSize: 15,
+                cursor: 'pointer',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {group.name}
+            </span>
+            <SelectBox
+              label={t('Select {{name}}', { name: group.name })}
+              isChecked={isAllSelected}
+              isIndeterminate={
+                selectedCount > 0 && selectedCount < categoryIds.length
+              }
+              isDisabled={categoryIds.length === 0}
+              onChange={isSelected => onSelect(categoryIds, isSelected)}
+            />
           </EditNameMenu>
         </span>
         <AddCategoryButton group={group} />
@@ -993,6 +1021,28 @@ function GroupRow({
         )}
       </MonthCells>
     </div>
+  );
+}
+
+/** As wide as a category's ring, so names line up under each other. */
+function RingColumn({
+  isCompact,
+  children,
+}: {
+  isCompact: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      style={{
+        width: isCompact ? COMPACT_RING_SIZE : RING_SIZE,
+        flexShrink: 0,
+        display: 'grid',
+        placeItems: 'center',
+      }}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -1041,6 +1091,16 @@ function CollapseToggle({
   );
 }
 
+/**
+ * What went out, as a plain number. When more came back than went out it
+ * says so with a plus.
+ */
+export function spentText(format: UseFormatResult, activity: number) {
+  return activity > 0
+    ? `+${format(activity, 'financial')}`
+    : format(activity === 0 ? 0 : -activity, 'financial');
+}
+
 function GroupMonthCells({ groupId }: { groupId: string }) {
   const format = useFormat();
   const budgeted = useEnvelopeSheetValue(envelopeBudget.groupBudgeted(groupId));
@@ -1048,11 +1108,23 @@ function GroupMonthCells({ groupId }: { groupId: string }) {
   const balance = useEnvelopeSheetValue(envelopeBudget.groupBalance(groupId));
   return (
     <>
-      <Amount style={numberStyle}>{format(budgeted ?? 0, 'financial')}</Amount>
       <Amount style={{ ...numberStyle, color: gw.muted }}>
-        {format(spent ?? 0, 'financial')}
+        {format(budgeted ?? 0, 'financial')}
       </Amount>
-      <Amount style={numberStyle}>{format(balance ?? 0, 'financial')}</Amount>
+      <Amount
+        className="gw-roomy-only"
+        style={{ ...numberStyle, color: gw.muted }}
+      >
+        {spentText(format, spent ?? 0)}
+      </Amount>
+      <Amount
+        style={{
+          ...numberStyle,
+          color: (balance ?? 0) < 0 ? gw.red : gw.muted,
+        }}
+      >
+        {format(balance ?? 0, 'financial')}
+      </Amount>
     </>
   );
 }
@@ -1116,13 +1188,6 @@ function useCategoryNumbers(
     isSnoozed,
   };
 }
-
-const barColour: Record<CategoryStatus, string> = {
-  funded: gw.green,
-  underfunded: gw.gold,
-  overspent: gw.overspent,
-  empty: gw.zero,
-};
 
 function CategoryRow({
   category,
@@ -1191,10 +1256,11 @@ function CategoryRow({
         event.preventDefault();
         drag.onDrop();
       }}
+      data-category={category.id}
       style={{
         ...rowStyle(
           columns,
-          isSelected ? gw.rowSelected : gw.surface,
+          isSelected ? gw.rowSelected : 'transparent',
           isCompact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT,
         ),
         opacity: isDragged ? 0.4 : undefined,
@@ -1205,9 +1271,8 @@ function CategoryRow({
         '&:hover': {
           '--gw-row-bg': `${isSelected ? gw.rowSelected : gw.rowHover} !important`,
         },
-        '&:hover .gw-snooze, & .gw-snooze:focus-visible, &:hover .gw-grip': {
-          opacity: 1,
-        },
+        '&:hover .gw-snooze, & .gw-snooze:focus-visible, &:hover .gw-grip, &:hover .gw-edit-name':
+          { opacity: 1 },
         // Like YNAB, the Assigned amount shows as a field you can type in
         // when you point at or pick the row.
         '&:hover .gw-assigned, &[aria-selected="true"] .gw-assigned': {
@@ -1224,60 +1289,60 @@ function CategoryRow({
           }
           onEnd={drag.onDragEnd}
         />
-        <span style={{ width: 18, flexShrink: 0 }} />
-        <SelectBox
+        <PickRing
           label={t('Select {{name}}', { name: label })}
           isChecked={isSelected}
           onChange={onSelect}
-        />
+          size={isCompact ? COMPACT_RING_SIZE : RING_SIZE}
+        >
+          <span
+            role="progressbar"
+            aria-label={t('{{name}} progress', { name: label })}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+            style={{ display: 'block' }}
+          >
+            <CategoryRing
+              emoji={emoji}
+              label={label}
+              status={isSpent ? 'funded' : status}
+              progress={progress}
+              size={isCompact ? COMPACT_RING_SIZE : RING_SIZE}
+            />
+          </span>
+        </PickRing>
         <div
           style={{
             flex: 1,
             display: 'flex',
             flexDirection: 'column',
-            gap: 4,
+            gap: 1,
             minWidth: 0,
-            marginLeft: 4,
           }}
         >
-          <div
+          <span
             style={{
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
+              gap: 8,
+              fontWeight: 500,
+              minWidth: 0,
               height: 20,
             }}
           >
-            <span
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                fontWeight: 500,
-                minWidth: 0,
-              }}
-            >
-              <EditNameMenu kind="category" category={category}>
-                {emoji && (
-                  <span
-                    aria-hidden="true"
-                    style={{ fontSize: 16, lineHeight: 1 }}
-                  >
-                    {emoji}
-                  </span>
-                )}
-                <span
-                  style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    fontWeight: 500,
-                  }}
-                >
-                  {label}
-                </span>
-              </EditNameMenu>
+            <EditNameMenu kind="category" category={category}>
+              <span
+                style={{
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  fontSize: 15,
+                  fontWeight: 500,
+                }}
+              >
+                {label}
+              </span>
               {numbers.target != null && (
                 <button
                   type="button"
@@ -1311,53 +1376,29 @@ function CategoryRow({
                   <SnoozeIcon size={12} />
                 </button>
               )}
-              {!isCompact && months.length === 1 && (
-                <AccountChips categoryId={category.id} />
-              )}
-              {/* Just the mark: the row's name needs the room */}
-              <LoanLinkChip categoryId={category.id} isShort />
-            </span>
-            {hint && months.length === 1 && !isCompact && (
-              <span style={{ display: 'flex', flexShrink: 0 }}>
-                {/* The blur keeps the hint's place on the right. */}
-                <PrivacyFilter style={{ ...rightAlignedPrivacy, flexGrow: 0 }}>
-                  <span
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 500,
-                      color: hintColour,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {hint}
-                  </span>
-                </PrivacyFilter>
-              </span>
+            </EditNameMenu>
+            {!isCompact && months.length === 1 && (
+              <AccountChips categoryId={category.id} />
             )}
-          </div>
-          {!isCompact && (
-            <div
-              role="progressbar"
-              aria-label={t('{{name}} progress', { name: label })}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress}
-              style={{
-                height: 4,
-                borderRadius: 999,
-                background: gw.line,
-                overflow: 'hidden',
-              }}
-            >
-              <div
+            {/* Just the mark: the row's name needs the room */}
+            <LoanLinkChip categoryId={category.id} isShort />
+          </span>
+          {hint && !isCompact && (
+            <PrivacyFilter>
+              <span
                 style={{
-                  width: `${progress}%`,
-                  height: '100%',
-                  borderRadius: 999,
-                  background: isSpent ? gw.green : barColour[status],
+                  display: 'block',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  fontSize: 12.5,
+                  lineHeight: '16px',
+                  color: hintColour,
                 }}
-              />
-            </div>
+              >
+                {hint}
+              </span>
+            </PrivacyFilter>
           )}
         </div>
       </CategoryCell>
@@ -1385,10 +1426,10 @@ export function sumAmounts(items: Upcoming[]) {
 }
 
 const pillColours: Record<CategoryStatus, [string, string]> = {
-  funded: [gw.green, gw.onGreen],
-  underfunded: [gw.gold, gw.onGold],
-  overspent: [gw.overspent, gw.white],
-  empty: [gw.zero, gw.onZero],
+  funded: [gw.greenSoft, gw.green],
+  underfunded: [gw.goldTint, gw.gold],
+  overspent: [gw.redTint, gw.red],
+  empty: ['transparent', gw.muted],
 };
 
 /**
@@ -1400,14 +1441,12 @@ export function availablePill({
   status,
   balance,
   hasTarget,
-  progress,
   snoozed,
   upcomingTotal,
 }: {
   status: CategoryStatus;
   balance: number;
   hasTarget: boolean;
-  progress: number;
   snoozed: boolean;
   /** Scheduled amounts still to come this month (spending is negative). */
   upcomingTotal: number;
@@ -1415,7 +1454,7 @@ export function availablePill({
   if (status === 'overspent') {
     return {
       colours: pillColours.overspent,
-      icon: <AlertIcon cutout={pillColours.overspent[0]} />,
+      icon: <AlertIcon cutout={gw.surface} />,
     };
   }
   if (upcomingTotal < 0 && balance + upcomingTotal < 0) {
@@ -1424,18 +1463,9 @@ export function availablePill({
   if (snoozed) {
     return { colours: pillColours[status], icon: <SnoozeIcon /> };
   }
-  if (status === 'underfunded') {
-    return {
-      colours: pillColours.underfunded,
-      icon: <ProgressIcon progress={progress} />,
-    };
-  }
-  if (status === 'funded' && hasTarget) {
-    // Done and nothing left: quiet grey, so green always means money to spend
-    return {
-      colours: balance === 0 ? pillColours.empty : pillColours.funded,
-      icon: <CircleCheckIcon />,
-    };
+  if (status === 'funded' && hasTarget && balance === 0) {
+    // Done and nothing left: quiet, so green always means money to spend
+    return { colours: pillColours.empty, icon: null };
   }
   return { colours: pillColours[status], icon: null };
 }
@@ -1462,12 +1492,11 @@ function CategoryMonthCells({
     ...useCategoryNumbers(category.id, month),
     bills: sumAmounts(upcoming),
   };
-  const { status, progress, snoozed } = describeCategory(numbers);
+  const { status, snoozed } = describeCategory(numbers);
   const pill = availablePill({
     status,
     balance: numbers.balance,
     hasTarget: numbers.target != null,
-    progress,
     snoozed,
     upcomingTotal: sumAmounts(upcoming),
   });
@@ -1502,24 +1531,24 @@ function CategoryMonthCells({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={isActivityOpen}
-        aria-label={t('Activity in {{name}}: {{amount}}', {
+        aria-label={t('Spent in {{name}}: {{amount}}', {
           name: category.name,
-          amount: format(numbers.spent, 'financial'),
+          amount: spentText(format, numbers.spent),
         })}
         onClick={() => setIsActivityOpen(true)}
-        className={css({
+        className={`gw-roomy-only ${css({
           ...numberStyle,
           border: 0,
           background: 'transparent',
-          color: gw.muted,
+          color: numbers.spent > 0 ? gw.green : gw.muted,
           font: 'inherit',
           cursor: 'pointer',
           padding: '4px 0',
           '&:hover': { color: gw.text, textDecoration: 'underline' },
-        })}
+        })}`}
       >
         <PrivacyFilter style={rightAlignedPrivacy}>
-          {format(numbers.spent, 'financial')}
+          {spentText(format, numbers.spent)}
         </PrivacyFilter>
       </button>
       <div style={{ ...numberStyle }}>
@@ -1542,15 +1571,17 @@ function CategoryMonthCells({
             '&:hover': { filter: 'brightness(1.12)' },
             display: 'inline-flex',
             alignItems: 'center',
-            gap: 4,
-            height: 24,
+            gap: 5,
+            height: 28,
             boxSizing: 'border-box',
             padding: '0 10px',
-            borderRadius: 999,
+            // The amount itself lines up with the totals and the heading.
+            marginRight: -10,
+            borderRadius: 10,
             background,
             color: foreground,
             fontWeight: 600,
-            fontSize: 14,
+            fontSize: 15,
           })}
         >
           {pill.icon}
@@ -1838,30 +1869,19 @@ export function CalendarIcon() {
 
 function Amount({
   children,
+  className,
   style,
 }: {
   children: string;
+  className?: string;
   style: CSSProperties;
 }) {
   return (
-    <div style={style}>
+    <div className={className} style={style}>
       <PrivacyFilter style={rightAlignedPrivacy}>{children}</PrivacyFilter>
     </div>
   );
 }
-
-type ToolbarButtonProps = {
-  children: ReactNode;
-  primary?: boolean;
-  /** Shown as a tooltip and read out when the button shows only its icon. */
-  label?: string;
-  style?: CSSProperties;
-  /** Greyed out and not pressable, for Undo with nothing to undo. */
-  isDisabled?: boolean;
-  /** The name "Show me" points at it by. */
-  guide?: string;
-  onPress: () => void;
-};
 
 type PlanToolbarProps = {
   activeMonth: string;
@@ -1884,29 +1904,22 @@ export function PlanToolbar({
   onToggleCompact,
 }: PlanToolbarProps) {
   const { t } = useTranslation();
-  const compactLabel = isCompact ? t('Expanded view') : t('Compact view');
   return (
     <div
       role="toolbar"
       aria-label={t('Budget actions')}
-      style={{
-        display: 'flex',
-        gap: 2,
-        alignItems: 'center',
-        whiteSpace: 'nowrap',
-      }}
+      style={{ display: 'flex', gap: 6, alignItems: 'center' }}
     >
       <UndoRedoButtons onUndo={onUndo} onRedo={onRedo} />
       <RecentMoves month={activeMonth} />
-      <ToolbarButton
-        onPress={onToggleCompact}
-        label={compactLabel}
-        style={{ marginLeft: 'auto' }}
+      <IconTile
+        onClick={onToggleCompact}
+        label={isCompact ? t('Expanded view') : t('Compact view')}
       >
         <span aria-hidden="true" style={{ display: 'flex' }}>
           {isCompact ? <ExpandIcon /> : <CompactIcon />}
         </span>
-      </ToolbarButton>
+      </IconTile>
     </div>
   );
 }
@@ -1922,65 +1935,24 @@ export function UndoRedoButtons({
   onUndo: () => void;
   onRedo: () => void;
 }) {
+  const { t } = useTranslation();
   const { canUndo, canRedo } = useUndoAvailability();
   return (
     <>
-      <ToolbarButton onPress={onUndo} isDisabled={!canUndo} guide="undo">
+      <IconTile
+        label={t('Undo')}
+        guide="undo"
+        disabled={!canUndo}
+        onClick={onUndo}
+      >
         <UndoIcon />
-        <Trans>Undo</Trans>
-      </ToolbarButton>
-      <ToolbarButton onPress={onRedo} isDisabled={!canRedo}>
+      </IconTile>
+      <IconTile label={t('Redo')} disabled={!canRedo} onClick={onRedo}>
         <span style={{ display: 'flex', transform: 'scaleX(-1)' }}>
           <UndoIcon />
         </span>
-        <Trans>Redo</Trans>
-      </ToolbarButton>
+      </IconTile>
     </>
-  );
-}
-
-function ToolbarButton({
-  children,
-  primary,
-  label,
-  style,
-  isDisabled,
-  guide,
-  onPress,
-}: ToolbarButtonProps) {
-  return (
-    <button
-      type="button"
-      data-guide={guide}
-      onClick={onPress}
-      disabled={isDisabled}
-      aria-label={label}
-      title={label}
-      style={style}
-      className={css({
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        minHeight: 30,
-        padding: '0 8px',
-        borderRadius: 8,
-        border: 0,
-        background: 'transparent',
-        color: primary ? gw.gold : gw.text,
-        font: 'inherit',
-        fontSize: 14,
-        fontWeight: 500,
-        cursor: 'pointer',
-        '&:hover': { background: gw.tile },
-        '&:disabled': {
-          opacity: 0.35,
-          cursor: 'default',
-          background: 'transparent',
-        },
-      })}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -2076,52 +2048,6 @@ function SnoozeIcon({ size = 15 }: { size?: number }) {
   );
 }
 
-/** A check inside a ring: the target for this month is met. */
-function CircleCheckIcon() {
-  return (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9.5" />
-      <path d="M7.5 12.5l3 3 6-6.5" />
-    </svg>
-  );
-}
-
-/** A ring that fills up like a pie as the target gets funded. */
-function ProgressIcon({ progress }: { progress: number }) {
-  const angle = (Math.min(99.9, Math.max(0, progress)) / 100) * 2 * Math.PI;
-  const x = 12 + 6 * Math.sin(angle);
-  const y = 12 - 6 * Math.cos(angle);
-  const largeArc = progress > 50 ? 1 : 0;
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-      <circle
-        cx="12"
-        cy="12"
-        r="9.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.4"
-      />
-      {progress > 0 && (
-        <path
-          d={`M12 12 L12 6 A6 6 0 ${largeArc} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z`}
-          fill="currentColor"
-        />
-      )}
-    </svg>
-  );
-}
-
 /**
  * Overspent: a solid disc with the "!" cut out of it, so it stays clear at
  * pill size instead of a thin, cramped outline.
@@ -2136,7 +2062,7 @@ function AlertIcon({ cutout }: { cutout: string }) {
   );
 }
 
-/** Six dots: grab here to drag a row somewhere else, like YNAB. */
+/** Six dots: grab here to drag a row somewhere else. */
 function DragHandle({
   label,
   onStart,
@@ -2163,10 +2089,12 @@ function DragHandle({
       }}
       onDragEnd={onEnd}
       className={`gw-grip ${css({
+        // In the card's margin, so it takes no room from the row.
+        position: 'absolute',
+        left: INSET,
         display: 'grid',
         placeItems: 'center',
-        flexShrink: 0,
-        width: 16,
+        width: 14,
         height: 24,
         color: gw.muted,
         cursor: 'grab',
@@ -2221,7 +2149,7 @@ function SelectBox({
         isShiftRef.current = false;
       }}
       onChange={event => onChange(event.target.checked, isShiftRef.current)}
-      className={css({
+      className={`gw-pick-all ${css({
         appearance: 'none',
         flexShrink: 0,
         display: 'grid',
@@ -2261,8 +2189,85 @@ function SelectBox({
           background: gw.onGold,
         },
         '&:disabled': { opacity: 0.35, cursor: 'default' },
-      })}
+      })}`}
     />
+  );
+}
+
+/**
+ * A category's ring is also its tick box: point at it and it offers a tick,
+ * click it and the category joins the selection.
+ */
+function PickRing({
+  label,
+  isChecked,
+  onChange,
+  size,
+  children,
+}: {
+  label: string;
+  isChecked: boolean;
+  /** isRange: Shift was held, so everything since the last pick goes too. */
+  onChange: (isChecked: boolean, isRange: boolean) => void;
+  size: number;
+  children: ReactNode;
+}) {
+  const isShiftRef = useRef(false);
+  return (
+    <label
+      className={css({
+        position: 'relative',
+        flexShrink: 0,
+        width: size,
+        height: size,
+        cursor: 'pointer',
+        '& > .gw-tick': {
+          position: 'absolute',
+          inset: 0,
+          display: 'grid',
+          placeItems: 'center',
+          borderRadius: 999,
+          opacity: 0,
+          background: gw.tileHover,
+          color: gw.muted,
+        },
+        '&:hover > .gw-tick': { opacity: 1 },
+        '& > input:checked ~ .gw-tick': {
+          opacity: 1,
+          background: gw.gold,
+          color: gw.onGold,
+        },
+        '&:has(> input:focus-visible)': {
+          outline: `2px solid ${gw.lilac}`,
+          outlineOffset: 2,
+          borderRadius: 999,
+        },
+      })}
+      onPointerDown={event => {
+        isShiftRef.current = event.shiftKey;
+      }}
+    >
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={isChecked}
+        onKeyDown={() => {
+          isShiftRef.current = false;
+        }}
+        onChange={event => onChange(event.target.checked, isShiftRef.current)}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          margin: 0,
+          opacity: 0,
+          cursor: 'pointer',
+        }}
+      />
+      {children}
+      <span aria-hidden="true" className="gw-tick">
+        <PhoneIcon name="check" size={size * 0.5} weight={2.8} />
+      </span>
+    </label>
   );
 }
 

@@ -63,14 +63,14 @@ test.describe('Command bar', () => {
     await expect(page).toHaveURL(/\/reports$/);
     await expect(page.getByRole('tab', { name: 'Net worth' })).toBeVisible();
 
-    // And to the schedules
+    // And to the bills
     await page.keyboard.press('ControlOrMeta+k');
-    await commandBar.fill('schedules');
+    await commandBar.fill('bills');
     await expect(page).toMatchThemeScreenshots();
     await page.keyboard.press('Enter');
     await expect(
       page.getByRole('button', {
-        name: 'Add new schedule',
+        name: 'Add a bill',
       }),
     ).toBeVisible();
   });

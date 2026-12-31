@@ -92,6 +92,34 @@ test.describe('with a budget', () => {
     await expect(assigned('Trips')).toHaveText('0.00');
   });
 
+  test('a payment added from Budget, then a search that opens it', async () => {
+    await page.getByRole('button', { name: 'Add a payment' }).click();
+    const form = page.getByRole('form', { name: 'Add a transaction' });
+    await form.getByLabel('Amount').fill('19.50');
+    await form.getByLabel('Paid to').fill('Night market');
+    const category = form.getByLabel('Category');
+    const groceries = category.getByRole('option', { name: /^Groceries/ });
+    await category.selectOption(await groceries.getAttribute('value'));
+    await expect(form.getByRole('status')).toContainText('250.00');
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(form).toBeHidden();
+    await expect(available('Groceries')).toHaveText('250.00');
+
+    // One Undo takes the whole payment back
+    await undo().click();
+    await expect(available('Groceries')).toHaveText('269.50');
+    await redo().click();
+    await expect(available('Groceries')).toHaveText('250.00');
+
+    await page.getByRole('button', { name: 'Search everything' }).click();
+    await page.getByRole('combobox', { name: 'Command Bar' }).fill('all acc');
+    await page.keyboard.press('Enter');
+    await expect(new AccountPage(page).accountBalance).toHaveText('2,884.75');
+    await expect(
+      page.getByTestId('transaction-table').getByText('Night market'),
+    ).toBeVisible();
+  });
+
   test('a saved copy opened on another device has the same numbers', async ({
     browser,
   }) => {

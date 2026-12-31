@@ -98,7 +98,7 @@ export class MobileBudgetPage {
 
   async openActivity(name: string) {
     const sheet = await this.openCategory(name);
-    await sheet.getByRole('button', { name: 'Activity' }).click();
+    await sheet.getByRole('button', { name: 'Payments' }).click();
     return new MobileAccountPage(this.page);
   }
 

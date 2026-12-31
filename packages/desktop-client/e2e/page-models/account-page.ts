@@ -34,10 +34,10 @@ export class AccountPage {
     this.page = page;
 
     this.accountName = this.page.getByTestId('account-name');
-    // Cleared + Uncleared = Working balance: the amount of the last one
+    // The balance comes first, with its cleared part beside it
     this.accountBalance = this.page
       .getByTestId('account-balance')
-      .locator('> :last-child > :first-child');
+      .locator('> :first-child > :last-child');
     this.addNewTransactionButton = this.page.getByRole('button', {
       name: 'Add transaction',
     });

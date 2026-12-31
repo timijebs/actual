@@ -70,7 +70,7 @@ export function UpcomingLength() {
       {({ state }) => (
         <>
           <ModalHeader
-            title={t('Change upcoming length')}
+            title={t('How far ahead bills show')}
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
           <Paragraph>

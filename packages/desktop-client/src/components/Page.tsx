@@ -18,8 +18,9 @@ type PageHeaderProps = {
 };
 
 export const pageTitleStyle = {
-  fontSize: 25,
-  fontWeight: 500,
+  fontSize: 24,
+  fontWeight: 700,
+  letterSpacing: '-0.02em',
 } satisfies CSSProperties;
 
 export function PageHeader({ title, style }: PageHeaderProps) {
@@ -29,7 +30,8 @@ export function PageHeader({ title, style }: PageHeaderProps) {
         flexDirection: 'row',
         justifyContent: 'flex-start',
         alignItems: 'center',
-        marginLeft: 20,
+        minHeight: 36,
+        marginLeft: 24,
         ...style,
       }}
     >
@@ -202,7 +204,7 @@ type PageProps = {
 export function Page({ header, style, padding, children, footer }: PageProps) {
   const { isNarrowWidth } = useResponsive();
   const mobileHeaderSlot = useContext(MobilePageHeaderSlotContext);
-  const childrenPadding = padding != null ? padding : isNarrowWidth ? 10 : 20;
+  const childrenPadding = padding != null ? padding : isNarrowWidth ? 10 : 24;
 
   const headerToRender =
     typeof header === 'string' ? (

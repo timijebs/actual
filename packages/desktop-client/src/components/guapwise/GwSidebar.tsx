@@ -6,21 +6,12 @@ import type {
   PointerEvent as ReactPointerEvent,
   SVGProps,
 } from 'react';
+import { useHotkeys } from 'react-hotkeys-hook';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useMatch } from 'react-router';
 
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import {
-  SvgAdd,
-  SvgBookReference,
-  SvgCog,
-  SvgCreditCard,
-} from '@actual-app/components/icons/v1';
-import {
-  SvgArrowButtonLeft1,
-  SvgArrowButtonRight1,
-} from '@actual-app/components/icons/v2';
 import { styles } from '@actual-app/components/styles';
 import { Tooltip } from '@actual-app/components/tooltip';
 import { css } from '@emotion/css';
@@ -41,6 +32,17 @@ import { useSidebarMenu } from '#hooks/useSidebarMenu';
 import { replaceModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 import { isTouchDevice } from '#util/isTouchDevice';
+
+import { setBarPopup, useBarPopup } from './barStore';
+import {
+  LineAccount,
+  LineAddAccount,
+  LineGuides,
+  LinePlus,
+  LineSettings,
+} from './lineIcons';
+import { PhoneIcon } from './phone/icons';
+import { QuickAddPopover } from './QuickAddPopover';
 
 /** Width of the collapsed bar: one column of icons. */
 export const RAIL_WIDTH = 64;
@@ -206,7 +208,6 @@ export function GwSidebar() {
         overflow: 'hidden',
         background: gw.sidebar,
         color: gw.text,
-        borderRight: `1px solid ${gw.line}`,
         paddingTop: 'env(safe-area-inset-top)',
         userSelect: 'none',
         zIndex: 1,
@@ -253,9 +254,9 @@ export function GwSidebar() {
             })}
           >
             {isPinned ? (
-              <SvgArrowButtonLeft1 width={14} height={14} />
+              <PhoneIcon name="collapse" size={18} />
             ) : (
-              <SvgArrowButtonRight1 width={16} height={16} />
+              <PhoneIcon name="expand" size={18} />
             )}
           </button>
         </Tooltip>
@@ -267,8 +268,7 @@ export function GwSidebar() {
           display: 'flex',
           alignItems: 'center',
           gap: 10,
-          padding: '4px 12px 12px 11px',
-          borderBottom: `1px solid ${gw.line}`,
+          padding: '4px 12px 0 11px',
           flexShrink: 0,
         }}
       >
@@ -310,10 +310,11 @@ export function GwSidebar() {
           display: 'flex',
           flexDirection: 'column',
           gap: 2,
-          paddingTop: 6,
+          paddingTop: 12,
           flexShrink: 0,
         }}
       >
+        <QuickAddButton isOpen={isOpen} />
         {sidebarItems.map(item => (
           <BarLink
             key={item.id}
@@ -326,7 +327,7 @@ export function GwSidebar() {
         <BarLink
           isOpen={isOpen}
           title={t('All accounts')}
-          Icon={SvgCreditCard}
+          Icon={LineAccount}
           to="/accounts"
           isExact
         />
@@ -358,7 +359,6 @@ export function GwSidebar() {
           flexDirection: 'column',
           gap: 2,
           padding: '8px 0 10px',
-          borderTop: `1px solid ${gw.line}`,
           flexShrink: 0,
         }}
       >
@@ -366,8 +366,7 @@ export function GwSidebar() {
           isOpen={isOpen}
           title={t('Add account')}
           guide="add-account"
-          Icon={SvgAdd}
-          iconSize={14}
+          Icon={LineAddAccount}
           onClick={() =>
             dispatch(
               replaceModal({ modal: { name: 'add-account', options: {} } }),
@@ -377,13 +376,13 @@ export function GwSidebar() {
         <BarLink
           isOpen={isOpen}
           title={t('Guides')}
-          Icon={SvgBookReference}
+          Icon={LineGuides}
           to="/guides"
         />
         <BarLink
           isOpen={isOpen}
           title={t('Settings')}
-          Icon={SvgCog}
+          Icon={LineSettings}
           to="/settings"
         />
       </div>
@@ -406,6 +405,69 @@ export function GwSidebar() {
     </nav>
   );
 }
+
+/** The gold +: adds a payment from any screen. Q opens it too. */
+function QuickAddButton({ isOpen }: { isOpen: boolean }) {
+  const { t } = useTranslation();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const isShown = useBarPopup() === 'quick-add';
+  const accountId = useMatch('/accounts/:id')?.params.id;
+  const title = t('Add a payment');
+
+  useHotkeys('q', () => setBarPopup('quick-add'), {
+    scopes: ['app'],
+    preventDefault: true,
+  });
+
+  return (
+    <>
+      <Tooltip
+        content={t('Add a payment (Q)')}
+        placement="right"
+        triggerProps={{ isDisabled: isOpen || isShown }}
+      >
+        <button
+          ref={triggerRef}
+          type="button"
+          data-guide="quick-add"
+          aria-label={title}
+          aria-haspopup="dialog"
+          aria-expanded={isShown}
+          onClick={() => setBarPopup('quick-add')}
+          className={css({
+            display: 'flex',
+            alignItems: 'center',
+            width: 'calc(100% - 24px)',
+            height: 40,
+            margin: '0 12px 8px',
+            padding: 0,
+            border: 0,
+            borderRadius: 14,
+            background: gw.gold,
+            color: gw.onGold,
+            font: 'inherit',
+            fontSize: 15,
+            fontWeight: 700,
+            textAlign: 'left',
+            cursor: 'pointer',
+            '&:hover': { background: gw.goldHover },
+          })}
+        >
+          <RowContent isOpen={isOpen} title={title} Icon={LinePlus} />
+        </button>
+      </Tooltip>
+      <QuickAddPopover
+        triggerRef={triggerRef}
+        isOpen={isShown}
+        onOpenChange={next => setBarPopup(next ? 'quick-add' : null)}
+        accountId={UUID.test(accountId ?? '') ? accountId : undefined}
+      />
+    </>
+  );
+}
+
+/** An account's own screen, not a list such as "All accounts". */
+const UUID = /^[0-9a-f]{8}-/;
 
 type IconType =
   | ComponentType<SVGProps<SVGElement>>
@@ -460,7 +522,6 @@ function rowClass(isActive: boolean) {
     cursor: 'pointer',
     color: isActive ? gw.gold : gw.muted,
     background: isActive ? gw.goldSoft : 'transparent',
-    boxShadow: isActive ? `inset 0 0 0 1px ${gw.goldRule}` : 'none',
     transition: 'background 160ms, color 160ms',
     '&:hover': {
       background: isActive ? gw.goldSoft : gw.tile,

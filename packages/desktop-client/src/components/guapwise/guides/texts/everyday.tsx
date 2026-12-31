@@ -252,8 +252,8 @@ export function MonthsAhead() {
       </H>
       <P>
         <Trans>
-          Press <strong>2</strong> at the top right of Budget to put two months
-          side by side. Press <strong>1</strong> to go back.
+          The two small pictures at the top right of Budget show one month, or
+          two side by side.
         </Trans>
       </P>
       <H>
@@ -623,11 +623,21 @@ export function FindPayments() {
         </Trans>
       </P>
       <H>
+        <Trans>Jump to anything</Trans>
+      </H>
+      <P>
+        <Trans>
+          The magnifying glass at the top right finds a category, an account, a
+          screen or a guide from wherever you are. On a keyboard: Ctrl or Cmd
+          and K.
+        </Trans>
+      </P>
+      <H>
         <Trans>From Budget</Trans>
       </H>
       <P>
         <Trans>
-          Click an amount in the <strong>Activity</strong> column to see the
+          Click an amount in the <strong>Spent</strong> column to see the
           payments behind it.
         </Trans>
       </P>

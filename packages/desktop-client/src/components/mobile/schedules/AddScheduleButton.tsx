@@ -15,7 +15,7 @@ export function AddScheduleButton() {
   return (
     <IconButton
       icon="plus"
-      label={t('Add new schedule')}
+      label={t('Add a bill')}
       onClick={handleAddSchedule}
     />
   );

@@ -121,6 +121,7 @@ const EXPORT = {
     budget: {
       id: 'made-up',
       name: 'Made-up budget',
+      date_format: { format: 'DD/MM/YYYY' },
       currency_format: {
         iso_code: 'EUR',
         example_format: '123 456,78',
@@ -338,6 +339,8 @@ describe('importing a whole budget', () => {
       ).map(pref => [pref.id, pref.value]),
     );
     expect(prefs.get('defaultCurrencyCode')).toBe('EUR');
+    expect(prefs.get('dateFormat')).toBe('dd/MM/yyyy');
+    expect(prefs.get('numberFormat')).toBe('space-comma');
     expect(
       JSON.parse(prefs.get(`guapwise-target-${await idOf('Food')}`) ?? 'null'),
     ).toMatchObject({

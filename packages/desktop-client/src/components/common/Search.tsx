@@ -28,7 +28,7 @@ export function Search({
   placeholder,
   isInModal = false,
   width = 250,
-  height,
+  height = isInModal ? undefined : 36,
   style,
 }: SearchProps) {
   const { t } = useTranslation();
@@ -48,6 +48,7 @@ export function Search({
         width,
         height,
         flex: '',
+        ...(!isInModal && { borderRadius: 11, paddingLeft: 6 }),
         borderColor: isInModal ? undefined : 'transparent',
         backgroundColor: isInModal ? undefined : theme.formInputBackground,
         ...style,

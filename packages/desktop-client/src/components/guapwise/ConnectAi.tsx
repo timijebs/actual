@@ -208,8 +208,7 @@ function AddressRow({ address }: { address: string }) {
             userSelect: 'text',
             overflowWrap: 'anywhere',
             padding: '9px 12px',
-            borderRadius: 8,
-            border: `1px solid ${gw.line}`,
+            borderRadius: 11,
             background: gw.surfaceRaised,
             fontWeight: 600,
           }}
@@ -296,8 +295,7 @@ function ConnectionItem({
         alignItems: 'center',
         gap: 10,
         padding: '10px 12px',
-        borderRadius: 8,
-        border: `1px solid ${gw.line}`,
+        borderRadius: 11,
         background: gw.surfaceRaised,
       }}
     >

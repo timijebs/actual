@@ -109,7 +109,7 @@ export function ScheduleLink({
                   }}
                   isInModal
                   width={300}
-                  placeholder={t('Filter schedules…')}
+                  placeholder={t('Find a bill…')}
                   value={filter}
                   onChange={setFilter}
                 />

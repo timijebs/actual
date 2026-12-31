@@ -24,8 +24,10 @@ import { FooterButton, TransactionsSheet } from './ActivityPopover';
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
 import { CategoryAccountsCard } from './CategoryAccounts';
 import { GwPopover } from './GwPopover';
+import { IconTile } from './IconTile';
 import { NoteEditor } from './NoteEditor';
-import { availablePill, CheckIcon, sumAmounts } from './PlanTable';
+import { CategoryRing } from './phone/ui';
+import { availablePill, CheckIcon, spentText, sumAmounts } from './PlanTable';
 import { describeCategory, splitEmoji } from './planUtils';
 import type { CategoryNumbers } from './planUtils';
 import { monthlySpendingAverage } from './reflect/reflectData';
@@ -58,13 +60,13 @@ type CategoryPaneProps = {
   months?: string[];
   isBothMonths?: boolean;
   onToggleBothMonths?: () => void;
-  /** Off in the phone sheet, which shows the name in its own title. */
-  showTitle?: boolean;
+  /** Shows the month's cards again. */
+  onClose?: () => void;
 };
 
 /**
- * The right-hand pane for one selected category, laid out like YNAB:
- * its available balance, its target, Auto-Assign just for it, and notes.
+ * The right-hand pane for one selected category: its balance, its target,
+ * Quick fill just for it, and notes.
  */
 export function CategoryPane({
   category,
@@ -72,23 +74,24 @@ export function CategoryPane({
   months = [month],
   isBothMonths = false,
   onToggleBothMonths,
-  showTitle = true,
+  onClose,
 }: CategoryPaneProps) {
   const { t } = useTranslation();
   // With both months on, Quick fill counts and fills both, in order.
   const fillMonths = isBothMonths && months.length > 1 ? months : [month];
   const preview = useAutoAssignPreview(month, [category.id], fillMonths);
-  const { emoji, label } = splitEmoji(category.name);
+  const { label } = splitEmoji(category.name);
 
   return (
     <aside
       className={scrollAreaClass}
       aria-label={t('{{name}} details', { name: label })}
       style={{
-        // Fills the pane column in PlanPage, below the actions strip.
+        // Fills the pane column in PlanPage, below the Unassigned card.
         flex: 1,
         minHeight: 0,
-        // The pane scrolls on its own, like YNAB's.
+        borderRadius: 20,
+        // The pane scrolls on its own.
         overflowY: 'auto',
         paddingBottom: 24,
         display: 'flex',
@@ -96,25 +99,8 @@ export function CategoryPane({
         gap: 16,
       }}
     >
-      <header style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {showTitle && (
-          <h2
-            style={{
-              margin: '4px 0 0',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              fontSize: 22,
-              fontWeight: 600,
-              color: gw.text,
-            }}
-          >
-            {emoji && <span aria-hidden="true">{emoji}</span>}
-            {label}
-          </h2>
-        )}
-        <Description category={category} />
-      </header>
+      <PaneHeader category={category} month={month} onClose={onClose} />
+      <Description category={category} />
       <BalanceCard category={category} month={month} />
       <TargetCard category={category} month={month} label={label} />
       <CategoryAccountsCard category={category} month={month} />
@@ -152,6 +138,65 @@ export function CategoryPane({
         emptyText={t('Nothing noted for this month.')}
       />
     </aside>
+  );
+}
+
+/** The category's ring and name, and a way back to the month. */
+function PaneHeader({
+  category,
+  month,
+  onClose,
+}: {
+  category: CategoryEntity;
+  month: string;
+  onClose?: () => void;
+}) {
+  const { t } = useTranslation();
+  const { emoji, label } = splitEmoji(category.name);
+  const upcoming = useUpcoming(month).get(category.id) ?? [];
+  const { status, progress, isSpent } = describeCategory({
+    ...useNumbers(category.id, month),
+    bills: sumAmounts(upcoming),
+  });
+  return (
+    <header
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        padding: '4px 0 0 4px',
+      }}
+    >
+      <CategoryRing
+        size={48}
+        emoji={emoji}
+        label={label}
+        status={isSpent ? 'funded' : status}
+        progress={progress}
+      />
+      <h2
+        style={{
+          flex: 1,
+          minWidth: 0,
+          margin: 0,
+          fontSize: 20,
+          fontWeight: 700,
+          lineHeight: 1.2,
+          letterSpacing: '-0.01em',
+          overflowWrap: 'anywhere',
+          color: gw.text,
+        }}
+      >
+        {label}
+      </h2>
+      {onClose && (
+        <IconTile
+          icon="close"
+          label={t('Back to the month')}
+          onClick={onClose}
+        />
+      )}
+    </header>
   );
 }
 
@@ -195,7 +240,7 @@ function BalanceCard({
   const { budgeted, spent, balance } = numbers;
   const upcoming = useUpcoming(month).get(category.id) ?? [];
   const upcomingTotal = sumAmounts(upcoming);
-  const { status, progress, snoozed, need, forBills } = describeCategory({
+  const { status, snoozed, need, forBills } = describeCategory({
     ...numbers,
     bills: upcomingTotal,
   });
@@ -205,7 +250,6 @@ function BalanceCard({
     status,
     balance,
     hasTarget: numbers.target != null,
-    progress,
     snoozed,
     upcomingTotal,
   });
@@ -220,9 +264,9 @@ function BalanceCard({
             display: 'inline-flex',
             alignItems: 'center',
             gap: 4,
-            height: 24,
+            height: 28,
             padding: '0 10px',
-            borderRadius: 999,
+            borderRadius: 10,
             background: pill.colours[0],
             color: pill.colours[1],
             fontSize: 14,
@@ -240,7 +284,7 @@ function BalanceCard({
         label={t('Assigned this month')}
         value={format(budgeted, 'financial')}
       />
-      <Line label={t('Spending')} value={format(spent, 'financial')} />
+      <Line label={t('Spent')} value={spentText(format, spent)} />
       <SpendingAverage categoryId={category.id} month={month} />
       {upcoming.length > 0 && (
         <UpcomingBox
@@ -648,13 +692,12 @@ export function Description({ category }: { category: CategoryEntity }) {
         title={t('Edit description')}
         onClick={() => setIsEditing(true)}
         className={css({
-          padding: 0,
+          padding: '0 6px',
           border: 0,
           background: 'transparent',
           color: gw.muted,
           font: 'inherit',
-          fontSize: 13,
-          fontStyle: description ? 'normal' : 'italic',
+          fontSize: 14,
           textAlign: 'left',
           whiteSpace: 'pre-wrap',
           cursor: 'pointer',

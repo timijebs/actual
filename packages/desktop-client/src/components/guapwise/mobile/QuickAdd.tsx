@@ -1,14 +1,8 @@
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
-import type {
-  AccountEntity,
-  CategoryEntity,
-  PayeeEntity,
-} from '@actual-app/core/types/models';
-import { v4 as uuidv4 } from 'uuid';
+import type { CategoryEntity } from '@actual-app/core/types/models';
 
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
 import { FieldRow } from '#components/guapwise/phone/FormRows';
@@ -36,23 +30,18 @@ import {
   Segments,
   WideButton,
 } from '#components/guapwise/phone/ui';
-import { usePayeeHabits } from '#components/guapwise/phone/usePayeeHabits';
 import { splitEmoji } from '#components/guapwise/planUtils';
 import { gw } from '#components/guapwise/tokens';
 import { isUnassignedCategory } from '#components/guapwise/unassignedCategory';
 import { useFx } from '#components/guapwise/useCurrency';
-import { useAccounts } from '#hooks/useAccounts';
-import { useCategories } from '#hooks/useCategories';
+import { useQuickAdd } from '#components/guapwise/useQuickAdd';
+import type { QuickAddKind } from '#components/guapwise/useQuickAdd';
 import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
 import { useNavigate } from '#hooks/useNavigate';
-import { usePayees } from '#hooks/usePayees';
 import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
-const LAST_ACCOUNT_KEY = 'guapwise-quick-add-account';
-
-type Kind = 'spent' | 'received' | 'transfer';
 type Picking = 'payee' | 'category' | 'account' | 'toAccount' | null;
 
 /**
@@ -67,145 +56,55 @@ export function QuickAddSheet({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const format = useFormat();
   const { places } = useKeypadDecimals();
   const fx = useFx();
-  const { data: accounts = [] } = useAccounts();
-  const { data: payees = [] } = usePayees();
-  const { data: categoryData } = useCategories();
-  const habits = usePayeeHabits();
-
-  const openAccounts = accounts
-    .filter((account: AccountEntity) => !account.closed)
-    .sort((a, b) => Number(a.offbudget) - Number(b.offbudget));
-  const groups = categoryData?.grouped ?? [];
-  const incomeCategory = groups
-    .find(group => group.is_income)
-    ?.categories?.find(category => !category.hidden);
-
-  const [kind, setKind] = useState<Kind>('spent');
   const [sum, setSum] = useState(() => startSum(0));
-  const [payeeText, setPayeeText] = useState('');
-  const [payeeId, setPayeeId] = useState<string | null>(null);
-  const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [accountId, setAccountId] = useState<string | null>(
-    () => startAccountId ?? localStorage.getItem(LAST_ACCOUNT_KEY),
-  );
-  const [toAccountId, setToAccountId] = useState<string | null>(null);
-  const [date, setDate] = useState(monthUtils.currentDay());
-  const [memo, setMemo] = useState<string | null>(null);
   const [picking, setPicking] = useState<Picking>(null);
-  const [isSaving, setIsSaving] = useState(false);
   const [lastAdded, setLastAdded] = useState<string | null>(null);
-
-  const account =
-    openAccounts.find(each => each.id === accountId) ?? openAccounts[0];
-  const toAccount = openAccounts.find(
-    each => each.id === toAccountId && each.id !== account?.id,
-  );
   const amount = sumValue(sum, places);
-  const signed = kind === 'received' ? amount : -amount;
-  const exactPayee = payees.find(
-    payee =>
-      !payee.transfer_acct &&
-      payee.name.toLowerCase() === payeeText.trim().toLowerCase(),
-  );
-  const isTransfer = kind === 'transfer';
-  // Money that leaves the budget needs a category; between two accounts on
-  // the same side it only changes place
-  const takesCategory =
-    account != null &&
-    !account.offbudget &&
-    (!isTransfer || (toAccount != null && !!toAccount.offbudget));
-  const chosenCategoryId = takesCategory
-    ? (categoryId ??
-      (kind === 'received' ? (incomeCategory?.id ?? null) : null))
-    : null;
-  const category = categoryData?.list.find(
-    each => each.id === chosenCategoryId,
-  );
-  const canSave =
-    amount > 0 &&
-    account != null &&
-    (!isTransfer || toAccount != null) &&
-    !isSaving;
+  const {
+    kind,
+    setKind,
+    isTransfer,
+    signed,
+    payees,
+    habits,
+    payeeText,
+    pickPayee,
+    typePayee,
+    categories,
+    category,
+    takesCategory,
+    setCategoryId,
+    openAccounts,
+    account,
+    setAccountId,
+    toAccount,
+    setToAccountId,
+    date,
+    setDate,
+    memo,
+    setMemo,
+    canSave,
+    save: saveIt,
+    startNext,
+  } = useQuickAdd({ amount, startAccountId });
   const currencyCode = fx.currencyOf(account?.id)?.code;
   const nameOf = (each: CategoryEntity) =>
     isUnassignedCategory(each) ? t('Unassigned') : each.name;
 
-  function pickPayee(payee: PayeeEntity) {
-    setPayeeId(payee.id);
-    setPayeeText(payee.name);
-    const habit = habits.get(payee.id);
-    if (habit) {
-      setCategoryId(habit.category);
-      // Opened from an account, it stays with that account
-      if (
-        !startAccountId &&
-        openAccounts.some(each => each.id === habit.account)
-      ) {
-        setAccountId(habit.account);
-      }
-    }
-    setPicking(null);
-  }
-
   async function save(addAnother: boolean, close: () => void) {
-    if (!canSave || !account) {
+    const added = await saveIt();
+    if (added == null) {
       return;
     }
-    setIsSaving(true);
-    try {
-      const name = payeeText.trim();
-      let payee: string | null = null;
-      if (isTransfer) {
-        payee =
-          payees.find(each => each.transfer_acct === toAccount?.id)?.id ?? null;
-        if (!payee) return;
-      } else {
-        payee = payeeId ?? exactPayee?.id ?? null;
-        if (!payee && name) {
-          payee = await send('payee-create', { name });
-        }
-      }
-      await send('transactions-batch-update', {
-        added: [
-          {
-            id: uuidv4(),
-            account: account.id,
-            date,
-            amount: signed,
-            payee,
-            category: chosenCategoryId ?? undefined,
-            notes: memo?.trim() || undefined,
-            cleared: false,
-          },
-        ],
-        learnCategories: true,
-      });
-      localStorage.setItem(LAST_ACCOUNT_KEY, account.id);
-      if (!addAnother) {
-        close();
-        return;
-      }
-      setLastAdded(
-        t('Added {{amount}} {{payee}}', {
-          amount: format(signed, 'financial'),
-          payee: isTransfer
-            ? t('to {{name}}', { name: toAccount?.name })
-            : name
-              ? t('with {{name}}', { name })
-              : '',
-        }).trim(),
-      );
-      setSum(startSum(0));
-      setPayeeText('');
-      setPayeeId(null);
-      setCategoryId(null);
-      setMemo(null);
-    } finally {
-      setIsSaving(false);
+    if (!addAnother) {
+      close();
+      return;
     }
+    setLastAdded(added);
+    setSum(startSum(0));
+    startNext();
   }
 
   /** The full form, with what is already filled in here. */
@@ -237,11 +136,13 @@ export function QuickAddSheet({
                 text={payeeText}
                 payees={payees}
                 habits={habits}
-                categories={categoryData?.list ?? []}
-                onPick={pickPayee}
+                categories={categories}
+                onPick={payee => {
+                  pickPayee(payee);
+                  setPicking(null);
+                }}
                 onPickNew={name => {
-                  setPayeeId(null);
-                  setPayeeText(name);
+                  typePayee(name);
                   setPicking(null);
                 }}
               />
@@ -294,7 +195,7 @@ export function QuickAddSheet({
       {({ close }) => (
         <>
           <div style={{ display: 'flex', gap: 8 }}>
-            <Segments<Kind>
+            <Segments<QuickAddKind>
               label={t('Money out, in or moved')}
               options={[
                 ['spent', t('Spent')],
@@ -302,10 +203,7 @@ export function QuickAddSheet({
                 ['transfer', t('Transfer')],
               ]}
               value={kind}
-              onChange={next => {
-                setKind(next);
-                setCategoryId(null);
-              }}
+              onChange={setKind}
             />
             <IconButton icon="close" label={t('Close')} onClick={close} />
           </div>
@@ -486,12 +384,14 @@ export function QuickAddSheet({
 }
 
 /** "€42.00 left in Groceries": what this payment does to its category. */
-function LeftAfter({
+export function LeftAfter({
   category,
   change,
+  size = 13.5,
 }: {
   category: CategoryEntity;
   change: number;
+  size?: number;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -500,7 +400,7 @@ function LeftAfter({
   const left = balance + change;
   const { label } = splitEmoji(category.name);
   return (
-    <Money size={13.5} weight={500} colour={left < 0 ? gw.red : gw.muted}>
+    <Money size={size} weight={500} colour={left < 0 ? gw.red : gw.muted}>
       {left < 0
         ? t('{{amount}} over in {{name}}', {
             amount: format(-left, 'financial'),
