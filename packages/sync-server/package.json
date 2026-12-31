@@ -96,7 +96,7 @@
     "@actual-app/web": "workspace:*",
     "@modelcontextprotocol/server": "^2.6.0",
     "akahu": "^2.6.0",
-    "argon2": "^0.45.1",
+    "argon2": "^0.45.3",
     "bcrypt": "^6.0.0",
     "better-sqlite3": "^13.0.3",
     "convict": "^6.2.5",

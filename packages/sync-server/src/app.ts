@@ -45,6 +45,13 @@ if (process.env.NODE_ENV !== 'development') {
       max: 500,
       legacyHeaders: false,
       standardHeaders: true,
+      // GuapWise: one first visit loads over 200 of the app's own files, so
+      // counting them left a second device on the same wifi with a blank page
+      skip: req =>
+        req.method === 'GET' &&
+        /\.(js|css|woff2|png|svg|ico|wasm|sql|sqlite|json|txt|webmanifest)$/.test(
+          req.path,
+        ),
     }),
   );
 }
@@ -159,12 +166,17 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   `connect-src ${connectSrc}`,
+  // GuapWise: no other site may show the app inside its own page
+  "frame-ancestors 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
 ].join('; ');
 
 app.use((req, res, next) => {
   res.set('Cross-Origin-Opener-Policy', 'same-origin');
   res.set('Cross-Origin-Embedder-Policy', 'require-corp');
   res.set('Content-Security-Policy', csp);
+  res.set('X-Content-Type-Options', 'nosniff');
   next();
 });
 if (isDev) {

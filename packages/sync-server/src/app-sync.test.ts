@@ -7,12 +7,18 @@ import {
   create,
   MessageEnvelopeSchema,
   SyncRequestSchema,
+  Timestamp,
   toBinary,
 } from '@actual-app/crdt';
 import request from 'supertest';
 
 import { getAccountDb } from './account-db';
 import { handlers as app } from './app-sync';
+import {
+  createWorkerToken,
+  dropWorkerToken,
+  setWorkerCanWrite,
+} from './util/ai-worker-token';
 import { getPathForUserFile, isValidFileId } from './util/paths';
 
 const ADMIN_ROLE = 'ADMIN';
@@ -1451,6 +1457,37 @@ describe('/delete-user-file', () => {
       fileId,
     ]);
     expect(rows[0].deleted).toBe(0);
+  });
+});
+
+describe('/sync for the process a connected AI works through', () => {
+  it('takes a change only while one is allowed', async () => {
+    const fileId = generateFileId();
+    const groupId = crypto.randomUUID();
+    const keyId = 'key-id';
+    addMockFile(fileId, groupId, keyId, JSON.stringify({ keyId }), 2);
+    const token = createWorkerToken({ userId: 'genericAdmin', fileId });
+    const look = createMinimalSyncRequest(fileId, groupId, keyId);
+    const change = createMinimalSyncRequest(fileId, groupId, keyId);
+    change.messages.push(
+      create(MessageEnvelopeSchema, {
+        timestamp: new Timestamp(Date.now(), 0, '0123456789abcdef').toString(),
+        isEncrypted: false,
+        content: new Uint8Array([1]),
+      }),
+    );
+
+    expect((await sendSyncRequest(look, token)).statusCode).toBe(200);
+    const refused = await sendSyncRequest(change, token);
+    expect(refused.statusCode).toBe(403);
+    expect(refused.text).toBe('read-only');
+
+    setWorkerCanWrite(token, true);
+    expect((await sendSyncRequest(change, token)).statusCode).toBe(200);
+    setWorkerCanWrite(token, false);
+    expect((await sendSyncRequest(change, token)).statusCode).toBe(403);
+    dropWorkerToken(token);
+    expect((await sendSyncRequest(look, token)).statusCode).toBe(401);
   });
 });
 

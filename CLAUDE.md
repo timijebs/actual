@@ -104,7 +104,8 @@ here and spam failure emails, so don't re-enable or add any.
 
 ## Server and going live
 
-Ibk's real server (`https://ibk-budget.duckdns.org`, Oracle, backups nightly)
+Ibk's real server (Oracle, backups nightly; its address is in project memory,
+not here: this repo is public)
 runs `ghcr.io/timijebs/actual-server:live`. Merging only builds `:latest` and
 `:<7-letter commit>` (`build-my-server.yml`); it never changes the server. To
 put a build live, run the **Go live on my server** workflow

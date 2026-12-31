@@ -16,6 +16,7 @@ import { FormField } from '#components/forms';
 import {
   ConfirmOldPasswordForm,
   ConfirmPasswordForm,
+  MIN_PASSWORD_LENGTH,
 } from '#components/manager/subscribe/ConfirmPasswordForm';
 import {
   useAvailableLoginMethods,
@@ -44,6 +45,10 @@ export function PasswordEnableModal({
 
   const errorMessages = {
     'invalid-password': t('Invalid password'),
+    'password-short': t(
+      'Use at least {{count}} characters. A few random words is best.',
+      { count: MIN_PASSWORD_LENGTH },
+    ),
     'password-match': t('Passwords do not match'),
     'network-failure': t('Unable to contact the server'),
     'unable-to-change-file-config-enabled': t(

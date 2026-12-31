@@ -145,6 +145,26 @@ async function buildSessionResult(
 // that can carry this through the bank redirect.
 const APP_STATE_SUFFIX = '-app';
 
+// GuapWise: the approvals this server started itself. The callback below is
+// open to the whole internet, so it only listens to one of these, once;
+// anything else is refused before it costs a call to Enable Banking or memory.
+const startedAuths = new Map<string, NodeJS.Timeout>();
+const STARTED_AUTH_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+function rememberStartedAuth(state: string) {
+  const timer = setTimeout(
+    () => startedAuths.delete(state),
+    STARTED_AUTH_TTL_MS,
+  );
+  timer.unref();
+  startedAuths.set(state, timer);
+}
+
+function takeStartedAuth(state: string): boolean {
+  clearTimeout(startedAuths.get(state));
+  return startedAuths.delete(state);
+}
+
 // The bank redirect callback does not require an Actual session,
 // since the bank redirects here directly (no auth token available)
 app.get('/auth_callback', async (req: Request, res: Response) => {
@@ -166,6 +186,15 @@ app.get('/auth_callback', async (req: Request, res: Response) => {
       .status(400)
       .send(
         '<html><body><p>Authorization failed: missing state parameter.</p></body></html>',
+      );
+    return;
+  }
+
+  if (!takeStartedAuth(state)) {
+    res
+      .status(400)
+      .send(
+        '<html><body><p>This bank approval was already used, or was not started here. Go back to GuapWise. If your bank is not linked, link it once more.</p></body></html>',
       );
     return;
   }
@@ -400,6 +429,7 @@ app.post(
         psuType === 'business' ? 'business' : 'personal',
         extractPsuHeaders(req),
       );
+      rememberStartedAuth(state);
 
       res.send({
         status: 'ok',
