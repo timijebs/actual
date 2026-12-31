@@ -379,7 +379,7 @@ export function QuickAddSheet() {
           <input
             type="text"
             value={notes}
-            placeholder={t('Note (optional)')}
+            placeholder={t('Memo (optional)')}
             aria-label={t('Note')}
             onChange={event => setNotes(event.target.value)}
             style={fieldStyle}

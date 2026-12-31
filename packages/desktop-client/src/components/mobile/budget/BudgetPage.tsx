@@ -64,13 +64,16 @@ import { useLocalPref } from '#hooks/useLocalPref';
 import { useNavigate } from '#hooks/useNavigate';
 import { useOverspentCategories } from '#hooks/useOverspentCategories';
 import { SheetNameProvider } from '#hooks/useSheetName';
+import { useSheetValue } from '#hooks/useSheetValue';
 import { useSpreadsheet } from '#hooks/useSpreadsheet';
 import { useSyncedPref } from '#hooks/useSyncedPref';
-import { useTransactions } from '#hooks/useTransactions';
 import { useUndo } from '#hooks/useUndo';
 import { collapseModals, pushModal } from '#modals/modalsSlice';
-import { uncategorizedTransactions } from '#queries';
 import { useDispatch } from '#redux';
+import {
+  uncategorizedBalance,
+  uncategorizedCount,
+} from '#spreadsheet/bindings';
 
 import { BudgetTable, PILL_STYLE } from './BudgetTable';
 
@@ -697,26 +700,13 @@ function UncategorizedTransactionsBanner(props) {
   const navigate = useNavigate();
   const format = useFormat();
 
-  const transactionsQuery = useMemo(
-    () => uncategorizedTransactions().select('*'),
-    [],
-  );
+  // GuapWise: counted by the engine, so a big bank file counts in full
+  const count = useSheetValue(uncategorizedCount());
+  const amount = useSheetValue(uncategorizedBalance());
 
-  const { transactions, isPending: isTransactionsLoading } = useTransactions({
-    query: transactionsQuery,
-    options: {
-      pageSize: 1000,
-    },
-  });
-
-  if (isTransactionsLoading || transactions.length === 0) {
+  if (!count) {
     return null;
   }
-
-  const totalUncategorizedAmount = transactions.reduce(
-    (sum, t) => sum + (t.amount ?? 0),
-    0,
-  );
 
   return (
     <GridListItem textValue="Uncategorized transactions banner" {...props}>
@@ -730,18 +720,12 @@ function UncategorizedTransactionsBanner(props) {
           }}
         >
           <Text>
-            {transactions.length === 1 ? (
+            {count === 1 ? (
               <Trans>1 transaction has no category</Trans>
             ) : (
-              <Trans>
-                {{ number: transactions.length }} transactions have no category
-              </Trans>
+              <Trans>{{ number: count }} transactions have no category</Trans>
             )}{' '}
-            (
-            <FinancialText>
-              {format(totalUncategorizedAmount, 'financial')}
-            </FinancialText>
-            )
+            (<FinancialText>{format(amount ?? 0, 'financial')}</FinancialText>)
           </Text>
           <Button
             onPress={() => navigate('/categories/uncategorized')}

@@ -36,8 +36,9 @@ export const GUIDE_TARGETS = {
   'new-date': '[data-testid="new-transaction"] [data-testid="date"]',
   'new-payee': '[data-testid="new-transaction"] [data-testid="payee"]',
   repeat: '[data-guide="repeat"]',
+  // Its date: a click on an empty Category opens the list instead
   'transaction-row':
-    '[data-testid="transaction-table"] [data-guide="transaction-row"]',
+    '[data-testid="transaction-table"] [data-guide="transaction-row"] [data-testid="date"]',
   'transaction-category': '[data-guide-picked] [data-testid="category"]',
   'selection-bar': '[data-guide="selection-bar"]',
   'insights-tabs': '[data-guide="insights-tabs"]',
@@ -282,6 +283,9 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         target: 'assign-ways',
         text: t(
           'Quick fill does many categories at once. By hand does one at a time.',
+        ),
+        missing: t(
+          'When there is money to give, that button offers two ways: Quick fill does many categories at once, by hand does one at a time.',
         ),
       },
     ],

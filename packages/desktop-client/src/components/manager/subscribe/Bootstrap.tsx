@@ -65,7 +65,7 @@ export function Bootstrap() {
     } else {
       await refreshLoginMethods();
       if (isSignedIn) {
-        dispatch(loggedIn());
+        void dispatch(loggedIn());
       } else {
         void navigate('/login');
       }
