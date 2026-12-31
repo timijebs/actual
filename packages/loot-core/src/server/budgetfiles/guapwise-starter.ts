@@ -8,7 +8,14 @@ export type StarterSetup = {
   /** The spending groups a new budget opens with, in order. */
   groups: StarterGroup[];
   /** How dates and amounts are written, going by the browser. */
-  prefs: Pick<SyncedPrefs, 'dateFormat' | 'numberFormat' | 'firstDayOfWeekIdx'>;
+  prefs: Pick<
+    SyncedPrefs,
+    | 'dateFormat'
+    | 'numberFormat'
+    | 'firstDayOfWeekIdx'
+    | 'defaultCurrencyCode'
+    | 'currencySymbolPosition'
+  >;
 };
 
 /**

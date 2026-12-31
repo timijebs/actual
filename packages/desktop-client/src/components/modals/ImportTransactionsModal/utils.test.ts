@@ -104,6 +104,50 @@ describe('Import transactions', () => {
       });
     });
 
+    it('reads the columns of a statement with remarks', () => {
+      expect(
+        guessFieldMappings({
+          'Trans. Date': '2026-12-01',
+          'Value Date': '2026-12-01',
+          Reference: '0042',
+          Debits: 'NGN5,000.00',
+          Credits: '--',
+          Balance: '45000',
+          Remarks: 'Transfer to Ada',
+        }),
+      ).toMatchObject({
+        date: 'Trans. Date',
+        payee: 'Remarks',
+        notes: 'Reference',
+        amount: null,
+        outflow: 'Debits',
+        inflow: 'Credits',
+      });
+    });
+
+    it('needs both halves of the amounts', () => {
+      expect(
+        guessFieldMappings({
+          Date: '01/12/2026',
+          Description: 'Bus',
+          'Debit Amount': '500',
+          'Credit Amount': '',
+        }),
+      ).toMatchObject({
+        amount: null,
+        outflow: 'Debit Amount',
+        inflow: 'Credit Amount',
+      });
+      expect(
+        guessFieldMappings({
+          Date: '01/12/2026',
+          Description: 'Bus',
+          Amount: '-500',
+          'Debit/Credit': '',
+        }),
+      ).toMatchObject({ amount: 'Amount' });
+    });
+
     it('falls back to what the values look like', () => {
       expect(
         guessFieldMappings({ 0: '01/12/2026', 1: 'Rent', 2: '-700.00' }),

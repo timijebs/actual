@@ -5,11 +5,13 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { SvgBookReference } from '@actual-app/components/icons/v1';
+import { countryOfCurrency } from '@actual-app/core/shared/guapwise-country';
 import { css } from '@emotion/css';
 
 import { gw, scrollAreaClass } from '#components/guapwise/tokens';
 import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { useNavigate } from '#hooks/useNavigate';
+import { useSyncedPref } from '#hooks/useSyncedPref';
 
 import { GuideButton } from './GuideButton';
 import { GUIDE_LEVELS, nextGuide } from './guideIds';
@@ -22,6 +24,7 @@ import {
   startShowMe,
   useGuideStore,
 } from './guideStore';
+import { GuideCountry } from './GuideText';
 import { useShowMeSteps } from './showMe';
 import { GUIDE_BODIES, useGuideInfo, useLevelInfo } from './useGuides';
 import { useGuidesRead } from './useGuidesRead';
@@ -70,6 +73,7 @@ function Reader({ id }: { id: GuideId }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const cardRef = useRef<HTMLElement>(null);
   const { spot } = useGuideStore();
+  const [currency] = useSyncedPref('defaultCurrencyCode');
 
   const Body = GUIDE_BODIES[id];
   const next = nextGuide(id);
@@ -246,7 +250,9 @@ function Reader({ id }: { id: GuideId }) {
           lineHeight: 1.55,
         }}
       >
-        <Body />
+        <GuideCountry value={countryOfCurrency(currency)}>
+          <Body />
+        </GuideCountry>
       </div>
       <footer
         style={{

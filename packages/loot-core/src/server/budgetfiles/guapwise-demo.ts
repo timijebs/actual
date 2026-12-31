@@ -1,7 +1,7 @@
 // GuapWise: the budget behind "Try the demo". A person with a salary, a rent
-// and plans, whose dates always fit the day it is opened: seven months of
-// payments up to today, bills still to come, €37.07 left to place and one
-// category a little short, so there is something to do.
+// and plans (guapwise-demo-plans.ts), whose dates always fit the day it is
+// opened: seven months of payments up to today, bills still to come, a little
+// left to place and one category a little short, so there is something to do.
 import { v4 as uuidv4 } from 'uuid';
 
 import * as budgetActions from '#server/budget/actions';
@@ -17,29 +17,21 @@ import {
   getRuleIdFromScheduleId,
   updateRule,
 } from '#server/transactions/transaction-rules';
+import type { GwCountry } from '#shared/guapwise-country';
 import { instalmentDates } from '#shared/guapwise-pay-in-n';
-import type { GwTarget } from '#shared/guapwise-targets';
 import * as monthUtils from '#shared/months';
 import type { SyncedPrefs } from '#types/prefs';
 
-/** How many months there are before this one. */
-const PAST_MONTHS = 6;
-/** What is left to place this month, in cents. */
-export const LEFT_TO_PLACE = 3707;
+import { demoPlan, INCOME, PAST_MONTHS } from './guapwise-demo-plans';
+import type { DemoPlan } from './guapwise-demo-plans';
 
-type DemoCategory = {
-  name: string;
-  /** Assigned every month, in cents. */
-  assigned: number;
-  target?: GwTarget;
-};
+type DemoAccount = keyof DemoPlan['accounts'];
 type DemoPayment = {
-  account: 'current' | 'savings' | 'investments';
+  account: DemoAccount;
   date: string;
   amount: number;
   payee: string;
   category?: string;
-  notes?: string;
 };
 type DemoBill = {
   payee: string;
@@ -48,74 +40,6 @@ type DemoBill = {
   date: string;
   monthly: boolean;
 };
-
-const INCOME = 'Income';
-const RAINY_DAYS = '🛟 Rainy days';
-const CLOTHES = '👟 Clothes';
-const SALARY = 176000;
-/** What the two accounts hold before the first month, in cents. */
-const START = { current: 60000, savings: 150000 };
-
-function monthly(amount: number, mode: GwTarget['mode'] = 'set-aside') {
-  return { cadence: 'monthly', amount, mode, day: null } satisfies GwTarget;
-}
-
-function groupsFor(thisMonth: string) {
-  /** A one-off goal, on course for the end of a month still to come. */
-  const saving = (assigned: number, monthsAhead: number): GwTarget => ({
-    cadence: 'custom',
-    amount: assigned * (PAST_MONTHS + 1 + monthsAhead),
-    mode: 'balance',
-    due: monthUtils.getMonthEnd(
-      monthUtils.addMonths(thisMonth, monthsAhead) + '-01',
-    ),
-    repeat: null,
-  });
-  return [
-    {
-      name: 'Every month',
-      categories: [
-        { name: '🏠 Rent', assigned: 72000, target: monthly(72000) },
-        { name: '💡 Electricity', assigned: 5800, target: monthly(5800) },
-        {
-          name: '🌐 Internet and phone',
-          assigned: 3999,
-          target: monthly(3999),
-        },
-        { name: '🚇 Travel pass', assigned: 5200, target: monthly(5200) },
-      ],
-    },
-    {
-      name: 'Day to day',
-      categories: [
-        {
-          name: '🛒 Groceries',
-          assigned: 28000,
-          target: monthly(28000, 'refill'),
-        },
-        {
-          name: '🍜 Eating out',
-          assigned: 12000,
-          target: monthly(12000, 'refill'),
-        },
-        { name: '☕ Coffee', assigned: 3000, target: monthly(3000, 'refill') },
-        { name: '🎬 Films and gigs', assigned: 4500, target: monthly(4500) },
-        { name: CLOTHES, assigned: 4500, target: monthly(4500) },
-      ],
-    },
-    {
-      name: 'Later on',
-      categories: [
-        { name: '✈️ Lisbon', assigned: 10000, target: saving(10000, 5) },
-        { name: '💻 New laptop', assigned: 11000, target: saving(11000, 4) },
-        // €10 short: the one category that still needs money
-        { name: '🎁 Birthdays', assigned: 2500, target: monthly(3500) },
-        // Gets whatever is left of the salary
-        { name: RAINY_DAYS, assigned: 0 },
-      ],
-    },
-  ] satisfies Array<{ name: string; categories: DemoCategory[] }>;
-}
 
 /** The same "random" numbers every time, from 0 up to 1. */
 function randomNumbers() {
@@ -127,24 +51,25 @@ function randomNumbers() {
 }
 
 /** Everything in the demo, as plain data. Pure, so any day can be tested. */
-export function demoBudget(today: string) {
+export function demoBudget(today: string, country: GwCountry | null = null) {
   const thisMonth = monthUtils.monthFromDate(today);
   const months = monthUtils.rangeInclusive(
     monthUtils.subMonths(thisMonth, PAST_MONTHS),
     thisMonth,
   );
-  const groups = groupsFor(thisMonth);
-  const categories: DemoCategory[] = groups.flatMap(group => group.categories);
+  const plan = demoPlan(country, monthsAhead =>
+    monthUtils.getMonthEnd(
+      monthUtils.addMonths(thisMonth, monthsAhead) + '-01',
+    ),
+  );
+  const { groups, start } = plan;
+  const categories = groups.flatMap(group => group.categories);
 
-  /** Trainers paid in four, the first payment eight days ago. */
   const payInFour = {
-    shop: 'Shoe shop',
-    provider: 'Klarna',
-    total: 11600,
+    ...plan.payInFour,
     count: 4,
     every: 'month' as const,
     date: monthUtils.subDays(today, 8),
-    category: CLOTHES,
   };
   const instalments = instalmentDates(
     payInFour.date,
@@ -158,17 +83,17 @@ export function demoBudget(today: string) {
     const amounts = categories.map(({ name, assigned: usual }) => ({
       name,
       amount:
-        name === CLOTHES
+        name === payInFour.category
           ? usual + (due * payInFour.total) / payInFour.count
           : usual,
     }));
     const placed = amounts.reduce((sum, { amount }) => sum + amount, 0);
-    const money = SALARY + (i === 0 ? START.current + START.savings : 0);
-    const left = month === thisMonth ? LEFT_TO_PLACE : 0;
+    const money = plan.salary + (i === 0 ? start.current + start.savings : 0);
+    const left = month === thisMonth ? plan.left : 0;
     return {
       month,
       amounts: amounts.map(each =>
-        each.name === RAINY_DAYS
+        each.name === plan.rest
           ? { ...each, amount: money - placed - left }
           : each,
       ),
@@ -176,92 +101,54 @@ export function demoBudget(today: string) {
   });
 
   const random = randomNumbers();
-  const between = (low: number, high: number) =>
-    Math.round(low + random() * (high - low));
-  const oneOf = (names: string[]) => names[Math.floor(random() * names.length)];
+  const between = ([low, high]: [number, number]) =>
+    Math.round((low + random() * (high - low)) / plan.step) * plan.step;
+  const oneOf = (names: string[]) =>
+    names.length === 1 ? names[0] : names[Math.floor(random() * names.length)];
 
   const all: DemoPayment[] = [];
-  const spend = (
-    month: string,
-    day: number,
-    amount: number,
-    payee: string,
-    category: string,
-  ) =>
+  const startWith = (account: DemoAccount, category?: string) =>
     all.push({
-      account: 'current',
-      date: monthUtils.addDays(month + '-01', day - 1),
-      amount: -amount,
-      payee,
-      category,
+      account,
+      date: months[0] + '-01',
+      amount: start[account],
+      payee: 'Starting Balance',
+      ...(category ? { category } : null),
     });
+  startWith('current', INCOME);
+  startWith('savings', INCOME);
+  startWith('investments');
 
-  all.push(
-    {
-      account: 'current',
-      date: months[0] + '-01',
-      amount: START.current,
-      payee: 'Starting Balance',
-      category: INCOME,
-    },
-    {
-      account: 'savings',
-      date: months[0] + '-01',
-      amount: START.savings,
-      payee: 'Starting Balance',
-      category: INCOME,
-    },
-    {
-      account: 'investments',
-      date: months[0] + '-01',
-      amount: 240000,
-      payee: 'Starting Balance',
-    },
-  );
   months.forEach((month, i) => {
     all.push({
       account: 'current',
       date: month + '-01',
-      amount: SALARY,
+      amount: plan.salary,
       payee: 'Salary',
       category: INCOME,
     });
-    spend(month, 2, 72000, 'Landlord', '🏠 Rent');
-    spend(month, 3, 5200, 'City transport', '🚇 Travel pass');
-    spend(month, 18, 3999, 'Internet provider', '🌐 Internet and phone');
-    spend(month, 22, between(5200, 5800), 'Power company', '💡 Electricity');
-    for (const day of [3, 6, 9, 12, 15, 19, 22, 26, 28]) {
-      spend(
-        month,
-        day,
-        between(2200, 3100),
-        oneOf(['Corner market', 'Green grocer', 'Saturday market', 'Bakery']),
-        '🛒 Groceries',
-      );
-    }
-    for (const day of [4, 11, 17, 25]) {
-      spend(
-        month,
-        day,
-        between(1900, 2900),
-        oneOf(['Noodle bar', 'Pizza place', 'Sushi counter']),
-        '🍜 Eating out',
-      );
-    }
-    for (const day of [2, 5, 7, 10, 13, 16, 20, 24]) {
-      spend(month, day, between(240, 370), 'Coffee corner', '☕ Coffee');
-    }
-    spend(month, 9, between(1400, 2400), 'City cinema', '🎬 Films and gigs');
-    spend(month, 20, 1199, 'Film streaming', '🎬 Films and gigs');
-    // Every third month, once enough is put aside
-    if (i === 2 || i === 5) {
-      spend(month, 14, 3250, 'Bookshop', '🎁 Birthdays');
-      spend(month, 16, between(7000, 8500), 'Second-hand shop', CLOTHES);
+    for (const habit of plan.habits) {
+      if (habit.months && !habit.months.includes(i)) {
+        continue;
+      }
+      for (const day of habit.days) {
+        const amount =
+          typeof habit.amount === 'number'
+            ? habit.amount
+            : between(habit.amount);
+        all.push({
+          account: 'current',
+          date: monthUtils.addDays(month + '-01', day - 1),
+          amount: -amount,
+          payee: oneOf(habit.payees),
+          category: habit.category,
+        });
+      }
     }
     all.push({
       account: 'investments',
       date: monthUtils.addDays(month + '-01', 27),
-      amount: between(2000, 9000),
+      amount: between(plan.growth),
       payee: 'Change in value',
     });
   });
@@ -273,46 +160,36 @@ export function demoBudget(today: string) {
       ? date
       : monthUtils.addMonths(date, 1).slice(0, 7) + date.slice(7);
   };
-  const bill = (
-    payee: string,
-    amount: number,
-    category: string,
-    day: number,
-  ): DemoBill => ({ payee, amount, category, date: next(day), monthly: true });
-  const once = (
-    payee: string,
-    amount: number,
-    category: string,
-    daysAhead: number,
-  ): DemoBill => ({
-    payee,
-    amount,
-    category,
-    date: monthUtils.addDays(today, daysAhead),
-    monthly: false,
-  });
 
   return {
+    currency: plan.currency,
+    hidesCents: plan.hidesCents,
+    accounts: plan.accounts,
+    /** What is left to place this month. */
+    left: plan.left,
     groups,
     assigned,
     payments: all.filter(payment => payment.date <= today),
-    bills: [
-      bill('Salary', SALARY, INCOME, 1),
-      bill('Landlord', -72000, '🏠 Rent', 2),
-      bill('City transport', -5200, '🚇 Travel pass', 3),
-      bill('Internet provider', -3999, '🌐 Internet and phone', 18),
-      bill('Film streaming', -1199, '🎬 Films and gigs', 20),
-      bill('Power company', -5800, '💡 Electricity', 22),
-      once('Dinner with Ada', -2800, '🍜 Eating out', 6),
-      once('Haircut', -1200, CLOTHES, 9),
-    ],
+    bills: plan.bills.map(({ payee, amount, category, ...when }): DemoBill => ({
+      payee,
+      amount,
+      category,
+      date:
+        'day' in when
+          ? next(when.day)
+          : monthUtils.addDays(today, when.daysAhead),
+      monthly: 'day' in when,
+    })),
     payInFour,
   };
 }
 
 /** Fills a new, empty budget file with the demo. */
-export async function fillDemoBudget(prefs: Partial<SyncedPrefs> = {}) {
-  const demo = demoBudget(monthUtils.currentDay());
+export async function fillDemoBudget(
+  prefs: Partial<SyncedPrefs> = {},
+  country: GwCountry | null = null,
+) {
+  const demo = demoBudget(monthUtils.currentDay(), country);
   const accountIds: Record<string, string> = {};
   const categoryIds: Record<string, string> = {};
   const payeeIds: Record<string, string> = {};
@@ -351,12 +228,11 @@ export async function fillDemoBudget(prefs: Partial<SyncedPrefs> = {}) {
             );
           }
         }
-        for (const [key, name, offbudget] of [
-          ['current', 'Current account', 0],
-          ['savings', 'Savings', 0],
-          ['investments', 'Investments', 1],
-        ] as const) {
-          accountIds[key] = await db.insertAccount({ name, offbudget });
+        for (const key of ['current', 'savings', 'investments'] as const) {
+          accountIds[key] = await db.insertAccount({
+            name: demo.accounts[key],
+            offbudget: key === 'investments' ? 1 : 0,
+          });
           await db.insertPayee({ name: '', transfer_acct: accountIds[key] });
         }
         const names = [...demo.payments, ...demo.bills].map(
@@ -387,11 +263,12 @@ export async function fillDemoBudget(prefs: Partial<SyncedPrefs> = {}) {
       await runMutator(async () => {
         const values: Record<string, string | undefined> = {
           ...prefs,
-          defaultCurrencyCode: 'EUR',
+          defaultCurrencyCode: demo.currency,
           currencySymbolPosition: 'before',
+          hideFraction: String(demo.hidesCents),
         };
         for (const group of demo.groups) {
-          for (const category of group.categories as DemoCategory[]) {
+          for (const category of group.categories) {
             if (category.target) {
               values[`guapwise-target-${categoryIds[category.name]}`] =
                 JSON.stringify(category.target);

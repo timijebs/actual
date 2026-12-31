@@ -9,12 +9,14 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 import { t } from 'i18next';
 
 import { resetApp, setAppState } from '#app/appSlice';
-import { formatsFor, starterSetup } from '#components/guapwise/starterSetup';
+import { currentCountry } from '#components/guapwise/country';
+import { demoFormats, starterSetup } from '#components/guapwise/starterSetup';
 import { closeModal, pushModal } from '#modals/modalsSlice';
 import {
   dropPrefsBeingLoaded,
   loadGlobalPrefs,
   loadPrefs,
+  whileBudgetCloses,
 } from '#prefs/prefsSlice';
 import { createAppAsyncThunk } from '#redux';
 import { signOut } from '#users/usersSlice';
@@ -121,11 +123,12 @@ export const closeBudget = createAppAsyncThunk(
   async (_, { dispatch, getState, extra: { queryClient } }) => {
     const prefs = getState().prefs.local;
     if (prefs && prefs.id) {
-      dropPrefsBeingLoaded();
-      dispatch(resetApp());
-      queryClient.clear();
-      dispatch(setAppState({ loadingText: t('Closing...') }));
-      await send('close-budget');
+      await whileBudgetCloses(async () => {
+        dispatch(resetApp());
+        queryClient.clear();
+        dispatch(setAppState({ loadingText: t('Closing...') }));
+        await send('close-budget');
+      });
       dispatch(setAppState({ loadingText: null }));
       if (localStorage.getItem('SharedArrayBufferOverride')) {
         window.location.reload();
@@ -179,7 +182,8 @@ export const createBudget = createAppAsyncThunk(
 
     if (demoMode) {
       await send('create-demo-budget', {
-        formats: formatsFor(navigator.language),
+        formats: demoFormats(),
+        country: currentCountry(),
       });
     } else {
       await send('create-budget', {

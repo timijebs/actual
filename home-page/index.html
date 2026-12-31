@@ -10,6 +10,8 @@
     />
     <meta name="theme-color" content="#181020" />
     <link rel="canonical" href="https://guapwise.eu/" />
+    <link rel="alternate" hreflang="en-NG" href="https://guapwise.eu/ng/" />
+    <link rel="alternate" hreflang="x-default" href="https://guapwise.eu/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://guapwise.eu/" />
     <meta property="og:title" content="GuapWise" />
@@ -171,7 +173,13 @@
           </ul>
           <div class="says needs-script">
             <span aria-live="polite" data-says>Nothing bought yet.</span>
-            <button type="button" class="cover" data-cover hidden>
+            <button
+              type="button"
+              class="cover"
+              data-cover
+              data-covered="Covered. The laptop waits a little longer."
+              hidden
+            >
               Take it from New laptop
             </button>
             <button type="button" data-again hidden>Start again</button>
@@ -357,6 +365,7 @@
             licence). Not affiliated with it.</span
           >
           <nav aria-label="Small print">
+            <a href="ng/">In naira</a>
             <a href="privacy.html">Privacy</a>
             <a href="legal.html">Legal notice</a>
             <a href="mailto:hello@guapwise.eu">hello@guapwise.eu</a>

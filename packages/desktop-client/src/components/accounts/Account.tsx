@@ -52,6 +52,7 @@ import { useHiddenMarketAccounts } from '#components/guapwise/useHoldings';
 import { usePayInNPlans } from '#components/guapwise/usePayInNMonth';
 import { useSidebarOnOpen } from '#components/guapwise/useSidebarOnOpen';
 import type { ViewRange, ViewSettings } from '#components/guapwise/ViewOptions';
+import { BANK_FILES } from '#components/modals/ImportTransactionsModal/utils';
 import type {
   TransactionTableColumn,
   TransactionTableColumnId,
@@ -726,7 +727,7 @@ class AccountInternal extends PureComponent<
         filters: [
           {
             name: t('Financial files'),
-            extensions: ['qif', 'ofx', 'qfx', 'csv', 'tsv', 'xml'],
+            extensions: BANK_FILES,
           },
         ],
       });

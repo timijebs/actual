@@ -55,6 +55,7 @@ import {
   uniqueBudgetName,
   validateBudgetName,
 } from '#server/util/budget-name';
+import type { GwCountry } from '#shared/guapwise-country';
 import { cleanToken, isPlanId } from '#shared/guapwise-token-import';
 import type {
   PlanChoice,
@@ -338,9 +339,12 @@ async function loadBudgetOnce(id: Budget['id']) {
 
 async function createDemoBudget({
   formats,
+  country,
 }: {
   /** GuapWise: how this browser writes dates and amounts. */
   formats?: StarterSetup['prefs'];
+  /** GuapWise: whose demo it is; none is the one in euros. */
+  country?: GwCountry | null;
 } = {}) {
   // Make sure the read only flag isn't leftover (normally it's
   // reset when signing in, but you don't have to sign in for the
@@ -352,6 +356,7 @@ async function createDemoBudget({
     testMode: true,
     testBudgetId: DEMO_BUDGET_ID,
     formats,
+    country,
   });
 }
 
@@ -523,6 +528,7 @@ async function createBudget({
   testBudgetId,
   starter,
   formats,
+  country,
 }: {
   budgetName?: Budget['name'];
   avoidUpload?: boolean;
@@ -532,6 +538,7 @@ async function createBudget({
   starter?: StarterSetup;
   /** GuapWise: the same formats, for the demo. */
   formats?: StarterSetup['prefs'];
+  country?: GwCountry | null;
 } = {}) {
   let id;
   if (testMode) {
@@ -588,7 +595,7 @@ async function createBudget({
   }
 
   if (id === DEMO_BUDGET_ID) {
-    await fillDemoBudget(formats);
+    await fillDemoBudget(formats, country);
   } else if (testMode) {
     await createTestBudget(mainApp.handlers);
   }

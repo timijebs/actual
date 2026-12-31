@@ -55,6 +55,7 @@
     "#components/guapwise/planUtils": "./src/components/guapwise/planUtils.ts",
     "#components/guapwise/ruleFromPayment": "./src/components/guapwise/ruleFromPayment.ts",
     "#components/guapwise/rulesList": "./src/components/guapwise/rulesList.ts",
+    "#components/guapwise/country": "./src/components/guapwise/country.ts",
     "#components/guapwise/demo": "./src/components/guapwise/demo.ts",
     "#components/guapwise/starterSetup": "./src/components/guapwise/starterSetup.ts",
     "#components/guapwise/tokens": "./src/components/guapwise/tokens.ts",

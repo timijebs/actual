@@ -171,6 +171,9 @@ global.Actual = {
         'application/csv',
         'application/vnd.ms-excel',
       ],
+      xlsx: [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ],
       // Safari on iOS requires explicit MIME/UTType values for some extensions to allow selection.
       qfx: [
         'application/vnd.intu.qfx',

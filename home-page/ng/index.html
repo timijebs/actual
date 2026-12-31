@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en-NG">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GuapWise Nigeria: a zero-based budget in naira</title>
+    <meta
+      name="description"
+      content="Salary comes every month, rent comes once a year. GuapWise is a free zero-based budgeting app in naira: rent, light, data, family and ajo get their share, until there’s ₦0 left to hand out."
+    />
+    <meta name="theme-color" content="#181020" />
+    <link rel="canonical" href="https://guapwise.eu/ng/" />
+    <link rel="alternate" hreflang="en-NG" href="https://guapwise.eu/ng/" />
+    <link rel="alternate" hreflang="x-default" href="https://guapwise.eu/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://guapwise.eu/ng/" />
+    <meta property="og:title" content="GuapWise Nigeria" />
+    <meta
+      property="og:description"
+      content="Salary comes every month. Rent comes once a year. A free zero-based budget in naira."
+    />
+    <meta
+      property="og:image"
+      content="https://guapwise.eu/ng/pictures/share.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../pictures/logo.svg" type="image/svg+xml" />
+    <link rel="icon" href="../pictures/icon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="../pictures/apple-touch-icon.png" />
+    <link
+      rel="preload"
+      href="../fonts/bricolage-grotesque.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="../home.css" />
+    <noscript>
+      <style>
+        .needs-script {
+          display: none !important;
+        }
+      </style>
+    </noscript>
+    <script src="../home.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    <header class="wrap top">
+      <a class="brand" href="./">
+        <img src="../pictures/logo.svg" alt="" width="44" height="44" />GuapWise
+      </a>
+      <nav aria-label="Main">
+        <a href="#yours">Where your budget lives</a>
+        <a href="#questions">Questions</a>
+        <a
+          class="demo-small"
+          href="https://guapwise.vercel.app/?country=ng&amp;demo"
+          >Try the demo</a
+        >
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="wrap opening">
+        <h1>Salary comes every month. Rent comes once a year.</h1>
+        <p class="lead">
+          GuapWise is a zero-based budget in naira: rent, light, data, family
+          and ajo each get their share of your money, until there’s ₦0 left to
+          hand out.
+        </p>
+        <div class="start">
+          <a
+            class="demo"
+            href="https://guapwise.vercel.app/?country=ng&amp;demo"
+            >Try the demo</a
+          >
+          <span>Free, no sign-up, made-up numbers.</span>
+        </div>
+
+        <div class="split naira">
+          <div class="split-total">
+            <span>In the bank</span><b class="money">₦1,762,800</b>
+          </div>
+          <div class="bar" aria-hidden="true">
+            <i class="later"></i><i class="spend"></i><i class="bills"></i
+            ><i class="free"></i>
+          </div>
+          <ul class="parts">
+            <li>
+              <i class="spend"></i>
+              <div>
+                <strong class="money">₦186,900 to spend</strong>
+                <small>Foodstuff, transport, eating out</small>
+              </div>
+            </li>
+            <li>
+              <i class="later"></i>
+              <div>
+                <strong class="money"
+                  ><span data-later>₦823,500</span> for later</strong
+                >
+                <small>Rainy days, a laptop, aso ebi</small>
+              </div>
+            </li>
+            <li>
+              <i class="bills"></i>
+              <div>
+                <strong class="money">₦739,900 for bills</strong>
+                <small>June’s rent, light, fuel, data</small>
+              </div>
+            </li>
+            <li>
+              <i class="free"></i>
+              <div>
+                <div aria-live="polite">
+                  <strong class="money"
+                    ><span data-free>₦12,500</span> unassigned</strong
+                  >
+                  <small data-free-says="That’s the zero in zero-based"
+                    >Place it and you’re at zero</small
+                  >
+                </div>
+                <button type="button" class="needs-script">
+                  Put it in rainy days
+                </button>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="shots">
+          <img
+            class="shot-laptop"
+            src="pictures/budget.webp"
+            width="2400"
+            height="1500"
+            loading="lazy"
+            alt="The GuapWise budget on a laptop: every category with what was assigned, spent and is still available"
+          />
+          <img
+            class="shot-phone"
+            src="pictures/phone-budget.webp"
+            width="780"
+            height="1688"
+            loading="lazy"
+            alt="The same budget on a phone"
+          />
+        </div>
+      </section>
+
+      <section class="wrap gap try pair pair-top">
+        <div>
+          <h2>Go on, buy something.</h2>
+          <p>
+            Each payment comes out of its own pot. When one runs dry, you choose
+            which other one pays.
+          </p>
+          <div class="shop needs-script">
+            <button type="button" data-buy="eat" data-price="350000">
+              Shawarma <span class="money">₦3,500</span>
+            </button>
+            <button type="button" data-buy="fun" data-price="650000">
+              Cinema <span class="money">₦6,500</span>
+            </button>
+            <button type="button" data-buy="clo" data-price="2500000">
+              Aso ebi <span class="money">₦25,000</span>
+            </button>
+          </div>
+        </div>
+        <div>
+          <ul class="pots">
+            <li>Eating out <b class="money" data-pot="eat">₦29,150</b></li>
+            <li>Enjoyment <b class="money" data-pot="fun">₦10,100</b></li>
+            <li>
+              Parties and aso ebi <b class="money" data-pot="clo">₦16,000</b>
+            </li>
+            <li>New laptop <b class="money" data-pot="lap">₦175,000</b></li>
+          </ul>
+          <div class="says needs-script">
+            <span aria-live="polite" data-says>Nothing bought yet.</span>
+            <button
+              type="button"
+              class="cover"
+              data-cover
+              data-covered="Covered. The laptop waits a little longer."
+              hidden
+            >
+              Take it from New laptop
+            </button>
+            <button type="button" data-again hidden>Start again</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap gap pair">
+        <div>
+          <h2>Rent, one month at a time.</h2>
+          <p>
+            Say when it’s due. GuapWise turns ₦1,200,000 in June into ₦100,000 a
+            month, and tells you when you fall behind. School fees work the same
+            way.
+          </p>
+        </div>
+        <img
+          class="instalments"
+          src="pictures/rent.webp"
+          width="764"
+          height="738"
+          loading="lazy"
+          alt="The rent target: ₦1,200,000 every year by 30 June, with this month’s ₦100,000 put in"
+        />
+      </section>
+
+      <section class="wrap gap gap-below">
+        <h2>Will the money last until salary?</h2>
+        <p>
+          Your bills and your salary sit on one calendar, with what’s left each
+          evening.
+        </p>
+        <img
+          class="calendar calendar-start"
+          src="pictures/calendar.webp"
+          width="2600"
+          height="342"
+          loading="lazy"
+          alt="A week of the bills calendar: salary on the 1st, then data, money for Mum and an instalment, with what’s left each evening"
+        />
+      </section>
+
+      <section class="forecast">
+        <div class="wrap">
+          <h2>Try next month before it happens.</h2>
+          <p>
+            Flip the switch and the app turns blue. Add the salary you expect,
+            move money around, see if it works. Your real budget stays as you
+            left it.
+          </p>
+          <div class="forecast-frame">
+            <img
+              src="pictures/forecast.webp"
+              width="2200"
+              height="1375"
+              loading="lazy"
+              alt="February planned in forecast mode, with ₦480,000 of expected money and every category funded"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap gap gap-below pair">
+        <div>
+          <h2>Done before you’ve left the shop.</h2>
+          <p>
+            Type the amount and tap the place. GuapWise remembers the category
+            and tells you what’s left in it.
+          </p>
+        </div>
+        <img
+          class="quick"
+          src="pictures/phone-add.webp"
+          width="780"
+          height="1688"
+          loading="lazy"
+          alt="Adding ₦3,500 at a shawarma place on a phone: ₦25,650 left in Eating out"
+        />
+      </section>
+
+      <section class="note" aria-label="A note from the maker">
+        <div>
+          <div class="wrap pair">
+            <blockquote>
+              I built GuapWise for myself. It’s free, it’s early, and you will
+              find rough edges. Tell me what breaks.
+            </blockquote>
+            <p>
+              Ibk<br /><a href="mailto:hello@guapwise.eu">hello@guapwise.eu</a>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap gap" id="yours">
+        <h2>Your budget lives with you.</h2>
+        <div class="pair ways">
+          <div>
+            <h3>In your browser</h3>
+            <p>Ready now</p>
+            <ul>
+              <li>Free, with no account</li>
+              <li>Kept on your device, where I can’t see it</li>
+              <li>Opens without data once it’s loaded</li>
+              <li>Payments typed in, or from your bank’s file</li>
+              <li>One device: laptop and phone don’t share</li>
+            </ul>
+          </div>
+          <div class="server">
+            <h3>On your own server</h3>
+            <p>If you like setting things up</p>
+            <ul>
+              <li>Free app, on a server you run</li>
+              <li>One budget on laptop and phone</li>
+              <li>No automatic link to Nigerian banks yet</li>
+              <li>A step-by-step guide in the app</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap gap pair pair-top questions" id="questions">
+        <h2>Questions</h2>
+        <div>
+          <details>
+            <summary>What is zero-based budgeting?</summary>
+            <p>
+              You plan only the money you already have, and you plan all of it,
+              until ₦0 is unassigned. That doesn’t mean spending it all: savings
+              get their share too.
+            </p>
+          </details>
+          <details>
+            <summary>Can I bring my budget from another app?</summary>
+            <p>
+              Yes. Choose “Bring my budget over” and your categories, targets
+              and past payments come along.
+            </p>
+          </details>
+          <details>
+            <summary>Does it connect to my bank?</summary>
+            <p>
+              Not automatically: no Nigerian bank can be linked yet. You can
+              drop in the Excel or CSV statement your bank gives you. A PDF
+              doesn’t work.
+            </p>
+          </details>
+          <details>
+            <summary>Will my bank’s statement work?</summary>
+            <p>
+              Kuda and GTBank say they offer Excel, which GuapWise reads. No
+              real statement has been tried yet, so check the list before you
+              import, and <a href="mailto:hello@guapwise.eu">tell me</a> how it
+              went.
+            </p>
+          </details>
+          <details>
+            <summary>What if I lose my phone or laptop?</summary>
+            <p>
+              In Chrome or Edge, pick a folder and GuapWise saves a copy there
+              every day you use it. Make it a cloud folder and you’re covered.
+              Other browsers remind you to save one.
+            </p>
+          </details>
+          <details>
+            <summary>Why is it free?</summary>
+            <p>
+              It runs on your device or your server, so it costs me next to
+              nothing. It’s built on Actual Budget, which is open source.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <div class="bye">
+          <img
+            src="../pictures/logo.svg"
+            alt=""
+            width="112"
+            height="112"
+            loading="lazy"
+          />
+          <p>Have a look around first.</p>
+          <a
+            class="demo"
+            href="https://guapwise.vercel.app/?country=ng&amp;demo"
+            >Try the demo</a
+          >
+        </div>
+        <div class="small">
+          <span
+            >Built on <a href="https://actualbudget.org">Actual Budget</a> (MIT
+            licence). Not affiliated with it.</span
+          >
+          <nav aria-label="Small print">
+            <a href="../">In euros</a>
+            <a href="../privacy.html">Privacy</a>
+            <a href="../legal.html">Legal notice</a>
+            <a href="mailto:hello@guapwise.eu">hello@guapwise.eu</a>
+          </nav>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -10,19 +10,23 @@ import * as db from '#server/db';
 import { handlers } from '#server/main';
 import { runHandler } from '#server/mutators';
 import * as sheet from '#server/sheet';
+import { evaluateTarget } from '#shared/guapwise-targets';
 import * as monthUtils from '#shared/months';
 import { q } from '#shared/query';
 
-import { demoBudget, LEFT_TO_PLACE } from './guapwise-demo';
+import { demoBudget } from './guapwise-demo';
 
 const DAYS = Array.from({ length: 800 }, (_, i) =>
   monthUtils.addDays('2026-12-31', i),
 );
 
-describe('the demo, whatever day it is opened', () => {
+describe.each([
+  { name: 'in euros', country: null },
+  { name: 'in naira', country: 'NG' as const },
+])('the demo $name, whatever day it is opened', ({ country }) => {
   it('never overspends a category, nor an account', () => {
     for (const today of DAYS) {
-      const { assigned, payments, payInFour } = demoBudget(today);
+      const { assigned, payments, payInFour } = demoBudget(today, country);
       const spent = [
         ...payments,
         // Paid in four: the first of the four payments
@@ -53,9 +57,18 @@ describe('the demo, whatever day it is opened', () => {
     }
   });
 
+  it('puts aside something for a rainy day every month', () => {
+    for (const today of DAYS) {
+      for (const { month, amounts } of demoBudget(today, country).assigned) {
+        const rest = amounts.find(({ name }) => name === '🛟 Rainy days');
+        expect(rest?.amount, `${month}, on ${today}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('has the past behind it and its bills ahead', () => {
     for (const today of DAYS) {
-      const { payments, bills, payInFour } = demoBudget(today);
+      const { payments, bills, payInFour } = demoBudget(today, country);
       expect(payments.every(payment => payment.date <= today)).toBe(true);
       expect(bills.every(bill => bill.date > today)).toBe(true);
       const latest = monthUtils.addDays(today, 31);
@@ -64,6 +77,35 @@ describe('the demo, whatever day it is opened', () => {
     }
   });
 });
+
+/** Which categories still ask for money this month. */
+async function targetNeeds() {
+  const month = monthUtils.currentMonth();
+  const sheetName = monthUtils.sheetForMonth(month);
+  const prefs = await runHandler(handlers['preferences/get']);
+  const categories = (await db.getCategories()).filter(c => !c.is_income);
+  const needs: Array<[string, number]> = [];
+  for (const { id, name } of categories) {
+    const cell = (key: string) =>
+      Number(sheet.getCellValue(sheetName, `${key}-${id}`));
+    const target = prefs[`guapwise-target-${id}`];
+    const balance = cell('leftover');
+    const budgeted = cell('budget');
+    const need = target
+      ? evaluateTarget(JSON.parse(target), {
+          month,
+          currentMonth: month,
+          budgeted,
+          carried: balance - budgeted - cell('sum-amount'),
+          balance,
+        }).need
+      : 0;
+    if (need > 0) {
+      needs.push([name, need]);
+    }
+  }
+  return { categories, needs };
+}
 
 describe('the demo budget', () => {
   let folder: string;
@@ -90,7 +132,7 @@ describe('the demo budget', () => {
         formats: { dateFormat: 'dd/MM/yyyy' },
       });
       const month = monthUtils.sheetForMonth(monthUtils.currentMonth());
-      expect(sheet.getCellValue(month, 'to-budget')).toBe(LEFT_TO_PLACE);
+      expect(sheet.getCellValue(month, 'to-budget')).toBe(3707);
 
       const categories = (await db.getCategories()).filter(c => !c.is_income);
       expect(categories).toHaveLength(13);
@@ -120,4 +162,21 @@ describe('the demo budget', () => {
       expect(plans[0]).toMatchObject({ paidCount: 1, leftAmount: 8700 });
     },
   );
+
+  it('opens in Nigeria with naira, Nigerian categories and one of them short', async () => {
+    MockDate.set('2027-01-14T12:00:00');
+    await runHandler(handlers['create-demo-budget'], { country: 'NG' });
+    const prefs = await runHandler(handlers['preferences/get']);
+    expect(prefs).toMatchObject({
+      defaultCurrencyCode: 'NGN',
+      currencySymbolPosition: 'before',
+    });
+    const month = monthUtils.sheetForMonth(monthUtils.currentMonth());
+    expect(sheet.getCellValue(month, 'to-budget')).toBe(1250000);
+
+    const { categories, needs } = await targetNeeds();
+    expect(categories).toHaveLength(15);
+    // The yearly rent is on course: this month's part is in
+    expect(needs).toEqual([['🎊 Parties and aso ebi', 500000]]);
+  });
 });

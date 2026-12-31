@@ -3,6 +3,7 @@ import { Trans } from 'react-i18next';
 import {
   Example,
   GuideLink,
+  InNigeria,
   More,
   OnComputer,
   OnPhone,
@@ -396,6 +397,14 @@ export function MoneyForLater() {
           month.
         </Trans>
       </Example>
+      <InNigeria>
+        <Example>
+          <Trans>
+            Rent of ₦1,200,000 a year is ₦100,000 a month. School fees and aso
+            ebi work the same way.
+          </Trans>
+        </Example>
+      </InNigeria>
       <P>
         <Trans>GuapWise does the sum for you:</Trans>
       </P>
