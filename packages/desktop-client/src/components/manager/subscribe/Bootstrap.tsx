@@ -13,6 +13,7 @@ import { createBudget } from '#budgetfiles/budgetfilesSlice';
 import { useRefreshLoginMethods } from '#components/ServerContext';
 import { useNavigate } from '#hooks/useNavigate';
 import { useDispatch } from '#redux';
+import { loggedIn } from '#users/usersSlice';
 
 import { Title, useBootstrapped } from './common';
 import {
@@ -55,13 +56,19 @@ export function Bootstrap() {
 
   async function onSetPassword(password) {
     setError(null);
-    const { error } = await send('subscribe-bootstrap', { password });
+    const { error, isSignedIn } = await send('subscribe-bootstrap', {
+      password,
+    });
 
     if (error) {
       setError(error);
     } else {
       await refreshLoginMethods();
-      void navigate('/login');
+      if (isSignedIn) {
+        dispatch(loggedIn());
+      } else {
+        void navigate('/login');
+      }
     }
   }
 

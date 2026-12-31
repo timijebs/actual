@@ -2,9 +2,11 @@ import { send } from '@actual-app/core/platform/client/connection';
 import type { Handlers } from '@actual-app/core/types/handlers';
 import { createSlice } from '@reduxjs/toolkit';
 import type { PayloadAction } from '@reduxjs/toolkit';
+import { t } from 'i18next';
 
 import { resetApp } from '#app/appSlice';
 import { closeBudget, loadAllFiles } from '#budgetfiles/budgetfilesSlice';
+import { addNotification } from '#notifications/notificationsSlice';
 import { loadGlobalPrefs } from '#prefs/prefsSlice';
 import { createAppAsyncThunk } from '#redux';
 
@@ -12,9 +14,15 @@ const sliceName = 'user';
 
 export const getUserData = createAppAsyncThunk(
   `${sliceName}/getUserData`,
-  async (_, { dispatch }) => {
+  async (_, { dispatch, getState }) => {
     const data = await send('subscribe-get-user');
+    const wasSignedIn = getState().user.data !== null;
     dispatch(loadUserData({ data }));
+    // GuapWise: signed out from another device, with the budget open here.
+    // It would look as if the server were offline, and never sync again.
+    if (data === null && wasSignedIn && getState().prefs.local?.id) {
+      await dispatch(signedOutElsewhere());
+    }
     return data;
   },
 );
@@ -45,6 +53,7 @@ export const loggedIn = createAppAsyncThunk(
 export const signOut = createAppAsyncThunk(
   `${sliceName}/signOut`,
   async (_, { dispatch }) => {
+    dispatch(loadUserData({ data: null }));
     await send('subscribe-sign-out');
 
     void dispatch(getUserData());
@@ -52,6 +61,29 @@ export const signOut = createAppAsyncThunk(
     void dispatch(closeBudget());
     // Handled in budgetSlice
     // dispatch({ type: constants.SIGN_OUT });
+  },
+);
+
+/** GuapWise: the server no longer accepts this device's sign-in. */
+export const signedOutElsewhere = createAppAsyncThunk(
+  `${sliceName}/signedOutElsewhere`,
+  async (_, { dispatch }) => {
+    await dispatch(signOut());
+    // After the budget is closed, which clears every notification
+    await dispatch(closeBudget());
+    dispatch(
+      addNotification({
+        notification: {
+          id: 'signed-out-elsewhere',
+          type: 'warning',
+          sticky: true,
+          title: t('This device was signed out'),
+          message: t(
+            'Sign in with your server password to carry on. Changes you made here that were not sent yet are kept, and go out then.',
+          ),
+        },
+      }),
+    );
   },
 );
 

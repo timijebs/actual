@@ -18,7 +18,7 @@ import { payeeQueries } from './payees';
 import { loadPrefs } from './prefs/prefsSlice';
 import type { AppStore } from './redux/store';
 import { dashboardQueries, reportQueries } from './reports';
-import { getUserData, signOut } from './users/usersSlice';
+import { getUserData, signedOutElsewhere } from './users/usersSlice';
 
 // Tables whose changes can move the budget's month bounds. `preferences`
 // holds the synced budget type.
@@ -463,7 +463,7 @@ export function listenForSyncEvent(store: AppStore, queryClient: QueryClient) {
           break;
         case 'token-expired':
           notif = null;
-          void store.dispatch(signOut());
+          void store.dispatch(signedOutElsewhere());
           break;
         default:
           console.trace('unknown error', event);
