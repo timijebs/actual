@@ -31,6 +31,10 @@ export class ConfigurationPage {
   /** What a visitor gets: GuapWise's own demo. */
   async createDemoFile() {
     await this.page.getByRole('button', { name: 'Try the demo' }).click();
+    // The demo opens with its own welcome
+    await this.page
+      .getByRole('button', { name: 'Let me look around' })
+      .click({ timeout: 30_000 });
     const budgetPage = new BudgetPage(this.page);
     await budgetPage.waitFor();
     return budgetPage;
