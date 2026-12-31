@@ -77,7 +77,9 @@ test.describe('Mobile Accounts', () => {
     await expect(
       accountPage.transactions.filter({ hasNotText: 'Kroger' }),
     ).toHaveCount(0);
-    const searchedCount = await accountPage.transactions.count();
+    // Not how many rows: the list draws only those that fit the screen, and
+    // one more once its size settles.
+    const firstFound = await accountPage.transactions.first().innerText();
 
     await accountPage.transactions.first().click();
     const transactionPage = new MobileTransactionEntryPage(page);
@@ -88,7 +90,12 @@ test.describe('Mobile Accounts', () => {
 
     await expect(accountPage.searchBox).toHaveValue('Kroger');
     await expect(page).toHaveURL(/[?&]search=Kroger/);
-    await expect(accountPage.transactions).toHaveCount(searchedCount);
+    await expect(accountPage.transactions.first()).toHaveText(firstFound, {
+      useInnerText: true,
+    });
+    await expect(
+      accountPage.transactions.filter({ hasNotText: 'Kroger' }),
+    ).toHaveCount(0);
   });
 
   test('selects the last search result while the selection bar is shown', async () => {

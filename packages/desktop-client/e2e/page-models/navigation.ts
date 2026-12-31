@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
 import { AccountPage } from './account-page';
@@ -101,7 +102,11 @@ export class Navigation {
   async goToAccountPage(accountName: string) {
     await (await this.accountInSidebar(accountName)).click();
 
-    return new AccountPage(this.page);
+    // The account before stays on screen for a moment, and what is filtered
+    // there goes when the new one comes
+    const accountPage = new AccountPage(this.page);
+    await expect(accountPage.accountName).toHaveText(new RegExp(accountName));
+    return accountPage;
   }
 
   async goToBudgetPage() {
