@@ -51,6 +51,7 @@
         <img src="pictures/logo.svg" alt="" width="44" height="44" />GuapWise
       </a>
       <nav aria-label="Main">
+        <a href="#ai">Your own AI</a>
         <a href="#yours">Where your budget lives</a>
         <a href="#questions">Questions</a>
         <a class="demo-small" href="https://app.guapwise.eu/?demo"
@@ -69,22 +70,77 @@
         </p>
         <div class="start">
           <a class="demo" href="https://app.guapwise.eu/?demo">Try the demo</a>
-          <span>Free, no sign-up, made-up numbers.</span>
+          <a class="own" href="https://app.guapwise.eu/">Start my own</a>
+          <span>Free, no sign-up. A short guide shows you around.</span>
         </div>
 
         <div class="split">
           <div class="split-total">
-            <span>In the bank</span><b class="money">€3,779.27</b>
+            <span>In the bank</span><b class="money" data-total>€3,779.27</b>
           </div>
           <div class="bar" aria-hidden="true">
             <i class="later"></i><i class="spend"></i><i class="bills"></i
             ><i class="free"></i>
           </div>
+          <div class="hand needs-script">
+            <p aria-live="polite" data-hand-says>
+              €37.07 has no place yet. Where should it go?
+            </p>
+            <div>
+              <button
+                type="button"
+                data-to="later"
+                data-done="Rainy days it is. €0 left to place: that’s the zero in zero-based."
+              >
+                Rainy days
+              </button>
+              <button
+                type="button"
+                data-to="later"
+                data-done="Lisbon gets closer. €0 left to place: that’s the zero in zero-based."
+              >
+                Lisbon in June
+              </button>
+              <button
+                type="button"
+                data-to="spend"
+                data-done="Enjoy it. €0 left to place: that’s the zero in zero-based."
+              >
+                A nice dinner
+              </button>
+              <button
+                type="button"
+                class="next"
+                data-payday="176000"
+                data-says="€1,760 came in. Until you place it, it’s just a big number."
+                hidden
+              >
+                Now it’s payday: +€1,760
+              </button>
+              <button
+                type="button"
+                class="next"
+                data-share
+                data-bills="86999"
+                data-spend="52500"
+                data-later="36501"
+                data-says="€870 for bills, €525 to live on, €365 for later. Back at zero."
+                hidden
+              >
+                Share it out
+              </button>
+              <button type="button" class="plain" data-over hidden>
+                Start over
+              </button>
+            </div>
+          </div>
           <ul class="parts">
             <li>
               <i class="spend"></i>
               <div>
-                <strong class="money">€424.21 to spend</strong>
+                <strong class="money"
+                  ><span data-spend>€424.21</span> to spend</strong
+                >
                 <small>Groceries, eating out, coffee</small>
               </div>
             </li>
@@ -100,24 +156,21 @@
             <li>
               <i class="bills"></i>
               <div>
-                <strong class="money">€97.99 for bills</strong>
+                <strong class="money"
+                  ><span data-bills>€97.99</span> for bills</strong
+                >
                 <small>Electricity, internet and phone</small>
               </div>
             </li>
             <li>
               <i class="free"></i>
               <div>
-                <div aria-live="polite">
-                  <strong class="money"
-                    ><span data-free>€37.07</span> unassigned</strong
-                  >
-                  <small data-free-says="That’s the zero in zero-based"
-                    >Place it and you’re at zero</small
-                  >
-                </div>
-                <button type="button" class="needs-script">
-                  Put it in rainy days
-                </button>
+                <strong class="money"
+                  ><span data-free>€37.07</span> unassigned</strong
+                >
+                <small data-placed="All of it has a place"
+                  >Waiting for a place</small
+                >
               </div>
             </li>
           </ul>
@@ -148,7 +201,7 @@
           <h2>Go on, buy something.</h2>
           <p>
             Each payment comes out of its own pot. When one runs dry, you choose
-            which other one pays.
+            which other one helps out.
           </p>
           <div class="shop needs-script">
             <button type="button" data-buy="eat" data-price="1450">
@@ -159,6 +212,9 @@
             </button>
             <button type="button" data-buy="clo" data-price="8900">
               Trainers <span class="money">€89.00</span>
+            </button>
+            <button type="button" data-buy="eat" data-price="12000">
+              Dinner for five <span class="money">€120.00</span>
             </button>
           </div>
         </div>
@@ -171,16 +227,123 @@
           </ul>
           <div class="says needs-script">
             <span aria-live="polite" data-says>Nothing bought yet.</span>
-            <button
-              type="button"
-              class="cover"
-              data-cover
-              data-covered="Covered. The laptop waits a little longer."
+            <span
+              class="helpers"
+              data-helpers="Take it from"
+              data-covered="Covered."
+              data-none="No pot can help out any more. Good to know before the bank tells you."
               hidden
-            >
-              Take it from New laptop
-            </button>
+            ></span>
             <button type="button" data-again hidden>Start again</button>
+            <a href="https://app.guapwise.eu/?demo" data-more hidden
+              >Try it with a whole budget</a
+            >
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap gap pair pair-top ai" id="ai">
+        <div>
+          <h2>Ask your own AI about your money.</h2>
+          <p>
+            Link the Claude or ChatGPT you already use. It answers from your
+            real budget, and can sort, add and move things if you let it.
+          </p>
+          <ul class="facts">
+            <li>It can only look, until you allow changes</li>
+            <li>Hide any account from it</li>
+            <li>Undo any change it made</li>
+          </ul>
+          <p class="aside">
+            For GuapWise <a href="#yours">on your own server</a>. The demo and
+            the browser version don’t have it.
+          </p>
+        </div>
+        <div class="chat">
+          <p class="chat-top">An example, with the budget above</p>
+          <div class="chat-log" aria-live="polite">
+            <div class="on" data-chat="afford">
+              <p class="me">Can I afford trainers for €89?</p>
+              <div class="reply">
+                <p>
+                  Not from Clothes alone. It has €19.24, so you’re €69.76 short.
+                  New laptop has €770.00. Shall I take it from there?
+                </p>
+                <button type="button" class="needs-script" data-yes>
+                  Yes, move it
+                </button>
+              </div>
+              <p class="me" data-then>Yes, move it</p>
+              <div class="reply" data-then>
+                <p>
+                  Done. Clothes can pay for them, and New laptop still has
+                  €700.24. You can undo this in GuapWise.
+                </p>
+              </div>
+            </div>
+            <div data-chat="went">
+              <p class="me">Where did my money go this month?</p>
+              <div class="reply">
+                <p>€1,042.85 so far. The biggest:</p>
+                <ul>
+                  <li>
+                    <span>Rent</span><b class="money">€720.00</b
+                    ><i style="width: 100%"></i>
+                  </li>
+                  <li>
+                    <span>Groceries</span><b class="money">€126.73</b
+                    ><i style="width: 17.6%"></i>
+                  </li>
+                  <li>
+                    <span>Eating out</span><b class="money">€53.12</b
+                    ><i style="width: 7.4%"></i>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div data-chat="payday">
+              <p class="me">Will I make it to payday?</p>
+              <div class="reply">
+                <p>
+                  Yes. After the bills you have planned, €3,600 is left on the
+                  evening of the 27th. Your salary comes on the 29th.
+                </p>
+              </div>
+            </div>
+            <div data-chat="receipt">
+              <p class="me">
+                Add this receipt<small>🧾 A photo of the receipt</small>
+              </p>
+              <div class="reply">
+                <p>
+                  €23.40 at the supermarket. I’d split it: €17.90 for Groceries
+                  and €5.50 for Birthdays, for the card. Add it?
+                </p>
+                <button type="button" data-yes>Yes, add it</button>
+              </div>
+              <p class="me" data-then>Yes, add it</p>
+              <div class="reply" data-then>
+                <p>Added. €136.91 left for Groceries.</p>
+              </div>
+            </div>
+          </div>
+          <div
+            class="asks needs-script"
+            aria-label="Ask something"
+            role="group"
+          >
+            <button type="button" data-ask="afford" aria-pressed="true">
+              Can I afford trainers for €89?
+            </button>
+            <button type="button" data-ask="went" aria-pressed="false">
+              Where did my money go this month?
+            </button>
+            <button type="button" data-ask="payday" aria-pressed="false">
+              Will I make it to payday?
+            </button>
+            <button type="button" data-ask="receipt" aria-pressed="false">
+              Add this receipt
+            </button>
           </div>
         </div>
       </section>
@@ -219,7 +382,7 @@
         </div>
       </section>
 
-      <section class="forecast">
+      <section class="forecast" id="forecast">
         <div class="wrap">
           <h2>Try next month before it happens.</h2>
           <p>
@@ -227,7 +390,23 @@
             money around, see if it works. Your real budget stays as you left
             it.
           </p>
+          <div class="flip needs-script">
+            <button type="button" role="switch" aria-checked="true" data-flip>
+              Forecast<i aria-hidden="true"></i>
+            </button>
+            <span data-flip-says data-off="January, as it is. Flip it."
+              >February, as it could be.</span
+            >
+          </div>
           <div class="forecast-frame">
+            <img
+              class="now"
+              src="pictures/budget.webp"
+              width="2400"
+              height="1500"
+              loading="lazy"
+              alt=""
+            />
             <img
               src="pictures/forecast.webp"
               width="2200"
@@ -257,6 +436,102 @@
         />
       </section>
 
+      <section class="wrap gap-below number needs-script" id="your-number">
+        <h2>Now with your own number.</h2>
+        <p>Type what’s in your bank today. It stays on this page.</p>
+        <div class="pair pair-top">
+          <form data-number>
+            <label class="bank"
+              ><span>In the bank</span
+              ><span class="amount"
+                ><span aria-hidden="true">€</span
+                ><input
+                  name="bank"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  value="1,800" /></span
+            ></label>
+            <label
+              ><span>Bills before payday</span
+              ><output class="money" data-bills></output
+              ><input type="range" name="bills" min="0" max="100" value="36"
+            /></label>
+            <label
+              ><span>For later: gifts, trips, rainy days</span
+              ><output class="money" data-later></output
+              ><input type="range" name="later" min="0" max="100" value="11"
+            /></label>
+            <label
+              ><span>Days until payday</span
+              ><output class="money" data-days></output
+              ><input type="range" name="days" min="1" max="31" value="17"
+            /></label>
+          </form>
+          <div class="answer">
+            <div class="bar" aria-hidden="true">
+              <i class="later"></i><i class="bills"></i><i class="spend"></i>
+            </div>
+            <p aria-live="polite">
+              <b class="money" data-day></b
+              ><span
+                data-day-says
+                data-ok="a day until payday"
+                data-short="short before payday. Better to know today."
+              ></span>
+            </p>
+            <a class="demo" href="https://app.guapwise.eu/"
+              >Start my own budget</a
+            >
+            <small
+              >Free, no sign-up. A guide walks you through the first
+              month.</small
+            >
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap gap-below">
+        <h2>Also in there.</h2>
+        <dl class="also">
+          <div>
+            <dt>Targets that bend</dt>
+            <dd>Every two weeks, by a date, or only up to a limit.</dd>
+          </div>
+          <div>
+            <dt>Refunds</dt>
+            <dd>What a shop owes you stays on a list until it arrives.</dd>
+          </div>
+          <div>
+            <dt>Shared bills</dt>
+            <dd>You paid for everyone? Split off what they owe you.</dd>
+          </div>
+          <div>
+            <dt>Loans</dt>
+            <dd>See when it ends, and what paying a bit extra saves.</dd>
+          </div>
+          <div>
+            <dt>Money abroad</dt>
+            <dd>An account in another currency, counted at today’s rate.</dd>
+          </div>
+          <div>
+            <dt>Insights</dt>
+            <dd>Where it went, what you own, how long it would last.</dd>
+          </div>
+          <div>
+            <dt>Hidden amounts</dt>
+            <dd>One tap before you open it on the bus.</dd>
+          </div>
+          <div>
+            <dt>Undo</dt>
+            <dd>Every change, one step at a time.</dd>
+          </div>
+          <div>
+            <dt>Guides</dt>
+            <dd>Short ones that point at the right button on your screen.</dd>
+          </div>
+        </dl>
+      </section>
+
       <section class="note" aria-label="A note from the maker">
         <div>
           <div class="wrap pair">
@@ -283,6 +558,7 @@
               <li>Payments typed in, or from your bank’s file</li>
               <li>One device: laptop and phone don’t share</li>
             </ul>
+            <a href="https://app.guapwise.eu/">Start my own</a>
           </div>
           <div class="server">
             <h3>On your own server</h3>
@@ -290,9 +566,15 @@
             <ul>
               <li>Free app, on a server you run</li>
               <li>One budget on laptop and phone</li>
+              <li>Your own AI, linked to it</li>
+              <li>Shares and funds at today’s price</li>
               <li>Payments arrive from European banks</li>
               <li>A step-by-step guide in the app</li>
             </ul>
+            <a
+              href="https://github.com/timijebs/actual/blob/master/docs/guapwise/own-server-guide.md"
+              >Read the server guide</a
+            >
           </div>
         </div>
       </section>
@@ -324,6 +606,15 @@
             </p>
           </details>
           <details>
+            <summary>Which AI can I link?</summary>
+            <p>
+              Claude and ChatGPT, on your own server. Claude’s free plan takes
+              one linked app; ChatGPT doesn’t offer it on every plan. Gemini
+              allows it only in the US for now, and I haven’t tried it. What
+              your AI looks up goes to the company behind it.
+            </p>
+          </details>
+          <details>
             <summary>What if I lose my laptop?</summary>
             <p>
               In Chrome or Edge, pick a folder and GuapWise saves a copy there
@@ -352,7 +643,7 @@
             height="112"
             loading="lazy"
           />
-          <p>Have a look around first.</p>
+          <p>Two minutes with a made-up budget, and you’ll know.</p>
           <a class="demo" href="https://app.guapwise.eu/?demo">Try the demo</a>
         </div>
         <div class="small">

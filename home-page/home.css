@@ -200,6 +200,14 @@ button {
   font-weight: 600;
   text-decoration: none;
 }
+.start .own {
+  padding: 10px 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.start span {
+  flex-basis: 100%;
+}
 .demo:hover {
   background: #e8c04f;
   color: var(--on-gold);
@@ -262,20 +270,19 @@ footer .wrap {
 
 /* The money, split until nothing is left over */
 .split {
-  /* How wide each part is: the amounts written under the bar */
+  /* How wide each part is: the amounts written under the bar. home.js
+     changes them. */
   --later: 3220;
-  --later-placed: 3257;
   --spend: 424;
   --bills: 98;
   --free: 37;
   margin-top: clamp(56px, 8vw, 96px);
 }
 .split.naira {
-  --later: 8235;
-  --later-placed: 8360;
-  --spend: 1869;
-  --bills: 7399;
-  --free: 125;
+  --later: 823500;
+  --spend: 186900;
+  --bills: 739900;
+  --free: 12500;
 }
 .split-total {
   display: flex;
@@ -300,6 +307,7 @@ footer .wrap {
   transition:
     flex-grow 500ms cubic-bezier(0.2, 0.8, 0.2, 1),
     margin 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  overflow: hidden;
 }
 .bar .later {
   flex: var(--later) 1 0;
@@ -317,14 +325,7 @@ footer .wrap {
   min-width: 6px;
   border-radius: 4px 14px 14px 4px;
 }
-.placed .bar .later {
-  flex-grow: var(--later-placed);
-}
-.placed .bar .bills {
-  border-radius: 4px 14px 14px 4px;
-}
-.placed .bar .free {
-  flex-grow: 0;
+.bar .free.gone {
   min-width: 0;
   margin-left: -6px;
 }
@@ -373,13 +374,46 @@ footer .wrap {
   color: var(--quiet);
   font-size: 16px;
 }
-.parts button {
-  min-height: 44px;
-  margin-top: 10px;
-  padding: 0 16px;
-  border-radius: 12px;
+/* The question under the bar, and its answers */
+.hand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  /* Room for two lines, so the page doesn't jump */
+  min-height: 104px;
+  margin: 20px 0 8px;
+}
+.hand p {
+  flex: 1 1 340px;
+  font: 600 clamp(20px, 2.2vw, 25px) / 1.25 var(--display);
+  text-wrap: balance;
+}
+.hand div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.hand button,
+.asks button,
+.helpers button {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 14px;
   background: var(--raised);
-  color: var(--gold-text);
+  color: var(--text);
+}
+.hand .next {
+  background: var(--gold);
+  color: var(--on-gold);
+}
+.hand .next:hover {
+  background: var(--gold-text);
+}
+.hand .plain {
+  background: none;
+  color: var(--lilac);
 }
 
 /* Pictures of the app */
@@ -443,7 +477,9 @@ footer .wrap {
   font-size: 17px;
 }
 .shop button:hover,
-.parts button:hover {
+.hand button:not(.next, .plain):hover,
+.asks button:hover,
+.helpers button:hover {
   background: #4a385a;
 }
 .shop span {
@@ -491,7 +527,7 @@ footer .wrap {
   align-items: center;
   align-content: flex-start;
   gap: 10px 16px;
-  min-height: 108px;
+  min-height: 156px;
   padding: 16px 24px 0;
   color: var(--soft);
 }
@@ -501,20 +537,178 @@ footer .wrap {
   background: none;
   color: var(--lilac);
 }
-.says .cover {
-  padding: 0 18px;
-  border-radius: 12px;
+.says .helpers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.says .helpers button {
+  padding: 0 16px;
   background: var(--gold);
   color: var(--on-gold);
+}
+.says .helpers button:hover {
+  background: var(--gold-text);
+}
+.says a {
+  padding: 10px 0;
+  font-weight: 600;
 }
 [hidden] {
   display: none !important;
 }
 
+/* The example talk with an AI */
+.ai {
+  gap: 40px 72px;
+}
+.facts {
+  display: grid;
+  gap: 14px;
+  margin-top: 28px;
+  padding: 0;
+  font-weight: 500;
+  list-style: none;
+}
+.facts li {
+  padding-left: 18px;
+  border-left: 3px solid var(--lilac);
+}
+.ai .aside {
+  margin-top: 28px;
+  color: var(--quiet);
+  font-size: 16px;
+}
+.chat {
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 22px;
+  background: var(--card);
+}
+.chat-top {
+  margin-bottom: 18px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+/* Every talk sits in the same place, so the box keeps the size of the
+   longest */
+.chat-log {
+  display: grid;
+  font-size: 17px;
+  line-height: 1.45;
+}
+.chat-log > div {
+  display: flex;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  gap: 10px;
+}
+.chat-log > div:not(.on),
+.chat-log [data-then]:not(.on) {
+  visibility: hidden;
+}
+.me,
+.reply {
+  max-width: 88%;
+  padding: 12px 16px;
+  border-radius: 18px;
+}
+.me {
+  align-self: flex-end;
+  border-bottom-right-radius: 5px;
+  background: var(--lilac);
+  color: #2a1145;
+  font-weight: 500;
+}
+.me small {
+  display: block;
+  font-size: 15px;
+}
+.reply {
+  position: relative;
+  align-self: flex-start;
+  border-bottom-left-radius: 5px;
+  background: var(--raised);
+}
+.reply button {
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: var(--on-gold);
+}
+.reply button:disabled {
+  background: #4d3c5b;
+  color: var(--quiet);
+  cursor: default;
+}
+.reply ul {
+  display: grid;
+  gap: 10px;
+  min-width: min(320px, 60vw);
+  margin-top: 10px;
+  padding: 0;
+  list-style: none;
+}
+.reply li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+}
+.reply li b {
+  font-weight: 600;
+}
+.reply li i {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--green);
+}
+.reply.thinking > * {
+  visibility: hidden;
+}
+.reply.thinking::after {
+  content: '• • •' / '';
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  color: var(--quiet);
+  animation: think 700ms ease-in-out infinite alternate;
+}
+@keyframes think {
+  from {
+    opacity: 0.35;
+  }
+}
+.asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.asks button {
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 15px;
+  text-align: left;
+}
+.asks [aria-pressed='true'] {
+  border-color: var(--lilac);
+}
+
 /* Forecast: blue, as in the app */
 .forecast {
-  border-top: 2px solid var(--gold);
+  border-block: 2px solid var(--gold);
   background: #0e1424;
+  transition:
+    background 600ms,
+    border-color 600ms;
+}
+.forecast.off {
+  border-color: var(--line);
+  background: var(--night);
 }
 .forecast .wrap {
   padding-block: clamp(72px, 9vw, 120px);
@@ -523,7 +717,53 @@ footer .wrap {
   max-width: 34em;
   color: #c5cee2;
 }
+.flip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 32px;
+  color: #c5cee2;
+}
+.flip button {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  padding: 0 20px 0 24px;
+  border: 1px solid var(--gold);
+  border-radius: 18px;
+  background: rgb(221 176 46 / 12%);
+  color: var(--gold-text);
+  font-size: 19px;
+}
+.flip i {
+  width: 58px;
+  height: 32px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--gold);
+  transition: background 200ms;
+}
+.flip i::before {
+  content: '';
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--on-gold);
+  transform: translateX(26px);
+  transition: transform 200ms;
+}
+.off .flip i {
+  background: #5b476b;
+}
+.off .flip i::before {
+  background: var(--text);
+  transform: none;
+}
 .forecast-frame {
+  position: relative;
   overflow: hidden;
   margin-top: 40px;
   border: 1px solid #2a3653;
@@ -532,6 +772,119 @@ footer .wrap {
 .forecast-frame img {
   width: 100%;
   height: auto;
+}
+/* January lies over February, and shows only while the switch is off */
+.forecast-frame .now {
+  position: absolute;
+  inset: 0 auto auto 0;
+  opacity: 0;
+  transition: opacity 600ms;
+}
+.off .forecast-frame .now {
+  opacity: 1;
+}
+
+/* A number of their own */
+.number .pair {
+  margin-top: 40px;
+}
+.number form {
+  display: grid;
+  gap: 22px;
+}
+.number label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 16px;
+}
+.number output {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+.number input[type='range'] {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+.number .bank {
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.amount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  border: 1px solid var(--gold);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--quiet);
+  font-size: 30px;
+  font-weight: 600;
+}
+.amount:focus-within {
+  outline: 3px solid var(--lilac);
+  outline-offset: 3px;
+}
+.amount input {
+  width: 100%;
+  min-width: 0;
+  height: 72px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.answer {
+  display: grid;
+  justify-items: start;
+  gap: 24px;
+  padding: clamp(24px, 3.4vw, 40px);
+  border-radius: 22px;
+  background: var(--card);
+}
+.answer .bar {
+  width: 100%;
+  height: 56px;
+  animation: none;
+}
+.answer .bar i {
+  min-width: 0;
+  border-radius: 4px;
+}
+.answer p b {
+  display: block;
+  font: 700 clamp(48px, 7vw, 84px) / 1.05 var(--display);
+  letter-spacing: -0.02em;
+}
+.is-short p b {
+  color: #ff8a96;
+}
+.answer small {
+  color: var(--quiet);
+  font-size: 16px;
+}
+
+/* The rest, in a few words each */
+.also {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 28px 48px;
+  margin: 40px 0 0;
+}
+.also dt {
+  font-weight: 600;
+}
+.also dd {
+  margin: 4px 0 0;
+  color: var(--soft);
 }
 
 /* The note: the cream band around the logo's stack of cash */
@@ -587,6 +940,12 @@ footer .wrap {
   gap: 12px;
   padding: 0;
   list-style: none;
+}
+.ways a {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 10px 0;
+  font-weight: 600;
 }
 .ways .server p {
   color: var(--lilac);

@@ -1,6 +1,6 @@
-# Set up your own GuapWise server (free) with bank sync
+# Set up your own GuapWise server (free), with bank sync and your own AI
 
-This guide takes you from nothing to a GuapWise server of your own, reachable from your laptop and phone, with automatic bank sync. You do not need to have done anything like this before. Every step says what it is, why you do it, and what to expect.
+This guide takes you from nothing to a GuapWise server of your own, reachable from your laptop and phone, with automatic bank sync and, if you like, your own Claude or ChatGPT to ask about it. You do not need to have done anything like this before. Every step says what it is, why you do it, and what to expect.
 
 **How long:** about 1 to 2 hours, plus waiting time if Oracle has no free server available (see Part 1).
 **Cost:** nothing, if you stay inside the free limits described below. Check them again on the day you start; they change.
@@ -9,8 +9,10 @@ This guide takes you from nothing to a GuapWise server of your own, reachable fr
 
 GuapWise works without any server. Your budget then lives in your browser on one device. A server is worth it only if you want:
 
-- the same budget on your laptop and your phone, kept in step automatically, and
-- automatic bank sync (transactions arrive by themselves).
+- the same budget on your laptop and your phone, kept in step automatically,
+- automatic bank sync (payments arrive by themselves),
+- your own AI linked to it, to ask where your money went or to add a receipt from a photo, or
+- shares and funds shown at today's price.
 
 If you only want to try GuapWise, skip this guide.
 
@@ -23,14 +25,15 @@ If you only want to try GuapWise, skip this guide.
                       (GuapWise + Caddy for HTTPS, one folder of data)
                                        |
                       Enable Banking  -->  your bank (read-only)
+                      your own AI     -->  only if you link it (Part 6)
 ```
 
 **Honest limits**
 
 - You are the administrator. If the server breaks, you fix it or restore a backup. This guide covers the common cases.
-- Bank access is granted by you at your bank and expires (at most 90 days). You renew it with two clicks. GuapWise shows a banner before it runs out.
+- Bank access is granted by you at your bank and expires, often after 90 to 180 days. You renew it with two clicks. GuapWise shows a banner before it runs out.
 - Bank sync here uses Enable Banking's free mode for **your own accounts only**. It cannot be shared with other people.
-- Nothing in this guide was tried from scratch by a new person. The author's own working setup is the model, and the script was adapted from it. Where a provider's page may have changed, the text says so. If a screen looks different, trust the screen and the provider's current instructions, then tell us what changed.
+- No new person has followed this guide from start to finish yet. The author's own working setup is the model, and the script was adapted from it. Where a provider's page may have changed, the text says so. If a screen looks different, trust the screen and the provider's current instructions, then tell us what changed.
 
 **Words you will meet**
 
@@ -57,7 +60,7 @@ Any small always-on Linux server works (Ubuntu 22.04 or 24.04, 1 GB memory is en
 ### Two warnings before you start
 
 1. **Free servers can be out of stock in popular regions.** In the author's own sign-up, Paris (France Central) had no free Arm capacity at all, and the AMD one took a while too. Oracle shows "Out of host capacity". It is a shortage, not a mistake of yours. Choose a less crowded home region if you have a choice, and try again at different times of day. Waiting a few days is normal.
-2. **Oracle may delete idle free servers.** A free server counts as idle if over 7 days its CPU, and its network use, both stay below 20%. A budget app on its own can look idle. If Oracle reclaims it, you restore from a backup onto a new server (Part 6). So make backups and keep a copy off the server.
+2. **Oracle may delete idle free servers.** A free server counts as idle if over 7 days its CPU, and its network use, both stay below 20%. A budget app on its own can look idle. If Oracle reclaims it, you restore from a backup onto a new server (Part 7). So make backups and keep a copy off the server.
 
 ### If Oracle has no free server for you
 
@@ -120,9 +123,9 @@ The script can be run again at any time; it never touches your data.
 
 ## Part 4. Move your data in
 
-- **From your previous budgeting app:** in GuapWise use Import by token and paste a personal access token created in that app's account settings (the Import screen explains which apps it supports). This is the easiest path.
-- **From a GuapWise budget in your browser:** open it, use Export, then on the server's page choose Import.
-- Do this on the server's address, not on the Vercel/preview address, otherwise the budget stays in that browser.
+- **From your previous budgeting app:** choose **Bring my budget over**, then **Online budgeting app**, and paste a personal access token created in that app's account settings. The screen shows how to get one. This is the easiest path.
+- **From a GuapWise budget in your browser:** open it, go to Settings, General, and press **Export data**. Then on the server's page choose **Bring my budget over**, then **GuapWise backup**.
+- Do this on the server's address, not on app.guapwise.eu, otherwise the budget stays in that browser.
 
 Then sign in on your phone with the same address and password and open the budget there. On iPhone, use Share, then Add to Home Screen, for an app icon.
 
@@ -138,13 +141,25 @@ Enable Banking is a regulated company that connects apps to European banks. In i
 3. Registering downloads a **private key file (.pem)**. Treat it like a password: do not email it or put it in a shared folder. It is also what proves your server is the app you registered.
 4. Copy the **Application ID** shown on the app.
 5. In the control panel's **Link accounts** for that app, add each bank account you want to sync, and approve at your bank. Why: restricted mode can only read accounts you have linked here first. If you skip it, GuapWise will show no banks.
-6. In GuapWise, open Settings, then Bank Sync, then the Enable Banking card, Set up: paste the Application ID and choose the .pem file. **Use a normal browser (Chrome, Edge, Firefox, Safari), not an app wrapper**; the redirect needs a normal web address.
+6. In GuapWise, open Settings, then Bank connections, then the Enable Banking card, Set up: paste the Application ID and choose the .pem file. **Use a normal browser (Chrome, Edge, Firefox, Safari), not an app wrapper**; the redirect needs a normal web address.
 7. Link an account: open an account, Link bank, pick your country and bank, approve in your bank's app, then for each account choose Create new account (or match an existing one) and confirm.
 8. Use one Enable Banking app per server. Registering a second one replaces the first, and links made through the first stop working.
 
-**Renewing:** bank access lasts at most 90 days. When it is close, GuapWise shows a banner. Click Reconnect and approve again at your bank. Nothing else is lost.
+**Renewing:** your bank decides how long access lasts, often 90 to 180 days. When it is close, GuapWise shows a banner. Click Reconnect and approve again at your bank. Nothing else is lost.
 
-## Part 6. Backups, updates and recovery
+## Part 6. Link your own AI (optional)
+
+Ask Claude or ChatGPT "where did my money go this month?" or send it a photo of a receipt and say "add this". It works from your real budget, with the AI account you already have.
+
+1. In GuapWise, open Settings, then **Connect your AI**, and switch it on.
+2. **Claude:** press **Connect Claude** and confirm there. Its free plan takes one linked app.
+   **ChatGPT:** copy the address and follow the steps shown under it, on the ChatGPT website. Not every plan allows it.
+   **Gemini:** Google allows this only in the US for now, for adults, in English. Nobody has tried it with GuapWise yet.
+3. Sign in on the page that opens (it is your own server), choose the budget, and choose **Only look** or **Look and change**.
+
+You stay in charge: hide any account from it, see every change it made and undo it, or disconnect it, all in the same place. What it looks up goes to the company behind that AI. An AI can be wrong, so check anything that matters.
+
+## Part 7. Backups, updates and recovery
 
 **Backups.** The script makes one backup every night at about 02:30 UTC in `/opt/guapwise/backups` (the last 14 are kept). That protects against a mistake, **not** against losing the server. Copy a backup to your own computer now and then (or set a reminder monthly):
 
@@ -186,12 +201,12 @@ Then point your DuckDNS name at the new IP. The password is the one from the old
 
 **Check it is healthy:** `https://your-address/health` should show `{"status":"UP"}`.
 
-## Part 7. Keeping it safe and free
+## Part 8. Keeping it safe and free
 
 - Keep the Oracle SSH key and the Enable Banking .pem in a password manager or a private folder, not in email.
 - The backups in `/opt/guapwise/backups` hold your whole budget and your bank key, and are not encrypted. Keep the copies you download somewhere only you can open.
-- Update about once a month (Part 6). It also updates Caddy, the program that faces the internet.
-- If a phone or laptop is lost, sign it out from another device: Settings, General, **Signed-in devices**. If someone may know the password, change it too: click **Server online** at the top, then **Change password**. That signs out every device and every connected AI at once.
+- Update about once a month (Part 7). It also updates Caddy, the program that faces the internet.
+- If a phone or laptop is lost, sign it out from another device: Settings, General, **Signed-in devices**. If someone may know the password, change it too: click the cloud at the top right, then **Change password**. That signs out every device and every connected AI at once.
 - Do not share your server address and password. This server is for you; bank access is yours alone.
 - Free-tier warning signs: an email from Oracle about an idle server, or the Oracle console showing the server stopped. Log in once a month.
 - Cost watch: in Oracle's billing page set a **budget alert** of 1 euro, so you hear about any charge. A pure free-tier setup should show 0.
@@ -201,5 +216,5 @@ Then point your DuckDNS name at the new IP. The password is the one from the old
 - **Checked on 30 Dec 2026 against provider pages:** Oracle's Always Free limits and idle rule; Enable Banking's restricted production mode and redirect-URL rule (their page and Actual's setup page).
 - **Taken from the author's own working setup (Dec 2026):** the script's steps, the firewall and swap details, the nightly backup, the Enable Banking flow.
 - **Tried on 31 Dec 2026 on a clean Ubuntu 24.04 machine** (not an Oracle one, and with the address check and the Docker install skipped because that machine already had Docker): spare memory, firewall rules, folders, download of the image, the password prompt (set once, then the server is closed to strangers), sign-in with that password, a backup, and a restore from that backup all worked. The `reset-password.js` script mentioned in Part 3 exists in the image.
-- **Still not tried from scratch by a new user:** Oracle sign-up screens, creating a server there, DuckDNS sign-up, the address check (step 1 of the script), the HTTPS certificate on a real address, Enable Banking sign-up and bank linking, and the Hetzner example above. Treat the first person to follow this as a tester.
+- **Still not tried from scratch by a new user:** Oracle sign-up screens, creating a server there, DuckDNS sign-up, the address check (step 1 of the script), the HTTPS certificate on a real address, Enable Banking sign-up and bank linking, linking an AI, and the Hetzner example above. Treat the first person to follow this as a tester.
 - **Checked on 31 Dec 2026:** the GuapWise server image the script downloads is public, so it can be pulled without signing in.

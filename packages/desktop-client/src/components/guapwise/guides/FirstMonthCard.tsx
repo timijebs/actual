@@ -255,7 +255,7 @@ function WellDone() {
         <div style={{ color: gw.muted }}>
           <Trans>
             Curious what else there is? Try the forecast, track what you pay in
-            3 or 4, or hide the amounts when someone looks over your shoulder.
+            3 or 4, or ask your own AI about your money.
           </Trans>
         </div>
       </div>
@@ -265,6 +265,9 @@ function WellDone() {
         </GuideButton>
         <GuideButton onClick={() => openGuide('pay-in-n')}>
           <Trans>Pay in 3 or 4</Trans>
+        </GuideButton>
+        <GuideButton onClick={() => openGuide('connect-ai')}>
+          <Trans>Ask your own AI</Trans>
         </GuideButton>
         <GuideButton kind="gold" onClick={() => update({ isFinished: true })}>
           <Trans>Finish</Trans>

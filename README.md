@@ -1,83 +1,55 @@
 <p align="center">
-  <img src="/demo.png" alt="Actualbudget" />
+  <a href="https://guapwise.eu"><img src="home-page/pictures/logo.svg" width="96" alt="" /></a>
 </p>
 
-## Getting Started
+# GuapWise
 
-Actual is a local-first personal finance tool. It is 100% free and open-source, written in NodeJS, it has a synchronization element so that all your changes can move between devices without any heavy lifting.
+**Your bank balance isn't what you can spend.** GuapWise is a free zero-based budgeting app: every bill, trip and dinner gets its share, until there is nothing left to hand out.
 
-If you are interested in contributing, or want to know how development works, see our [contributing](https://actualbudget.org/docs/contributing/) document we would love to have you.
+[Try the demo](https://app.guapwise.eu/?demo) (no sign-up, a short guide shows you around) · [Start your own budget](https://app.guapwise.eu/) · [guapwise.eu](https://guapwise.eu) · [In naira](https://guapwise.eu/ng/)
 
-Want to say thanks? Click the ⭐ at the top of the page.
+![The GuapWise budget on a laptop](home-page/pictures/budget.webp)
 
-## Key Links
+## What it does
 
-- Actual [discord](https://discord.gg/pRYNYr4W5A) community.
-- Actual [Community Documentation](https://actualbudget.org/docs)
-- [Frequently asked questions](https://actualbudget.org/docs/faq)
+- **A budget by category**, with targets that bend: every two weeks, by a date, or up to a limit
+- **Forecast**: try next month before it happens, without touching the real budget
+- **A calendar of bills and pay**, with what is left each evening
+- **Pay in 3 or 4**: every instalment you still owe, with its date
+- **Loans, refunds, shared bills, accounts in other currencies**, and undo for every change
+- **Guides in the app** that point at the right button on your own screen
 
-## Installation
+## Two ways to run it
 
-There are four ways to deploy Actual:
+|                                       | In your browser     | On your own server       |
+| ------------------------------------- | ------------------- | ------------------------ |
+| Price                                 | Free                | Free app, your server    |
+| Where the budget lives                | On your device only | On a server you run      |
+| Laptop and phone share it             | No                  | Yes                      |
+| Payments                              | Typed, or bank file | Also from European banks |
+| Your own Claude or ChatGPT can use it | No                  | Yes                      |
+| Shares and funds at today's price     | No                  | Yes                      |
 
-1. One-click deployment [via PikaPods](https://www.pikapods.com/pods?run=actual) (~2.00 $/month) - recommended for non-technical users
-1. Managed hosting [via Fly.io](https://actualbudget.org/docs/install/fly) (~1.50 $/month)
-1. Self-hosted by using [a Docker image](https://actualbudget.org/docs/install/docker)
-1. Local-only apps - [downloadable Windows, Mac and Linux apps](https://actualbudget.org/download/) you can run on your device
+The server guide starts from nothing: [Set up your own GuapWise server](docs/guapwise/own-server-guide.md).
 
-Learn more in the [installation instructions docs](https://actualbudget.org/docs/install/).
+## Your own AI
 
-## Ready to Start Budgeting?
+On your own server you can link the AI you already use and ask it about your budget, or hand it a photo of a receipt. It can only look until you allow changes, you can hide accounts from it, and every change it makes has its own undo. Details are in the [server guide](docs/guapwise/own-server-guide.md#part-6-link-your-own-ai-optional).
 
-Read about [Envelope budgeting](https://actualbudget.org/docs/getting-started/envelope-budgeting) to know more about the idea behind Actual Budget.
+## Work on it
 
-### Are you new to budgeting or want to start fresh?
+Node 22 and Yarn 4.
 
-Check out the community's [Starting Fresh](https://actualbudget.org/docs/getting-started/starting-fresh) guide so you can quickly get up and running!
+```bash
+yarn install
+yarn build:browser --skip-translations
+PORT=3001 node packages/desktop-client/bin/serve-build.mjs
+```
 
-### Are you migrating from other budgeting apps?
+[CLAUDE.md](CLAUDE.md) is the map of the code.
 
-Check out the community's [Migration](https://actualbudget.org/docs/migration/) guide to start jumping on the Actual Budget train!
+It is early and made by one person. Tell me what breaks: [hello@guapwise.eu](mailto:hello@guapwise.eu).
 
-## Documentation
+## Built on Actual Budget
 
-We have a wide range of documentation on how to use Actual, this is all available in our [Community Documentation](https://actualbudget.org/docs), this includes topics on Budgeting, Account Management, Tips & Tricks and some documentation for developers.
-
-## Contributing
-
-Actual is a community driven product. Learn more about [contributing to Actual](https://actualbudget.org/docs/contributing/).
-
-### Code structure
-
-The Actual app is split up into a few packages:
-
-- loot-core - The core application that runs on any platform
-- desktop-client - The desktop UI
-- desktop-electron - The desktop app
-
-More information on the project structure is available in our [community documentation](https://actualbudget.org/docs/contributing/project-details).
-
-### Feature Requests
-
-Current feature requests can be seen [here](https://github.com/actualbudget/actual/issues?q=is%3Aissue+label%3A%22needs+votes%22+sort%3Areactions-%2B1-desc).
-Vote for your favorite requests by reacting :+1: to the top comment of the request.
-
-To add new feature requests, open a new Issue of the "Feature Request" type.
-
-### Translation
-
-Make Actual Budget accessible to more people by helping with the [Internationalization](https://actualbudget.org/docs/contributing/i18n/) of Actual. We are using a crowd sourcing tool to manage the translations, see our [Weblate Project](https://hosted.weblate.org/projects/actualbudget/). Weblate proudly supports open-source software projects through their [Libre plan](https://weblate.org/en/hosting/#libre).
-
-<a href="https://hosted.weblate.org/engage/actualbudget/">
-<img src="https://hosted.weblate.org/widget/actualbudget/actual/287x66-grey.png" alt="Translation status" />
-</a>
-
-## Sponsors
-
-Thanks to our wonderful sponsors who make Actual Budget possible!
-
-<a href="https://www.netlify.com"><img src="https://www.netlify.com/v3/img/components/netlify-color-accent.svg" alt="Deploys by Netlify" /></a>
-<a href="https://depot.dev"><img src="https://depot.dev/badges/built-with-depot.svg" alt="Built with Depot" /></a>
-<a href="https://www.docker.com"><img src="https://www.docker.com/app/uploads/2023/05/symbol_blue-docker-logo.png" alt="Docker" height="48" /></a>
-<a href="https://github.com"><img src="https://avatars.githubusercontent.com/u/9919?s=200&v=4" alt="GitHub" height="48" /></a>
-<a href="https://www.anthropic.com"><img src="https://avatars.githubusercontent.com/u/76263028?s=200&v=4" alt="Anthropic" height="48" /></a>
+GuapWise is a fork of [Actual Budget](https://github.com/actualbudget/actual), whose engine does the hard part. Thank you to everyone who made it. GuapWise is not affiliated with Actual. Both are under the [MIT licence](LICENSE.txt); the GuapWise name and logo are not part of it.
