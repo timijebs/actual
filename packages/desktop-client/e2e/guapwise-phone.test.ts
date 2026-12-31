@@ -112,3 +112,20 @@ test('every screen opens', async ({ browser }) => {
     page.getByRole('switch', { name: 'Hide amounts' }),
   ).toBeVisible();
 });
+
+test('a demo link opens again when it is refreshed too early', async ({
+  browser,
+}) => {
+  ({ page, problems } = await openApp(browser, 'phone'));
+  const demo = page.getByText('A made-up budget.');
+  // Refreshed before anything is there, it is still Nigeria's demo
+  await page.goto('/?country=ng&demo', { waitUntil: 'commit' });
+  await page.reload();
+  await expect(demo).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/₦/).first()).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+
+  // And once it is open, so does a refresh
+  await page.reload();
+  await expect(demo).toBeVisible({ timeout: 30_000 });
+});

@@ -21,7 +21,8 @@ export function countryDetails(country: GwCountry) {
 /**
  * A home page made for a country opens the app with its code: /?country=ng.
  * This device remembers it, for the budget someone starts there later. The
- * other home page's demo (/?demo) forgets it again.
+ * other home page's demo (/?demo) forgets it again. A demo's address keeps the
+ * code until the demo is open (demoHasOpened), so a refresh opens the same one.
  */
 export function rememberCountryFromAddress() {
   const url = new URL(window.location.href);
@@ -35,7 +36,7 @@ export function rememberCountryFromAddress() {
   } else {
     window.localStorage.removeItem(KEY);
   }
-  if (asked !== null) {
+  if (asked !== null && !url.searchParams.has('demo')) {
     url.searchParams.delete('country');
     window.history.replaceState(window.history.state, '', url);
   }

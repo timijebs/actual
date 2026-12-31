@@ -126,6 +126,46 @@
         overflow: hidden;
       }
 
+      /* GuapWise: what shows until the app's own files are here */
+      .gw-opening {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px;
+        text-align: center;
+        background: #181020;
+        color: #f3ecf7;
+        font-size: 16px;
+      }
+      .gw-opening i {
+        width: 26px;
+        height: 26px;
+        border: 3px solid #4a3b57;
+        border-top-color: #f2c14e;
+        border-radius: 50%;
+        animation: gw-turn 0.9s linear infinite;
+      }
+      .gw-opening small {
+        max-width: 300px;
+        font-size: 13px;
+        opacity: 0;
+        animation: gw-show 0.3s 15s forwards;
+      }
+      @keyframes gw-turn {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes gw-show {
+        to {
+          opacity: 0.8;
+        }
+      }
+
       .cm-theme-dark {
         height: 100%;
       }
@@ -136,7 +176,16 @@
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="gw-opening" role="status">
+        <i></i>
+        Opening GuapWise…
+        <small
+          >On a slow connection the first time can take a few minutes. Still
+          here after that? Refresh the page.</small
+        >
+      </div>
+    </div>
     <script type="module" src="/src/index.tsx"></script>
   </body>
 </html>

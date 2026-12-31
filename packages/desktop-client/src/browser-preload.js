@@ -9,6 +9,7 @@ import { registerSW } from 'virtual:pwa-register';
 import packageJson from '../package.json';
 
 import SharedBrowserServerWorker from './shared-browser-server.ts?sharedworker';
+import { waitUntilAppOpened } from './util/appOpened';
 import { RELOAD_FROM_SERVER_SEARCH } from './util/reloadFromServer';
 import { computeClientVersion } from './util/versions';
 
@@ -108,13 +109,46 @@ const isUpdateReadyForDownloadPromise = new Promise(resolve => {
 // app bundle and update via the app stores. Plugin code that needs a SW can
 // register one itself. Without a SW, applyAppUpdate() falls back to a plain
 // reload so callers don't hang on its never-resolving promise.
-const updateSW =
-  IS_DEV || Platform.isNativeMobileApp
-    ? () => window.location.reload()
-    : registerSW({
-        immediate: true,
-        onNeedRefresh: markUpdateReadyForDownload,
+let updateSW = () => window.location.reload();
+
+// GuapWise: a phone keeps an app on the home screen open for days, and the
+// browser only looks for a new version when a page loads. So look again when
+// the app comes back into view, at most every ten minutes.
+const UPDATE_CHECK_MS = 10 * 60 * 1000;
+function checkForUpdatesOnReturn(registration) {
+  let lastCheck = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (
+      document.visibilityState === 'visible' &&
+      Date.now() - lastCheck > UPDATE_CHECK_MS
+    ) {
+      lastCheck = Date.now();
+      registration.update().catch(() => {
+        // Offline, or the server is away: the next return looks again
       });
+    }
+  });
+}
+
+function keepOfflineCopy() {
+  updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh: markUpdateReadyForDownload,
+    onRegisteredSW: (_url, registration) => {
+      if (registration) {
+        checkForUpdatesOnReturn(registration);
+      }
+    },
+  });
+}
+
+if (!IS_DEV && !Platform.isNativeMobileApp) {
+  if (navigator.serviceWorker?.controller) {
+    keepOfflineCopy();
+  } else {
+    void waitUntilAppOpened().then(keepOfflineCopy);
+  }
+}
 
 global.Actual = {
   IS_DEV,

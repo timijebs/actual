@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Trans } from 'react-i18next';
 import { animated, useTransition } from 'react-spring';
 
 import { Block } from '@actual-app/components/block';
@@ -14,6 +15,27 @@ import { Background } from './Background';
 type AppBackgroundProps = {
   isLoading?: boolean;
 };
+
+/** GuapWise: what to do when opening takes long, said only after a while. */
+function SlowNote() {
+  const [isSlow, setIsSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIsSlow(true), 15_000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return isSlow ? (
+    <Block
+      role="status"
+      style={{ marginTop: 20, maxWidth: 320, textAlign: 'center' }}
+    >
+      <Trans>
+        On a slow connection the first time can take a few minutes. If it never
+        opens, close every GuapWise tab and try again.
+      </Trans>
+    </Block>
+  ) : null;
+}
 
 export function AppBackground({ isLoading }: AppBackgroundProps) {
   const loadingText = useSelector(state => state.app.loadingText);
@@ -50,6 +72,20 @@ export function AppBackground({ isLoading }: AppBackgroundProps) {
             </View>
           </animated.div>
         ))}
+      {loadingText !== null && (
+        <View
+          style={{
+            position: 'absolute',
+            top: 290,
+            left: 0,
+            right: 0,
+            alignItems: 'center',
+            color: theme.pageText,
+          }}
+        >
+          <SlowNote />
+        </View>
+      )}
     </>
   );
 }

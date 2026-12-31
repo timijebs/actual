@@ -13,8 +13,10 @@ import type { FileStoreKind } from './types';
 export async function getSqliteFileRow(
   path: string,
 ): Promise<Data | undefined> {
-  const { store } = idb.getStore(await idb.openDatabase(), 'files');
-  return idb.get(store, path);
+  const { trans, store } = idb.getStore(await idb.openDatabase(), 'files');
+  const row = idb.get(store, path);
+  idb.commit(trans);
+  return row;
 }
 
 // A request can succeed and its transaction still abort (quota, mostly),

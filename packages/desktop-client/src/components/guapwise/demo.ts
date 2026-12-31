@@ -16,13 +16,23 @@ export function useIsDemo() {
  * by themselves. The last budget stays what it was.
  */
 export function startsInDemo() {
+  return (
+    new URL(window.location.href).searchParams.has('demo') ||
+    window.sessionStorage.getItem(KEY) != null
+  );
+}
+
+/**
+ * Takes the link's words out of the address, only now that the demo is there:
+ * a refresh or an update while it was still loading has to start it again.
+ */
+export function demoHasOpened() {
   const url = new URL(window.location.href);
   if (url.searchParams.has('demo')) {
     url.searchParams.delete('demo');
+    url.searchParams.delete('country');
     window.history.replaceState(window.history.state, '', url);
-    return true;
   }
-  return window.sessionStorage.getItem(KEY) != null;
 }
 
 /** Remembers, for this tab only, whether the demo is what's open. */
