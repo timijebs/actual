@@ -6,7 +6,10 @@ import { t } from 'i18next';
 
 import { resetApp } from '#app/appSlice';
 import { closeBudget, loadAllFiles } from '#budgetfiles/budgetfilesSlice';
-import { addNotification } from '#notifications/notificationsSlice';
+import {
+  addNotification,
+  removeNotification,
+} from '#notifications/notificationsSlice';
 import { loadGlobalPrefs } from '#prefs/prefsSlice';
 import { createAppAsyncThunk } from '#redux';
 
@@ -22,6 +25,9 @@ export const getUserData = createAppAsyncThunk(
     // It would look as if the server were offline, and never sync again.
     if (data === null && wasSignedIn && getState().prefs.local?.id) {
       await dispatch(signedOutElsewhere());
+    }
+    if (data && !data.offline) {
+      dispatch(removeNotification({ id: 'signed-out-elsewhere' }));
     }
     return data;
   },
