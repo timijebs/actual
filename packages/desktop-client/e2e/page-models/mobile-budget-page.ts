@@ -7,7 +7,6 @@ import { BudgetMenuModal } from './mobile-budget-menu-modal';
 import { CategoryGroupMenuModal } from './mobile-category-group-menu-modal';
 import { CategoryMenuModal } from './mobile-category-menu-modal';
 import { EnvelopeBudgetSummaryModal } from './mobile-envelope-budget-summary-modal';
-import { TrackingBudgetSummaryModal } from './mobile-tracking-budget-summary-modal';
 
 export class MobileBudgetPage {
   readonly MONTH_HEADER_DATE_FORMAT = "MMMM ''yy";
@@ -19,11 +18,7 @@ export class MobileBudgetPage {
   readonly nextMonthButton: Locator;
   readonly budgetPageMenuButton: Locator;
   readonly budgetTableHeader: Locator;
-  readonly toBudgetButton: Locator;
-  readonly overbudgetedButton: Locator;
-  readonly savedButton: Locator;
-  readonly projectedSavingsButton: Locator;
-  readonly overspentButton: Locator;
+  readonly unassignedButton: Locator;
   readonly budgetedHeaderButton: Locator;
   readonly spentHeaderButton: Locator;
   readonly budgetTable: Locator;
@@ -53,30 +48,16 @@ export class MobileBudgetPage {
 
     this.budgetTableHeader = page.getByTestId('budget-table-header');
 
-    // Envelope budget summary buttons
-    this.toBudgetButton = this.budgetTableHeader.getByRole('button', {
-      name: 'To Budget',
-    });
-    this.overbudgetedButton = this.budgetTableHeader.getByRole('button', {
-      name: 'Overbudgeted',
-    });
-
-    // Tracking budget summary buttons
-    this.savedButton = this.budgetTableHeader.getByRole('button', {
-      name: 'Saved',
-    });
-    this.projectedSavingsButton = this.budgetTableHeader.getByRole('button', {
-      name: 'Projected savings',
-    });
-    this.overspentButton = this.budgetTableHeader.getByRole('button', {
-      name: 'Overspent',
+    // GuapWise says "Unassigned", or "Assigned too much"
+    this.unassignedButton = this.budgetTableHeader.getByRole('button', {
+      name: /^(Unassigned|Assigned too much)/,
     });
 
     this.budgetedHeaderButton = this.budgetTableHeader.getByRole('button', {
-      name: 'Budgeted',
+      name: /^(Budgeted|Assigned)/,
     });
     this.spentHeaderButton = this.budgetTableHeader.getByRole('button', {
-      name: 'Spent',
+      name: /^(Spent|Activity)/,
     });
 
     this.budgetTable = page.getByTestId('budget-table');
@@ -94,14 +75,6 @@ export class MobileBudgetPage {
     this.categoryGroupNames = this.categoryGroupRows.getByTestId(
       'category-group-name',
     );
-  }
-
-  async determineBudgetType() {
-    return (await this.#getButtonForEnvelopeBudgetSummary({
-      throwIfNotFound: false,
-    })) !== null
-      ? 'Envelope'
-      : 'Tracking';
   }
 
   async waitFor(...options: Parameters<Locator['waitFor']>) {
@@ -292,52 +265,9 @@ export class MobileBudgetPage {
     });
   }
 
-  async #getButtonForEnvelopeBudgetSummary({
-    throwIfNotFound = true,
-  }: { throwIfNotFound?: boolean } = {}) {
-    const button = this.toBudgetButton.or(this.overbudgetedButton).first();
-    try {
-      await button.waitFor();
-    } catch (err) {
-      if (!throwIfNotFound) return null;
-      throw err;
-    }
-    return button;
-  }
-
   async openEnvelopeBudgetSummary() {
-    const budgetSummaryButton = await this.#getButtonForEnvelopeBudgetSummary();
-    if (!budgetSummaryButton) {
-      throw new Error('Envelope budget summary button not found.');
-    }
-    await budgetSummaryButton.click();
+    await this.unassignedButton.click();
 
     return new EnvelopeBudgetSummaryModal(this.page.getByRole('dialog'));
-  }
-
-  async #getButtonForTrackingBudgetSummary({
-    throwIfNotFound = true,
-  }: { throwIfNotFound?: boolean } = {}) {
-    const button = this.savedButton
-      .or(this.projectedSavingsButton)
-      .or(this.overspentButton)
-      .first();
-    try {
-      await button.waitFor();
-    } catch (err) {
-      if (!throwIfNotFound) return null;
-      throw err;
-    }
-    return button;
-  }
-
-  async openTrackingBudgetSummary() {
-    const budgetSummaryButton = await this.#getButtonForTrackingBudgetSummary();
-    if (!budgetSummaryButton) {
-      throw new Error('Tracking budget summary button not found.');
-    }
-    await budgetSummaryButton.click();
-
-    return new TrackingBudgetSummaryModal(this.page.getByRole('dialog'));
   }
 }

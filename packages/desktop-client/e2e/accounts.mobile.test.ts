@@ -47,7 +47,7 @@ test.describe('Mobile Accounts', () => {
 
     await expect(accountPage.heading).toHaveText('Bank of America');
     await expect(accountPage.transactionList).toBeVisible();
-    expect(await accountPage.getBalance()).toBeGreaterThan(0);
+    await expect(accountPage.balance).toHaveText('190.00');
     await expect(accountPage.noTransactionsMessage).not.toBeVisible();
     await expect(page).toMatchThemeScreenshots();
 
@@ -74,7 +74,9 @@ test.describe('Mobile Accounts', () => {
     await accountPage.searchByText('Kroger');
     await expect(page).toHaveURL(/[?&]search=Kroger/);
     // Wait for the filtered list; unfiltered, the first rows are schedules.
-    await expect(accountPage.transactions.first()).toContainText('Kroger');
+    await expect(
+      accountPage.transactions.filter({ hasNotText: 'Kroger' }),
+    ).toHaveCount(0);
     const searchedCount = await accountPage.transactions.count();
 
     await accountPage.transactions.first().click();

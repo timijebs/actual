@@ -139,7 +139,7 @@ test.describe('Rules', () => {
       actions: [
         {
           op: 'set',
-          field: 'notes',
+          field: 'memo',
           value: 'food / entertainment',
         },
       ],

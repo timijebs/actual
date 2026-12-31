@@ -51,9 +51,7 @@ const steps: Array<[string, () => Promise<unknown>]> = [
     'turning a payment into a transfer',
     () =>
       runHandler(batch, {
-        updated: [
-          { id: 'lunch', payee: 'to-savings' },
-        ] as TransactionEntity[],
+        updated: [{ id: 'lunch', payee: 'to-savings' }] as TransactionEntity[],
       }),
   ],
   [

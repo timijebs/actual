@@ -62,22 +62,21 @@ test.describe('Mobile Transactions', () => {
     );
     await expect(page.getByTestId('transaction-form'))
       .toMatchAriaSnapshot(`- text: Amount
-- textbox
+- 'textbox "Amount"': "23.42"
 - text: 23.42 Payee
 - button "Kroger" [disabled]
 - text: Category
 - button "Food" [disabled]
-- button "Split" [disabled]:
-  - img
-  - text: Split
+- button "Split" [disabled]
 - text: Account
 - button "HSBC" [disabled]
 - text: Date
-- textbox [disabled]: 2025-10-31
+- textbox "Date" [disabled]: 2025-10-31
 - text: Cleared
-- checkbox [checked]
-- text: Notes
-- textbox [disabled]: just a note`);
+- checkbox "Cleared" [checked]
+- text: Memo
+- textbox "Add a note (optional)" [disabled]: just a note
+- button "Add tag"`);
   });
 
   test('removes the payee from a new transaction', async () => {

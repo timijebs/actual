@@ -13,13 +13,15 @@ async function setup() {
     await import('#mocks');
   const { loadGlobalPrefs, loadPrefs, saveGlobalPrefs } =
     await import('./prefsSlice');
+  const { closeBudget } = await import('#budgetfiles/budgetfilesSlice');
 
   let storedGlobalPrefs: GlobalPrefs = {};
   let globalLoads = 0;
   let releaseFirstLoad: (() => void) | undefined;
 
   initServer({
-    'load-prefs': async () => ({}),
+    'load-prefs': async () => ({ id: 'my-budget' }),
+    'close-budget': async () => 'ok',
     'preferences/get': async () => ({}),
     'save-global-prefs': async prefs => {
       storedGlobalPrefs = { ...storedGlobalPrefs, ...prefs };
@@ -42,12 +44,29 @@ async function setup() {
     loadGlobalPrefs,
     loadPrefs,
     saveGlobalPrefs,
+    closeBudget,
     waitForFirstLoad: () => vi.waitFor(() => expect(globalLoads).toBe(1)),
     releaseFirstLoad: () => releaseFirstLoad?.(),
   };
 }
 
 describe('prefsSlice', () => {
+  it('stays closed when a budget closes while its settings load', async () => {
+    const { store, loadPrefs, closeBudget, ...server } = await setup();
+    store.dispatch({
+      type: 'prefs/setPrefs',
+      payload: { local: { id: 'my-budget' }, global: {}, synced: {} },
+    });
+
+    const loading = store.dispatch(loadPrefs());
+    await server.waitForFirstLoad();
+    await store.dispatch(closeBudget());
+    server.releaseFirstLoad();
+    await loading;
+
+    expect(store.getState().prefs.local.id).toBeUndefined();
+  });
+
   it('keeps a global pref saved while loadGlobalPrefs is in flight', async () => {
     const { store, loadGlobalPrefs, saveGlobalPrefs, ...server } =
       await setup();

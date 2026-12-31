@@ -139,9 +139,7 @@ function makeUser(seed: number, name: string) {
       const payment = await somePayment();
       if (payment && !payment.transfer_id && payment.account !== 'loan') {
         await batch({
-          updated: [
-            { id: payment.id, category: pick(EXPENSES), date: date() },
-          ],
+          updated: [{ id: payment.id, category: pick(EXPENSES), date: date() }],
         });
       }
     },

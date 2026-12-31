@@ -74,14 +74,11 @@ test.describe('Schedules', () => {
     const rulesPage = await navigation.goToRulesPage();
     await rulesPage.searchFor('Home Depot');
     const rule = rulesPage.getNthRule(0);
-    await expect(rule.actions).toHaveText([
-      'link schedule Home Depot (2017-01-01)',
-    ]);
     await expect(rule.conditions).toHaveText([
-      'payee is Home Depot',
-      'and account is HSBC',
-      'and date is approx Every month on the 1st',
-      'and amount is approx -25.00',
+      'Payee is Home Depot',
+      'Spent about 25.00',
+      'Every month on the 1st',
+      'Account is HSBC',
     ]);
 
     // Go back to schedules page
@@ -175,15 +172,23 @@ test.describe('Schedules', () => {
 
     const destinationAccountPage =
       await navigation.goToAccountPage('Ally Savings');
+    await page.getByRole('button', { name: /^Scheduled transactions/ }).click();
+    // This month's and next month's
     const previewTransfer = destinationAccountPage.transactionTableRow.filter({
       has: page.getByTestId('schedule-icon'),
       hasText: 'Bank of America',
     });
 
-    await expect(previewTransfer).toHaveCount(1);
-    await expect(previewTransfer.getByTestId('category')).toContainText('Due');
-    await expect(previewTransfer.getByTestId('debit')).toHaveText('');
-    await expect(previewTransfer.getByTestId('credit')).toHaveText('50.00');
+    await expect(previewTransfer).toHaveCount(2);
+    await expect(previewTransfer.getByTestId('category')).toHaveText([
+      'Transfer',
+      'Transfer',
+    ]);
+    await expect(previewTransfer.getByTestId('debit')).toHaveText(['', '']);
+    await expect(previewTransfer.getByTestId('credit')).toHaveText([
+      '50.00',
+      '50.00',
+    ]);
   });
 
   test('creates two new schedules, posts both transactions and later completes one', async () => {

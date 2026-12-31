@@ -36,9 +36,20 @@ const initialState: PrefsState = {
 
 let globalPrefsSaveCount = 0;
 
+let closedBudgets = 0;
+
+/**
+ * Call when a budget closes. Settings that were still being read for it are
+ * then dropped; they would bring its screens back with no budget behind them.
+ */
+export function dropPrefsBeingLoaded() {
+  closedBudgets++;
+}
+
 export const loadPrefs = createAppAsyncThunk(
   `${sliceName}/loadPrefs`,
   async (_, { dispatch, getState }) => {
+    const closedBeforeLoad = closedBudgets;
     const prefs = await send('load-prefs');
 
     // Remove any modal state if switching between budgets
@@ -57,6 +68,10 @@ export const loadPrefs = createAppAsyncThunk(
         send('preferences/get'),
       ]);
     } while (savesBeforeLoad !== globalPrefsSaveCount);
+
+    if (closedBeforeLoad !== closedBudgets) {
+      return prefs;
+    }
 
     dispatch(
       setPrefs({ local: prefs, global: globalPrefs, synced: syncedPrefs }),

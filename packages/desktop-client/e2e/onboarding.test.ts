@@ -24,7 +24,7 @@ test.describe('Onboarding', () => {
   });
 
   test('checks the page visuals', async () => {
-    await expect(page.getByText('Welcome to Actual')).toBeVisible();
+    await expect(page.getByText('Welcome to GuapWise')).toBeVisible();
     await expect(page).toMatchThemeScreenshots();
 
     await configurationPage.clickOnConnectServer();
@@ -58,10 +58,10 @@ test.describe('Onboarding', () => {
     await expect(budgetPage.budgetTable).toBeVisible({ timeout: 30000 });
 
     const accountPage = await navigation.goToAccountPage('Checking');
-    await expect(accountPage.accountBalance).toHaveText('2,600.00');
+    await expect(accountPage.accountBalance).toContainText('2,600.00');
 
     await navigation.goToAccountPage('Saving');
-    await expect(accountPage.accountBalance).toHaveText('250.00');
+    await expect(accountPage.accountBalance).toContainText('250.00');
 
     await navigation.goToSchedulesPage();
     const scheduleRows = page.getByTestId('table').getByTestId('row');

@@ -63,6 +63,8 @@ UI: `packages/desktop-client/src/components/guapwise/` (call it `gw/`). Engine:
 | Guides, guided first month (`/guides`)   | `gw/guides/*`: texts in `texts/` (`everyday.tsx`: rules, payees, reconciling, bank files, cards, own server), `words.ts`, `stuck.ts`, "Show me" steps in `showMe.ts` (each points at a `data-guide` mark in the screens; a test fails when a mark is gone), `guidesForScreen.ts` (Help button), `firstMonth.ts` (rules + tests). When a feature changes, change its guide too                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Rules, payees                            | `gw/SimpleRuleForm` (the plain form) inside `gw/RuleForm` (switches to `rules/RuleEditor`); `shared/guapwise-simple-rules.ts` decides what fits the plain form, anything else opens in the full editor untouched; `server/rules/guapwise-rule-payments.ts` finds and changes past payments. Merging payees, laptop and phone: `modals/ConfirmPayeesMergeModal` + `payees-merge` (`rememberNames`). `gw/RuleWords` puts a rule in plain words and `rulesList.ts` + `RulesView` arrange the list (own rules or bills, A to Z or running order), both used on laptop and phone; `gw/ruleFromPayment.ts` starts a rule from a payment. Names that look alike: `shared/guapwise-duplicate-payees.ts` (what counts as alike + tests), `gw/DuplicatePayees`; "Not the same" is kept in prefs `guapwise-different-payees-<uuid>` |
 | Bank file import on the phone            | Account sheet (`modals/AccountMenuModal`, `mobile/accounts/AccountPage`) opens the same `modals/ImportTransactionsModal`; on narrow screens it shows `gw/mobile/ImportPreview` (a card per payment, options folded away). A file's saved columns and separator only count when they fit it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Tests against future bugs                | Engine: `server/budget/guapwise-{budget-maths,auto-assign,random-use}.test.ts`, `server/guapwise-undo.test.ts`, `server/sync/guapwise-two-devices.test.ts`, `server/importers/guapwise-whole-import.test.ts`, `server/accounts/guapwise-{bank-weeks,carry-over}.test.ts`, with helpers in `server/tests/guapwise-{budget,devices}.ts`. Browser: `desktop-client/e2e/guapwise-*` (main flows on a made-up budget, laptop and phone); the rest of `e2e/` is Actual's, adapted to these screens                                                                                                                                                                                                                                                                                                                             |
+| Half transfers (two devices)             | `server/transactions/guapwise-half-transfers.ts` puts right, after each sync, the half two devices left alone or with an old amount                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 Server handlers are named `guapwise/...` (`schedules/app.ts`, `budget/app.ts`).
 Settings live in synced prefs (`guapwise-*` keys, typed in `types/prefs.ts`).
@@ -99,9 +101,19 @@ yarn workspace @actual-app/core run test:node src/shared/guapwise-targets.test.t
 yarn test                      # everything, about 4 min: only when asked
 ```
 
+In a browser (needs `yarn build:browser --skip-translations` first; whole
+suite 6 min, `e2e/guapwise` alone 1 min):
+
+```bash
+E2E_USE_BUILD=1 E2E_CHROMIUM=/opt/pw-browsers/chromium yarn e2e --trace off e2e/guapwise
+```
+
+The app believes it is 1 January 2017 there. Look things up by role and by the
+words on screen; when a screen changes on purpose, change `e2e/page-models/`.
+
 `.github/workflows/guapwise-checks.yml` runs lint, types and the unit tests of
-the touched packages on every PR (free runner). Read its result instead of
-re-running everything. Only `build-my-server.yml` (master) and that workflow
+the touched packages on every PR (free runner), and the browser tests in a
+second job. Read its result instead of re-running everything. Only `build-my-server.yml` (master) and that workflow
 are meant to be active; upstream workflows need depot runners that don't exist
 here and spam failure emails, so don't re-enable or add any.
 

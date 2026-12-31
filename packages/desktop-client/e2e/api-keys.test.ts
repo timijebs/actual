@@ -32,6 +32,7 @@ for (const width of [1280, 375]) {
       if (path === '/account/needs-bootstrap') data = { bootstrapped: true };
       if (path === '/account/validate') data = { validated: true };
       if (path === '/sync/list-user-files') data = [];
+      if (path === '/devices/') data = [];
       if (path === '/account/login-methods') {
         await route.fulfill({
           json: { methods: [{ method: 'password', active: true }] },

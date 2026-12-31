@@ -13,9 +13,7 @@ export class MobileSchedulesPage {
     this.searchBox = page.getByPlaceholder('Filter schedules…');
     this.addButton = page.getByRole('button', { name: 'Add new schedule' });
     this.schedulesList = page.getByRole('grid', { name: 'Schedules' });
-    this.emptyMessage = page.getByText(
-      'No schedules found. Create your first schedule to get started!',
-    );
+    this.emptyMessage = page.getByText('No matching schedules');
     this.loadingIndicator = page.getByTestId('animated-loading');
   }
 

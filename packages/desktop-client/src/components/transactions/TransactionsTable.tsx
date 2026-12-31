@@ -1810,7 +1810,10 @@ const Transaction = memo(function Transaction({
     const target = e.target;
     if (
       target instanceof Element &&
-      target.closest('[data-testid="select"], input, textarea')
+      // The small cross that takes a tag off a memo is a button of its own
+      target.closest(
+        '[data-testid="select"], input, textarea, [data-tag-remove]',
+      )
     ) {
       return;
     }

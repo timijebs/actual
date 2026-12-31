@@ -331,7 +331,11 @@ function Balance({ balance, accountId, currencyCode, includes }: BalanceProps) {
                 {...props}
                 value={value}
                 formatter={
-                  currencyCode ? () => formatIn(value, currencyCode) : undefined
+                  props.value == null
+                    ? () => '…' // Still being added up: 0.00 would be wrong
+                    : currencyCode
+                      ? () => formatIn(value, currencyCode)
+                      : undefined
                 }
                 style={{
                   fontSize: 18,

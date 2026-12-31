@@ -44,10 +44,12 @@ async function setTarget(id: string, ...targets: GwTarget[]) {
   );
 }
 
-const monthly = (
-  amount: number,
-  extra: Partial<GwTarget> = {},
-): GwTarget => ({ cadence: 'monthly', amount, mode: 'set-aside', ...extra });
+const monthly = (amount: number, extra: Partial<GwTarget> = {}): GwTarget => ({
+  cadence: 'monthly',
+  amount,
+  mode: 'set-aside',
+  ...extra,
+});
 
 /** Fills the way the Quick fill buttons do, through the app's handler. */
 async function fill(
@@ -114,7 +116,12 @@ describe('Fund targets', () => {
     await setTarget('food', monthly(40000));
     await setTarget('rent', monthly(60000));
     await assign('food', THIS_MONTH, 15000);
-    expect(await needs()).toEqual({ food: 25000, rent: 60000, fun: 0, trips: 0 });
+    expect(await needs()).toEqual({
+      food: 25000,
+      rent: 60000,
+      fun: 0,
+      trips: 0,
+    });
 
     const preview = await previewAutoAssign({ month: THIS_MONTH });
     expect(preview.underfunded).toBe(85000);
@@ -162,6 +169,7 @@ describe('Fund targets', () => {
         id: 'fun',
         name: 'fun',
         cat_group: 'wants',
+        is_income: 0,
         hidden: 1,
       });
     });

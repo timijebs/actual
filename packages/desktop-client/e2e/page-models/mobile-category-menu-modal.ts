@@ -7,18 +7,14 @@ export class CategoryMenuModal {
   readonly locator: Locator;
   readonly heading: Locator;
   readonly editNotesButton: Locator;
-  readonly budgetAutomationsButton: Locator;
   readonly deleteButton: Locator;
 
   constructor(locator: Locator) {
     this.locator = locator;
     this.page = locator.page();
 
-    this.heading = locator.getByRole('heading');
+    this.heading = locator.getByRole('heading').first();
     this.editNotesButton = locator.getByRole('button', { name: 'Edit notes' });
-    this.budgetAutomationsButton = locator.getByRole('button', {
-      name: 'Budget automations',
-    });
     this.deleteButton = locator.getByRole('button', {
       name: 'Delete',
       exact: true,
@@ -39,13 +35,10 @@ export class CategoryMenuModal {
     );
   }
 
-  async editAutomations() {
-    await this.budgetAutomationsButton.click();
-
-    return this.page.getByRole('dialog', { name: 'Modal dialog' });
-  }
-
   async delete() {
+    await this.locator
+      .getByRole('button', { name: 'Rename, hide or delete' })
+      .click();
     await this.deleteButton.click();
   }
 }

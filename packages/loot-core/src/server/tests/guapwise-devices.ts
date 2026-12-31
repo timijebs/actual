@@ -2,12 +2,7 @@
 // for tests: a laptop and a phone that can each go offline and catch up.
 import { tmpdir } from 'node:os';
 
-import {
-  getClock,
-  makeClientId,
-  serializeClock,
-
-} from '@actual-app/crdt';
+import { getClock, makeClientId, serializeClock } from '@actual-app/crdt';
 
 import * as sqlite from '#platform/server/sqlite';
 import type { Database } from '#platform/server/sqlite';
@@ -23,6 +18,12 @@ import { clearUndo } from '#server/undo';
 import type { MetadataPrefs } from '#types/prefs';
 
 import * as mockSyncServer from './mockSyncServer';
+
+// The clock of the tests, put there by `src/mocks/setup.ts`
+const clock = globalThis as unknown as {
+  stepForwardInTime: (time?: number) => void;
+  resetTime: () => void;
+};
 
 type Device = { database: Database; prefs: MetadataPrefs };
 
@@ -50,7 +51,7 @@ export async function startTwoDevices() {
   mockSyncServer.reset();
   // The usual 1970 of the tests is too early for the check that tells two
   // devices what they still miss
-  global.stepForwardInTime(Date.parse('2017-01-01T10:00:00Z'));
+  clock.stepForwardInTime(Date.parse('2017-01-01T10:00:00Z'));
   // Desktop's sqlite exports a database through a file
   process.env.ACTUAL_DATA_DIR ??= tmpdir();
   const laptop = db.getDatabase()!;
@@ -83,7 +84,7 @@ export async function startTwoDevices() {
 export function stopTwoDevices() {
   setSyncingMode('disabled');
   prefs.unloadPrefs();
-  global.resetTime();
+  clock.resetTime();
   devices = [];
 }
 
@@ -95,7 +96,7 @@ export async function on<T>(
   const index = device === 'laptop' ? 0 : 1;
   if (index !== current) await open(index);
   // A moment later than whatever happened before, on either device
-  global.stepForwardInTime();
+  clock.stepForwardInTime();
   const result = await work();
   await sheet.waitOnSpreadsheet();
   return result;

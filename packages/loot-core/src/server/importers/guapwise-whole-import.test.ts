@@ -9,8 +9,8 @@ import { handlers } from '#server/main';
 import { runHandler } from '#server/mutators';
 import * as sheet from '#server/sheet';
 import {
-  category as shown,
   expectEveryCentAccountedFor,
+  category as shown,
 } from '#server/tests/guapwise-budget';
 
 import { IMPORT_CHECK_PREF } from './ynab5-check';

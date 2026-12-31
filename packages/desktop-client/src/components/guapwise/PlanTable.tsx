@@ -486,6 +486,7 @@ export function PlanTable({
       aria-label={t('Budget')}
       aria-multiselectable
       data-guide="budget-table"
+      data-testid="budget-table"
       style={{
         flex: '1 1 640px',
         minWidth: 0,

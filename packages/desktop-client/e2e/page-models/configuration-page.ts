@@ -48,7 +48,7 @@ export class ConfigurationPage {
   }
 
   async startFresh() {
-    await this.page.getByRole('button', { name: 'Start budgeting' }).click();
+    await this.page.getByRole('button', { name: 'Start a new budget' }).click();
 
     const budgetPage = new BudgetPage(this.page);
     await budgetPage.waitFor();
@@ -57,13 +57,15 @@ export class ConfigurationPage {
 
   async importBudget(type: 'YNAB4' | 'nYNAB' | 'Actual', file: string) {
     const fileChooserPromise = this.page.waitForEvent('filechooser');
-    await this.page.getByRole('button', { name: 'Import my budget' }).click();
+    await this.page
+      .getByRole('button', { name: 'Bring my budget over' })
+      .click();
 
     switch (type) {
       case 'YNAB4':
         await this.page
           .getByRole('button', {
-            name: 'YNAB4 The old unsupported desktop app',
+            name: /^Old desktop app/,
           })
           .click();
         await this.page
@@ -73,7 +75,7 @@ export class ConfigurationPage {
 
       case 'nYNAB':
         await this.page
-          .getByRole('button', { name: 'nYNAB The newer web app' })
+          .getByRole('button', { name: /^A saved budget file/ })
           .click();
         await this.page.getByRole('button', { name: 'Select file...' }).click();
         break;

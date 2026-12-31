@@ -77,9 +77,7 @@ export async function closeTestBudget() {
 }
 
 export function cell(month: string, name: string): number {
-  return Number(
-    sheet.getCellValue(monthUtils.sheetForMonth(month), name) ?? 0,
-  );
+  return Number(sheet.getCellValue(monthUtils.sheetForMonth(month), name) ?? 0);
 }
 
 /** What a category shows in a month, in cents. */

@@ -11,7 +11,11 @@ import { t } from 'i18next';
 import { resetApp, setAppState } from '#app/appSlice';
 import { starterSetup } from '#components/guapwise/starterSetup';
 import { closeModal, pushModal } from '#modals/modalsSlice';
-import { loadGlobalPrefs, loadPrefs } from '#prefs/prefsSlice';
+import {
+  dropPrefsBeingLoaded,
+  loadGlobalPrefs,
+  loadPrefs,
+} from '#prefs/prefsSlice';
 import { createAppAsyncThunk } from '#redux';
 import { signOut } from '#users/usersSlice';
 import { getDownloadError, getSyncError, getUnsafeZipError } from '#util/error';
@@ -117,6 +121,7 @@ export const closeBudget = createAppAsyncThunk(
   async (_, { dispatch, getState, extra: { queryClient } }) => {
     const prefs = getState().prefs.local;
     if (prefs && prefs.id) {
+      dropPrefsBeingLoaded();
       dispatch(resetApp());
       queryClient.clear();
       dispatch(setAppState({ loadingText: t('Closing...') }));
@@ -134,6 +139,7 @@ export const closeBudgetUI = createAppAsyncThunk(
   async (_, { dispatch, getState, extra: { queryClient } }) => {
     const prefs = getState().prefs.local;
     if (prefs && prefs.id) {
+      dropPrefsBeingLoaded();
       dispatch(resetApp());
       queryClient.clear();
     }

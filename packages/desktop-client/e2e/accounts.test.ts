@@ -110,6 +110,7 @@ test.describe('Accounts', () => {
     const transaction = accountPage.getNthTransaction(0);
     await expect(transaction.balance).toHaveText('10.00');
 
+    await accountPage.selectRow(accountPage.transactionTableRow.first());
     await transaction.credit.click();
     const creditInput = transaction.credit.getByRole('textbox');
     await creditInput.selectText();
@@ -258,7 +259,9 @@ test.describe('Accounts', () => {
 
     // Only the two visible transactions should be selected — not the
     // hidden reconciled one in between.
-    await expect(accountPage.selectButton).toHaveText('2 transactions');
+    await expect(
+      page.getByText('2 transactions', { exact: true }),
+    ).toBeVisible();
   });
 
   test('keeps the search applied after toggling reconciled transactions', async () => {
@@ -407,10 +410,11 @@ test.describe('Accounts', () => {
       debit: '12.34',
     });
 
-    await accountPage.transactionTableRow
-      .filter({ hasText: 'Transfer to point out' })
-      .getByTestId('transfer-icon')
-      .click();
+    const transfer = accountPage.transactionTableRow.filter({
+      hasText: 'Transfer to point out',
+    });
+    await accountPage.selectRow(transfer);
+    await transfer.getByTestId('transfer-icon').click();
 
     await expect(accountPage.accountName).toHaveText('Ally Savings');
     const otherSide = accountPage.transactionTableRow.filter({
@@ -466,10 +470,11 @@ test.describe('Accounts', () => {
 
     accountPage = await navigation.goToAccountPage('Bank of America');
     await page.getByPlaceholder('Search').fill('Old transfer to point out');
-    await accountPage.transactionTableRow
-      .filter({ hasText: 'Old transfer to point out' })
-      .getByTestId('transfer-icon')
-      .click();
+    const transfer = accountPage.transactionTableRow.filter({
+      hasText: 'Old transfer to point out',
+    });
+    await accountPage.selectRow(transfer);
+    await transfer.getByTestId('transfer-icon').click();
 
     await expect(accountPage.accountName).toHaveText('Ally Savings');
     const otherSide = accountPage.transactionTableRow.filter({
@@ -486,7 +491,7 @@ test.describe('Accounts', () => {
     });
 
     test('creates a transfer from two existing transactions', async () => {
-      accountPage = await navigation.goToAccountPage('On budget');
+      accountPage = await navigation.goToAccountPage('Budget \\d');
       await accountPage.waitFor();
 
       await expect(accountPage.accountName).toHaveText('On Budget Accounts');
@@ -592,7 +597,9 @@ test.describe('Accounts', () => {
         hasText: 'QIF Salary',
       });
       await expect(expense.getByTestId('category')).toHaveText('Food');
-      await expect(income.getByTestId('category')).toHaveText('Income');
+      await expect(income.getByTestId('category')).toHaveText(
+        'Inflow: Unassigned',
+      );
     });
 
     test('import csv file twice', async () => {
@@ -637,7 +644,7 @@ test.describe('Accounts', () => {
         'Date,Payee,Notes,Amount\n2024-08-02,Netflix,,-8.99\n',
       );
       await dialog
-        .getByRole('button', { name: 'Import 1 transactions' })
+        .getByRole('button', { name: 'Import 1 transaction' })
         .click();
       await expect(dialog).not.toBeVisible();
 
@@ -657,7 +664,7 @@ test.describe('Accounts', () => {
       await netflixCheckbox.click();
       await netflixCheckbox.click();
       await dialog
-        .getByRole('button', { name: 'Import 1 transactions' })
+        .getByRole('button', { name: 'Import 1 transaction' })
         .click();
       await expect(dialog).not.toBeVisible();
 

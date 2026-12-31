@@ -45,16 +45,6 @@ async function hideAndShow(page: Page) {
   }
 }
 
-function budgetedAmount(page: Page, category: string) {
-  return page
-    .getByTestId('budget-table')
-    .getByTestId('row')
-    .filter({ hasText: category })
-    .first()
-    .getByTestId('budget')
-    .nth(0);
-}
-
 test.describe('Multiple tabs on one budget', () => {
   let context: BrowserContext;
   let leader: Page;
@@ -112,8 +102,12 @@ test.describe('Multiple tabs on one budget', () => {
     await hideAndShow(leader);
 
     await new BudgetPage(leader).setBudgetedAmount('Food', '123');
-    await expect(budgetedAmount(leader, 'Food')).toHaveText('123.00');
-    await expect(budgetedAmount(follower, 'Food')).toHaveText('123.00');
+    await expect(new BudgetPage(leader).budgetedAmount('Food')).toHaveText(
+      '123.00',
+    );
+    await expect(new BudgetPage(follower).budgetedAmount('Food')).toHaveText(
+      '123.00',
+    );
   });
 
   test('transaction edits sync to another tab without refresh', async () => {
@@ -148,14 +142,16 @@ test.describe('Multiple tabs on one budget', () => {
     if (!bounds) {
       throw new Error('Notes cell is not visible');
     }
-    // Click in the empty area on the right, avoiding clickable tags
+    // The first click selects the transaction, the second one edits it.
+    // In the empty area on the right, avoiding clickable tags
+    await accountA.selectRow(rowA);
     await notesA.click({
       position: {
         x: bounds.width - 12,
         y: bounds.height / 2,
       },
     });
-    const notesEditor = notesA.getByRole('combobox');
+    const notesEditor = notesA.locator('input');
     // Fail quickly if clicking did not activate edit mode
     await expect(notesEditor).toBeVisible({ timeout: 5000 });
 
@@ -199,6 +195,7 @@ test.describe('Multiple tabs on one budget', () => {
       throw new Error('Follower notes cell is not visible');
     }
 
+    await followerAccount.selectRow(followerRow);
     await followerNotes.click({
       position: {
         x: bounds.width - 12,
@@ -206,7 +203,7 @@ test.describe('Multiple tabs on one budget', () => {
       },
     });
 
-    const editor = followerNotes.getByRole('combobox');
+    const editor = followerNotes.locator('input');
     await expect(editor).toBeVisible({ timeout: 5000 });
 
     const newNotes = 'regression-9423-from-follower';
@@ -265,6 +262,9 @@ test.describe('Refreshing a tab', () => {
     const closer = await context.newPage();
     await closer.goto('/');
     await new ConfigurationPage(closer).createTestFile();
+    await expect(closer.getByTestId('budget-table')).toBeVisible({
+      timeout: 60_000,
+    });
     await closer.evaluate(() => window.__actionsForMenu.closeBudget());
     await closer.getByText('Test Budget').waitFor({ timeout: 30_000 });
 
