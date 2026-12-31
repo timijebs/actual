@@ -39,7 +39,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ deviceScaleFactor: 1 });
 for (const [file, size, share] of ICONS) {
   const inner = Math.round(size * share);
-  // Details marked "fine" (the coin's ridges) only blur at tab size.
+  // Details marked "fine" (the print on the cash) only blur at tab size.
   const drawing =
     size > 32 ? art : art.replace(/<g class="fine">[\s\S]*?<\/g>/, '');
   await page.setViewportSize({ width: size, height: size });
