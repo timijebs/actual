@@ -13,12 +13,16 @@ somebody's own server.
 
 1. A fresh Ubuntu 24.04 machine with ports 80 and 443 open. Oracle's always
    free `VM.Standard.E2.1.Micro` is enough for the beta.
-2. A DNS record: `A`, `app.guapwise.eu`, to the address of that machine.
-3. A key of the mail service (Resend, "Sending access", only for
+2. A key of the mail service (Resend, "Sending access", only for
    `guapwise.eu`). Type it on the machine; never send it to anyone.
-4. Copy this folder to the machine and run
+3. Copy this folder to the machine and run
    `sudo bash setup.sh app.guapwise.eu`. It asks for the key, an invitation
-   code and the number of places.
+   code and the number of places, and starts the app.
+4. When it says so, change the DNS record `A`, `app.guapwise.eu`, to the
+   address it shows. It waits for that and then opens the doors. Whatever was
+   at the address keeps serving until then, and a little longer for people
+   whose network still has the old record. Budgets saved in a browser stay,
+   because the address stays the same.
 
 Invite people with `https://app.guapwise.eu/?invite=<code>`.
 
@@ -58,8 +62,9 @@ To also keep them outside the machine, in Oracle's storage (free up to 20 GB):
 one back. What was there is kept, and returns by itself when the copy does not
 run. Accounts that were deleted after the copy was made stay deleted.
 
-The machine is lost: do the set-up again on a new one (change the DNS record
-and the OCID in the dynamic group first), then `sudo guapwise-restore <name>`.
+The machine is lost: change the OCID in the dynamic group, do the set-up on a
+new one, and stop it (Ctrl+C) when it asks for the DNS record. Run `storage.sh`,
+`sudo guapwise-restore <name>`, and then the set-up again for the address.
 In this one case the server does not know which accounts were deleted since
 that copy.
 
