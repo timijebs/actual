@@ -94,9 +94,9 @@ export function MoneyWithAPurpose() {
       </Points>
       <OnPhone>
         <Trans>
-          The green Unassigned bar at the top of Budget has the{' '}
+          The Unassigned card at the top of Budget has the{' '}
           <strong>Quick fill</strong> button. To assign by hand, tap the amount
-          in the Assigned column.
+          beside a category. The arrows above the keypad go to the next one.
         </Trans>
       </OnPhone>
     </>
@@ -230,7 +230,9 @@ export function Categories() {
       </Points>
       <OnPhone>
         <Trans>
-          Tap a category, then <strong>Rename, hide or delete</strong>.
+          Tap a category, then the three dots, to rename, hide or delete it. For
+          a new one or another order, tap the month at the top of Budget and
+          choose <strong>Edit categories</strong>.
         </Trans>
       </OnPhone>
     </>
@@ -305,7 +307,8 @@ export function Overspending() {
       </P>
       <OnPhone>
         <Trans>
-          Tap the red amount, then <strong>Cover overspending</strong>.
+          Tap the red category, then <strong>Cover</strong>, and pick the
+          category that gives the money.
         </Trans>
       </OnPhone>
     </>

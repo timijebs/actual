@@ -8,6 +8,8 @@ import { theme } from '@actual-app/components/theme';
 import { radius, spacing } from '@actual-app/components/tokens';
 import { css } from '@emotion/css';
 
+import { gw } from '#components/guapwise/tokens';
+
 type SettingsNavLinkProps = {
   title: string;
   Icon:
@@ -24,18 +26,23 @@ export function SettingsNavLink({ title, Icon, to }: SettingsNavLinkProps) {
       <NavLink
         to={to}
         className={css({
-          ...styles.mediumText,
+          fontSize: 16,
+          fontWeight: 500,
           display: 'flex',
           alignItems: 'center',
-          gap: spacing.md,
-          minHeight: styles.mobileMinHeight,
-          paddingInline: spacing.lg,
+          gap: 14,
+          minHeight: 58,
+          marginInline: 16,
           textDecoration: 'none',
           color: theme.settingsNavItemText,
           '& + &': { borderTop: `1px solid ${theme.settingsCardBorder}` },
         })}
       >
-        <Icon width={16} height={16} style={{ flexShrink: 0 }} />
+        <Icon
+          width={18}
+          height={18}
+          style={{ flexShrink: 0, color: gw.gold }}
+        />
         <span style={{ flex: 1 }}>{title}</span>
         <SvgCheveronRight
           width={20}

@@ -1,20 +1,17 @@
 import React, { Fragment, useCallback } from 'react';
-import { useTranslation } from 'react-i18next';
+import type { ReactNode } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
 
-import { Button } from '@actual-app/components/button';
-import { styles } from '@actual-app/components/styles';
-import type { CSSProperties } from '@actual-app/components/styles';
-import { Text } from '@actual-app/components/text';
-import { theme } from '@actual-app/components/theme';
-import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import type { AccountEntity } from '@actual-app/core/types/models';
 
 import { useReopenAccountMutation, useUpdateAccountMutation } from '#accounts';
-import { isAccountFailedSync } from '#accounts/syncStatus';
+import { PhoneIcon } from '#components/guapwise/phone/icons';
+import { pressable } from '#components/guapwise/phone/ui';
+import { gw } from '#components/guapwise/tokens';
+import { useBankAccountStatus } from '#components/guapwise/useBankStatus';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
-import { AddTransactionButton } from '#components/mobile/transactions/AddTransactionButton';
 import { MobilePageHeader, Page } from '#components/Page';
 import { useAccount } from '#hooks/useAccount';
 import { useSyncedPref } from '#hooks/useSyncedPref';
@@ -25,7 +22,7 @@ import {
   replaceModal,
 } from '#modals/modalsSlice';
 import { addNotification } from '#notifications/notificationsSlice';
-import { useDispatch, useSelector } from '#redux';
+import { useDispatch } from '#redux';
 
 import { AccountTransactions } from './AccountTransactions';
 import { AllAccountTransactions } from './AllAccountTransactions';
@@ -46,15 +43,15 @@ export function AccountPage() {
     (id: string | undefined) => {
       switch (id) {
         case 'onbudget':
-          return t('On Budget Accounts');
+          return t('In the budget');
         case 'offbudget':
-          return t('Off Budget Accounts');
+          return t('Outside the budget');
         case 'uncategorized':
           return t('Uncategorized');
         case 'closed':
-          return t('Closed Accounts');
+          return t('Closed accounts');
         default:
-          return t('All Accounts');
+          return t('All accounts');
       }
     },
     [t],
@@ -70,11 +67,10 @@ export function AccountPage() {
             ) : accountIdParam === 'all' ? (
               <AllAccountsHeader />
             ) : (
-              <NameOnlyHeader name={nameFromId(accountIdParam)} />
+              <TitleText>{nameFromId(accountIdParam)}</TitleText>
             )
           }
           leftContent={<MobileBackButton />}
-          rightContent={<AddTransactionButton accountId={account?.id} />}
         />
       }
       padding={0}
@@ -97,10 +93,6 @@ export function AccountPage() {
 
 function AccountHeader({ account }: { readonly account: AccountEntity }) {
   const { t } = useTranslation();
-  const syncingAccountIds = useSelector(state => state.account.accountsSyncing);
-  const pending = syncingAccountIds.includes(account.id);
-  const failed = isAccountFailedSync(account);
-
   const dispatch = useDispatch();
   const { mutate: updateAccount } = useUpdateAccountMutation();
 
@@ -238,50 +230,87 @@ function AccountHeader({ account }: { readonly account: AccountEntity }) {
     onSave,
   ]);
 
+  const { status } = useBankAccountStatus(account);
+  const dot = {
+    none: null,
+    synced: gw.green,
+    syncing: gw.lilac,
+    soon: gw.gold,
+    stopped: gw.red,
+    error: gw.red,
+  }[status.kind];
+
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-      }}
-    >
-      {account.bank && (
-        <View
+    <TitleButton guide="phone-account-name" onPress={onClick}>
+      {dot && (
+        <span
+          aria-hidden="true"
           style={{
-            margin: 'auto',
-            marginRight: 5,
             width: 8,
             height: 8,
-            borderRadius: 8,
             flexShrink: 0,
-            backgroundColor: pending
-              ? theme.sidebarItemBackgroundPending
-              : failed
-                ? theme.sidebarItemBackgroundFailed
-                : theme.sidebarItemBackgroundPositive,
-            transition: 'transform .3s',
+            borderRadius: 999,
+            background: dot,
           }}
         />
       )}
-      <Button variant="bare" data-guide="phone-account-name" onPress={onClick}>
-        <Text
-          size="extra-large"
-          style={{
-            fontWeight: 500,
-            ...styles.underlinedText,
-            ...(styles.lineClamp(2) as CSSProperties),
-          }}
-        >
-          {account.closed
-            ? t('Closed: {{accountName}}', { accountName: account.name })
-            : account.name}
-        </Text>
-      </Button>
-    </View>
+      <TitleText>
+        {account.closed
+          ? t('Closed: {{accountName}}', { accountName: account.name })
+          : account.name}
+      </TitleText>
+    </TitleButton>
+  );
+}
+
+/** A title that opens a menu, with the arrow that says so. */
+function TitleButton({
+  guide,
+  onPress,
+  children,
+}: {
+  guide?: string;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      data-guide={guide}
+      onClick={onPress}
+      className={pressable}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 7,
+        minWidth: 0,
+        maxWidth: '100%',
+      }}
+    >
+      {children}
+      <span style={{ color: gw.muted }}>
+        <PhoneIcon name="down" size={16} weight={2.4} />
+      </span>
+    </button>
+  );
+}
+
+function TitleText({ children }: { children: ReactNode }) {
+  return (
+    <span
+      style={{
+        minWidth: 0,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {children}
+    </span>
   );
 }
 
 function AllAccountsHeader() {
-  const { t } = useTranslation();
   const dispatch = useDispatch();
 
   const onClick = useCallback(() => {
@@ -296,31 +325,10 @@ function AllAccountsHeader() {
   }, [dispatch]);
 
   return (
-    <View style={{ flexDirection: 'row' }}>
-      <Button variant="bare" onPress={onClick}>
-        <Text
-          size="extra-large"
-          style={{
-            fontWeight: 500,
-            ...styles.underlinedText,
-            ...(styles.lineClamp(2) as CSSProperties),
-          }}
-        >
-          {t('All Accounts')}
-        </Text>
-      </Button>
-    </View>
-  );
-}
-
-function NameOnlyHeader({ name }: { readonly name: string }) {
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-      }}
-    >
-      <Text style={{ ...(styles.lineClamp(2) as CSSProperties) }}>{name}</Text>
-    </View>
+    <TitleButton onPress={onClick}>
+      <TitleText>
+        <Trans>All accounts</Trans>
+      </TitleText>
+    </TitleButton>
   );
 }

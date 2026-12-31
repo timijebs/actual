@@ -8,13 +8,9 @@ import { View } from '@actual-app/components/view';
 import * as monthUtils from '@actual-app/core/shared/months';
 
 import { CategoryAutocomplete } from '#components/autocomplete/CategoryAutocomplete';
-import {
-  Modal,
-  ModalCloseButton,
-  ModalHeader,
-  ModalTitle,
-} from '#components/common/Modal';
+import { Modal } from '#components/common/Modal';
 import { SectionLabel } from '#components/forms';
+import { PickCategorySheet } from '#components/guapwise/phone/PickSheets';
 import { SheetNameProvider } from '#hooks/useSheetName';
 import type { Modal as ModalType } from '#modals/modalsSlice';
 
@@ -23,8 +19,18 @@ type CategoryAutocompleteModalProps = Extract<
   { name: 'category-autocomplete' }
 >['options'];
 
-export function CategoryAutocompleteModal({
-  title,
+export function CategoryAutocompleteModal(
+  props: CategoryAutocompleteModalProps,
+) {
+  const { isNarrowWidth } = useResponsive();
+  return isNarrowWidth ? (
+    <PickCategorySheet {...props} />
+  ) : (
+    <CategoryPopUp {...props} />
+  );
+}
+
+function CategoryPopUp({
   month,
   onSelect,
   categoryGroups,
@@ -35,91 +41,67 @@ export function CategoryAutocompleteModal({
   onClose,
 }: CategoryAutocompleteModalProps) {
   const { t } = useTranslation();
-  const { isNarrowWidth } = useResponsive();
-
   const defaultAutocompleteProps = {
     // GuapWise: on desktop it's a pop-up, tall enough to scan the list.
-    containerProps: { style: { height: isNarrowWidth ? '90vh' : 340 } },
+    containerProps: { style: { height: 340 } },
   };
 
   return (
     <Modal
       name="category-autocomplete"
-      noAnimation={!isNarrowWidth}
+      noAnimation
       onClose={onClose}
       containerProps={{
         style: {
-          height: isNarrowWidth
-            ? 'calc(var(--visual-viewport-height) * 0.85)'
-            : 440,
+          height: 440,
           backgroundColor: theme.menuAutoCompleteBackground,
         },
       }}
     >
       {({ state }) => (
-        <>
-          {isNarrowWidth && (
-            <ModalHeader
-              title={
-                <ModalTitle
-                  title={title || t('Category')}
-                  getStyle={() => ({ color: theme.menuAutoCompleteText })}
-                />
-              }
-              rightContent={
-                <ModalCloseButton
-                  onPress={() => state.close()}
-                  style={{ color: theme.menuAutoCompleteText }}
-                />
-              }
-            />
-          )}
-          <View>
-            {!isNarrowWidth && (
-              <SectionLabel
-                title={t('Category')}
-                style={{
-                  alignSelf: 'center',
-                  color: theme.menuAutoCompleteText,
-                  marginBottom: 10,
-                }}
+        <View>
+          <SectionLabel
+            title={t('Category')}
+            style={{
+              alignSelf: 'center',
+              color: theme.menuAutoCompleteText,
+              marginBottom: 10,
+            }}
+          />
+          <View style={{ flex: 1 }}>
+            <SheetNameProvider
+              name={month ? monthUtils.sheetForMonth(month) : ''}
+            >
+              <CategoryAutocomplete
+                focused
+                embedded
+                closeOnBlur={false}
+                closeOnSelect={closeOnSelect}
+                clearOnSelect={clearOnSelect}
+                showSplitOption={false}
+                onClose={() => state.close()}
+                {...defaultAutocompleteProps}
+                onSelect={onSelect}
+                categoryGroups={categoryGroups}
+                showHiddenCategories={showHiddenCategories}
+                value={null}
               />
-            )}
-            <View style={{ flex: 1 }}>
-              <SheetNameProvider
-                name={month ? monthUtils.sheetForMonth(month) : ''}
-              >
-                <CategoryAutocomplete
-                  focused
-                  embedded
-                  closeOnBlur={false}
-                  closeOnSelect={closeOnSelect}
-                  clearOnSelect={clearOnSelect}
-                  showSplitOption={false}
-                  onClose={() => state.close()}
-                  {...defaultAutocompleteProps}
-                  onSelect={onSelect}
-                  categoryGroups={categoryGroups}
-                  showHiddenCategories={showHiddenCategories}
-                  value={null}
-                />
-              </SheetNameProvider>
-            </View>
-            {showNoneOption && (
-              <View style={{ flexShrink: 0, padding: 5 }}>
-                <Button
-                  variant="menu"
-                  onPress={() => {
-                    onSelect(null, '');
-                    state.close();
-                  }}
-                >
-                  <Trans>Uncategorized</Trans>
-                </Button>
-              </View>
-            )}
+            </SheetNameProvider>
           </View>
-        </>
+          {showNoneOption && (
+            <View style={{ flexShrink: 0, padding: 5 }}>
+              <Button
+                variant="menu"
+                onPress={() => {
+                  onSelect(null, '');
+                  state.close();
+                }}
+              >
+                <Trans>Uncategorized</Trans>
+              </Button>
+            </View>
+          )}
+        </View>
       )}
     </Modal>
   );

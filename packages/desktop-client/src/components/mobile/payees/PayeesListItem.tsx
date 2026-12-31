@@ -105,12 +105,12 @@ export function PayeesListItem({
           style={{
             justifyContent: 'space-between',
             flex: 1,
-            alignItems: 'flex-start',
+            alignItems: 'center',
           }}
         >
           <span
             style={{
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: 500,
               color: payee.transfer_acct
                 ? theme.pageTextSubdued
@@ -129,19 +129,16 @@ export function PayeesListItem({
           {isTicked === undefined && (
             <span
               style={{
-                borderRadius: 4,
-                padding: '3px 6px',
-                backgroundColor: theme.noticeBackground,
-                border: '1px solid ' + theme.noticeBackground,
-                color: theme.noticeTextDark,
-                fontSize: 12,
+                // Quiet when there is nothing yet, so the names stand out
+                color: ruleCount > 0 ? gw.gold : gw.muted,
+                fontSize: 13,
                 flexShrink: 0,
               }}
             >
               <PayeeRuleCountLabel
                 count={ruleCount}
                 isLoading={isRuleCountLoading}
-                style={{ fontSize: 12 }}
+                style={{ fontSize: 13 }}
               />
             </span>
           )}

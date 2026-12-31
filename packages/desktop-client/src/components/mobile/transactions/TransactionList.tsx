@@ -40,10 +40,18 @@ import type {
 } from '@actual-app/core/types/models';
 
 import { EmptyRegister } from '#components/guapwise/EmptyRegister';
+import { Money, PAGE_SIDE } from '#components/guapwise/phone/ui';
 import { ruleForPayments } from '#components/guapwise/ruleFromPayment';
+import { gw } from '#components/guapwise/tokens';
+import { useFx } from '#components/guapwise/useCurrency';
 import { FloatingActionBar } from '#components/mobile/FloatingActionBar';
+import {
+  MOBILE_NAV_HEIGHT,
+  MOBILE_NAV_SPACE,
+} from '#components/mobile/MobileNavTabs';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategoriesById } from '#hooks/useCategories';
+import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
 import { useNavigate } from '#hooks/useNavigate';
 import { usePayees } from '#hooks/usePayees';
@@ -58,7 +66,14 @@ import { useDispatch } from '#redux';
 import { ROW_HEIGHT, TransactionListItem } from './TransactionListItem';
 
 // The floating action bar's height and bottom offset, plus a small gap.
-const NOTIFICATION_BOTTOM_INSET = 75;
+const NOTIFICATION_BOTTOM_INSET = 75 + MOBILE_NAV_HEIGHT;
+
+/** A split that is still to come shows as one row. */
+const rowsOf = ({ transactions }: { transactions: TransactionEntity[] }) =>
+  transactions.filter(each => !isPreviewId(each.id) || !each.is_child);
+
+const countShown = (transactions: TransactionEntity[]) =>
+  transactions.filter(each => !each.is_child).length;
 
 type LoadingProps = {
   style?: CSSProperties;
@@ -94,6 +109,8 @@ type TransactionListProps = {
   showMakeTransfer?: boolean;
   isReconciling?: boolean;
   onToggleTransactionCleared?: (transaction: TransactionEntity) => void;
+  /** GuapWise: several accounts are listed, so each row says which. */
+  showAccount?: boolean;
   /** GuapWise: what the list says when there is nothing in it. */
   emptyReason?: ComponentProps<typeof EmptyRegister>['reason'];
 };
@@ -109,8 +126,11 @@ export function TransactionList({
   showMakeTransfer = false,
   isReconciling = false,
   onToggleTransactionCleared,
+  showAccount = false,
   emptyReason = 'phone',
 }: TransactionListProps) {
+  const format = useFormat();
+  const fx = useFx();
   const locale = useLocale();
   const { t } = useTranslation();
   const sections = useMemo(() => {
@@ -136,6 +156,18 @@ export function TransactionList({
     });
     return sections;
   }, [transactions]);
+
+  const today = monthUtils.currentDay();
+  const dayName = (date: string) => {
+    if (date === today) return t('Today');
+    if (date === monthUtils.subDays(today, 1)) return t('Yesterday');
+    if (date === monthUtils.addDays(today, 1)) return t('Tomorrow');
+    return monthUtils.format(
+      date,
+      date.slice(0, 4) === today.slice(0, 4) ? 'EEE d MMMM' : 'd MMMM yyyy',
+      locale,
+    );
+  };
 
   const dispatchSelected = useSelectedDispatch();
   const selectedTransactions = useSelectedItems();
@@ -190,9 +222,11 @@ export function TransactionList({
             style={{
               flex: 1,
               overflow: 'auto',
-              // Lets the last rows scroll up from under the floating action bar.
+              // Lets the last rows scroll up from under the bars.
               paddingBottom:
-                selectedTransactions.size > 0 ? NOTIFICATION_BOTTOM_INSET : 0,
+                selectedTransactions.size > 0
+                  ? `calc(${MOBILE_NAV_SPACE} + 72px)`
+                  : MOBILE_NAV_SPACE,
             }}
             selectedKeys={selectedTransactions}
             dependencies={[
@@ -224,26 +258,38 @@ export function TransactionList({
               <ListBoxSection>
                 <Header
                   style={{
-                    ...styles.smallText,
-                    backgroundColor: theme.pageBackground,
-                    color: theme.tableHeaderText,
                     display: 'flex',
-                    justifyContent: 'center',
-                    paddingBottom: 4,
-                    paddingTop: 4,
-                    position: 'sticky',
-                    top: '0',
+                    justifyContent: 'space-between',
+                    boxSizing: 'border-box',
                     width: '100%',
+                    padding: `12px ${PAGE_SIDE + 4}px 7px`,
+                    position: 'sticky',
+                    top: 0,
                     zIndex: 10,
+                    background: gw.page,
+                    color: gw.muted,
+                    fontFamily: gw.font,
+                    fontSize: 14,
+                    fontWeight: 600,
                   }}
                 >
-                  {monthUtils.format(section.date, 'MMMM dd, yyyy', locale)}
-                </Header>
-                <Collection
-                  items={section.transactions.filter(
-                    t => !isPreviewId(t.id) || !t.is_child,
+                  {dayName(section.date)}
+                  {countShown(section.transactions) > 1 && (
+                    <Money size={14} weight={500} colour={gw.muted}>
+                      {format(
+                        section.transactions
+                          .filter(each => !each.is_child)
+                          .reduce(
+                            (sum, each) =>
+                              sum + fx.toBase(each.account, each.amount),
+                            0,
+                          ),
+                        'financial',
+                      )}
+                    </Money>
                   )}
-                >
+                </Header>
+                <Collection items={rowsOf(section)}>
                   {transaction => (
                     <ListBoxItem textValue={transaction.id} value={transaction}>
                       {itemProps => (
@@ -252,6 +298,9 @@ export function TransactionList({
                           showRunningBalance={showRunningBalances}
                           runningBalance={runningBalances?.get(transaction.id)}
                           transaction={transaction}
+                          showAccount={showAccount}
+                          isFirst={transaction === rowsOf(section)[0]}
+                          isLast={transaction === rowsOf(section).at(-1)}
                           isReconciling={isReconciling}
                           onPress={trans => onTransactionPress(trans)}
                           onLongPress={trans => onTransactionPress(trans, true)}

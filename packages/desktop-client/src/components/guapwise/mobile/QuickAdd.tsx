@@ -1,116 +1,79 @@
 import { useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
-import { q } from '@actual-app/core/shared/query';
-import {
-  amountToInteger,
-  currencyToAmount,
-} from '@actual-app/core/shared/util';
-import type { AccountEntity, PayeeEntity } from '@actual-app/core/types/models';
-import { css } from '@emotion/css';
+import type {
+  AccountEntity,
+  CategoryEntity,
+  PayeeEntity,
+} from '@actual-app/core/types/models';
 import { v4 as uuidv4 } from 'uuid';
 
+import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
+import { FieldRow } from '#components/guapwise/phone/FormRows';
+import { PhoneIcon } from '#components/guapwise/phone/icons';
+import {
+  Keypad,
+  KeypadAmount,
+  useKeypadDecimals,
+} from '#components/guapwise/phone/Keypad';
+import { startSum, sumValue } from '#components/guapwise/phone/keypadSum';
+import { suggestPayees } from '#components/guapwise/phone/payeeHabits';
+import { PhoneSheet } from '#components/guapwise/phone/PhoneSheet';
+import {
+  AccountPicker,
+  CategoryPicker,
+  PayeePicker,
+} from '#components/guapwise/phone/Pickers';
+import {
+  chipRow,
+  IconButton,
+  Money,
+  PhoneCard,
+  PhoneChip,
+  phoneRowClass,
+  Segments,
+  WideButton,
+} from '#components/guapwise/phone/ui';
+import { usePayeeHabits } from '#components/guapwise/phone/usePayeeHabits';
+import { splitEmoji } from '#components/guapwise/planUtils';
 import { gw } from '#components/guapwise/tokens';
 import { isUnassignedCategory } from '#components/guapwise/unassignedCategory';
-import { MobileSheet } from '#components/mobile/MobileSheet';
+import { useFx } from '#components/guapwise/useCurrency';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategories } from '#hooks/useCategories';
 import { useFormat } from '#hooks/useFormat';
+import { useLocale } from '#hooks/useLocale';
 import { useNavigate } from '#hooks/useNavigate';
 import { usePayees } from '#hooks/usePayees';
-import { useQuery } from '#hooks/useQuery';
+import { SheetNameProvider } from '#hooks/useSheetName';
+import { envelopeBudget } from '#spreadsheet/bindings';
 
 const LAST_ACCOUNT_KEY = 'guapwise-quick-add-account';
 
-type RecentRow = {
-  payee: string | null;
-  category: string | null;
-  account: string;
-};
-
-/** What a payee was last used with: its category and account. */
-export type PayeeHabit = { category: string | null; account: string };
+type Kind = 'spent' | 'received' | 'transfer';
+type Picking = 'payee' | 'category' | 'account' | 'toAccount' | null;
 
 /**
- * From recent transactions (newest first): the payees in the order they
- * were last used, and each one's latest category and account.
+ * The gold +: the amount first, on GuapWise's own keypad, then who it was
+ * with. The category comes from that payee's last one and the account from
+ * the last one used, so most entries are an amount, one tap and Save.
  */
-export function readHabits(rows: readonly RecentRow[]) {
-  const habits = new Map<string, PayeeHabit>();
-  for (const row of rows) {
-    if (row.payee && !habits.has(row.payee)) {
-      habits.set(row.payee, { category: row.category, account: row.account });
-    }
-  }
-  return habits;
-}
-
-/** The amount typed, in cents, or null when it isn't a number above 0. */
-export function parseQuickAmount(text: string): number | null {
-  const amount = currencyToAmount(text.trim());
-  if (amount == null || !Number.isFinite(amount) || amount <= 0) {
-    return null;
-  }
-  return amountToInteger(amount);
-}
-
-/** Payees to offer: matches for the text typed, or the most recent ones. */
-export function suggestPayees(
-  payees: readonly PayeeEntity[],
-  recentIds: readonly string[],
-  text: string,
-  limit = 6,
-): PayeeEntity[] {
-  const usable = payees.filter(payee => !payee.transfer_acct);
-  const needle = text.trim().toLowerCase();
-  if (!needle) {
-    const byId = new Map(usable.map(payee => [payee.id, payee]));
-    return (
-      recentIds
-        .map(id => byId.get(id))
-        .filter((payee): payee is PayeeEntity => payee != null)
-        // Made by the app when an account is added, never a shop
-        .filter(payee => payee.name !== 'Starting Balance')
-        .slice(0, limit)
-    );
-  }
-  const rank = new Map(recentIds.map((id, index) => [id, index]));
-  return usable
-    .filter(payee => payee.name.toLowerCase().includes(needle))
-    .sort(
-      (a, b) =>
-        Number(!a.name.toLowerCase().startsWith(needle)) -
-          Number(!b.name.toLowerCase().startsWith(needle)) ||
-        (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity),
-    )
-    .slice(0, limit);
-}
-
-/**
- * Quick add, from the gold + on the phone bar: the amount first, then who
- * it was with. The category is guessed from that payee's last one and the
- * account from the last one used, so most entries are two taps and a save.
- */
-export function QuickAddSheet() {
+export function QuickAddSheet({
+  accountId: startAccountId,
+}: {
+  accountId?: string;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const format = useFormat();
+  const { places } = useKeypadDecimals();
+  const fx = useFx();
   const { data: accounts = [] } = useAccounts();
   const { data: payees = [] } = usePayees();
   const { data: categoryData } = useCategories();
-  const { data: recent } = useQuery<RecentRow>(
-    () =>
-      q('transactions')
-        .filter({ is_parent: false, tombstone: false })
-        .orderBy({ date: 'desc' })
-        .limit(400)
-        .select(['payee', 'category', 'account']),
-    [],
-  );
-  const habits = readHabits(recent ?? []);
+  const habits = usePayeeHabits();
 
   const openAccounts = accounts
     .filter((account: AccountEntity) => !account.closed)
@@ -120,31 +83,55 @@ export function QuickAddSheet() {
     .find(group => group.is_income)
     ?.categories?.find(category => !category.hidden);
 
-  const [isIncome, setIsIncome] = useState(false);
-  const [amountText, setAmountText] = useState('');
+  const [kind, setKind] = useState<Kind>('spent');
+  const [sum, setSum] = useState(() => startSum(0));
   const [payeeText, setPayeeText] = useState('');
   const [payeeId, setPayeeId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [accountId, setAccountId] = useState<string | null>(() =>
-    localStorage.getItem(LAST_ACCOUNT_KEY),
+  const [accountId, setAccountId] = useState<string | null>(
+    () => startAccountId ?? localStorage.getItem(LAST_ACCOUNT_KEY),
   );
+  const [toAccountId, setToAccountId] = useState<string | null>(null);
   const [date, setDate] = useState(monthUtils.currentDay());
-  const [notes, setNotes] = useState('');
+  const [memo, setMemo] = useState<string | null>(null);
+  const [picking, setPicking] = useState<Picking>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [lastAdded, setLastAdded] = useState<string | null>(null);
 
   const account =
     openAccounts.find(each => each.id === accountId) ?? openAccounts[0];
-  const amount = parseQuickAmount(amountText);
-  const suggestions = suggestPayees(payees, [...habits.keys()], payeeText);
+  const toAccount = openAccounts.find(
+    each => each.id === toAccountId && each.id !== account?.id,
+  );
+  const amount = sumValue(sum, places);
+  const signed = kind === 'received' ? amount : -amount;
   const exactPayee = payees.find(
     payee =>
       !payee.transfer_acct &&
       payee.name.toLowerCase() === payeeText.trim().toLowerCase(),
   );
-  const chosenCategory =
-    categoryId ?? (isIncome ? (incomeCategory?.id ?? null) : null);
-  const canSave = amount != null && account != null && !isSaving;
+  const isTransfer = kind === 'transfer';
+  // Money that leaves the budget needs a category; between two accounts on
+  // the same side it only changes place
+  const takesCategory =
+    account != null &&
+    !account.offbudget &&
+    (!isTransfer || (toAccount != null && !!toAccount.offbudget));
+  const chosenCategoryId = takesCategory
+    ? (categoryId ??
+      (kind === 'received' ? (incomeCategory?.id ?? null) : null))
+    : null;
+  const category = categoryData?.list.find(
+    each => each.id === chosenCategoryId,
+  );
+  const canSave =
+    amount > 0 &&
+    account != null &&
+    (!isTransfer || toAccount != null) &&
+    !isSaving;
+  const currencyCode = fx.currencyOf(account?.id)?.code;
+  const nameOf = (each: CategoryEntity) =>
+    isUnassignedCategory(each) ? t('Unassigned') : each.name;
 
   function pickPayee(payee: PayeeEntity) {
     setPayeeId(payee.id);
@@ -152,22 +139,34 @@ export function QuickAddSheet() {
     const habit = habits.get(payee.id);
     if (habit) {
       setCategoryId(habit.category);
-      if (openAccounts.some(each => each.id === habit.account)) {
+      // Opened from an account, it stays with that account
+      if (
+        !startAccountId &&
+        openAccounts.some(each => each.id === habit.account)
+      ) {
         setAccountId(habit.account);
       }
     }
+    setPicking(null);
   }
 
   async function save(addAnother: boolean, close: () => void) {
-    if (!canSave || amount == null || !account) {
+    if (!canSave || !account) {
       return;
     }
     setIsSaving(true);
     try {
-      let payee = payeeId ?? exactPayee?.id ?? null;
       const name = payeeText.trim();
-      if (!payee && name) {
-        payee = await send('payee-create', { name });
+      let payee: string | null = null;
+      if (isTransfer) {
+        payee =
+          payees.find(each => each.transfer_acct === toAccount?.id)?.id ?? null;
+        if (!payee) return;
+      } else {
+        payee = payeeId ?? exactPayee?.id ?? null;
+        if (!payee && name) {
+          payee = await send('payee-create', { name });
+        }
       }
       await send('transactions-batch-update', {
         added: [
@@ -175,12 +174,10 @@ export function QuickAddSheet() {
             id: uuidv4(),
             account: account.id,
             date,
-            amount: isIncome ? amount : -amount,
+            amount: signed,
             payee,
-            category: account.offbudget
-              ? undefined
-              : (chosenCategory ?? undefined),
-            notes: notes.trim() || undefined,
+            category: chosenCategoryId ?? undefined,
+            notes: memo?.trim() || undefined,
             cleared: false,
           },
         ],
@@ -193,358 +190,407 @@ export function QuickAddSheet() {
       }
       setLastAdded(
         t('Added {{amount}} {{payee}}', {
-          amount: format(isIncome ? amount : -amount, 'financial'),
-          payee: name ? t('with {{name}}', { name }) : '',
+          amount: format(signed, 'financial'),
+          payee: isTransfer
+            ? t('to {{name}}', { name: toAccount?.name })
+            : name
+              ? t('with {{name}}', { name })
+              : '',
         }).trim(),
       );
-      setAmountText('');
+      setSum(startSum(0));
       setPayeeText('');
       setPayeeId(null);
       setCategoryId(null);
-      setNotes('');
+      setMemo(null);
     } finally {
       setIsSaving(false);
     }
   }
 
+  /** The full form, with what is already filled in here. */
+  function openFullForm(close: () => void) {
+    const params = new URLSearchParams();
+    if (amount > 0) params.set('amount', String(-signed / 10 ** places));
+    if (payeeText.trim()) params.set('payee', payeeText.trim());
+    if (account) params.set('account', account.name);
+    if (category) params.set('category', category.name);
+    if (memo?.trim()) params.set('notes', memo.trim());
+    params.set('date', date);
+    close();
+    void navigate(`/transactions/new?${params.toString()}`);
+  }
+
+  if (picking) {
+    const titles = {
+      payee: kind === 'received' ? t('Who is it from?') : t('Who did you pay?'),
+      category: t('Choose a category'),
+      account: isTransfer ? t('From which account?') : t('Which account?'),
+      toAccount: t('To which account?'),
+    };
+    return (
+      <PhoneSheet name="guapwise-quick-add" title={titles[picking]} isTall>
+        {() => (
+          <>
+            {picking === 'payee' && (
+              <PayeePicker
+                text={payeeText}
+                payees={payees}
+                habits={habits}
+                categories={categoryData?.list ?? []}
+                onPick={pickPayee}
+                onPickNew={name => {
+                  setPayeeId(null);
+                  setPayeeText(name);
+                  setPicking(null);
+                }}
+              />
+            )}
+            {picking === 'category' && (
+              <CategoryPicker
+                month={monthUtils.monthFromDate(date)}
+                isIncomeFirst={kind === 'received'}
+                onPick={picked => {
+                  setCategoryId(picked.id);
+                  setPicking(null);
+                }}
+                onPickNone={() => {
+                  setCategoryId(null);
+                  setPicking(null);
+                }}
+              />
+            )}
+            {(picking === 'account' || picking === 'toAccount') && (
+              <AccountPicker
+                accounts={openAccounts.filter(
+                  each => picking === 'account' || each.id !== account?.id,
+                )}
+                onPick={each => {
+                  if (picking === 'account') setAccountId(each.id);
+                  else setToAccountId(each.id);
+                  setPicking(null);
+                }}
+              />
+            )}
+            <div style={{ position: 'sticky', bottom: 0, display: 'flex' }}>
+              <WideButton onClick={() => setPicking(null)}>
+                <Trans>Back</Trans>
+              </WideButton>
+            </div>
+          </>
+        )}
+      </PhoneSheet>
+    );
+  }
+
+  const suggestions = suggestPayees(payees, [...habits.keys()], '');
+
   return (
-    <MobileSheet name="guapwise-quick-add" title={t('Add a transaction')}>
+    <PhoneSheet
+      name="guapwise-quick-add"
+      title={t('Add a transaction')}
+      isTitleHidden
+    >
       {({ close }) => (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 14,
-            padding: '0 16px 16px',
-          }}
-        >
-          <div
-            role="radiogroup"
-            aria-label={t('Money out or in')}
-            style={{
-              display: 'flex',
-              alignSelf: 'center',
-              padding: 3,
-              borderRadius: 999,
-              background: gw.surfaceRaised,
-              border: `1px solid ${gw.line}`,
-            }}
-          >
-            <Toggle isOn={!isIncome} onPress={() => setIsIncome(false)}>
-              <Trans>Spent</Trans>
-            </Toggle>
-            <Toggle isOn={isIncome} onPress={() => setIsIncome(true)}>
-              <Trans>Received</Trans>
-            </Toggle>
+        <>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Segments<Kind>
+              label={t('Money out, in or moved')}
+              options={[
+                ['spent', t('Spent')],
+                ['received', t('Received')],
+                ['transfer', t('Transfer')],
+              ]}
+              value={kind}
+              onChange={next => {
+                setKind(next);
+                setCategoryId(null);
+              }}
+            />
+            <IconButton icon="close" label={t('Close')} onClick={close} />
           </div>
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span style={labelStyle}>
-              <Trans>Amount</Trans>
-            </span>
-            <input
-              type="text"
-              inputMode="decimal"
-              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the user just tapped + to type an amount
-              autoFocus
-              placeholder="0.00"
-              value={amountText}
-              onChange={event => setAmountText(event.target.value)}
-              style={{
-                ...fieldStyle,
-                fontVariantNumeric: 'tabular-nums',
-                fontSize: 32,
-                fontWeight: 700,
-                textAlign: 'center',
-                color: isIncome ? gw.green : gw.text,
-              }}
+          <div>
+            <KeypadAmount
+              sum={sum}
+              currencyCode={currencyCode}
+              colour={
+                amount === 0
+                  ? gw.muted
+                  : kind === 'received'
+                    ? gw.green
+                    : gw.text
+              }
             />
-          </label>
-
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span style={labelStyle}>
-              {isIncome ? <Trans>From</Trans> : <Trans>Paid to</Trans>}
-            </span>
-            <input
-              type="text"
-              value={payeeText}
-              placeholder={t('Shop, person or company')}
-              autoComplete="off"
-              onChange={event => {
-                setPayeeText(event.target.value);
-                setPayeeId(null);
-              }}
-              style={fieldStyle}
-            />
-          </label>
-          {suggestions.length > 0 && payeeId == null && (
             <div
+              role="status"
+              style={{
+                minHeight: 18,
+                marginTop: -14,
+                textAlign: 'center',
+                fontSize: 13.5,
+                color: gw.muted,
+              }}
+            >
+              {sum.op ? null : lastAdded && amount === 0 ? (
+                <span style={{ color: gw.green }}>{lastAdded}</span>
+              ) : category && !category.is_income ? (
+                <SheetNameProvider
+                  name={monthUtils.sheetForMonth(
+                    monthUtils.monthFromDate(date),
+                  )}
+                >
+                  <LeftAfter
+                    category={category}
+                    change={fx.toBase(account?.id, signed)}
+                  />
+                </SheetNameProvider>
+              ) : null}
+            </div>
+          </div>
+
+          {!isTransfer && payeeText === '' && suggestions.length > 0 && (
+            <div
+              className={chipRow}
+              role="group"
               aria-label={t('Suggested payees')}
-              style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
             >
               {suggestions.map(payee => (
-                <Chip key={payee.id} onPress={() => pickPayee(payee)}>
+                <PhoneChip key={payee.id} onClick={() => pickPayee(payee)}>
                   {payee.name}
-                </Chip>
+                </PhoneChip>
               ))}
             </div>
           )}
 
-          {!account?.offbudget && (
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span style={labelStyle}>
-                <Trans>Category</Trans>
-              </span>
-              <select
-                value={chosenCategory ?? ''}
-                onChange={event => setCategoryId(event.target.value || null)}
-                style={fieldStyle}
-              >
-                <option value="">
-                  <Trans>No category yet</Trans>
-                </option>
-                {groups
-                  .filter(group => !group.hidden)
-                  .sort((a, b) =>
-                    isIncome ? Number(!a.is_income) - Number(!b.is_income) : 0,
-                  )
-                  .map(group => (
-                    <optgroup
-                      key={group.id}
-                      label={group.is_income ? t('Inflow') : group.name}
-                    >
-                      {(group.categories ?? [])
-                        .filter(category => !category.hidden)
-                        .map(category => (
-                          <option key={category.id} value={category.id}>
-                            {isUnassignedCategory(category)
-                              ? t('Unassigned')
-                              : category.name}
-                          </option>
-                        ))}
-                    </optgroup>
-                  ))}
-              </select>
-            </label>
-          )}
-
-          <div style={{ display: 'flex', gap: 10 }}>
-            <label
-              style={{
-                flex: 3,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 4,
-                minWidth: 0,
-              }}
-            >
-              <span style={labelStyle}>
-                <Trans>Account</Trans>
-              </span>
-              <select
-                value={account?.id ?? ''}
-                onChange={event => setAccountId(event.target.value)}
-                style={fieldStyle}
-              >
-                {openAccounts.map(each => (
-                  <option key={each.id} value={each.id}>
-                    {each.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label
-              style={{
-                flex: 2,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 4,
-                minWidth: 0,
-              }}
-            >
-              <span style={labelStyle}>
-                <Trans>Date</Trans>
-              </span>
-              <input
-                type="date"
-                value={date}
-                onChange={event =>
-                  setDate(event.target.value || monthUtils.currentDay())
-                }
-                style={fieldStyle}
+          <PhoneCard>
+            {isTransfer ? (
+              <>
+                <FieldRow
+                  icon="accounts"
+                  label={t('From')}
+                  value={account?.name}
+                  onPress={() => setPicking('account')}
+                />
+                <FieldRow
+                  icon="move"
+                  label={t('To')}
+                  value={toAccount?.name}
+                  placeholder={t('Choose an account')}
+                  onPress={() => setPicking('toAccount')}
+                />
+              </>
+            ) : (
+              <FieldRow
+                icon="shop"
+                label={kind === 'received' ? t('From') : t('Paid to')}
+                value={payeeText}
+                placeholder={t('Shop, person or company')}
+                onPress={() => setPicking('payee')}
               />
-            </label>
+            )}
+            {takesCategory && (
+              <FieldRow
+                icon="tag"
+                emoji={category ? splitEmoji(category.name).emoji : null}
+                label={t('Category')}
+                value={category ? splitEmoji(nameOf(category)).label : ''}
+                placeholder={t('No category yet')}
+                onPress={() => setPicking('category')}
+              />
+            )}
+            {!isTransfer && (
+              <FieldRow
+                icon="accounts"
+                label={t('Account')}
+                value={account?.name}
+                onPress={() => setPicking('account')}
+              />
+            )}
+            {memo != null && (
+              <label
+                className={phoneRowClass}
+                style={{ minHeight: 50, padding: '4px 0' }}
+              >
+                <span style={{ color: gw.muted }}>
+                  <PhoneIcon name="note" size={19} />
+                </span>
+                <input
+                  type="text"
+                  // oxlint-disable-next-line jsx-a11y/no-autofocus -- the user just tapped "Add a memo"
+                  autoFocus
+                  value={memo}
+                  placeholder={t('Memo')}
+                  aria-label={t('Memo')}
+                  onChange={event => setMemo(event.target.value)}
+                  style={{ ...inputStyle, flex: 1 }}
+                />
+              </label>
+            )}
+          </PhoneCard>
+
+          <div className={chipRow}>
+            <DateChip date={date} onChange={setDate} />
+            {memo == null && (
+              <PhoneChip onClick={() => setMemo('')}>
+                <Trans>Add a memo</Trans>
+              </PhoneChip>
+            )}
+            {!isTransfer && (
+              <PhoneChip onClick={() => openFullForm(close)}>
+                <Trans>Split or more</Trans>
+              </PhoneChip>
+            )}
           </div>
 
-          <input
-            type="text"
-            value={notes}
-            placeholder={t('Memo (optional)')}
-            aria-label={t('Note')}
-            onChange={event => setNotes(event.target.value)}
-            style={fieldStyle}
-          />
-
-          {lastAdded && (
-            <div
-              role="status"
-              style={{ color: gw.green, fontSize: 14, textAlign: 'center' }}
-            >
-              {lastAdded}
-            </div>
-          )}
-
-          <div style={{ display: 'flex', gap: 10 }}>
-            <ActionButton
-              isDisabled={!canSave}
-              onPress={() => void save(true, close)}
-            >
-              <Trans>Save and add another</Trans>
-            </ActionButton>
-            <ActionButton
-              isPrimary
-              isDisabled={!canSave}
-              onPress={() => void save(false, close)}
-            >
-              <Trans>Save</Trans>
-            </ActionButton>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              close();
-              void navigate('/transactions/new');
+          <div
+            style={{
+              position: 'sticky',
+              bottom: -16,
+              margin: '0 -16px -16px',
+              padding: '4px 16px 16px',
+              background: gw.page,
             }}
-            className={css({
-              alignSelf: 'center',
-              border: 0,
-              background: 'transparent',
-              color: gw.muted,
-              font: 'inherit',
-              fontSize: 13,
-              textDecoration: 'underline',
-              cursor: 'pointer',
-            })}
           >
-            <Trans>Need a split or a transfer? Open the full form</Trans>
-          </button>
-        </div>
+            <Keypad
+              sum={sum}
+              onChange={setSum}
+              onEnter={() => void save(false, close)}
+            >
+              <IconButton
+                icon="plus"
+                label={t('Save and add another')}
+                disabled={!canSave}
+                onClick={() => void save(true, close)}
+                style={{
+                  width: 54,
+                  height: 54,
+                  borderRadius: 17,
+                  background: gw.surfaceRaised,
+                }}
+              />
+              <WideButton
+                isPrimary
+                disabled={!canSave}
+                onClick={() => void save(false, close)}
+                style={{ padding: 0 }}
+              >
+                <Trans>Save</Trans>
+              </WideButton>
+            </Keypad>
+          </div>
+        </>
       )}
-    </MobileSheet>
+    </PhoneSheet>
   );
 }
 
-const labelStyle: CSSProperties = {
-  fontSize: 13,
-  color: gw.muted,
-};
+/** "€42.00 left in Groceries": what this payment does to its category. */
+function LeftAfter({
+  category,
+  change,
+}: {
+  category: CategoryEntity;
+  change: number;
+}) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const balance =
+    useEnvelopeSheetValue(envelopeBudget.catBalance(category.id)) ?? 0;
+  const left = balance + change;
+  const { label } = splitEmoji(category.name);
+  return (
+    <Money size={13.5} weight={500} colour={left < 0 ? gw.red : gw.muted}>
+      {left < 0
+        ? t('{{amount}} over in {{name}}', {
+            amount: format(-left, 'financial'),
+            name: label,
+          })
+        : t('{{amount}} left in {{name}}', {
+            amount: format(left, 'financial'),
+            name: label,
+          })}
+    </Money>
+  );
+}
 
-const fieldStyle: CSSProperties = {
-  width: '100%',
-  boxSizing: 'border-box',
-  minHeight: 44,
-  padding: '8px 12px',
-  borderRadius: 12,
-  border: `1px solid ${gw.line}`,
-  background: gw.surfaceRaised,
+const inputStyle = {
+  minWidth: 0,
+  border: 0,
+  outline: 'none',
+  background: 'transparent',
   color: gw.text,
   font: 'inherit',
+  // Smaller text makes an iPhone zoom in on the field
   fontSize: 16,
-  colorScheme: 'dark',
-};
+} as const;
 
-function Toggle({
-  isOn,
-  onPress,
-  children,
+/** The date in words; the phone's own calendar opens over it. */
+function DateChip({
+  date,
+  onChange,
 }: {
-  isOn: boolean;
-  onPress: () => void;
-  children: ReactNode;
+  date: string;
+  onChange: (date: string) => void;
 }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const today = monthUtils.currentDay();
+  const label =
+    date === today
+      ? t('Today')
+      : date === monthUtils.subDays(today, 1)
+        ? t('Yesterday')
+        : monthUtils.format(
+            date,
+            date.slice(0, 4) === today.slice(0, 4) ? 'EEE d MMM' : 'd MMM yyyy',
+            locale,
+          );
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={isOn}
-      onClick={onPress}
+    <label
       style={{
-        minHeight: 34,
-        padding: '0 18px',
-        borderRadius: 999,
-        border: 0,
-        background: isOn ? gw.gold : 'transparent',
-        color: isOn ? gw.onGold : gw.muted,
-        font: 'inherit',
+        position: 'relative',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 7,
+        flexShrink: 0,
+        height: 40,
+        padding: '0 14px',
+        borderRadius: 13,
+        background: gw.surface,
         fontSize: 14,
         fontWeight: 600,
-        cursor: 'pointer',
+        whiteSpace: 'nowrap',
       }}
     >
-      {children}
-    </button>
-  );
-}
-
-function Chip({
-  onPress,
-  children,
-}: {
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onPress}
-      style={{
-        minHeight: 34,
-        padding: '0 12px',
-        borderRadius: 999,
-        border: `1px solid ${gw.line}`,
-        background: gw.tile,
-        color: gw.text,
-        font: 'inherit',
-        fontSize: 14,
-        cursor: 'pointer',
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-function ActionButton({
-  isPrimary = false,
-  isDisabled,
-  onPress,
-  children,
-}: {
-  isPrimary?: boolean;
-  isDisabled: boolean;
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={isDisabled}
-      onClick={onPress}
-      style={{
-        flex: 1,
-        minHeight: 48,
-        borderRadius: 14,
-        border: isPrimary ? 0 : `1px solid ${gw.line}`,
-        background: isPrimary ? gw.gold : gw.surfaceRaised,
-        color: isPrimary ? gw.onGold : gw.text,
-        font: 'inherit',
-        fontSize: 15,
-        fontWeight: 600,
-        opacity: isDisabled ? 0.5 : 1,
-        cursor: isDisabled ? 'default' : 'pointer',
-      }}
-    >
-      {children}
-    </button>
+      <span style={{ color: gw.gold }}>
+        <PhoneIcon name="calendar" size={17} />
+      </span>
+      <span aria-hidden="true">{label}</span>
+      <input
+        type="date"
+        aria-label={t('Date')}
+        value={date}
+        onChange={event =>
+          onChange(event.target.value || monthUtils.currentDay())
+        }
+        onClick={event => {
+          try {
+            event.currentTarget.showPicker();
+          } catch {
+            // Older browsers open it by themselves
+          }
+        }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          opacity: 0,
+          fontSize: 16,
+          colorScheme: 'dark',
+        }}
+      />
+    </label>
   );
 }

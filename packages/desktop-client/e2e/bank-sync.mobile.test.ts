@@ -35,7 +35,7 @@ test.describe('Mobile Bank Sync', () => {
     await bankSyncPage.waitToLoad();
 
     await expect(
-      page.getByRole('heading', { name: 'Bank Sync' }),
+      page.getByRole('heading', { name: 'Bank connections' }),
     ).toBeVisible();
 
     await expect(bankSyncPage.searchBox).toBeVisible();

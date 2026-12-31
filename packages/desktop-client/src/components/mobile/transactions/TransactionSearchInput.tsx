@@ -8,14 +8,18 @@ import { View } from '@actual-app/components/view';
 import { Search } from '#components/common/Search';
 import { useUrlParam } from '#hooks/useUrlParam';
 
+const focusOnOpen = (input: HTMLInputElement | null) => input?.focus();
+
 type TransactionSearchInputProps = {
   placeholder: string;
   onSearch: (searchText: string) => void;
+  autoFocus?: boolean;
 };
 
 export function TransactionSearchInput({
   placeholder,
   onSearch,
+  autoFocus = false,
 }: TransactionSearchInputProps) {
   const location = useLocation();
   // Keep the search in the URL so it survives opening a transaction and
@@ -45,8 +49,6 @@ export function TransactionSearchInput({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: theme.mobilePageBackground,
-        padding: 10,
         width: '100%',
       }}
     >
@@ -60,11 +62,13 @@ export function TransactionSearchInput({
           setSearchParam(text, { replace: true, state: location.state });
         }}
         placeholder={placeholder}
+        ref={autoFocus ? focusOnOpen : undefined}
         width="100%"
         height={styles.mobileMinHeight}
         style={{
           backgroundColor: theme.tableBackground,
-          borderColor: theme.formInputBorder,
+          borderColor: 'transparent',
+          borderRadius: 15,
         }}
       />
     </View>

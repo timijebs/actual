@@ -1,365 +1,156 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import type { ComponentProps, ComponentType, CSSProperties } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
-import { NavLink, useLocation } from 'react-router';
-import { animated, config, useSpring } from 'react-spring';
+import React, { useEffect } from 'react';
+import type { CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation, useMatch } from 'react-router';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import {
-  SvgAdd,
-  SvgBookReference,
-  SvgCog,
-  SvgCreditCard,
-  SvgDotsHorizontalTriple,
-  SvgPiggyBank,
-  SvgReports,
-  SvgStoreFront,
-  SvgWallet,
-} from '@actual-app/components/icons/v1';
-import { SvgCalendar3 } from '@actual-app/components/icons/v2';
-import { styles } from '@actual-app/components/styles';
-import { theme } from '@actual-app/components/theme';
-import { View } from '@actual-app/components/view';
-import { useDrag } from '@use-gesture/react';
 
+import { PhoneIcon } from '#components/guapwise/phone/icons';
+import type { PhoneIconName } from '#components/guapwise/phone/icons';
+import { pressable } from '#components/guapwise/phone/ui';
 import { gw } from '#components/guapwise/tokens';
-import { useIsTestEnv } from '#hooks/useIsTestEnv';
-import { useScrollListener } from '#hooks/useScrollListener';
+import { useAccount } from '#hooks/useAccount';
 import { pushModal } from '#modals/modalsSlice';
 import { setNotificationInset } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
 
-const COLUMN_COUNT = 5;
-const ROW_COUNT = 2;
-const PILL_HEIGHT = 15;
-const ROW_HEIGHT = 70;
-const TOTAL_HEIGHT = ROW_HEIGHT * ROW_COUNT;
-const OPEN_FULL_Y = 1;
-const OPEN_DEFAULT_Y = TOTAL_HEIGHT - ROW_HEIGHT;
-const HIDDEN_Y = TOTAL_HEIGHT;
-const NOTIFICATION_GAP = 15;
+/** The bar itself, without the strip an iPhone keeps for its home line. */
+export const MOBILE_NAV_HEIGHT = 64;
 
-export const MOBILE_NAV_HEIGHT = ROW_HEIGHT + PILL_HEIGHT;
+const NOTIFICATION_GAP = 12;
 
+/** The room a screen leaves at its end, so the bar never covers anything. */
+export const MOBILE_NAV_SPACE = `calc(${MOBILE_NAV_HEIGHT + 20}px + env(safe-area-inset-bottom, 0px))`;
+
+/** The screens you reach from More, so More stays lit on them. */
+const BEHIND_MORE = [
+  '/schedules',
+  '/payees',
+  '/rules',
+  '/tags',
+  '/bank-sync',
+  '/guides',
+  '/settings',
+  '/notifications',
+];
+
+const tabStyle: CSSProperties = {
+  flex: '1 1 0',
+  minWidth: 0,
+  height: MOBILE_NAV_HEIGHT,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 4,
+  fontSize: 11.5,
+  fontWeight: 600,
+  textAlign: 'center',
+  userSelect: 'none',
+};
+
+/**
+ * The phone's bottom bar: the four places, and the gold + to add a payment
+ * from anywhere. It stays put, so a thumb always finds it.
+ */
 export function MobileNavTabs() {
   const { t } = useTranslation();
   const { isNarrowWidth } = useResponsive();
-  const isTestEnv = useIsTestEnv();
   const dispatch = useDispatch();
-  const [navbarState, setNavbarState] = useState<'default' | 'open' | 'hidden'>(
-    'default',
-  );
-
-  const navTabStyle = {
-    flex: `1 1 ${100 / COLUMN_COUNT}%`,
-    height: ROW_HEIGHT,
-    padding: 10,
-    maxWidth: `${100 / COLUMN_COUNT}%`,
-  };
-
-  const [{ y }, api] = useSpring(() => ({ from: { y: OPEN_DEFAULT_Y } }), []);
-
-  const openFull = useCallback(
-    ({ canceled }: { canceled?: boolean }) => {
-      // when cancel is true, it means that the user passed the upwards threshold
-      // so we change the spring config to create a nice wobbly effect
-      setNavbarState('open');
-      void api.start({
-        to: { y: OPEN_FULL_Y },
-        immediate: isTestEnv,
-        config: canceled ? config.wobbly : config.stiff,
-      });
-    },
-    [api, isTestEnv],
-  );
-
-  const openDefault = useCallback(
-    (velocity = 0) => {
-      setNavbarState('default');
-      void api.start({
-        to: { y: OPEN_DEFAULT_Y },
-        immediate: isTestEnv,
-        config: { ...config.stiff, velocity },
-      });
-    },
-    [api, isTestEnv],
-  );
-
-  const hide = useCallback(
-    (velocity = 0) => {
-      setNavbarState('hidden');
-      void api.start({
-        to: { y: HIDDEN_Y },
-        immediate: isTestEnv,
-        config: { ...config.stiff, velocity },
-      });
-    },
-    [api, isTestEnv],
-  );
-
-  // The same route element serves every settings page (/settings/*), so the
-  // navbar isn't remounted when navigating between them. Reset it on every
-  // route change so a navbar hidden by scrolling doesn't stay hidden.
-  const { pathname } = useLocation();
-  useEffect(() => {
-    openDefault();
-  }, [pathname, openDefault]);
 
   useEffect(() => {
     if (!isNarrowWidth) {
       return;
     }
-
-    const navHeight =
-      navbarState === 'open'
-        ? TOTAL_HEIGHT + PILL_HEIGHT
-        : navbarState === 'hidden'
-          ? PILL_HEIGHT
-          : MOBILE_NAV_HEIGHT;
-
     dispatch(
       setNotificationInset({
-        inset: { bottom: navHeight + NOTIFICATION_GAP },
+        inset: { bottom: MOBILE_NAV_HEIGHT + NOTIFICATION_GAP },
       }),
     );
-
     return () => {
       dispatch(setNotificationInset(null));
     };
-  }, [dispatch, isNarrowWidth, navbarState]);
+  }, [dispatch, isNarrowWidth]);
 
-  // GuapWise: Budget, Insights, quick add, Accounts and More on the bar;
-  // pulling it up (or More) shows the rest.
-  const navTabs = [
-    <NavTab
-      key="/budget"
-      name={t('Budget')}
-      path="/budget"
-      style={navTabStyle}
-      Icon={SvgWallet}
-      onClick={() => openDefault()}
-    />,
-    <NavTab
-      key="/reports"
-      name={t('Insights')}
-      path="/reports"
-      style={navTabStyle}
-      Icon={SvgReports}
-      onClick={() => openDefault()}
-    />,
-    <QuickAddTab key="quick-add" style={navTabStyle} />,
-    <NavTab
-      key="/accounts"
-      name={t('Accounts')}
-      path="/accounts"
-      guide="phone-accounts"
-      style={navTabStyle}
-      Icon={SvgPiggyBank}
-      onClick={() => openDefault()}
-    />,
-    <button
-      key="more"
-      type="button"
-      aria-expanded={navbarState === 'open'}
-      onClick={() =>
-        navbarState === 'open' ? openDefault() : openFull({ canceled: false })
-      }
-      style={{
-        ...styles.noTapHighlight,
-        ...navTabStyle,
-        alignItems: 'center',
-        display: 'flex',
-        flexDirection: 'column',
-        border: 0,
-        background: 'transparent',
-        font: 'inherit',
-        color:
-          navbarState === 'open'
-            ? theme.mobileNavItemSelected
-            : theme.mobileNavItem,
-      }}
-    >
-      <SvgDotsHorizontalTriple
-        width={22}
-        height={22}
-        style={{ minHeight: '22px' }}
-      />
-      <Trans>More</Trans>
-    </button>,
-    ...[
-      {
-        name: t('Schedules'),
-        path: '/schedules',
-        Icon: SvgCalendar3,
-      },
-      { name: t('Payees'), path: '/payees', Icon: SvgStoreFront },
-      // Rules are in Settings; a phone rarely needs them
-      { name: t('Guides'), path: '/guides', Icon: SvgBookReference },
-      { name: t('Bank sync'), path: '/bank-sync', Icon: SvgCreditCard },
-      {
-        name: t('Settings'),
-        path: '/settings',
-        Icon: SvgCog,
-      },
-    ].map(tab => (
-      <NavTab
-        key={tab.path}
-        onClick={() => openDefault()}
-        style={navTabStyle}
-        {...tab}
-      />
-    )),
-  ];
-
-  useScrollListener(
-    useCallback(
-      ({ isScrolling, hasScrolledToEnd }) => {
-        if (isScrolling('down') && !hasScrolledToEnd('up')) {
-          hide();
-        } else if (isScrolling('up') && !hasScrolledToEnd('down')) {
-          openDefault();
-        }
-      },
-      [hide, openDefault],
-    ),
-  );
-
-  const bind = useDrag(
-    ({
-      last,
-      velocity: [, vy],
-      direction: [, dy],
-      offset: [, oy],
-      cancel,
-      canceled,
-    }) => {
-      // if the user drags up passed a threshold, then we cancel
-      // the drag so that the sheet resets to its open position
-      if (oy < 0) {
-        cancel();
-      }
-
-      // when the user releases the sheet, we check whether it passed
-      // the threshold for it to close, or if we reset it to its open position
-      if (last) {
-        if (oy > ROW_HEIGHT * 0.5 || (vy > 0.5 && dy > 0)) {
-          openDefault(vy);
-        } else {
-          openFull({ canceled });
-        }
-      } else {
-        // when the user keeps dragging, we just move the sheet according to
-        // the cursor position
-        void api.start({ to: { y: oy }, immediate: true });
-      }
-    },
-    {
-      from: () => [0, y.get()],
-      filterTaps: true,
-      bounds: { top: -TOTAL_HEIGHT, bottom: TOTAL_HEIGHT - ROW_HEIGHT },
-      axis: 'y',
-      rubberband: true,
-    },
-  );
+  if (!isNarrowWidth) {
+    return null;
+  }
 
   return (
-    <animated.div
-      role="navigation"
-      {...bind()}
+    <nav
+      aria-label={t('Main screens')}
       style={{
-        y,
-        touchAction: 'pan-x',
-        backgroundColor: theme.mobileNavBackground,
-        borderTop: `1px solid ${theme.menuBorder}`,
-        ...styles.shadow,
-        height: TOTAL_HEIGHT + PILL_HEIGHT,
-        width: '100%',
         position: 'fixed',
         zIndex: 100,
+        left: 0,
+        right: 0,
         bottom: 0,
-        ...(!isNarrowWidth && { display: 'none' }),
+        display: 'flex',
+        padding: '0 6px env(safe-area-inset-bottom, 0px)',
+        background: gw.sidebar,
+        borderTop: `1px solid ${gw.surfaceRaised}`,
+        fontFamily: gw.font,
       }}
-      data-navbar-state={navbarState}
     >
-      <View>
-        <div
-          style={{
-            backgroundColor: theme.pillBorder,
-            borderRadius: 10,
-            width: 30,
-            marginTop: 5,
-            marginBottom: 5,
-            padding: 2,
-            alignSelf: 'center',
-          }}
-        />
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            height: TOTAL_HEIGHT,
-            width: '100%',
-          }}
-        >
-          {navTabs}
-        </View>
-      </View>
-    </animated.div>
+      <NavTab name={t('Budget')} path="/budget" icon="budget" />
+      <NavTab
+        name={t('Accounts')}
+        path="/accounts"
+        icon="accounts"
+        guide="phone-accounts"
+      />
+      <AddTab />
+      <NavTab name={t('Insights')} path="/reports" icon="insights" />
+      <NavTab
+        name={t('More')}
+        path="/more"
+        also={BEHIND_MORE}
+        icon="more"
+        guide="phone-more"
+      />
+    </nav>
   );
 }
-
-type NavTabIconProps = {
-  width: number;
-  height: number;
-  style?: CSSProperties;
-};
-
-type NavTabProps = {
-  name: string;
-  path: string;
-  Icon: ComponentType<NavTabIconProps>;
-  style?: CSSProperties;
-  /** The name "Show me" points at it by. */
-  guide?: string;
-  onClick: ComponentProps<typeof NavLink>['onClick'];
-};
 
 function NavTab({
-  Icon: TabIcon,
   name,
   path,
-  style,
+  also = [],
+  icon,
   guide,
-  onClick,
-}: NavTabProps) {
+}: {
+  name: string;
+  path: string;
+  /** Other places that belong to this tab. */
+  also?: string[];
+  icon: PhoneIconName;
+  /** The name "Show me" points at it by. */
+  guide?: string;
+}) {
+  const { pathname } = useLocation();
+  const isActive = [path, ...also].some(
+    each => pathname === each || pathname.startsWith(`${each}/`),
+  );
   return (
-    <NavLink
+    <Link
       to={path}
       data-guide={guide}
-      style={({ isActive }) => ({
-        ...styles.noTapHighlight,
-        alignItems: 'center',
-        color: isActive ? theme.mobileNavItemSelected : theme.mobileNavItem,
-        display: 'flex',
-        flexDirection: 'column',
-        textDecoration: 'none',
-        textAlign: 'center',
-        textWrap: 'balance',
-        userSelect: 'none',
-        ...style,
-      })}
-      onClick={onClick}
+      className={pressable}
+      aria-current={isActive ? 'page' : undefined}
+      style={{ ...tabStyle, color: isActive ? gw.gold : gw.muted }}
     >
-      <TabIcon width={22} height={22} style={{ minHeight: '22px' }} />
+      <PhoneIcon name={icon} size={23} />
       {name}
-    </NavLink>
+    </Link>
   );
 }
 
-/** The gold + in the middle of the bar: opens quick add. */
-function QuickAddTab({ style }: { style: CSSProperties }) {
+/** The gold + in the middle. Inside an account it adds to that account. */
+function AddTab() {
   const { t } = useTranslation();
   const dispatch = useDispatch();
+  const match = useMatch('/accounts/:id');
+  const account = useAccount(match?.params.id ?? '');
   return (
     <button
       type="button"
@@ -367,33 +158,31 @@ function QuickAddTab({ style }: { style: CSSProperties }) {
       data-guide="quick-add"
       onClick={() =>
         dispatch(
-          pushModal({ modal: { name: 'guapwise-quick-add', options: {} } }),
+          pushModal({
+            modal: {
+              name: 'guapwise-quick-add',
+              options: account ? { accountId: account.id } : {},
+            },
+          }),
         )
       }
-      style={{
-        ...styles.noTapHighlight,
-        ...style,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        border: 0,
-        background: 'transparent',
-        cursor: 'pointer',
-      }}
+      className={pressable}
+      style={tabStyle}
     >
       <span
         style={{
           display: 'grid',
           placeItems: 'center',
-          width: 48,
-          height: 48,
-          borderRadius: 999,
+          width: 54,
+          height: 54,
+          marginTop: -18,
+          borderRadius: 19,
           background: gw.gold,
           color: gw.onGold,
-          boxShadow: `0 4px 14px ${gw.goldGlow}`,
+          boxShadow: `0 0 0 5px ${gw.page}`,
         }}
       >
-        <SvgAdd width={20} height={20} />
+        <PhoneIcon name="plus" size={26} weight={2.6} />
       </span>
     </button>
   );

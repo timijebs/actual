@@ -6,13 +6,9 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 
 import { AccountAutocomplete } from '#components/autocomplete/AccountAutocomplete';
-import {
-  Modal,
-  ModalCloseButton,
-  ModalHeader,
-  ModalTitle,
-} from '#components/common/Modal';
+import { Modal } from '#components/common/Modal';
 import { SectionLabel } from '#components/forms';
+import { PickAccountSheet } from '#components/guapwise/phone/PickSheets';
 import type { Modal as ModalType } from '#modals/modalsSlice';
 
 type AccountAutocompleteModalProps = Extract<
@@ -20,76 +16,62 @@ type AccountAutocompleteModalProps = Extract<
   { name: 'account-autocomplete' }
 >['options'];
 
-export function AccountAutocompleteModal({
+export function AccountAutocompleteModal(props: AccountAutocompleteModalProps) {
+  const { isNarrowWidth } = useResponsive();
+  return isNarrowWidth ? (
+    <PickAccountSheet {...props} />
+  ) : (
+    <AccountPopUp {...props} />
+  );
+}
+
+function AccountPopUp({
   onSelect,
   includeClosedAccounts,
   hiddenAccounts,
   onClose,
 }: AccountAutocompleteModalProps) {
   const { t } = useTranslation();
-  const { isNarrowWidth } = useResponsive();
   const defaultAutocompleteProps = {
-    containerProps: { style: { height: isNarrowWidth ? '90vh' : 275 } },
+    containerProps: { style: { height: 275 } },
   };
 
   return (
     <Modal
       name="account-autocomplete"
-      noAnimation={!isNarrowWidth}
+      noAnimation
       onClose={onClose}
       containerProps={{
         style: {
-          height: isNarrowWidth
-            ? 'calc(var(--visual-viewport-height) * 0.85)'
-            : 275,
+          height: 275,
           backgroundColor: theme.menuAutoCompleteBackground,
         },
       }}
     >
       {({ state }) => (
-        <>
-          {isNarrowWidth && (
-            <ModalHeader
-              title={
-                <ModalTitle
-                  title={t('Account')}
-                  getStyle={() => ({ color: theme.menuAutoCompleteText })}
-                />
-              }
-              rightContent={
-                <ModalCloseButton
-                  onPress={() => state.close()}
-                  style={{ color: theme.menuAutoCompleteText }}
-                />
-              }
+        <View>
+          <SectionLabel
+            title={t('Account')}
+            style={{
+              alignSelf: 'center',
+              color: theme.menuAutoCompleteText,
+              marginBottom: 10,
+            }}
+          />
+          <View style={{ flex: 1 }}>
+            <AccountAutocomplete
+              focused
+              embedded
+              closeOnBlur={false}
+              onClose={() => state.close()}
+              {...defaultAutocompleteProps}
+              onSelect={onSelect}
+              includeClosedAccounts={includeClosedAccounts}
+              hiddenAccounts={hiddenAccounts}
+              value={null}
             />
-          )}
-          <View>
-            {!isNarrowWidth && (
-              <SectionLabel
-                title={t('Account')}
-                style={{
-                  alignSelf: 'center',
-                  color: theme.menuAutoCompleteText,
-                  marginBottom: 10,
-                }}
-              />
-            )}
-            <View style={{ flex: 1 }}>
-              <AccountAutocomplete
-                focused
-                embedded
-                closeOnBlur={false}
-                onClose={() => state.close()}
-                {...defaultAutocompleteProps}
-                onSelect={onSelect}
-                includeClosedAccounts={includeClosedAccounts}
-                hiddenAccounts={hiddenAccounts}
-                value={null}
-              />
-            </View>
           </View>
-        </>
+        </View>
       )}
     </Modal>
   );

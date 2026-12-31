@@ -171,8 +171,8 @@ export function MovingMoney() {
       </P>
       <OnPhone>
         <Trans>
-          Tap the Available amount, then{' '}
-          <strong>Move money to another category</strong>.
+          Tap the category, then <strong>Move</strong>. Type how much and pick
+          where it goes.
         </Trans>
       </OnPhone>
     </>
@@ -610,7 +610,8 @@ export function PrivacyPhone() {
       <P>
         <Trans>
           The eye at the top right hides every amount, for when someone can see
-          your screen. Click it again to bring them back.
+          your screen. Click it again to bring them back. On a phone, tap{' '}
+          <strong>More</strong> and switch on <strong>Hide amounts</strong>.
         </Trans>
       </P>
       <H>
@@ -637,7 +638,9 @@ export function PrivacyPhone() {
         <Trans>
           The gold <strong>+</strong> in the middle of the bottom bar adds a
           payment in a few seconds, while you are still at the till: the amount,
-          who you paid, done. GuapWise suggests the category you used last time.
+          who you paid, done. GuapWise suggests the category you used last time
+          and says what that category has left. Money coming in and moves
+          between your accounts are there too.
         </Trans>
       </P>
       <H>

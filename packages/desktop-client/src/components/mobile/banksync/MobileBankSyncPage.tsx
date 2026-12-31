@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
@@ -16,7 +15,7 @@ import {
 import type { GroupedBankSyncAccounts } from '#components/banksync/bankSyncUtils';
 import { BuiltInProviders } from '#components/banksync/BuiltInProviders';
 import { useBuiltInBankSyncProviders } from '#components/banksync/useBuiltInBankSyncProviders';
-import { Search } from '#components/common/Search';
+import { PhoneSearch } from '#components/guapwise/phone/PhoneSearch';
 import { MobilePageHeader, Page } from '#components/Page';
 import { SettingsBackButton } from '#components/settings/SettingsBackButton';
 import { useAccounts } from '#hooks/useAccounts';
@@ -105,13 +104,13 @@ export function MobileBankSyncPage() {
     <Page
       header={
         <MobilePageHeader
-          title={t('Bank Sync')}
+          title={t('Bank connections')}
           leftContent={<SettingsBackButton />}
         />
       }
       padding={0}
     >
-      <View style={{ padding: 15, flexShrink: 0 }}>
+      <View style={{ padding: '4px 16px 12px', flexShrink: 0 }}>
         <BuiltInProviders
           providers={providers}
           syncServerStatus={syncServerStatus}
@@ -121,36 +120,17 @@ export function MobileBankSyncPage() {
         />
       </View>
       {hasLinkedAccounts && (
-        <View style={{ padding: '0 15px 15px', flexShrink: 0 }}>
+        <View style={{ padding: '0 16px 12px', flexShrink: 0 }}>
           <AutomaticSyncSettings />
         </View>
       )}
       {openAccounts.length > 0 && (
-        <View
-          style={{
-            flexShrink: 0,
-            flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: theme.mobilePageBackground,
-            padding: 10,
-            width: '100%',
-            borderBottomWidth: 2,
-            borderBottomStyle: 'solid',
-            borderBottomColor: theme.tableBorder,
-          }}
-        >
-          <Search
-            placeholder={t('Filter accounts…')}
-            value={filter}
-            onChange={onSearchChange}
-            width="100%"
-            height={styles.mobileMinHeight}
-            style={{
-              backgroundColor: theme.tableBackground,
-              borderColor: theme.formInputBorder,
-            }}
-          />
-        </View>
+        <PhoneSearch
+          isOnPage
+          placeholder={t('Filter accounts…')}
+          value={filter}
+          onChange={onSearchChange}
+        />
       )}
 
       {openAccounts.length === 0 ? (

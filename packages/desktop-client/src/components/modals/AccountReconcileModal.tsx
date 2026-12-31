@@ -117,7 +117,8 @@ export function AccountReconcileModal({
               </Text>
               <Button
                 style={{
-                  height: styles.mobileMinHeight,
+                  height: 44,
+                  borderRadius: 14,
                   marginTop: 5,
                   marginLeft: styles.mobileEditingPadding,
                   marginRight: styles.mobileEditingPadding,
@@ -142,9 +143,10 @@ export function AccountReconcileModal({
               variant="primary"
               isDisabled={amount == null}
               style={{
-                height: styles.mobileMinHeight,
-                marginLeft: styles.mobileEditingPadding,
-                marginRight: styles.mobileEditingPadding,
+                height: 50,
+                width: '100%',
+                borderRadius: 16,
+                marginTop: 10,
               }}
               onPress={() => {
                 onSubmit(amount);

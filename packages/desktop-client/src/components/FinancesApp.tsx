@@ -34,6 +34,7 @@ import { GuidesPage } from './guapwise/guides/GuidesPage';
 import { ShowMe } from './guapwise/guides/ShowMe';
 import { GwSidebar } from './guapwise/GwSidebar';
 import { PendingBankLinkNote } from './guapwise/PendingBankLinkNote';
+import { PhoneMore } from './guapwise/phone/PhoneMore';
 import { PlanPage } from './guapwise/PlanPage';
 import { UndoNote } from './guapwise/UndoNote';
 import { useBackupKeeper } from './guapwise/useBackupKeeper';
@@ -395,6 +396,7 @@ export function FinancesApp() {
                     path="/notifications"
                     element={<NotificationsPage />}
                   />
+                  <Route path="/more" element={<PhoneMore />} />
                   <Route path="/guides/:section?" element={<GuidesPage />} />
                   <Route path="/settings" element={<Settings />}>
                     <Route index element={<SettingsIndex />} />
@@ -566,7 +568,10 @@ export function FinancesApp() {
 
               <Routes>
                 <Route path="/budget" element={<MobileNavTabs />} />
+                <Route path="/more" element={<MobileNavTabs />} />
                 <Route path="/accounts" element={<MobileNavTabs />} />
+                <Route path="/accounts/:id" element={<MobileNavTabs />} />
+                <Route path="/categories/:id" element={<MobileNavTabs />} />
                 <Route path="/settings/*" element={<MobileNavTabs />} />
                 <Route path="/guides/*" element={<MobileNavTabs />} />
                 <Route path="/notifications" element={<MobileNavTabs />} />

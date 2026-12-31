@@ -19,7 +19,9 @@ export class MobileBankSyncPage {
   }
 
   async waitToLoad() {
-    await this.page.waitForSelector('text=Bank Sync', { timeout: 10000 });
+    await this.page.waitForSelector('text=Bank connections', {
+      timeout: 10000,
+    });
   }
 
   async searchFor(term: string) {

@@ -17,10 +17,7 @@ import {
   SvgArrowThinRight,
   SvgCheveronRight,
 } from '@actual-app/components/icons/v1';
-import {
-  SvgArrowButtonDown1,
-  SvgCalendar,
-} from '@actual-app/components/icons/v2';
+import { SvgCalendar } from '@actual-app/components/icons/v2';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
@@ -28,7 +25,6 @@ import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { groupById } from '@actual-app/core/shared/util';
-import type { CategoryEntity } from '@actual-app/core/types/models';
 import { useQuery } from '@tanstack/react-query';
 
 import { sync } from '#app/appSlice';
@@ -52,8 +48,7 @@ import { GuapwiseLogo } from '#components/guapwise/GuapwiseLogo';
 import { FirstMonthCard } from '#components/guapwise/guides/FirstMonthCard';
 import { ImportCheckCard } from '#components/guapwise/ImportCheckCard';
 import { InstallBanner } from '#components/guapwise/InstallBanner';
-import { UnassignedBanner } from '#components/guapwise/mobile/UnassignedBanner';
-import { useUnassigned } from '#components/guapwise/useUnassigned';
+import { PhoneBudget } from '#components/guapwise/phone/PhoneBudget';
 import { MobilePageHeader, Page } from '#components/Page';
 import { SyncRefresh } from '#components/SyncRefresh';
 import { useCategories } from '#hooks/useCategories';
@@ -81,7 +76,13 @@ function isBudgetType(input?: string): input is 'envelope' | 'tracking' {
   return ['envelope', 'tracking'].includes(input);
 }
 
+/** GuapWise's own phone Budget; tracking budgets keep Actual's screen. */
 export function BudgetPage() {
+  const [budgetType] = useSyncedPref('budgetType');
+  return budgetType === 'tracking' ? <TrackingBudgetPage /> : <PhoneBudget />;
+}
+
+function TrackingBudgetPage() {
   const { t } = useTranslation();
   const locale = useLocale();
   const {
@@ -458,23 +459,6 @@ export function BudgetPage() {
     ],
   );
 
-  // GuapWise: tapping a category opens its details sheet; its settings
-  // (rename, hide, delete) are one tap further in.
-  const onOpenCategorySheet = (id: CategoryEntity['id']) => {
-    dispatch(
-      pushModal({
-        modal: {
-          name: 'guapwise-mobile-category',
-          options: {
-            categoryId: id,
-            month: startMonth,
-            onEditCategory: onOpenCategoryMenuModal,
-          },
-        },
-      }),
-    );
-  };
-
   const [showHiddenCategories, setShowHiddenCategoriesPref] = useLocalPref(
     'budget.showHiddenCategories',
   );
@@ -610,41 +594,29 @@ export function BudgetPage() {
           }}
         >
           {({ onRefresh }) => (
-            <>
-              {budgetType !== 'tracking' && (
-                <UnassignedBanner month={startMonth} />
-              )}
-              <BudgetTable
-                // This key forces the whole table rerender when the number
-                // format changes
-                key={`${numberFormat}${hideFraction}`}
-                categoryGroups={categoryGroups}
-                month={startMonth}
-                onShowBudgetSummary={onShowBudgetSummary}
-                onBudgetAction={onBudgetAction}
-                onRefresh={onRefresh}
-                banners={
-                  <>
-                    <Banners
-                      month={startMonth}
-                      onBudgetAction={onBudgetAction}
-                    />
-                    <View style={{ flexShrink: 0, gap: 12, padding: '0 14px' }}>
-                      <ImportCheckCard />
-                      <FirstMonthCard />
-                    </View>
-                    <BackupBanner compact />
-                    <InstallBanner compact />
-                  </>
-                }
-                onEditCategoryGroup={onOpenCategoryGroupMenuModal}
-                onEditCategory={
-                  budgetType === 'tracking'
-                    ? onOpenCategoryMenuModal
-                    : onOpenCategorySheet
-                }
-              />
-            </>
+            <BudgetTable
+              // This key forces the whole table rerender when the number
+              // format changes
+              key={`${numberFormat}${hideFraction}`}
+              categoryGroups={categoryGroups}
+              month={startMonth}
+              onShowBudgetSummary={onShowBudgetSummary}
+              onBudgetAction={onBudgetAction}
+              onRefresh={onRefresh}
+              banners={
+                <>
+                  <Banners month={startMonth} onBudgetAction={onBudgetAction} />
+                  <View style={{ flexShrink: 0, gap: 12, padding: '0 14px' }}>
+                    <ImportCheckCard />
+                    <FirstMonthCard />
+                  </View>
+                  <BackupBanner compact />
+                  <InstallBanner compact />
+                </>
+              }
+              onEditCategoryGroup={onOpenCategoryGroupMenuModal}
+              onEditCategory={onOpenCategoryMenuModal}
+            />
           )}
         </SyncRefresh>
       </SheetNameProvider>
@@ -667,9 +639,6 @@ function Banners({ month, onBudgetAction }) {
         onBudgetAction={onBudgetAction}
         budgetType={budgetType}
       />
-      {budgetType === 'envelope' && (
-        <OverbudgetedBanner month={month} onBudgetAction={onBudgetAction} />
-      )}
     </GridList>
   );
 }
@@ -734,89 +703,6 @@ function UncategorizedTransactionsBanner(props) {
             <Text>
               <Trans>Categorize</Trans>
             </Text>
-          </Button>
-        </View>
-      </Banner>
-    </GridListItem>
-  );
-}
-
-function OverbudgetedBanner({ month, onBudgetAction, ...props }) {
-  const { t } = useTranslation();
-  const format = useFormat();
-  const toBudgetAmount = useUnassigned();
-  const dispatch = useDispatch();
-  const { showUndoNotification } = useUndo();
-  const { data: { list: categories } = { list: [] } } = useCategories();
-  const categoriesById = useMemo(() => groupById(categories), [categories]);
-
-  const openCoverOverbudgetedModal = useCallback(() => {
-    dispatch(
-      pushModal({
-        modal: {
-          name: 'cover',
-          options: {
-            title: t('Assigned too much'),
-            month,
-            amount: toBudgetAmount,
-            showToBeBudgeted: false,
-            onSubmit: (amount, categoryId) => {
-              onBudgetAction(month, 'cover-overbudgeted', {
-                category: categoryId,
-                amount,
-                currencyCode: format.currency.code,
-              });
-              showUndoNotification({
-                message: t('Covered the extra from {{categoryName}}', {
-                  categoryName: categoriesById[categoryId].name,
-                }),
-              });
-            },
-          },
-        },
-      }),
-    );
-  }, [
-    categoriesById,
-    dispatch,
-    month,
-    onBudgetAction,
-    showUndoNotification,
-    t,
-    toBudgetAmount,
-    format.currency.code,
-  ]);
-
-  if (!toBudgetAmount || toBudgetAmount >= 0) {
-    return null;
-  }
-
-  return (
-    <GridListItem textValue="Overbudgeted banner" {...props}>
-      <Banner type="critical">
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <View>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 10,
-              }}
-            >
-              <SvgArrowButtonDown1 style={{ width: 15, height: 15 }} />
-              <Text>
-                <Trans>You assigned more money than you have</Trans>
-              </Text>
-            </View>
-          </View>
-          <Button onPress={openCoverOverbudgetedModal} style={PILL_STYLE}>
-            <Trans>Cover</Trans>
           </Button>
         </View>
       </Banner>

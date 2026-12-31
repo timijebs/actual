@@ -1,174 +1,30 @@
-import * as monthUtils from '@actual-app/core/shared/months';
-import {
-  amountToCurrency,
-  currencyToAmount,
-} from '@actual-app/core/shared/util';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { ConfigurationPage } from './page-models/configuration-page';
+import { pressKeys } from './page-models/mobile-budget-page';
 import type { MobileBudgetPage } from './page-models/mobile-budget-page';
 import { MobileNavigation } from './page-models/mobile-navigation';
 
-const copyLastMonthBudget = async (
-  budgetPage: MobileBudgetPage,
-  categoryName: string,
-) => {
-  const budgetMenuModal = await budgetPage.openBudgetMenu(categoryName);
-  await budgetMenuModal.copyLastMonthBudget();
-};
-
-const setTo3MonthAverage = async (
-  budgetPage: MobileBudgetPage,
-  categoryName: string,
-) => {
-  const budgetMenuModal = await budgetPage.openBudgetMenu(categoryName);
-  await budgetMenuModal.setTo3MonthAverage();
-};
-
-const setTo6MonthAverage = async (
-  budgetPage: MobileBudgetPage,
-  categoryName: string,
-) => {
-  const budgetMenuModal = await budgetPage.openBudgetMenu(categoryName);
-  await budgetMenuModal.setTo6MonthAverage();
-};
-
-const setToYearlyAverage = async (
-  budgetPage: MobileBudgetPage,
-  categoryName: string,
-) => {
-  const budgetMenuModal = await budgetPage.openBudgetMenu(categoryName);
-  await budgetMenuModal.setToYearlyAverage();
-};
-
-function getAverageStartMonth(month: string) {
-  const previousMonth = monthUtils.prevMonth(month);
-
-  if (previousMonth >= monthUtils.currentMonth()) {
-    return monthUtils.prevMonth(monthUtils.currentMonth());
-  }
-
-  return previousMonth;
-}
-
-async function getAverageMonthAmounts(
-  budgetPage: MobileBudgetPage,
-  categoryName: string,
-  numberOfMonths: number,
-) {
-  const averageStartMonth = getAverageStartMonth(
-    await budgetPage.getSelectedMonth(),
-  );
-  const amounts: number[] = [];
-  let selectedMonth = await budgetPage.getSelectedMonth();
-  let navigatedMonths = 0;
-
-  while (selectedMonth > averageStartMonth) {
-    selectedMonth = await budgetPage.goToPreviousMonth();
-    navigatedMonths++;
-  }
-
-  for (let i = 0; i < numberOfMonths; i++) {
-    const spentButton = await budgetPage.getButtonForSpent(categoryName);
-    const spent = await spentButton.textContent();
-
-    if (!spent) {
-      throw new Error('Failed to get average month amounts');
-    }
-
-    amounts.push(currencyToAmount(spent) ?? 0);
-
-    if (i < numberOfMonths - 1) {
-      selectedMonth = await budgetPage.goToPreviousMonth();
-      navigatedMonths++;
-    }
-  }
-
-  for (let i = 0; i < navigatedMonths; i++) {
-    await budgetPage.goToNextMonth();
-  }
-
-  return amounts;
-}
-
-function getAverageSpent(amounts: number[]) {
-  let oldestActivityIndex = -1;
-
-  for (let i = 0; i < amounts.length; i++) {
-    if (amounts[i] !== 0) {
-      oldestActivityIndex = i;
-    }
-  }
-
-  const averageMonths =
-    oldestActivityIndex === -1
-      ? amounts
-      : amounts.slice(0, oldestActivityIndex + 1);
-  const totalSpent = averageMonths.reduce((sum, spentAmount) => {
-    return sum + spentAmount;
-  }, 0);
-
-  return Math.round((totalSpent / averageMonths.length) * 100) / 100;
-}
-
-async function setBudgetAverage(
-  budgetPage: MobileBudgetPage,
-  categoryName: string,
-  numberOfMonths: number,
-  setBudgetAverageFn: (
-    budgetPage: MobileBudgetPage,
-    categoryName: string,
-    numberOfMonths: number,
-  ) => Promise<void>,
-) {
-  const averageSpent = getAverageSpent(
-    await getAverageMonthAmounts(budgetPage, categoryName, numberOfMonths),
-  );
-
-  await setBudgetAverageFn(budgetPage, categoryName, numberOfMonths);
-
-  return averageSpent;
-}
-
 test.describe('Mobile Budget', () => {
   let page: Page;
-  let navigation: MobileNavigation;
-  let configurationPage: ConfigurationPage;
-  let previousGlobalIsTesting: boolean;
-
-  test.beforeAll(() => {
-    // TODO: Hack, properly mock the currentMonth function
-    previousGlobalIsTesting = global.IS_TESTING;
-    global.IS_TESTING = true;
-  });
-
-  test.afterAll(() => {
-    // TODO: Hack, properly mock the currentMonth function
-    global.IS_TESTING = previousGlobalIsTesting;
-  });
+  let budgetPage: MobileBudgetPage;
 
   test.beforeEach(async ({ browser }) => {
     page = await browser.newPage();
-    navigation = new MobileNavigation(page);
-    configurationPage = new ConfigurationPage(page);
-
-    await page.setViewportSize({
-      width: 350,
-      height: 600,
-    });
+    await page.setViewportSize({ width: 350, height: 600 });
     await page.goto('/');
-    await configurationPage.createTestFile();
+    await new ConfigurationPage(page).createTestFile();
+    budgetPage = await new MobileNavigation(page).goToBudgetPage();
+    await budgetPage.waitFor();
   });
 
   test.afterEach(async () => {
-    await page.close();
+    await page?.close();
   });
 
-  test('loads the budget page with budgeted amounts', async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    await expect(budgetPage.categoryNames).toHaveText([
+  test('lists the categories with what they have left', async () => {
+    expect(await budgetPage.getCategoryNames()).toEqual([
       'Food',
       'Restaurants',
       'Entertainment',
@@ -182,294 +38,112 @@ test.describe('Mobile Budget', () => {
       'Mortgage',
       'Water',
       'Power',
-      'Starting Balances',
-      'Misc',
-      'Income',
     ]);
+    await expect(budgetPage.available('Food')).toHaveText(/\d/);
     await expect(page).toMatchThemeScreenshots();
   });
 
-  test('announces the budgeted group amount and confirms copying the group budget', async () => {
-    await navigation.goToBudgetPage();
-    const trigger = page.getByRole('button', {
-      name: /^Open budget menu for Usual Expenses group/,
-    });
-    const amount = (await trigger.innerText()).trim();
-    expect(amount).toMatch(/\d/);
-    await expect(trigger).toHaveAccessibleName(
-      `Open budget menu for Usual Expenses group, budgeted ${amount}`,
-    );
-    await trigger.click();
-    await page.getByRole('dialog').getByText('Same as last month').click();
-    await expect(
-      page.getByText(
-        "Usual Expenses budgets have been set to last month's budgeted amounts.",
-      ),
-    ).toBeVisible();
+  test('goes from month to month', async () => {
+    expect(await budgetPage.getSelectedMonth()).toBe('2017-01');
+    await expect(budgetPage.heading).toHaveText('January');
+    expect(await budgetPage.goToPreviousMonth()).toBe('2016-12');
+    await expect(budgetPage.heading).toHaveText('Dec 2016');
+    expect(await budgetPage.goToNextMonth()).toBe('2017-01');
+    expect(await budgetPage.goToNextMonth()).toBe('2017-02');
   });
 
-  // Page Header Tests
-
-  test('checks that clicking the Actual logo in the page header opens the budget page menu', async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    await budgetPage.openBudgetPageMenu();
-
-    const budgetPageMenuModal = page.getByRole('dialog');
-
-    await expect(budgetPageMenuModal).toBeVisible();
-    await expect(page).toMatchThemeScreenshots();
+  test('jumps to a month from the month sheet', async () => {
+    const sheet = await budgetPage.openMonthSheet();
+    await sheet.getByRole('button', { name: 'March 2017' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(budgetPage.heading).toHaveText('March');
   });
 
-  test("checks that clicking the left arrow in the page header shows the previous month's budget", async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const selectedMonth = await budgetPage.getSelectedMonth();
-    const displayMonth = monthUtils.format(
-      selectedMonth,
-      budgetPage.MONTH_HEADER_DATE_FORMAT,
-    );
-
-    await expect(budgetPage.heading).toHaveText(displayMonth);
-
-    const previousMonth = await budgetPage.goToPreviousMonth();
-    const previousDisplayMonth = monthUtils.format(
-      previousMonth,
-      budgetPage.MONTH_HEADER_DATE_FORMAT,
-    );
-
-    await expect(budgetPage.heading).toHaveText(previousDisplayMonth);
-    await expect(page).toMatchThemeScreenshots();
+  test('assigns an amount typed on the keypad', async () => {
+    const sheet = await budgetPage.openAssign('Food');
+    await pressKeys(sheet, '123');
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet).toBeHidden();
+    expect(await budgetPage.getAssigned('Food')).toBe('123.00');
   });
 
-  test('checks that clicking the month in the page header opens the month menu modal', async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const selectedMonth = await budgetPage.getSelectedMonth();
-
-    await budgetPage.openMonthMenu();
-
-    const monthMenuModal = page.getByRole('dialog');
-    const monthMenuModalHeading = monthMenuModal.getByRole('heading');
-
-    const displayMonth = monthUtils.format(
-      selectedMonth,
-      budgetPage.MONTH_HEADER_DATE_FORMAT,
-    );
-    await expect(monthMenuModalHeading).toHaveText(displayMonth);
-    await expect(page).toMatchThemeScreenshots();
-  });
-
-  test("checks that clicking the right arrow in the page header shows the next month's budget", async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const selectedMonth = await budgetPage.getSelectedMonth();
-    const displayMonth = monthUtils.format(
-      selectedMonth,
-      budgetPage.MONTH_HEADER_DATE_FORMAT,
-    );
-
-    await expect(budgetPage.heading).toHaveText(displayMonth);
-
-    const nextMonth = await budgetPage.goToNextMonth();
-    const nextDisplayMonth = monthUtils.format(
-      nextMonth,
-      budgetPage.MONTH_HEADER_DATE_FORMAT,
-    );
-
-    await expect(budgetPage.heading).toHaveText(nextDisplayMonth);
-    await expect(page).toMatchThemeScreenshots();
-  });
-
-  // Category / Category Group Menu Tests
-
-  test('checks that clicking the category group name opens the category group menu modal', async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const categoryGroupName = await budgetPage.getCategoryGroupNameForRow(0);
-    const categoryGroupMenuModal =
-      await budgetPage.openCategoryGroupMenu(categoryGroupName);
-
-    await expect(categoryGroupMenuModal.heading).toHaveText(categoryGroupName);
-    await expect(page).toMatchThemeScreenshots();
-  });
-
-  test('checks that clicking the category name opens the category menu modal', async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const categoryName = await budgetPage.getCategoryNameForRow(0);
-    const categoryMenuModal = await budgetPage.openCategoryMenu(categoryName);
-
-    await expect(categoryMenuModal.heading).toHaveText(categoryName);
-    await expect(page).toMatchThemeScreenshots();
-  });
-
-  test('moves a category to another group with drag and drop', async () => {
-    // Keep both rows on screen so the drag doesn't scroll the page midway.
-    await page.setViewportSize({ width: 350, height: 1400 });
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const giftRow = budgetPage.categoryRows.filter({ hasText: 'Gift' });
-    const internetRow = budgetPage.categoryRows.filter({
-      hasText: 'Internet',
-    });
-
-    // Drop on the top edge of "Internet" to place "Gift" before it.
-    await giftRow.dragTo(internetRow, { targetPosition: { x: 20, y: 5 } });
-
-    await expect(
-      page
-        .getByRole('grid', { name: 'Bills expense group categories' })
-        .getByTestId('category-name'),
-    ).toHaveText(['Cell', 'Gift', 'Internet', 'Mortgage', 'Water', 'Power']);
-  });
-
-  test('opens the transfer confirmation when deleting a category group with transactions', async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const categoryGroupName = await budgetPage.getCategoryGroupNameForRow(0);
-    const categoryGroupMenuModal =
-      await budgetPage.openCategoryGroupMenu(categoryGroupName);
-
-    await categoryGroupMenuModal.delete();
-
-    await expect(categoryGroupMenuModal.locator).toContainText(
-      'Are you sure you want to delete it?',
-    );
-    await expect(
-      categoryGroupMenuModal.locator.getByRole('button', {
-        name: 'Category',
-      }),
-    ).toBeVisible();
-  });
-
-  test('opens the transfer confirmation when deleting a category with transactions', async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const categoryName = await budgetPage.getCategoryNameForRow(0);
-    const categoryMenuModal = await budgetPage.openCategoryMenu(categoryName);
-
-    await categoryMenuModal.delete();
-
-    await expect(categoryMenuModal.locator).toContainText(
-      'Are you sure you want to delete it?',
-    );
-    await expect(
-      categoryMenuModal.locator.getByRole('button', { name: 'Category' }),
-    ).toBeVisible();
-  });
-
-  // Budgeted Cell Tests
-
-  test('checks that clicking the budgeted cell opens the budget menu modal', async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const categoryName = await budgetPage.getCategoryNameForRow(0);
-    const budgetMenuModal = await budgetPage.openBudgetMenu(categoryName);
-
-    await expect(budgetMenuModal.heading).toHaveText(categoryName);
-    await expect(page).toMatchThemeScreenshots();
-  });
-
-  test('updates the budgeted amount', async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const categoryName = await budgetPage.getCategoryNameForRow(0);
-    const budgetMenuModal = await budgetPage.openBudgetMenu(categoryName);
-
-    const budgetAmount = 123;
-
-    await budgetMenuModal.setBudgetAmount(String(budgetAmount));
-
-    const budgetedButton = await budgetPage.getButtonForBudgeted(categoryName);
-
-    await expect(budgetedButton).toHaveText(amountToCurrency(budgetAmount));
-    await expect(page).toMatchThemeScreenshots();
-  });
-
-  test(`copies last month's budget`, async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const categoryName = await budgetPage.getCategoryNameForRow(3);
-    const budgetedButton = await budgetPage.getButtonForBudgeted(categoryName);
-
+  test('assigns the same as last month', async () => {
     await budgetPage.goToPreviousMonth();
-
-    const lastMonthBudget = await budgetedButton.textContent();
-
-    if (!lastMonthBudget) {
-      throw new Error('Failed to get last month budget');
-    }
-
+    let sheet = await budgetPage.openAssign('Clothing');
+    await pressKeys(sheet, '37.5');
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet).toBeHidden();
     await budgetPage.goToNextMonth();
 
-    await copyLastMonthBudget(budgetPage, categoryName);
-
-    await expect(budgetedButton).toHaveText(lastMonthBudget);
-    await expect(page).toMatchThemeScreenshots();
+    sheet = await budgetPage.openAssign('Clothing');
+    await sheet.getByRole('button', { name: /^Last month/ }).click();
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet).toBeHidden();
+    expect(await budgetPage.getAssigned('Clothing')).toBe('37.50');
   });
 
-  (
-    [
-      [3, setTo3MonthAverage],
-      [6, setTo6MonthAverage],
-      [12, setToYearlyAverage],
-    ] as const
-  ).forEach(([numberOfMonths, setBudgetAverageFn]) => {
-    test(`set budget to ${numberOfMonths} month average`, async () => {
-      const budgetPage = await navigation.goToBudgetPage();
-
-      const categoryName = await budgetPage.getCategoryNameForRow(3);
-
-      const averageSpent = await setBudgetAverage(
-        budgetPage,
-        categoryName,
-        numberOfMonths,
-        setBudgetAverageFn,
-      );
-
-      const budgetedButton =
-        await budgetPage.getButtonForBudgeted(categoryName);
-
-      await expect(budgetedButton).toHaveText(
-        amountToCurrency(Math.abs(averageSpent)),
-      );
-      await expect(page).toMatchThemeScreenshots();
+  test('assigns to one category after the other', async () => {
+    const food = await budgetPage.openAssign('Food');
+    await pressKeys(food, '50');
+    await food.getByRole('button', { name: 'Next category' }).click();
+    const restaurants = page.getByRole('dialog', {
+      name: 'Assign to Restaurants',
     });
+    await pressKeys(restaurants, '20');
+    await restaurants
+      .getByRole('button', { name: 'Save', exact: true })
+      .click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(await budgetPage.getAssigned('Food')).toBe('50.00');
+    expect(await budgetPage.getAssigned('Restaurants')).toBe('20.00');
   });
 
-  // Spent Cell Tests
-
-  test('checks that clicking spent cell redirects to the category transactions page', async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const categoryName = await budgetPage.getCategoryNameForRow(0);
-    const accountPage = await budgetPage.openSpentPage(categoryName);
-
-    await expect(accountPage.heading).toContainText(categoryName);
-    await expect(accountPage.transactionList).toBeVisible();
-    await expect(page).toMatchThemeScreenshots();
+  test('moves a category up in its group', async () => {
+    await budgetPage.startEditing();
+    await page.getByRole('button', { name: 'Move Gift up' }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(async () => {
+      const names = await budgetPage.getCategoryNames();
+      expect(names.slice(3, 6)).toEqual(['Clothing', 'Gift', 'General']);
+    }).toPass();
   });
 
-  // Balance Cell Tests
-
-  test('checks that clicking the balance cell opens the balance menu modal', async () => {
-    const budgetPage = await navigation.goToBudgetPage();
-
-    const categoryName = await budgetPage.getCategoryNameForRow(0);
-    const balanceMenuModal = await budgetPage.openBalanceMenu(categoryName);
-
-    await expect(balanceMenuModal.heading).toHaveText(categoryName);
-    await expect(page).toMatchThemeScreenshots();
+  test('asks where the money goes when a used group is deleted', async () => {
+    await budgetPage.startEditing();
+    await page.getByRole('button', { name: 'Change Usual Expenses' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(dialog.last()).toContainText(
+      'Are you sure you want to delete it?',
+    );
+    await expect(
+      dialog.last().getByRole('button', { name: 'Category' }),
+    ).toBeVisible();
   });
 
-  test('checks that clicking the unassigned amount opens its summary', async () => {
-    const budgetPage = await navigation.goToBudgetPage();
+  test('asks where the money goes when a used category is deleted', async () => {
+    const sheet = await budgetPage.openCategory('Food');
+    await sheet.getByRole('button', { name: 'Rename, hide or delete' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(dialog.last()).toContainText(
+      'Are you sure you want to delete it?',
+    );
+    await expect(
+      dialog.last().getByRole('button', { name: 'Category' }),
+    ).toBeVisible();
+  });
 
-    const envelopeBudgetSummaryModal =
-      await budgetPage.openEnvelopeBudgetSummary();
+  test('shows the payments of a category', async () => {
+    const activity = await budgetPage.openActivity('Food');
+    await expect(activity.heading).toContainText('Food');
+    await expect(activity.transactionList).toBeVisible();
+  });
 
-    await expect(envelopeBudgetSummaryModal.heading).toHaveText('Unassigned');
-    await expect(page).toMatchThemeScreenshots();
+  test('opens the sum behind the unassigned amount', async () => {
+    await budgetPage.unassignedButton.click();
+    await expect(page.getByRole('dialog').getByRole('heading')).toHaveText(
+      'Unassigned',
+    );
   });
 });

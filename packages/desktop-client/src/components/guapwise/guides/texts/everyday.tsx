@@ -477,9 +477,8 @@ export function Rules() {
       </Points>
       <OnPhone>
         <Trans>
-          Tap <strong>More</strong>, <strong>Settings</strong>,{' '}
-          <strong>Rules</strong>, then + at the top. Tap a rule to change it, or
-          swipe it to the left to delete it.
+          Tap <strong>More</strong>, then <strong>Rules</strong>, then + at the
+          top. Tap a rule to change it, or swipe it to the left to delete it.
         </Trans>
       </OnPhone>
     </>
@@ -635,7 +634,7 @@ export function FindPayments() {
       <OnPhone>
         <Trans>
           Tap <strong>Accounts</strong>, then <strong>All accounts</strong>. The
-          search box is at the top.
+          magnifying glass beside the balance opens the search.
         </Trans>
       </OnPhone>
     </>

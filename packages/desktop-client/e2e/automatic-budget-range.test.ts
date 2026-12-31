@@ -37,7 +37,7 @@ test.describe('Automatic budget range', () => {
   test.afterEach(async () => page.close());
 
   test('extends after budgeting the last month and shrinks on reload', async () => {
-    const selected = budgetPage.selectedBudgetMonthButton;
+    const selected = budgetPage.monthButton;
 
     async function expectLastMonth(month: string) {
       await expect(budgetPage.nextMonthButton).toBeDisabled();

@@ -46,8 +46,10 @@ import {
   shortMonth,
   Stat,
   StatGrid,
+  StatRow,
   TooltipBox,
   useAxisMoney,
+  useChartSize,
 } from './ReflectParts';
 import { ReflectTable } from './ReflectTable';
 import {
@@ -189,11 +191,14 @@ export function SpendingBreakdown({
               flexWrap: 'wrap',
             }}
           >
-            <Stat
-              label={t('Total spending')}
-              value={<Money value={total} />}
-              size="big"
-            />
+            {/* On a phone the total stands inside the ring. */}
+            {(!isNarrowWidth || items.length === 0) && (
+              <Stat
+                label={t('Total spending')}
+                value={<Money value={total} />}
+                size="big"
+              />
+            )}
             <Segmented
               label={t('Show by')}
               value={mode}
@@ -215,7 +220,7 @@ export function SpendingBreakdown({
             <div
               style={{
                 position: 'relative',
-                height: isNarrowWidth ? 300 : 520,
+                height: isNarrowWidth ? 270 : 520,
               }}
             >
               <ResponsiveContainer width="100%" height="100%">
@@ -292,8 +297,8 @@ export function SpendingBreakdown({
             style={{
               display: 'flex',
               justifyContent: 'space-between',
-              padding: '20px 24px 14px',
-              borderBottom: `1px solid ${gw.line}`,
+              padding: isNarrowWidth ? '16px 18px 10px' : '20px 24px 14px',
+              borderBottom: isNarrowWidth ? 0 : `1px solid ${gw.line}`,
               fontSize: 13,
               fontWeight: 600,
               color: gw.muted,
@@ -306,7 +311,7 @@ export function SpendingBreakdown({
           </div>
           <div
             style={{
-              padding: '4px 12px 16px',
+              padding: isNarrowWidth ? '0 6px 10px' : '4px 12px 16px',
               display: 'flex',
               flexDirection: 'column',
             }}
@@ -412,55 +417,63 @@ export function SpendingBreakdown({
             />
           </StatGrid>
         </Card>
-        <Card grow={1} padding={0}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              padding: '20px 24px 14px',
-              borderBottom: `1px solid ${gw.line}`,
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            <span
-              style={{ color: gw.muted }}
-              title={t(
-                'Categories where refunds or money in were bigger than spending. They are left out of the chart.',
-              )}
+        {(!isNarrowWidth || inflow.items.length > 0) && (
+          <Card grow={1} padding={0}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                padding: isNarrowWidth ? '16px 18px 10px' : '20px 24px 14px',
+                borderBottom: isNarrowWidth ? 0 : `1px solid ${gw.line}`,
+                fontSize: 13,
+                fontWeight: 600,
+              }}
             >
-              <Trans>Positive inflow categories</Trans>
-            </span>
-            <span style={{ color: gw.green }}>
-              +<Money value={inflow.total} />
-            </span>
-          </div>
-          <div style={{ padding: '6px 24px 18px' }}>
-            {inflow.items.length === 0 ? (
-              <div style={{ padding: '8px 0', color: gw.muted, fontSize: 13 }}>
-                <Trans>None in these dates.</Trans>
-              </div>
-            ) : (
-              inflow.items.map(item => (
+              <span
+                style={{ color: gw.muted }}
+                title={t(
+                  'Categories where refunds or money in were bigger than spending. They are left out of the chart.',
+                )}
+              >
+                <Trans>Positive inflow categories</Trans>
+              </span>
+              <span style={{ color: gw.green }}>
+                +<Money value={inflow.total} />
+              </span>
+            </div>
+            <div
+              style={{
+                padding: isNarrowWidth ? '0 18px 14px' : '6px 24px 18px',
+              }}
+            >
+              {inflow.items.length === 0 ? (
                 <div
-                  key={item.id}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    padding: '8px 0',
-                    fontSize: 14,
-                    fontWeight: 600,
-                  }}
+                  style={{ padding: '8px 0', color: gw.muted, fontSize: 13 }}
                 >
-                  <span>{displayName(item.name)}</span>
-                  <span style={{ color: gw.green }}>
-                    +<Money value={item.total} />
-                  </span>
+                  <Trans>None in these dates.</Trans>
                 </div>
-              ))
-            )}
-          </div>
-        </Card>
+              ) : (
+                inflow.items.map(item => (
+                  <div
+                    key={item.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      padding: '8px 0',
+                      fontSize: 14,
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span>{displayName(item.name)}</span>
+                    <span style={{ color: gw.green }}>
+                      +<Money value={item.total} />
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </Card>
+        )}
       </Row>
 
       <CategoryAverages filters={filters} months={months} />
@@ -563,6 +576,11 @@ function CategoryAverages({
       ) : (
         <ReflectTable
           headers={headers}
+          phone={
+            isInAndOut
+              ? { main: 0, under: 3, notes: [1, 2] }
+              : { main: 0, under: 2, notes: [1] }
+          }
           lines={rows.map(row => ({
             key: row.id,
             kind: 'flat' as const,
@@ -630,6 +648,7 @@ export function SpendingTrends({
 }) {
   const { t } = useTranslation();
   const animation = useRechartsAnimation();
+  const chart = useChartSize(420);
   const axisMoney = useAxisMoney();
   const rows = useCategoryRows(filters);
   const { categories, groups } = useCategoryMeta();
@@ -646,24 +665,24 @@ export function SpendingTrends({
   return (
     <>
       <Card>
-        <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap' }}>
+        <StatRow>
           <Stat
             label={t('Average monthly spending')}
             value={<Money value={monthlyAverage} />}
             size="big"
           />
           <Stat label={t('Total spending')} value={<Money value={total} />} />
-        </div>
+        </StatRow>
         {total === 0 ? (
           <ChartMessage>
             <Trans>No spending in these dates.</Trans>
           </ChartMessage>
         ) : (
-          <div style={{ height: 420 }}>
+          <div style={{ height: chart.height }}>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={data}
-                margin={{ top: 14, right: 8, left: 8, bottom: 0 }}
+                margin={chart.margin}
                 onMouseLeave={() => setHoveredGroup(null)}
               >
                 <CartesianGrid vertical={false} stroke={gw.line} />
@@ -679,7 +698,7 @@ export function SpendingTrends({
                   tick={axisTick}
                   axisLine={false}
                   tickLine={false}
-                  width={80}
+                  width={chart.axisWidth}
                 />
                 <Tooltip
                   cursor={{ fill: gw.surfaceRaised, fillOpacity: 0.5 }}
@@ -758,6 +777,7 @@ export function SpendingTrends({
       <Card padding={8}>
         <ReflectTable
           headers={[t('Month'), t('Total spending'), t('Compared to average')]}
+          phone={{ main: 0, under: 1 }}
           lines={[...data].reverse().map(entry => {
             const diff = entry.total - monthlyAverage;
             const share = monthlyAverage ? Math.abs(diff) / monthlyAverage : 0;

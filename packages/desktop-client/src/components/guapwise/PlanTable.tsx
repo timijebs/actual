@@ -14,7 +14,6 @@ import type {
   CategoryGroupEntity,
 } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
-import type { TFunction } from 'i18next';
 
 import {
   useReorderCategoryGroupMutation,
@@ -28,6 +27,7 @@ import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { ActivityPopover } from './ActivityPopover';
 import { AccountChips } from './CategoryAccounts';
+import { categoryHint, hintColours } from './categoryHint';
 import {
   AddCategoryButton,
   AddGroupButton,
@@ -1117,43 +1117,6 @@ function useCategoryNumbers(
   };
 }
 
-/**
- * What an underfunded row says: how much, and by when. One wording while
- * nothing is in yet, another once it has started.
- */
-function targetHint(
-  t: TFunction,
-  amount: string,
-  numbers: CategoryNumbers,
-  month: string,
-) {
-  const dueDay = numbers.target?.dueDay ?? null;
-  const hasStarted = (numbers.target?.funded ?? 0) > 0;
-  // The target itself is in: what's missing is for Pay in N instalments.
-  const extra = numbers.target?.extra ?? 0;
-  if (
-    numbers.target &&
-    extra > 0 &&
-    numbers.target.funded >= numbers.target.amount - extra
-  ) {
-    return hasStarted
-      ? t('{{amount}} more for Pay in N', { amount })
-      : t('Needs {{amount}} for Pay in N', { amount });
-  }
-  if (dueDay != null) {
-    const day = monthUtils.format(
-      `${month}-${String(dueDay).padStart(2, '0')}`,
-      'do',
-    );
-    return hasStarted
-      ? t('{{amount}} more by the {{day}}', { amount, day })
-      : t('Needs {{amount}} by the {{day}}', { amount, day });
-  }
-  return hasStarted
-    ? t('{{amount}} to go this month', { amount })
-    : t('Needs {{amount}} this month', { amount });
-}
-
 const barColour: Record<CategoryStatus, string> = {
   funded: gw.green,
   underfunded: gw.gold,
@@ -1186,8 +1149,7 @@ function CategoryRow({
     bills: sumAmounts(upcoming),
   };
   const snooze = useSnoozed(activeMonth);
-  const { status, progress, need, outflow, snoozed, forBills, isSpent } =
-    describeCategory(numbers);
+  const { status, progress, snoozed, isSpent } = describeCategory(numbers);
 
   if (!matchesFilter(filter, status, numbers)) {
     return null;
@@ -1197,51 +1159,14 @@ function CategoryRow({
   const isDragged =
     drag.dragging?.kind === 'category' && drag.dragging.id === category.id;
 
-  let hint: string | null = null;
-  let hintColour: string = gw.muted;
-  if (status === 'underfunded' && forBills) {
-    // No target, but this month's scheduled bills aren't covered yet.
-    hint =
-      numbers.balance > 0
-        ? t('{{amount}} more for upcoming bills', {
-            amount: format(need, 'financial'),
-          })
-        : t('Needs {{amount}} for upcoming bills', {
-            amount: format(need, 'financial'),
-          });
-    hintColour = gw.gold;
-  } else if (status === 'underfunded') {
-    hint = targetHint(t, format(need, 'financial'), numbers, activeMonth);
-    hintColour = gw.gold;
-  } else if (status === 'overspent') {
-    hint = t('Overspent {{amount}}', {
-      amount: format(-numbers.balance, 'financial'),
-    });
-    hintColour = gw.red;
-  } else if (snoozed) {
-    hint = t('Paused');
-    hintColour = gw.lilac;
-  } else if (numbers.target?.eventually) {
-    hint = t('{{amount}} needed eventually', {
-      amount: format(numbers.target.eventually, 'financial'),
-    });
-  } else if (upcoming.length > 0 && numbers.target == null) {
-    // Bills scheduled for later this month, so they don't surprise. With a
-    // target, its status says more.
-    hint = t('{{amount}} upcoming', {
-      amount: format(-sumAmounts(upcoming), 'financial'),
-    });
-    hintColour = gw.lilac;
-  } else if (isSpent) {
-    hint = t('All spent');
-  } else if (status === 'funded' && outflow > 0) {
-    hint = t('{{spent}} of {{assigned}} spent', {
-      spent: format(outflow, 'financial'),
-      assigned: format(numbers.budgeted, 'financial'),
-    });
-  } else if (status === 'funded' && numbers.target != null) {
-    hint = t('Funded');
-  }
+  const { text: hint, tone } = categoryHint(
+    t,
+    format,
+    numbers,
+    upcoming,
+    activeMonth,
+  );
+  const hintColour = hintColours[tone];
 
   return (
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a mouse shortcut; the row's checkbox does the same from the keyboard

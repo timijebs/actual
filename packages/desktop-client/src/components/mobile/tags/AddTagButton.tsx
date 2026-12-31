@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
-import { Button } from '@actual-app/components/button';
-import { SvgAdd } from '@actual-app/components/icons/v1';
-
+import { IconButton } from '#components/guapwise/phone/ui';
 import { useNavigate } from '#hooks/useNavigate';
 
 export function AddTagButton() {
@@ -12,13 +10,10 @@ export function AddTagButton() {
   const location = useLocation();
 
   return (
-    <Button
-      variant="bare"
-      aria-label={t('Add new tag')}
-      style={{ margin: 10 }}
-      onPress={() => void navigate(`/tags/new${location.search}`)}
-    >
-      <SvgAdd width={20} height={20} />
-    </Button>
+    <IconButton
+      icon="plus"
+      label={t('Add new tag')}
+      onClick={() => void navigate(`/tags/new${location.search}`)}
+    />
   );
 }

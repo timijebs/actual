@@ -12,7 +12,6 @@ export class MobileAccountPage {
   readonly transactions: Locator;
   readonly selectedCount: Locator;
   readonly loadingMore: Locator;
-  readonly createTransactionButton: Locator;
   readonly accountMenuButton: Locator;
   readonly reconcilingBanner: Locator;
   readonly reconcilingBannerAllReconciled: Locator;
@@ -29,9 +28,6 @@ export class MobileAccountPage {
     this.transactions = this.transactionList.getByRole('button');
     this.selectedCount = page.getByText(/^\d+ transactions? selected$/);
     this.loadingMore = page.getByLabel('Loading more transactions...');
-    this.createTransactionButton = page.getByRole('button', {
-      name: 'Add Transaction',
-    });
     this.accountMenuButton = this.heading.getByRole('button');
     this.reconcilingBanner = page.getByTestId('reconciling-banner');
     this.reconcilingBannerAllReconciled =
@@ -48,6 +44,9 @@ export class MobileAccountPage {
    * Search by the given term
    */
   async searchByText(term: string) {
+    if (!(await this.searchBox.isVisible())) {
+      await this.page.getByRole('button', { name: /^Search/ }).click();
+    }
     await this.searchBox.fill(term);
   }
 
@@ -107,11 +106,14 @@ export class MobileAccountPage {
   }
 
   /**
-   * Go to transaction creation page
+   * From the gold + to the full form, with this account filled in
    */
   async clickCreateTransaction() {
-    await this.createTransactionButton.click();
-    return new MobileTransactionEntryPage(this.page);
+    await this.page.getByRole('button', { name: 'Add a transaction' }).click();
+    await this.page.getByRole('button', { name: 'Split or more' }).click();
+    const entryPage = new MobileTransactionEntryPage(this.page);
+    await entryPage.waitFor();
+    return entryPage;
   }
 
   /**

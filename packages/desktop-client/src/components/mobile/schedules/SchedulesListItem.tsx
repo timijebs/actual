@@ -1,26 +1,30 @@
-import React from 'react';
 import type { GridListItemProps } from 'react-aria-components';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
-import { SpaceBetween } from '@actual-app/components/space-between';
-import { styles } from '@actual-app/components/styles';
-import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
-import { View } from '@actual-app/components/view';
-import { format as monthUtilFormat } from '@actual-app/core/shared/months';
+import * as monthUtils from '@actual-app/core/shared/months';
 import { getScheduledAmount } from '@actual-app/core/shared/schedules';
 import type { ScheduleStatusType } from '@actual-app/core/shared/schedules';
+import { titleFirst } from '@actual-app/core/shared/util';
 import type { ScheduleEntity } from '@actual-app/core/types/models';
 import type { WithRequired } from '@actual-app/core/types/util';
 
+import { Money, RowText, RowTile } from '#components/guapwise/phone/ui';
+import { gw } from '#components/guapwise/tokens';
 import { ActionableGridListItem } from '#components/mobile/ActionableGridListItem';
-import { StatusBadge } from '#components/schedules/StatusBadge';
-import { DisplayId } from '#components/util/DisplayId';
-import { useDateFormat } from '#hooks/useDateFormat';
+import { useAccount } from '#hooks/useAccount';
 import { useFormat } from '#hooks/useFormat';
+import { useLocale } from '#hooks/useLocale';
 import { usePayeesById } from '#hooks/usePayees';
+import { getStatusLabel } from '#util/schedule';
 import { getShownScheduleName } from '#util/schedule-names';
+
+const statusColours: Partial<Record<ScheduleStatusType, string>> = {
+  missed: gw.red,
+  due: gw.gold,
+  paid: gw.green,
+};
 
 type SchedulesListItemProps = {
   onDelete: () => void;
@@ -31,12 +35,12 @@ export function SchedulesListItem({
   value: schedule,
   onDelete,
   status,
-  style,
   ...props
 }: SchedulesListItemProps) {
   const { t } = useTranslation();
   const format = useFormat();
-  const dateFormat = useDateFormat() || 'MM/dd/yyyy';
+  const locale = useLocale();
+  const account = useAccount(schedule._account ?? '');
   const { data: payees } = usePayeesById();
   const payeeName = schedule._payee ? payees?.[schedule._payee]?.name : null;
 
@@ -52,12 +56,21 @@ export function SchedulesListItem({
   const title =
     getShownScheduleName(schedule.name) || payeeName || t('Unnamed schedule');
 
+  const next = schedule.next_date;
+  const isThisYear = next?.slice(0, 4) === monthUtils.currentDay().slice(0, 4);
+  const note = [
+    next &&
+      monthUtils.format(next, isThisYear ? 'd MMM' : 'd MMM yyyy', locale),
+    account?.name,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <ActionableGridListItem
       id={schedule.id}
       value={schedule}
       textValue={title}
-      style={{ ...styles.mobileListItem, padding: '8px 16px', ...style }}
       actions={
         <Button
           variant="bare"
@@ -72,72 +85,34 @@ export function SchedulesListItem({
       }
       {...props}
     >
-      <SpaceBetween
-        gap={12}
-        style={{ alignItems: 'flex-start', width: '100%' }}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          width: '100%',
+          textAlign: 'left',
+        }}
       >
-        <View
+        <RowTile icon="repeat" />
+        <RowText title={title} note={note} />
+        <span
           style={{
-            flex: 1,
+            flexShrink: 0,
+            display: 'flex',
             flexDirection: 'column',
-            gap: 4,
+            alignItems: 'flex-end',
+            gap: 2,
           }}
         >
-          {/* Schedule name */}
-          <Text
-            size="large"
-            style={{
-              fontWeight: 600,
-              color: theme.pageText,
-            }}
+          <Money colour={amount > 0 ? gw.green : gw.text}>{amountStr}</Money>
+          <span
+            style={{ fontSize: 13, color: statusColours[status] ?? gw.muted }}
           >
-            {title}
-          </Text>
-
-          {/* Payee and Account */}
-          <SpaceBetween gap={4} style={{ flexWrap: 'wrap' }}>
-            <SpaceBetween gap={4} direction="horizontal">
-              <Text style={{ color: theme.pageTextSubdued }}>
-                <Trans>Payee:</Trans>
-              </Text>
-              <DisplayId type="payees" id={schedule._payee} />
-            </SpaceBetween>
-            <SpaceBetween gap={4} direction="horizontal">
-              <Text style={{ color: theme.pageTextSubdued }}>
-                <Trans>Account:</Trans>
-              </Text>
-              <DisplayId type="accounts" id={schedule._account} />
-            </SpaceBetween>
-          </SpaceBetween>
-
-          {/* Amount and Date */}
-          <SpaceBetween gap={8} style={{ flexWrap: 'wrap' }}>
-            <SpaceBetween gap={4} direction="horizontal">
-              <Text style={{ color: theme.pageTextSubdued }}>
-                <Trans>Amount:</Trans>
-              </Text>
-              <Text style={{ ...styles.tnum, color: theme.pageText }}>
-                {amountStr}
-              </Text>
-            </SpaceBetween>
-            {schedule.next_date && (
-              <SpaceBetween gap={4} direction="horizontal">
-                <Text style={{ color: theme.pageTextSubdued }}>
-                  <Trans>Next:</Trans>
-                </Text>
-                <Text style={{ color: theme.pageText }}>
-                  {monthUtilFormat(schedule.next_date, dateFormat)}
-                </Text>
-              </SpaceBetween>
-            )}
-          </SpaceBetween>
-        </View>
-
-        {/* Status badge */}
-        <View style={{ flexShrink: 0, paddingTop: 2 }}>
-          <StatusBadge status={status} />
-        </View>
-      </SpaceBetween>
+            {titleFirst(getStatusLabel(status))}
+          </span>
+        </span>
+      </div>
     </ActionableGridListItem>
   );
 }

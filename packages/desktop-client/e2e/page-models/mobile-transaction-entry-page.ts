@@ -39,16 +39,16 @@ export class MobileTransactionEntryPage {
 
   async fillField(fieldLocator: Locator, content: string) {
     await fieldLocator.click();
-    const comboboxInput = this.page.getByRole('combobox').locator('input');
-    // pressSequentially + option click: fill()+Enter breaks the autocomplete
-    // highlight and selects "None"/wrong entry under CPU contention.
-    await comboboxInput.pressSequentially(content);
-    await this.page
-      .getByRole('option')
-      .filter({ hasText: content })
-      .first()
-      .click();
-    await comboboxInput.waitFor({ state: 'hidden' });
+    const sheet = this.page.getByRole('dialog');
+    // The list opens with a search on top, except for the few accounts
+    const row = sheet.getByRole('button').filter({ hasText: content }).first();
+    await sheet.getByRole('button').first().waitFor();
+    const search = sheet.getByRole('textbox');
+    if (await search.isVisible()) {
+      await search.fill(content);
+    }
+    await row.click();
+    await sheet.waitFor({ state: 'hidden' });
     await fieldLocator.filter({ hasText: content }).waitFor();
   }
 

@@ -4,11 +4,13 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
+import { tokens } from '@actual-app/components/tokens';
 import { css } from '@emotion/css';
 
 import { gw } from '#components/guapwise/tokens';
-import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
-import { Page } from '#components/Page';
+import { MobileBackButton } from '#components/mobile/MobileBackButton';
+import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
+import { MobilePageHeader, Page } from '#components/Page';
 import { useNavigate } from '#hooks/useNavigate';
 
 import { FirstMonthCard } from './FirstMonthCard';
@@ -29,6 +31,7 @@ import { useWords } from './words';
 export function GuidesPage() {
   const { t } = useTranslation();
   const { isNarrowWidth } = useResponsive();
+  const navigate = useNavigate();
   const { section } = useParams();
   const { openId, isSmall, show } = useGuideStore();
 
@@ -42,14 +45,29 @@ export function GuidesPage() {
   const isReading = openId !== null && !isSmall && !show && !isNarrowWidth;
 
   return (
-    <Page header={t('Guides')}>
+    <Page
+      header={
+        isNarrowWidth ? (
+          <MobilePageHeader
+            title={t('Guides')}
+            leftContent={
+              <MobileBackButton
+                onPress={() => navigate(section ? '/guides' : '/more')}
+              />
+            }
+          />
+        ) : (
+          t('Guides')
+        )
+      }
+    >
       <div
         style={{
           boxSizing: 'border-box',
           width: '100%',
           maxWidth: 860,
           padding: isNarrowWidth
-            ? `12px 4px ${MOBILE_NAV_HEIGHT + 20}px`
+            ? `4px 6px ${MOBILE_NAV_SPACE}`
             : '14px 0 40px',
           marginRight: isReading ? 420 : 0,
           display: 'flex',
@@ -73,6 +91,14 @@ export function GuidesPage() {
   );
 }
 
+/** On the phone: the same soft cards as the other screens. */
+const softCard = {
+  [`@media (max-width: ${tokens.breakpoint_small})`]: {
+    borderRadius: 22,
+    borderColor: 'transparent',
+  },
+};
+
 const searchClass = css({
   boxSizing: 'border-box',
   width: '100%',
@@ -87,6 +113,13 @@ const searchClass = css({
   outline: 'none',
   '&::placeholder': { color: gw.muted },
   '&:focus': { borderColor: gw.gold },
+  // On the phone: the same soft cards as the other screens
+  [`@media (max-width: ${tokens.breakpoint_small})`]: {
+    minHeight: 48,
+    borderRadius: 16,
+    borderColor: 'transparent',
+    fontSize: 16,
+  },
 });
 
 function Library() {
@@ -208,6 +241,7 @@ function Tile({
         textAlign: 'left',
         cursor: 'pointer',
         '&:hover': { borderColor: gw.gold },
+        ...softCard,
       })}
     >
       <div style={{ fontSize: 15, fontWeight: 700 }}>{title}</div>
@@ -230,13 +264,14 @@ function Section({
       <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
       {line && <p style={{ margin: 0, color: gw.muted }}>{line}</p>}
       <div
-        style={{
+        className={css({
           marginTop: 10,
           borderRadius: 14,
           border: `1px solid ${gw.line}`,
           background: gw.surface,
           overflow: 'hidden',
-        }}
+          ...softCard,
+        })}
       >
         {children}
       </div>

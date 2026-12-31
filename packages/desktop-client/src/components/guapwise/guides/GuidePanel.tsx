@@ -8,7 +8,7 @@ import { SvgBookReference } from '@actual-app/components/icons/v1';
 import { css } from '@emotion/css';
 
 import { gw, scrollAreaClass } from '#components/guapwise/tokens';
-import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
+import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { useNavigate } from '#hooks/useNavigate';
 
 import { GuideButton } from './GuideButton';
@@ -302,7 +302,7 @@ function SmallGuide({ id }: { id: GuideId }) {
         position: 'fixed',
         zIndex: 3500,
         right: isNarrowWidth ? 12 : 18,
-        bottom: isNarrowWidth ? MOBILE_NAV_HEIGHT + 12 : 18,
+        bottom: isNarrowWidth ? MOBILE_NAV_SPACE : 18,
         display: 'flex',
         alignItems: 'center',
         gap: 2,

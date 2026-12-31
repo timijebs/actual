@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 
@@ -60,16 +61,18 @@ export function Card({
   /** Width share inside a Row, e.g. 2 for twice as wide as a 1. */
   grow?: number;
 }) {
+  const { isNarrowWidth } = useResponsive();
   return (
     <section
       style={{
         boxSizing: 'border-box',
         flex: grow ? `${grow} 1 300px` : undefined,
         minWidth: 0,
-        padding,
-        borderRadius: 18,
+        padding: isNarrowWidth ? Math.min(padding, 18) : padding,
+        // The phone's cards are soft panels without a line around them
+        borderRadius: isNarrowWidth ? 22 : 18,
         background: gw.surface,
-        border: `1px solid ${gw.line}`,
+        border: isNarrowWidth ? 0 : `1px solid ${gw.line}`,
         display: 'flex',
         flexDirection: 'column',
         gap: 16,
@@ -82,11 +85,12 @@ export function Card({
 
 /** Cards side by side, wrapping on narrow screens. */
 export function Row({ children }: { children: ReactNode }) {
+  const { isNarrowWidth } = useResponsive();
   return (
     <div
       style={{
         display: 'flex',
-        gap: 20,
+        gap: isNarrowWidth ? 14 : 20,
         flexWrap: 'wrap',
         alignItems: 'stretch',
       }}
@@ -140,6 +144,34 @@ export function Stat({
   );
 }
 
+/** The figures above a chart, next to each other. */
+export function StatRow({ children }: { children: ReactNode }) {
+  const { isNarrowWidth } = useResponsive();
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: isNarrowWidth ? '14px 26px' : 40,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Charts are lower on a phone, and their amounts take only what they need. */
+export function useChartSize(height = 400, axisWidth = 80) {
+  const { isNarrowWidth } = useResponsive();
+  return {
+    height: isNarrowWidth ? 260 : height,
+    axisWidth: isNarrowWidth ? ('auto' as const) : axisWidth,
+    margin: isNarrowWidth
+      ? { top: 10, right: 4, left: 0, bottom: 0 }
+      : { top: 10, right: 8, left: 8, bottom: 0 },
+  };
+}
+
 /** Stats laid out in a grid of equal columns. */
 export function StatGrid({
   columns = 2,
@@ -148,12 +180,20 @@ export function StatGrid({
   columns?: number;
   children: ReactNode;
 }) {
+  const { isNarrowWidth } = useResponsive();
+  const minWidth = isNarrowWidth
+    ? columns === 1
+      ? 220
+      : 130
+    : columns > 2
+      ? 160
+      : 220;
   return (
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: `repeat(auto-fit, minmax(${columns > 2 ? 160 : 220}px, 1fr))`,
-        gap: '22px 28px',
+        gridTemplateColumns: `repeat(auto-fit, minmax(${minWidth}px, 1fr))`,
+        gap: isNarrowWidth ? '18px 16px' : '22px 28px',
       }}
     >
       {children}
@@ -173,14 +213,16 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
   label: string;
 }) {
+  const { isNarrowWidth } = useResponsive();
   return (
     <div
       role="radiogroup"
       aria-label={label}
       style={{
         display: 'flex',
+        flex: isNarrowWidth ? 1 : undefined,
         padding: 3,
-        borderRadius: 10,
+        borderRadius: isNarrowWidth ? 13 : 10,
         background: gw.page,
         border: `1px solid ${gw.line}`,
       }}
@@ -193,9 +235,11 @@ export function Segmented<T extends string>({
           aria-checked={option === value}
           onClick={() => onChange(option)}
           className={css({
-            minHeight: 30,
-            padding: '4px 18px',
-            borderRadius: 8,
+            flex: isNarrowWidth ? 1 : undefined,
+            minHeight: isNarrowWidth ? 36 : 30,
+            padding: isNarrowWidth ? '4px 8px' : '4px 18px',
+            borderRadius: isNarrowWidth ? 10 : 8,
+            whiteSpace: 'nowrap',
             border: 0,
             background: option === value ? gw.tile : 'transparent',
             color: option === value ? gw.text : gw.muted,
@@ -345,6 +389,7 @@ export function FilterButton({
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const { isNarrowWidth } = useResponsive();
   return (
     <>
       <button
@@ -357,15 +402,23 @@ export function FilterButton({
           display: 'flex',
           alignItems: 'center',
           gap: 8,
-          minHeight: 36,
+          justifyContent: isNarrowWidth ? 'center' : undefined,
+          flex: isNarrowWidth ? 1 : undefined,
+          minWidth: 0,
+          minHeight: isNarrowWidth ? 44 : 36,
           padding: '6px 14px',
-          borderRadius: 999,
-          border: `1px solid ${isActive ? gw.gold : gw.line}`,
-          background: isActive ? gw.goldSoft : gw.surfaceRaised,
+          borderRadius: isNarrowWidth ? 15 : 999,
+          border: `1px solid ${isActive ? gw.gold : isNarrowWidth ? 'transparent' : gw.line}`,
+          background: isActive
+            ? gw.goldSoft
+            : isNarrowWidth
+              ? gw.surface
+              : gw.surfaceRaised,
           color: isActive ? gw.gold : gw.text,
           font: 'inherit',
-          fontSize: 13,
+          fontSize: isNarrowWidth ? 14.5 : 13,
           fontWeight: 600,
+          whiteSpace: 'nowrap',
           cursor: 'pointer',
           '&:hover': { borderColor: gw.gold },
         })}
@@ -406,6 +459,7 @@ export function MenuRow({
   isBold?: boolean;
   onPress: () => void;
 }) {
+  const { isNarrowWidth } = useResponsive();
   return (
     <button
       type="button"
@@ -417,6 +471,7 @@ export function MenuRow({
         alignItems: 'center',
         gap: 10,
         width: '100%',
+        minHeight: isNarrowWidth ? 44 : undefined,
         padding: '8px 10px',
         paddingLeft: 10 + indent,
         border: 0,

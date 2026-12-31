@@ -55,9 +55,8 @@ test.describe('Mobile Transactions', () => {
   });
 
   test('prefills a new transaction with URL search params', async () => {
-    const transactionEntryPage = await navigation.goToTransactionEntryPage();
     await page.goto(
-      transactionEntryPage.page.url() +
+      '/transactions/new' +
         '?category=Food&amount=23.42&account=HSBC&date=2025-10-31&cleared=true&payee=Kroger&notes=just+a+note',
     );
     await expect(page.getByTestId('transaction-form'))
@@ -105,7 +104,7 @@ test.describe('Mobile Transactions', () => {
     await transactionEntryPage.createTransaction();
 
     await expect(accountPage.transactions.nth(0)).toHaveText(
-      '(No payee)Clothing-12.34',
+      /\(No payee\)Clothing-12\.34$/,
     );
   });
 
@@ -132,7 +131,7 @@ test.describe('Mobile Transactions', () => {
     await transactionEntryPage.createTransaction();
 
     await expect(accountPage.transactions.nth(0)).toHaveText(
-      'KrogerClothing-12.34',
+      /KrogerClothing-12\.34$/,
     );
   });
 
@@ -164,7 +163,7 @@ test.describe('Mobile Transactions', () => {
     await transactionEntryPage.createTransaction();
 
     await expect(uncategorizedPage.transactions.nth(0)).toHaveText(
-      'KrogerUncategorized-12.34',
+      /KrogerChoose a category.*-12\.34$/,
     );
     await expect(page).toMatchThemeScreenshots();
   });
@@ -201,7 +200,7 @@ test.describe('Mobile Transactions', () => {
     await transactionEntryPage.createTransaction();
 
     await expect(uncategorizedPage.transactions.nth(0)).toHaveText(
-      '(No payee)Uncategorized-12.35',
+      /\(No payee\)Choose a category.*-12\.35$/,
     );
     await expect(page).toMatchThemeScreenshots();
   });

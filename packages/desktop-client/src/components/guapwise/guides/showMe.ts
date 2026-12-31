@@ -50,6 +50,11 @@ export const GUIDE_TARGETS = {
   'quick-add': '[data-guide="quick-add"]',
   'phone-accounts': '[data-guide="phone-accounts"]',
   'phone-account-name': '[data-guide="phone-account-name"]',
+  'phone-category': '[data-guide="category-name"]',
+  'phone-overspent': '[data-guide="category-name"][data-overspent="true"]',
+  'phone-move': '[data-guide="phone-move"]',
+  'phone-hide-amounts': '[data-guide="phone-hide-amounts"]',
+  'phone-bills': '[data-guide="phone-bills"]',
   'phone-import': '[data-guide="phone-import"]',
   'phone-reconcile': '[data-guide="phone-reconcile"]',
   reconcile: '[data-guide="reconcile"]',
@@ -76,6 +81,7 @@ export type ShowMeStep = {
    */
   go?:
     | '/budget'
+    | '/more'
     | '/accounts'
     | '/settings/ai'
     | '/settings/general'
@@ -157,10 +163,7 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
       go: '/budget',
       target: 'unassigned',
       text: t(
-        'Money waiting for a purpose. Quick fill hands it out for you. Or tap an amount in the Assigned column to do it yourself.',
-      ),
-      missing: t(
-        'Everything is assigned. When new money comes in, a green bar appears here at the top.',
+        'Money without a purpose yet. The aim is zero. When there is some, a Quick fill button here hands it out for you.',
       ),
     };
     const quickAdd: ShowMeStep = {
@@ -168,9 +171,25 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
       target: 'quick-add',
       text: t('Tap + to add a payment in a few seconds, wherever you are.'),
     };
+    const phoneAmount: ShowMeStep = {
+      target: 'available',
+      text: t(
+        'What this category can still spend. Tap the amount to give it more or less.',
+      ),
+      missing: t('Your categories will be listed here.'),
+    };
+    const phoneCategory: ShowMeStep = {
+      go: '/budget',
+      target: 'phone-category',
+      text: t('Tap a category to open it.'),
+      isClick: true,
+      opens: 'phone-move',
+      missing: t('There are no categories yet.'),
+    };
     return {
       tour: [
         unassigned,
+        phoneAmount,
         quickAdd,
         {
           target: 'phone-accounts',
@@ -181,8 +200,56 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
           text: t('Lost? The question mark has a guide for every screen.'),
         },
       ],
-      'money-with-a-purpose': [unassigned],
-      'first-budget': [unassigned],
+      'money-with-a-purpose': [unassigned, phoneAmount],
+      'first-budget': [unassigned, phoneAmount],
+      'weekly-five': [
+        unassigned,
+        {
+          target: 'filters',
+          text: t(
+            'Overspent and Needs money show you what to look at this week.',
+          ),
+        },
+      ],
+      overspending: [
+        {
+          go: '/budget',
+          target: 'phone-overspent',
+          text: t('This category is overspent. Tap it.'),
+          isClick: true,
+          opens: 'phone-move',
+          missing: t(
+            'Good news: nothing is overspent. When it is, the amount turns red. Tap the category, then Cover.',
+          ),
+        },
+        {
+          target: 'phone-move',
+          text: t('Cover lets you pick the category that gives the money.'),
+        },
+      ],
+      'moving-money': [
+        phoneCategory,
+        {
+          target: 'phone-move',
+          text: t('Move takes money from here to another category.'),
+        },
+      ],
+      targets: [
+        phoneCategory,
+        {
+          target: 'target-button',
+          text: t(
+            'Here a category gets its target: how much, and by when. GuapWise works out the rest.',
+          ),
+        },
+      ],
+      'scheduled-bills': [
+        {
+          go: '/more',
+          target: 'phone-bills',
+          text: t('Payments that come back live here. Add yours with +.'),
+        },
+      ],
       'first-account': [
         {
           go: '/accounts',
@@ -217,7 +284,14 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         },
         alikePayees,
       ],
-      'privacy-phone': [quickAdd],
+      'privacy-phone': [
+        {
+          go: '/more',
+          target: 'phone-hide-amounts',
+          text: t('This switch hides every amount until you turn it off.'),
+        },
+        quickAdd,
+      ],
       insights: [insightsTabs],
       'buffer-days': [bufferTab],
       forecast: [outlookTab],

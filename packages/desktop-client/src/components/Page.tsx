@@ -10,7 +10,7 @@ import { View } from '@actual-app/components/view';
 
 import { HelpMenu } from './HelpMenu';
 
-const HEADER_HEIGHT = 50;
+const HEADER_HEIGHT = 60;
 
 type PageHeaderProps = {
   title: ReactNode;
@@ -58,20 +58,22 @@ export function MobilePageHeader({
   leftContent,
   rightContent,
 }: MobilePageHeaderProps) {
+  // GuapWise: the main screens open with a big title on the left; a screen
+  // you can go back from has its button there and the title in the middle.
+  const hasLeft = leftContent != null && leftContent !== false;
   return (
     <View
       style={{
         alignItems: 'center',
         flexDirection: 'row',
         flexShrink: 0,
-        // Extend under the status bar / notch (non-zero only in the native
-        // mobile app, where the web view covers the whole screen).
+        gap: 8,
+        // Extend under the status bar / notch (non-zero when the app runs
+        // from the home screen, where it covers the whole screen).
         height: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top))`,
-        paddingTop: 'env(safe-area-inset-top)',
+        padding: 'env(safe-area-inset-top) 12px 0 16px',
+        color: theme.mobileHeaderText,
         backgroundColor: theme.mobileHeaderBackground,
-        '& *': {
-          color: theme.mobileHeaderText,
-        },
         // Big enough for a thumb
         '& button': { minWidth: 44, minHeight: 44 },
         '& button[data-pressed]': {
@@ -81,37 +83,49 @@ export function MobilePageHeader({
         ...style,
       }}
     >
-      <View
-        style={{
-          flexBasis: '25%',
-          justifyContent: 'flex-start',
-          flexDirection: 'row',
-        }}
-      >
-        {leftContent}
-      </View>
+      {hasLeft && (
+        <View
+          style={{
+            flex: '1 0 88px',
+            flexDirection: 'row',
+            alignItems: 'center',
+          }}
+        >
+          {leftContent}
+        </View>
+      )}
       <h1
         style={{
-          textAlign: 'center',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexDirection: 'row',
-          flexBasis: '50%',
-          fontSize: 17,
-          fontWeight: 500,
-          overflowY: 'auto',
           display: 'flex',
+          flexDirection: 'row',
+          alignItems: 'center',
+          minWidth: 0,
           margin: 0,
           padding: 0,
+          ...(hasLeft
+            ? {
+                flex: '0 1 auto',
+                justifyContent: 'center',
+                textAlign: 'center',
+                fontSize: 17,
+                fontWeight: 600,
+              }
+            : {
+                flex: 1,
+                fontSize: 28,
+                fontWeight: 700,
+                letterSpacing: '-0.02em',
+              }),
         }}
       >
         {title}
       </h1>
       <View
         style={{
-          flexBasis: '25%',
-          justifyContent: 'flex-end',
+          flex: hasLeft ? '1 0 88px' : '0 0 auto',
           flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
         }}
       >
         {rightContent}

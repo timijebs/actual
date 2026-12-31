@@ -143,7 +143,7 @@ export function MobilePayeeEditPage() {
             variant="primary"
             onPress={handleSave}
             isDisabled={!editedPayeeName.trim()}
-            style={{ height: styles.mobileMinHeight }}
+            style={{ height: 50, borderRadius: 16 }}
           >
             <Trans>Save</Trans>
           </Button>

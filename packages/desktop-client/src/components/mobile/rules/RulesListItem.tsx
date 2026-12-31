@@ -4,7 +4,6 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import { SvgRightArrow2 } from '@actual-app/components/icons/v0';
-import { styles } from '@actual-app/components/styles';
 import { theme } from '@actual-app/components/theme';
 import type { RuleEntity } from '@actual-app/core/types/models';
 import type { WithRequired } from '@actual-app/core/types/util';
@@ -20,7 +19,6 @@ type RulesListItemProps = {
 export function RulesListItem({
   value: rule,
   onDelete,
-  style,
   ...props
 }: RulesListItemProps) {
   const { t } = useTranslation();
@@ -30,7 +28,6 @@ export function RulesListItem({
       id={rule.id}
       value={rule}
       textValue={t('Rule {{id}}', { id: rule.id })}
-      style={{ ...styles.mobileListItem, padding: '10px 16px', ...style }}
       actions={
         <Button
           variant="bare"

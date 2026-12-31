@@ -20,7 +20,7 @@ import { BackupSettings } from '#components/guapwise/BackupSettings';
 import { ConnectAi } from '#components/guapwise/ConnectAi';
 import { InstallGuide } from '#components/guapwise/InstallGuide';
 import { SignedInDevices } from '#components/guapwise/SignedInDevices';
-import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
+import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { MobilePageHeader, Page } from '#components/Page';
 import { useServerURL, useServerVersion } from '#components/ServerContext';
 import { useAppLockStatus } from '#hooks/useAppLockStatus';
@@ -135,7 +135,7 @@ function SettingsSections({ title, children }: SettingsSectionsProps) {
         maxWidth: 640,
         width: '100%',
         gap: spacing.xl,
-        paddingBottom: MOBILE_NAV_HEIGHT,
+        paddingBottom: MOBILE_NAV_SPACE,
       }}
     >
       {children}
@@ -173,14 +173,22 @@ export function SettingsIndex() {
   }
 
   return (
-    <Page header={t('Settings')}>
+    <Page
+      header={
+        <MobilePageHeader
+          title={t('Settings')}
+          leftContent={<SettingsBackButton />}
+        />
+      }
+      padding={16}
+    >
       <View
         data-testid="settings"
         style={{
-          marginTop: 10,
+          marginTop: 4,
           flexShrink: 0,
           gap: 30,
-          paddingBottom: MOBILE_NAV_HEIGHT,
+          paddingBottom: MOBILE_NAV_SPACE,
         }}
       >
         <View

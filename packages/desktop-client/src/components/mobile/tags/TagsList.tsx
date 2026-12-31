@@ -7,7 +7,7 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { TagEntity } from '@actual-app/core/types/models';
 
-import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
+import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 
 import { TagsListItem } from './TagsListItem';
 
@@ -73,15 +73,15 @@ export function TagsList({
   }
 
   return (
-    <View style={{ flex: 1 }}>
-      <Virtualizer layout={ListLayout}>
+    <View style={{ flex: 1, padding: '0 16px' }}>
+      <Virtualizer layout={ListLayout} layoutOptions={{ gap: 8 }}>
         <GridList
           aria-label={t('Tags')}
           aria-busy={isLoading || undefined}
           items={tags}
           style={{
             flex: 1,
-            paddingBottom: MOBILE_NAV_HEIGHT,
+            paddingBottom: MOBILE_NAV_SPACE,
             overflow: 'auto',
           }}
           dependencies={[onTagPress, onTagDelete, onTagViewTransactions]}

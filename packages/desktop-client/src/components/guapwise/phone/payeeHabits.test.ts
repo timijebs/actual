@@ -1,20 +1,12 @@
 import type { PayeeEntity } from '@actual-app/core/types/models';
 
-import { parseQuickAmount, readHabits, suggestPayees } from './QuickAdd';
+import { readHabits, suggestPayees } from './payeeHabits';
 
 function payee(id: string, name: string, transfer_acct?: string) {
   return { id, name, transfer_acct } as PayeeEntity;
 }
 
-describe('quick add', () => {
-  it('reads amounts in cents and refuses empty or negative ones', () => {
-    expect(parseQuickAmount('12.5')).toBe(1250);
-    expect(parseQuickAmount('4')).toBe(400);
-    expect(parseQuickAmount('')).toBeNull();
-    expect(parseQuickAmount('0')).toBeNull();
-    expect(parseQuickAmount('abc')).toBeNull();
-  });
-
+describe('what a payee was last used with', () => {
   it("keeps each payee's latest category and account", () => {
     const habits = readHabits([
       { payee: 'p1', category: 'food', account: 'lcl' },

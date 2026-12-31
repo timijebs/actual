@@ -41,9 +41,17 @@ export function useTargets(categoryId: string): GwTarget[] {
     state => state.prefs.synced[`guapwise-target-${categoryId}`],
   );
   const { data: categories } = useCategories();
-  if (saved !== undefined) return readTargets(saved);
   const category = categories?.list.find(each => each.id === categoryId);
-  const old = targetFromTemplates(parseTemplates(category?.goal_def));
+  return targetsFrom(saved, category?.goal_def);
+}
+
+/** The same, from the saved preference and the category's old templates. */
+export function targetsFrom(
+  saved: string | undefined,
+  goalDef: string | null | undefined,
+): GwTarget[] {
+  if (saved !== undefined) return readTargets(saved);
+  const old = targetFromTemplates(parseTemplates(goalDef));
   return old ? [old] : [];
 }
 

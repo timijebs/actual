@@ -10,6 +10,7 @@ import { theme } from '@actual-app/components/theme';
 import type { WithRequired } from '@actual-app/core/types/util';
 import { useDrag } from '@use-gesture/react';
 
+import { gw } from '#components/guapwise/tokens';
 import { hapticThresholdCrossed } from '#util/haptics';
 
 type ActionableGridListItemProps<T> = {
@@ -109,9 +110,10 @@ export function ActionableGridListItem<T extends object>({
       style={{
         ...styles.mobileListItem,
         padding: 0,
-        backgroundColor: hasActions
-          ? actionsBackgroundColor
-          : (styles.mobileListItem.backgroundColor ?? 'transparent'),
+        backgroundColor: hasActions ? actionsBackgroundColor : gw.surface,
+        // GuapWise: every line is a soft card of its own
+        border: 0,
+        borderRadius: 18,
         overflow: 'hidden',
       }}
     >
@@ -131,13 +133,14 @@ export function ActionableGridListItem<T extends object>({
           variant="bare"
           style={{
             flex: 1,
-            backgroundColor: theme.tableBackground,
+            backgroundColor: gw.surface,
             minWidth: '100%',
-            padding: 16,
+            minHeight: 54,
+            padding: '13px 16px',
             textAlign: 'left',
             borderRadius: 0,
             justifyContent: 'flex-start',
-            alignItems: 'flex-start',
+            alignItems: 'center',
           }}
           onPressStart={e => e.continuePropagation()}
           onClick={handleAction}

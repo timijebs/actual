@@ -291,7 +291,7 @@ function TagEditForm({ tag }: TagEditFormProps) {
             variant="primary"
             onPress={onSave}
             isDisabled={!canSave}
-            style={{ height: styles.mobileMinHeight }}
+            style={{ height: 50, borderRadius: 16 }}
           >
             <Trans>Save</Trans>
           </Button>

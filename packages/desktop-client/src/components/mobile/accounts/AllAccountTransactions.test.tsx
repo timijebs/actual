@@ -18,6 +18,9 @@ vi.mock(
 vi.mock('#hooks/useAccountBalances', () => ({
   useAccountBalances: () => ({}),
 }));
+vi.mock('#hooks/useSheetValue', () => ({
+  useSheetValue: () => 0,
+}));
 vi.mock('#components/spreadsheet/CellValue', () => ({
   CellValue: () => null,
   CellValueText: () => null,
@@ -108,6 +111,9 @@ describe('AllAccountTransactions', () => {
     const makeFilters = renderPage('/accounts/all');
     await waitFor(() => expect(currentQuery()).toContain('from-report'));
 
+    await user.click(
+      screen.getByRole('button', { name: 'Search All Accounts' }),
+    );
     await user.type(screen.getByPlaceholderText('Search All Accounts'), 'Fuel');
 
     await waitFor(() => expect(currentQuery()).toContain('%Fuel%'));

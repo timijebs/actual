@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -6,8 +6,15 @@ import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 
+import {
+  chipRow,
+  IconButton,
+  PAGE_SIDE,
+  PhoneChip,
+} from '#components/guapwise/phone/ui';
 import { gw } from '#components/guapwise/tokens';
 import { useSidebarOnOpen } from '#components/guapwise/useSidebarOnOpen';
+import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { MobileHeaderInSlot } from '#components/Page';
 import { useAccounts } from '#hooks/useAccounts';
 
@@ -50,10 +57,14 @@ export function ReflectPage() {
   useSidebarOnOpen('insights');
   const [categoryIds, setCategoryIds] = useState<string[] | null>(null);
   const [outlookMonths, setOutlookMonths] = useOutlookMonths();
+  const [isFiltering, setIsFiltering] = useState(false);
 
   const tabParam = params.get('tab');
   const tab: ReflectTab = isReflectTab(tabParam) ? tabParam : 'breakdown';
   const currentMonth = monthUtils.currentMonth();
+  const isFiltered =
+    accountIds != null ||
+    (categoryIds != null && USES_CATEGORIES.includes(tab));
 
   const setTab = (id: ReflectTab) => {
     const next = new URLSearchParams(params);
@@ -105,63 +116,69 @@ export function ReflectPage() {
         style={{
           boxSizing: 'border-box',
           // On a phone: tighter sides, and room under for the bottom bar.
-          padding: isNarrowWidth ? '12px 14px 120px' : '28px 28px 40px',
+          padding: isNarrowWidth
+            ? `4px ${PAGE_SIDE}px calc(24px + ${MOBILE_NAV_SPACE})`
+            : '28px 28px 40px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 18,
+          gap: isNarrowWidth ? 14 : 18,
           minWidth: 0,
         }}
       >
-        <div
-          role="tablist"
-          data-guide="insights-tabs"
-          aria-label={t('Reports')}
-          style={{
-            display: 'flex',
-            gap: 4,
-            borderBottom: `1px solid ${gw.line}`,
-            overflowX: 'auto',
-          }}
-        >
-          {REFLECT_TABS.map(id => {
-            const isSelected = id === tab;
-            return (
-              <button
-                key={id}
-                type="button"
-                data-guide={`insights-${id}`}
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => setTab(id)}
-                className={css({
-                  position: 'relative',
-                  padding: '10px 14px 12px',
-                  border: 0,
-                  background: 'transparent',
-                  color: isSelected ? gw.gold : gw.muted,
-                  font: 'inherit',
-                  fontSize: 14,
-                  fontWeight: 600,
-                  whiteSpace: 'nowrap',
-                  cursor: 'pointer',
-                  '&:hover': { color: isSelected ? gw.gold : gw.text },
-                  '&::after': {
-                    content: '""',
-                    position: 'absolute',
-                    left: 10,
-                    right: 10,
-                    bottom: -1,
-                    height: 3,
-                    borderRadius: 3,
-                    background: isSelected ? gw.gold : 'transparent',
-                  },
-                })}
-              >
-                {tabLabels[id]}
-              </button>
-            );
-          })}
-        </div>
+        {isNarrowWidth ? (
+          <PhoneTabs value={tab} labels={tabLabels} onChange={setTab} />
+        ) : (
+          <div
+            role="tablist"
+            data-guide="insights-tabs"
+            aria-label={t('Reports')}
+            style={{
+              display: 'flex',
+              gap: 4,
+              borderBottom: `1px solid ${gw.line}`,
+              overflowX: 'auto',
+            }}
+          >
+            {REFLECT_TABS.map(id => {
+              const isSelected = id === tab;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-guide={`insights-${id}`}
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setTab(id)}
+                  className={css({
+                    position: 'relative',
+                    padding: '10px 14px 12px',
+                    border: 0,
+                    background: 'transparent',
+                    color: isSelected ? gw.gold : gw.muted,
+                    font: 'inherit',
+                    fontSize: 14,
+                    fontWeight: 600,
+                    whiteSpace: 'nowrap',
+                    cursor: 'pointer',
+                    '&:hover': { color: isSelected ? gw.gold : gw.text },
+                    '&::after': {
+                      content: '""',
+                      position: 'absolute',
+                      left: 10,
+                      right: 10,
+                      bottom: -1,
+                      height: 3,
+                      borderRadius: 3,
+                      background: isSelected ? gw.gold : 'transparent',
+                    },
+                  })}
+                >
+                  {tabLabels[id]}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {!isNarrowWidth && (
           <h1
@@ -179,7 +196,11 @@ export function ReflectPage() {
         <div
           role="group"
           aria-label={t('Filters')}
-          style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+          style={{
+            display: 'flex',
+            gap: isNarrowWidth ? 6 : 8,
+            flexWrap: 'wrap',
+          }}
         >
           {tab === 'outlook' ? (
             <OutlookMonths months={outlookMonths} onChange={setOutlookMonths} />
@@ -193,24 +214,43 @@ export function ReflectPage() {
               onChange={setRangeChoice}
             />
           )}
-          {USES_CATEGORIES.includes(tab) && (
-            <CategoriesFilter
-              groups={grouped}
-              value={categoryIds}
-              onChange={setCategoryIds}
+          {isNarrowWidth && (
+            <IconButton
+              icon="filter"
+              label={t('Choose categories and accounts')}
+              aria-expanded={isFiltering}
+              onClick={() => setIsFiltering(!isFiltering)}
+              style={{ color: isFiltered ? gw.gold : gw.text }}
             />
           )}
-          <AccountsFilter
-            accounts={accounts}
-            value={accountIds}
-            onChange={setAccountIds}
-          />
+          {(!isNarrowWidth || isFiltering) && (
+            <>
+              {/* On a phone these go on their own line */}
+              {isNarrowWidth && <div style={{ flexBasis: '100%' }} />}
+              {USES_CATEGORIES.includes(tab) && (
+                <CategoriesFilter
+                  groups={grouped}
+                  value={categoryIds}
+                  onChange={setCategoryIds}
+                />
+              )}
+              <AccountsFilter
+                accounts={accounts}
+                value={accountIds}
+                onChange={setAccountIds}
+              />
+            </>
+          )}
         </div>
 
         <div
           role="tabpanel"
           aria-label={tabLabels[tab]}
-          style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: isNarrowWidth ? 14 : 20,
+          }}
         >
           {tab === 'breakdown' && (
             <SpendingBreakdown
@@ -249,6 +289,55 @@ export function ReflectPage() {
           )}
         </div>
       </main>
+    </div>
+  );
+}
+
+/** The reports as chips that scroll sideways, the chosen one in view. */
+function PhoneTabs({
+  value,
+  labels,
+  onChange,
+}: {
+  value: ReflectTab;
+  labels: Record<ReflectTab, string>;
+  onChange: (tab: ReflectTab) => void;
+}) {
+  const { t } = useTranslation();
+  const chosenRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const chip = chosenRef.current;
+    const row = chip?.parentElement;
+    if (chip && row) {
+      row.scrollLeft =
+        chip.offsetLeft - (row.clientWidth - chip.clientWidth) / 2;
+    }
+  }, [value]);
+  return (
+    <div
+      role="tablist"
+      data-guide="insights-tabs"
+      aria-label={t('Reports')}
+      className={chipRow}
+      style={{ position: 'relative' }}
+    >
+      {REFLECT_TABS.map(id => (
+        <div
+          key={id}
+          role="presentation"
+          ref={id === value ? chosenRef : undefined}
+        >
+          <PhoneChip
+            role="tab"
+            data-guide={`insights-${id}`}
+            aria-selected={id === value}
+            isOn={id === value}
+            onClick={() => onChange(id)}
+          >
+            {labels[id]}
+          </PhoneChip>
+        </div>
+      ))}
     </div>
   );
 }

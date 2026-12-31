@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Trans } from 'react-i18next';
 
 import { Text } from '@actual-app/components/text';
@@ -10,7 +11,8 @@ import type {
   GroupedBankSyncAccounts,
   SyncProviders,
 } from '#components/banksync/bankSyncUtils';
-import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
+import { PhoneCard, SectionLabel } from '#components/guapwise/phone/ui';
+import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 
 import { BankSyncAccountsListItem } from './BankSyncAccountsListItem';
 
@@ -55,44 +57,31 @@ export function BankSyncAccountsList({
 
   return (
     <div
-      style={{ flex: 1, overflow: 'auto', paddingBottom: MOBILE_NAV_HEIGHT }}
+      style={{
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+        overflow: 'auto',
+        padding: `0 16px ${MOBILE_NAV_SPACE}`,
+      }}
     >
       {groupedAccountEntries.map(([provider, accounts]) => (
-        <div key={provider}>
+        <Fragment key={provider}>
           {shouldShowProviderHeaders && (
-            <div
-              style={{
-                backgroundColor: theme.mobilePageBackground,
-                padding: '12px 16px',
-                borderBottom: `1px solid ${theme.tableBorder}`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minHeight: 40,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 14,
-                  fontWeight: 600,
-                  color: theme.pageTextLight,
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.5,
-                }}
-              >
-                {syncSourceReadable[provider]}
-              </Text>
-            </div>
+            <SectionLabel>{syncSourceReadable[provider]}</SectionLabel>
           )}
-          {accounts.map(account => (
-            <BankSyncAccountsListItem
-              key={account.id}
-              account={account}
-              onAction={onAction}
-              isLinked={!!account.account_sync_source}
-            />
-          ))}
-        </div>
+          <PhoneCard>
+            {accounts.map(account => (
+              <BankSyncAccountsListItem
+                key={account.id}
+                account={account}
+                onAction={onAction}
+                isLinked={!!account.account_sync_source}
+              />
+            ))}
+          </PhoneCard>
+        </Fragment>
       ))}
     </div>
   );

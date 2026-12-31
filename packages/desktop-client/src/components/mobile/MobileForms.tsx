@@ -44,7 +44,8 @@ const valueStyle = {
   borderColor: theme.formInputBorder,
   marginLeft: 8,
   marginRight: 8,
-  height: styles.mobileMinHeight,
+  height: 48,
+  borderRadius: 14,
 };
 
 export const hideNativeDateIconClassName = css({
