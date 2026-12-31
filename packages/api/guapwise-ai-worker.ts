@@ -14,6 +14,7 @@ import { init } from '@actual-app/core/server/main';
 import type { lib } from '@actual-app/core/server/main';
 import { leaveSchedulesToTheApp } from '@actual-app/core/server/schedules/app';
 import { unlisten as leaveOldRowsToTheApp } from '@actual-app/core/server/sync/migrate';
+import { leaveHalfTransfersToTheApp } from '@actual-app/core/server/transactions/guapwise-half-transfers';
 import type {
   AiWorkerReply,
   AiWorkerRequest,
@@ -57,6 +58,8 @@ async function open({
   stopBackupService();
   // Tidying up old rows is a change too, which the user's own app makes
   leaveOldRowsToTheApp();
+  // So is putting right what two devices did to one transfer
+  leaveHalfTransfersToTheApp();
 }
 
 async function sync() {

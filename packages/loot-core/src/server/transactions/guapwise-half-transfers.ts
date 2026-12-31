@@ -11,7 +11,7 @@ import * as db from '#server/db';
 import { addReceivedListener } from '#server/sync';
 import type { Message } from '#server/sync';
 
-import { transferAmountFor } from './guapwise-transfer-currency';
+import { accountCurrency } from './guapwise-transfer-currency';
 import { getTransferredAccount, onUpdate, releaseBankHalf } from './transfer';
 
 type Half = {
@@ -34,16 +34,34 @@ const HALF_COLUMNS = [
   'isChild',
 ];
 
-/** The two halves a transaction is or points to; null for anything else. */
-async function getHalves(row: string): Promise<[Half, Half] | null> {
+/**
+ * Which transactions point to which other one. Read once for a whole sync:
+ * finding them goes through every transaction, and doing that for each one
+ * that came in kept a budget with years of data busy for many seconds.
+ */
+async function readLinks() {
+  const rows = await db.all<{ id: string; other: string }>(
+    `SELECT id, transferred_id AS other FROM transactions
+     WHERE transferred_id IS NOT NULL`,
+  );
+  const links = new Map<string, Set<string>>();
+  for (const { id, other } of rows) {
+    links.set(id, (links.get(id) ?? new Set()).add(id));
+    links.set(other, (links.get(other) ?? new Set()).add(id));
+  }
+  return links;
+}
+
+/** The two halves of the transfer that one of these ids points along. */
+async function getHalves(ids: string[]): Promise<[Half, Half] | null> {
   const columns = (table: string) =>
     HALF_COLUMNS.map(name => `${table}.${name}`).join(', ');
   const [half] = await db.all<Half & { other: string }>(
     `SELECT ${columns('t')}, t.transferred_id AS other FROM transactions t
      JOIN transactions other ON other.id = t.transferred_id
-     WHERE (t.id = ? OR t.transferred_id = ?)
+     WHERE t.id IN (${ids.map(() => '?').join(', ')})
      ORDER BY t.tombstone LIMIT 1`,
-    [row, row],
+    ids,
   );
   if (!half) return null;
   const other = await db.first<Half>(
@@ -61,6 +79,7 @@ async function settleHalfTransfers(messages: Message[]) {
         column,
       ),
   );
+  if (changed.length === 0) return;
   // Brought back on the other device (Undo): its half comes back with it
   const broughtBack = new Set(
     changed
@@ -68,14 +87,31 @@ async function settleHalfTransfers(messages: Message[]) {
       .map(({ row }) => row),
   );
 
+  // A half that was alone already (older versions left some behind when a
+  // bank was unlinked) is a payment the user lives with: a new amount or
+  // payee for it is no reason to take it away. Only what this sync parted is.
+  const parted = new Set(
+    changed
+      .filter(
+        ({ column, value }) =>
+          (column === 'tombstone' && value === 1) ||
+          (column === 'transferred_id' && value != null),
+      )
+      .map(({ row }) => row),
+  );
+
+  const links = await readLinks();
   for (const row of new Set(changed.map(message => message.row))) {
-    const halves = await getHalves(row);
+    const ids = links.get(row);
+    const halves = ids ? await getHalves([...ids]) : null;
     if (!halves || halves[0].tombstone) continue;
     const [half, other] = halves;
     if (!other.tombstone) {
       if (!(await settlePayees(half, other))) await settleAmounts(half, other);
     } else if (broughtBack.has(half.id)) {
       await db.updateTransaction({ id: other.id, tombstone: 0 });
+    } else if (!parted.has(half.id) && !parted.has(other.id)) {
+      continue;
     } else if (half.isChild) {
       // Part of a split: the split still has to add up
       await db.updateTransaction({
@@ -132,14 +168,12 @@ async function settlePayees(half: Half, other: Half) {
 /** Two halves with different amounts: the one typed last is right. */
 async function settleAmounts(half: Half, other: Half) {
   if (half.amount === -other.amount) return;
-  const isTwoCurrencies =
-    (await transferAmountFor(
-      half.acct,
-      other.acct,
-      half.amount,
-      db.fromDateRepr(half.date),
-    )) != null;
-  if (isTwoCurrencies) return;
+  // Two currencies never have the same amount, also when no rate is known
+  const [one, two] = await Promise.all([
+    accountCurrency(half.acct),
+    accountCurrency(other.acct),
+  ]);
+  if (one?.code !== two?.code) return;
 
   const last = await lastTyped(['amount'], half, other);
   if (!last) return;
@@ -153,6 +187,12 @@ async function settleAmounts(half: Half, other: Half) {
 let unlisten: (() => void) | null = null;
 
 export function listen() {
-  unlisten?.();
+  leaveHalfTransfersToTheApp();
   unlisten = addReceivedListener(settleHalfTransfers);
+}
+
+/** For a process that only reads along: it may not change the budget. */
+export function leaveHalfTransfersToTheApp() {
+  unlisten?.();
+  unlisten = null;
 }

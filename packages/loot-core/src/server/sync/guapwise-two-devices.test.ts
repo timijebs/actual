@@ -1,6 +1,6 @@
 import * as db from '#server/db';
 import { handlers } from '#server/main';
-import { runHandler } from '#server/mutators';
+import { runHandler, runMutator } from '#server/mutators';
 import {
   budgetState,
   category,
@@ -19,6 +19,10 @@ import {
   sync,
   syncBoth,
 } from '#server/tests/guapwise-devices';
+import {
+  leaveHalfTransfersToTheApp,
+  listen,
+} from '#server/transactions/guapwise-half-transfers';
 import type { TransactionEntity } from '#types/models';
 
 const batch = handlers['transactions-batch-update'];
@@ -300,6 +304,90 @@ describe('a laptop and a phone used at the same time', () => {
         ),
       );
       expect(savings?.total).toBe(2000);
+    });
+
+    const savingsHalf = async () => {
+      const row = await db.first<{ id: string; amount: number }>(
+        "SELECT id, amount FROM v_transactions WHERE account = 'savings'",
+      );
+      return row!;
+    };
+
+    it('but leave a half alone that an earlier version left behind', async () => {
+      const { id } = await savingsHalf();
+      await on('laptop', () =>
+        runMutator(() => db.deleteTransaction({ id: 'saved' })),
+      );
+      // Older versions did nothing about it when it came in
+      leaveHalfTransfersToTheApp();
+      await syncBoth();
+      listen();
+
+      await on('phone', () => change(id, { amount: 1500 }));
+      await syncBoth();
+      for (const device of ['laptop', 'phone'] as const) {
+        expect(await on(device, savingsHalf)).toEqual({ id, amount: 1500 });
+      }
+    });
+
+    it('but leave two currencies alone when no rate is known', async () => {
+      await on('laptop', () =>
+        runMutator(async () => {
+          await db.update('preferences', {
+            id: 'defaultCurrencyCode',
+            value: 'EUR',
+          });
+          await db.update('preferences', {
+            id: 'guapwise-account-currency-savings',
+            value: JSON.stringify({ code: 'NGN', rate: null }),
+          });
+        }),
+      );
+      await syncBoth();
+      const { id } = await savingsHalf();
+      await on('phone', () =>
+        runMutator(() => db.updateTransaction({ id, amount: 1800000 })),
+      );
+      await syncBoth();
+      await on('laptop', async () => {
+        expect((await savingsHalf()).amount).toBe(1800000);
+        const saved = await db.first<{ amount: number }>(
+          "SELECT amount FROM v_transactions WHERE id = 'saved'",
+        );
+        expect(saved?.amount).toBe(-1000);
+      });
+    });
+
+    it('and look through the payments once, however many come in', async () => {
+      await on('laptop', () =>
+        add(...Array.from({ length: 30 }, (_, i) => payment(`many-${i}`))),
+      );
+      await sync('laptop');
+      const all = vi.spyOn(db, 'all');
+      await sync('phone');
+      const looks = all.mock.calls.filter(([sql]) =>
+        sql.includes('transferred_id'),
+      );
+      all.mockRestore();
+      expect(looks).toHaveLength(1);
+    });
+
+    it('but change nothing in a process that only reads', async () => {
+      leaveHalfTransfersToTheApp();
+      await on('laptop', () => change('lunch', { payee: 'to-savings' }));
+      await on('phone', () => remove('lunch'));
+      await sync('laptop');
+      const sent = () =>
+        db.first<{ count: number }>(
+          'SELECT COUNT(*) AS count FROM messages_crdt',
+        );
+      const onLaptop = await on('laptop', sent);
+      await sync('phone');
+      // The phone has the laptop's changes and its own, and made no others
+      const onPhone = await on('phone', sent);
+      await sync('laptop');
+      expect(await on('laptop', sent)).toEqual(onPhone);
+      expect(onPhone!.count).toBe(onLaptop!.count + 1);
     });
   });
 });
