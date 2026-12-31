@@ -72,6 +72,16 @@ export const getStore = function (db: IDBDatabase, name: string) {
   return { trans, store: trans.objectStore(name) };
 };
 
+/**
+ * GuapWise: ends a transaction once the requests made on it are done, without
+ * the worker having to come back to it. Left open, a transaction of a worker
+ * that then waits on absurd-sql outlives its page in Safari, and the next
+ * page waits for it forever.
+ */
+export const commit = function (trans: IDBTransaction) {
+  trans.commit?.();
+};
+
 export const get = async function (
   store: IDBObjectStore,
   key: IDBValidKey | IDBKeyRange,

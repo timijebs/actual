@@ -98,6 +98,10 @@ export async function newHomeFor(address: string): Promise<string | null> {
   if (page.hostname !== OLD_HOME) return null;
   // Whoever is signed in to a server here stays with it
   if (await send('get-server-url')) return null;
-  const server = await findSharedServer();
+  // Opening the app never waits long for this
+  const server = await Promise.race([
+    findSharedServer(),
+    new Promise<null>(resolve => setTimeout(() => resolve(null), 4000)),
+  ]);
   return server ? server.url + page.pathname + page.search : null;
 }

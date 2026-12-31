@@ -24,6 +24,7 @@ import {
 import { rememberCountryFromAddress } from '#components/guapwise/country';
 import {
   DEMO_BUDGET_ID,
+  demoHasOpened,
   rememberDemo,
   startsInDemo,
 } from '#components/guapwise/demo';
@@ -46,6 +47,7 @@ import {
   useTheme,
 } from '#style';
 import { signOut } from '#users/usersSlice';
+import { appHasOpened } from '#util/appOpened';
 import { ExposeNavigate } from '#util/router-tools';
 
 import { AppBackground } from './AppBackground';
@@ -130,7 +132,8 @@ function AppInner() {
       }
 
       if (isDemoAskedFor) {
-        await dispatch(createBudget({ demoMode: true }));
+        await dispatch(createBudget({ demoMode: true })).unwrap();
+        demoHasOpened();
         return;
       }
 
@@ -167,6 +170,7 @@ function AppInner() {
     async function initAll() {
       await init();
       dispatch(setAppState({ loadingText: null }));
+      appHasOpened();
     }
 
     initAll().catch(showErrorBoundary);

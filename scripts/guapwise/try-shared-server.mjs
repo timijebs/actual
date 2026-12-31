@@ -77,6 +77,7 @@ execFileSync(
   { stdio: 'ignore' },
 );
 let isAway = false;
+let isOnlyFiles = false;
 const addresses = createSecureServer(
   { key: readFileSync(key), cert: readFileSync(cert) },
   (req, res) => {
@@ -86,6 +87,11 @@ const addresses = createSecureServer(
       return;
     }
     const isServerPath = /^\/(account|sync|devices|info|mode)\b/.test(req.url);
+    if (isOnlyFiles && !isOld && isServerPath) {
+      res.writeHead(404, { 'content-type': 'application/json' });
+      res.end('{"status":"error","reason":"not-found"}');
+      return;
+    }
     const path = isOld && isServerPath ? '/' : req.url;
     const onward = request(
       { port: PORT, path, method: req.method, headers: req.headers },
@@ -341,6 +347,32 @@ try {
   assert.ok(!left.includes(adaFiles[0].groupId));
   assert.ok(left.includes(benFiles[0].fileId));
   step('deleting the account empties the server, not the laptop');
+
+  // --- Before the server takes over, the new address holds only the app
+  isOnlyFiles = true;
+  const early = await device('Early visitor', LAPTOP, '/?demo', NEW_HOME);
+  await early.waitForURL('**/budget');
+  await early.goto(NEW_HOME);
+  await early.waitForURL('**/budget');
+  await early.evaluate(() => window.__navigate('/settings/general'));
+  await early.getByText('Formatting', { exact: true }).waitFor();
+  await early.waitForTimeout(500);
+  assert.equal(
+    await early.getByText('Laptop and phone', { exact: true }).count(),
+    0,
+  );
+  const earlyOld = await device(
+    'Early, old address',
+    LAPTOP,
+    '/?demo',
+    OLD_HOME,
+  );
+  await earlyOld.waitForURL('**/budget');
+  assert.equal(new URL(earlyOld.url()).origin, OLD_HOME);
+  isOnlyFiles = false;
+  await early.reload();
+  await early.getByText('The same budget on every device').waitFor();
+  step('nothing about signing in shows until the server is there');
 
   // --- Cleo budgets at the old address since before there was a server
   const cleo = await device('Cleo', LAPTOP, '/?invite=friends', OLD_HOME);

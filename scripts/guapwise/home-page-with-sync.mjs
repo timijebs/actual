@@ -12,9 +12,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const OLD_APP = 'https://guapwise.vercel.app/';
-const NEW_APP = 'https://app.guapwise.eu/';
-
 const BOTH = [
   [
     '<li>Free, with no account</li>',
@@ -85,17 +82,6 @@ const CHANGES = {
           device. It isn’t sent to me.`,
     ],
     [
-      `          The app’s files, the demo included, come from Vercel, a company in the
-          United States. To send them, Vercel sees your IP address and which
-          browser you use. See
-          <a href="https://vercel.com/legal/privacy-notice"
-            >Vercel’s privacy notice</a
-          >.`,
-      `          The app’s files, the demo included, come from my server in Paris, which
-          I rent from Oracle. It needs your IP address to send them, and doesn’t
-          keep a log of visits.`,
-    ],
-    [
       `      <h2>If you write to me</h2>`,
       `      <h2 id="signing-in">If you sign in</h2>
       <p>
@@ -136,14 +122,6 @@ const CHANGES = {
       <h2>If you write to me</h2>`,
     ],
   ],
-  'legal.html': [
-    [
-      `        <strong>The app and its demo:</strong> Vercel Inc., 440 N Barranca Ave
-        #4133, Covina, CA 91723, United States.`,
-      `        <strong>The app and its demo:</strong> Oracle France too, at the same
-        address.`,
-    ],
-  ],
 };
 
 /** A page as it will be; `name` as in home-page/, such as ng/index.html. */
@@ -155,7 +133,7 @@ export function withSync(name, text) {
     }
     result = result.replace(before, () => after);
   }
-  return result.replaceAll(OLD_APP, NEW_APP);
+  return result;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

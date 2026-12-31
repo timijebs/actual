@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { withSync } from './home-page-with-sync.mjs';
 
 const source = join(dirname(fileURLToPath(import.meta.url)), '../../home-page');
-const APP = 'https://guapwise.vercel.app/';
+const APP = 'https://app.guapwise.eu/';
 const preview = process.argv.includes('--preview');
 const folder = process.argv.slice(2).find(arg => !arg.startsWith('--'));
 if (!folder) {
@@ -45,8 +45,7 @@ if (unfinished.length > 0 && !preview) {
 const target = resolve(folder);
 cpSync(source, target, { recursive: true });
 if (preview) {
-  const toPreview = text =>
-    text.replaceAll(APP, '/').replaceAll('https://app.guapwise.eu/', '/');
+  const toPreview = text => text.replaceAll(APP, '/');
   const targetWithSync = `${target}-with-sync`;
   cpSync(source, targetWithSync, { recursive: true });
   for (const name of pages) {

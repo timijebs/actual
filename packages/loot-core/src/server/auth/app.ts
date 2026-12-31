@@ -104,6 +104,11 @@ async function needsBootstrap({ url }: { url?: string } = {}) {
     return { error: 'parse-failure' };
   }
 
+  // GuapWise: an answer, but not from a server: a website with only the app
+  if (!res?.data) {
+    return { error: 'parse-failure' };
+  }
+
   return {
     bootstrapped: res.data.bootstrapped,
     availableLoginMethods: res.data.availableLoginMethods || [
