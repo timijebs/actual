@@ -173,12 +173,12 @@ function ScheduleRow({
       ? [
           {
             name: 'post-transaction',
-            text: t('Post transaction'),
+            text: t('Enter on its due date'),
             onClick: () => onAction('post-transaction', schedule.id),
           },
           {
             name: 'post-transaction-today',
-            text: t('Post transaction today'),
+            text: t('Enter now'),
             onClick: () => onAction('post-transaction-today', schedule.id),
           },
           {
@@ -189,13 +189,13 @@ function ScheduleRow({
           },
           {
             name: 'skip',
-            text: t('Skip next scheduled date'),
+            text: t('Skip next'),
             onClick: () => onAction('skip', schedule.id),
             hidden: status === 'completed',
           },
           {
             name: 'complete',
-            text: t('Complete'),
+            text: t('Mark as completed'),
             onClick: () => onAction('complete', schedule.id),
             hidden: status === 'completed',
           },

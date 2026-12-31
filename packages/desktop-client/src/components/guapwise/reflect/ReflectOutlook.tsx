@@ -101,7 +101,7 @@ export function Outlook({
             display: 'flex',
             gap: isNarrowWidth ? '14px 26px' : 40,
             flexWrap: 'wrap',
-            alignItems: isNarrowWidth ? 'flex-start' : 'flex-end',
+            alignItems: 'flex-start',
           }}
         >
           <OutlookHeadline summary={summarizeOutlook(outlook, accountIds)} />

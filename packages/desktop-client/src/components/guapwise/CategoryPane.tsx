@@ -555,29 +555,31 @@ export function TargetCard({
                   </Trans>
                 </span>
               </PrivacyFilter>
-              <PaneButton
-                isPrimary
-                onPress={() =>
-                  applyBudgetAction.mutate({
-                    month,
-                    type: 'budget-amount',
-                    args: {
-                      category: category.id,
-                      amount: numbers.budgeted + give,
-                    },
-                  })
-                }
-              >
-                {give < need ? (
-                  <PrivacyFilter>
-                    {t('Assign only {{amount}} (all that is unassigned)', {
-                      amount: format(give, 'financial'),
-                    })}
-                  </PrivacyFilter>
-                ) : (
-                  <Trans>Assign</Trans>
-                )}
-              </PaneButton>
+              {give > 0 && (
+                <PaneButton
+                  isPrimary
+                  onPress={() =>
+                    applyBudgetAction.mutate({
+                      month,
+                      type: 'budget-amount',
+                      args: {
+                        category: category.id,
+                        amount: numbers.budgeted + give,
+                      },
+                    })
+                  }
+                >
+                  {give < need ? (
+                    <PrivacyFilter>
+                      {t('Assign only {{amount}} (all that is unassigned)', {
+                        amount: format(give, 'financial'),
+                      })}
+                    </PrivacyFilter>
+                  ) : (
+                    <Trans>Assign</Trans>
+                  )}
+                </PaneButton>
+              )}
             </Banner>
           )}
           {result.isBalance && (

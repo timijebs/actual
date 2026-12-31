@@ -26,9 +26,9 @@ export function FieldLabel({ title, flush, style }: FieldLabelProps) {
     <Text
       style={{
         marginBottom: 5,
-        marginTop: flush ? 0 : 25,
+        marginTop: flush ? 0 : 18,
         fontSize: 14,
-        color: theme.tableRowHeaderText,
+        color: theme.pageTextSubdued,
         padding: `0 ${styles.mobileEditingPadding}px`,
         userSelect: 'none',
         ...style,
@@ -44,8 +44,9 @@ const valueStyle = {
   borderColor: theme.formInputBorder,
   marginLeft: 8,
   marginRight: 8,
-  height: 48,
-  borderRadius: 14,
+  height: 50,
+  borderRadius: 16,
+  fontSize: 16,
 };
 
 export const hideNativeDateIconClassName = css({
@@ -146,6 +147,7 @@ export function InputField({
             backgroundColor: 'transparent',
             height: '100%',
             padding: 0,
+            fontSize: 16,
             textAlign: 'left',
             color: disabled ? theme.tableTextInactive : theme.tableText,
             ...style,
@@ -208,8 +210,8 @@ const defaultTapFieldClassName = () =>
     alignItems: 'center',
     backgroundColor: theme.tableBackground,
     '&[data-disabled]': {
-      // oxlint-disable-next-line actual/theme-token-roles
-      backgroundColor: theme.formInputTextReadOnlySelection,
+      // Dimmed: a lighter fill made these look picked
+      opacity: 0.6,
     },
     '&[data-pressed]': {
       opacity: 0.5,

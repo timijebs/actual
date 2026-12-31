@@ -386,21 +386,21 @@ export function SelectedTransactionsButton({
             ? [
                 {
                   name: 'view-schedule',
-                  text: t('View schedule'),
+                  text: t('See the bill'),
                   key: 'S',
                 } as const,
                 {
                   name: 'post-transaction',
-                  text: t('Post transaction'),
+                  text: t('Enter on its due date'),
                 } as const,
                 {
                   name: 'post-transaction-today',
-                  text: t('Post transaction today'),
+                  text: t('Enter now'),
                 } as const,
                 canBeSkipped &&
                   ({
                     name: 'skip',
-                    text: t('Skip next scheduled date'),
+                    text: t('Skip next'),
                   } as const),
                 canBeCompleted &&
                   ({ name: 'complete', text: t('Mark as completed') } as const),
@@ -426,19 +426,19 @@ export function SelectedTransactionsButton({
                   ? [
                       {
                         name: 'view-schedule',
-                        text: t('View schedule'),
+                        text: t('See the bill'),
                         key: 'S',
                         disabled: selectedIds.length > 1,
                       } as const,
                       {
                         name: 'unlink-schedule',
-                        text: t('Unlink schedule'),
+                        text: t('Take out of its bill'),
                       } as const,
                     ]
                   : [
                       {
                         name: 'link-schedule',
-                        text: t('Link schedule'),
+                        text: t('Link to a bill'),
                         key: 'S',
                       } as const,
                       {
@@ -447,7 +447,7 @@ export function SelectedTransactionsButton({
                       } as const,
                       {
                         name: 'run-rules',
-                        text: t('Run Rules'),
+                        text: t('Run rules'),
                       } as const,
                     ]),
 

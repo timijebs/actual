@@ -8,6 +8,16 @@ describe('splitEmoji', () => {
     expect(splitEmoji('☁️ iCloud+')).toEqual({ emoji: '☁️', label: 'iCloud+' });
   });
 
+  it('keeps flags, skin tones and joined emoji whole', () => {
+    for (const emoji of ['🇫🇷', '💇🏽', '👩‍👧', '👩🏽‍💻', '❤️‍🔥', '1️⃣']) {
+      expect(splitEmoji(`${emoji} Name`)).toEqual({ emoji, label: 'Name' });
+    }
+  });
+
+  it('leaves names that start with a number alone', () => {
+    expect(splitEmoji('401k')).toEqual({ emoji: null, label: '401k' });
+  });
+
   it('leaves names without an emoji alone', () => {
     expect(splitEmoji('Rent')).toEqual({ emoji: null, label: 'Rent' });
   });
@@ -74,6 +84,17 @@ describe('describeCategory', () => {
     });
     expect(result.status).toBe('funded');
     expect(result.progress).toBe(67);
+  });
+
+  it('counts what was carried over in what is left', () => {
+    const result = describeCategory({
+      ...base,
+      budgeted: 40000,
+      spent: -45000,
+      balance: 15000,
+    });
+    expect(result.status).toBe('funded');
+    expect(result.progress).toBe(25);
   });
 
   it('treats an untouched category as empty', () => {

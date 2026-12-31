@@ -23,6 +23,7 @@ import { DemoNote } from '#components/guapwise/DemoNote';
 import { FirstMonthCard } from '#components/guapwise/guides/FirstMonthCard';
 import { ImportCheckCard } from '#components/guapwise/ImportCheckCard';
 import { InstallBanner } from '#components/guapwise/InstallBanner';
+import { spentText } from '#components/guapwise/PlanTable';
 import { matchesFilter, splitEmoji } from '#components/guapwise/planUtils';
 import type { PlanFilter } from '#components/guapwise/planUtils';
 import { gw, noticesClass } from '#components/guapwise/tokens';
@@ -30,6 +31,7 @@ import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
 import { MobilePageHeader, Page } from '#components/Page';
+import { useAccounts } from '#hooks/useAccounts';
 import { useCategories } from '#hooks/useCategories';
 import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
@@ -221,6 +223,10 @@ function UnassignedCard({ month }: { month: string }) {
   const available = useEnvelopeSheetValue(envelopeBudget.totalBalance) ?? 0;
   const open = (modal: Modal) => dispatch(pushModal({ modal }));
   const isOver = unassigned < 0;
+  // Without accounts there is no money to assign yet, which is not the same
+  // as being done
+  const { data: accounts } = useAccounts();
+  const isEmpty = unassigned === 0 && accounts?.length === 0;
   // The whole card says how things stand: red for too much given out, green
   // for money to give, and plain once everything has its purpose.
   const look = isOver
@@ -232,7 +238,7 @@ function UnassignedCard({ month }: { month: string }) {
   const amount = format(unassigned, 'financial');
   const totals = [
     { label: t('Assigned'), amount: format(assigned, 'financial') },
-    { label: t('Spent'), amount: format(-spent, 'financial') },
+    { label: t('Spent'), amount: spentText(format, spent) },
     { label: t('Available'), amount: format(available, 'financial') },
   ];
 
@@ -278,6 +284,10 @@ function UnassignedCard({ month }: { month: string }) {
           >
             {isOver ? (
               <Trans>Assigned too much</Trans>
+            ) : isEmpty ? (
+              <Trans>No money here yet</Trans>
+            ) : unassigned === 0 ? (
+              <Trans>Everything is assigned</Trans>
             ) : (
               <Trans>Unassigned</Trans>
             )}
@@ -317,7 +327,14 @@ function UnassignedCard({ month }: { month: string }) {
             <Trans>Fix it</Trans>
           </HeroButton>
         )}
-        {unassigned === 0 && (
+        {isEmpty && (
+          <HeroButton
+            onPress={() => open({ name: 'add-account', options: {} })}
+          >
+            <Trans>Add account</Trans>
+          </HeroButton>
+        )}
+        {unassigned === 0 && !isEmpty && (
           <span
             style={{
               display: 'grid',
@@ -491,6 +508,8 @@ function CategoryGroups({
     <>
       <div
         className={chipRow}
+        // Nothing to narrow down yet in a new budget
+        style={{ display: filters.length === 0 ? 'none' : undefined }}
         data-guide="filters"
         role="group"
         aria-label={t('Filter categories')}

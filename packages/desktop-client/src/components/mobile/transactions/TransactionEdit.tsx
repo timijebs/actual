@@ -18,16 +18,11 @@ import { SvgSplit } from '@actual-app/components/icons/v0';
 import {
   SvgAdd,
   SvgCalendar,
-  SvgCheveronDown,
   SvgLocation,
   SvgPiggyBank,
-  SvgTag,
   SvgTrash,
-  SvgUser,
-  SvgWallet,
 } from '@actual-app/components/icons/v1';
 import {
-  SvgNotesPaper,
   SvgPencilWriteAlternate,
   SvgSettingsSliderAlternate,
 } from '@actual-app/components/icons/v2';
@@ -75,6 +70,7 @@ import {
 
 import { NoteInsertHashButton } from '#components/autocomplete/NoteInsertHashButton';
 import { NoteTagAutocomplete } from '#components/autocomplete/NoteTagAutocomplete';
+import { PhoneIcon } from '#components/guapwise/phone/icons';
 import { ruleFromPayment } from '#components/guapwise/ruleFromPayment';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import {
@@ -188,11 +184,9 @@ export function lookupName(items: CategoryEntity[], id?: CategoryEntity['id']) {
 }
 
 const dropdownChevron = (
-  <SvgCheveronDown
-    width={14}
-    height={14}
-    style={{ color: theme.pageTextSubdued, marginRight: 8 }}
-  />
+  <span style={{ color: theme.pageTextSubdued, lineHeight: 0 }}>
+    <PhoneIcon name="right" size={16} />
+  </span>
 );
 
 export function Status({
@@ -475,17 +469,17 @@ const ChildTransactionEdit = forwardRef<
             transaction.amount === 0
               ? theme.tableBorderSelected
               : theme.tableBorder,
-          borderWidth: '1px',
-          borderRadius: '5px',
-          padding: '5px',
-          margin: '10px',
+          borderWidth: 1,
+          borderRadius: 20,
+          padding: '0 6px 6px',
+          margin: '14px 8px 0',
         }}
       >
         <View style={{ flexDirection: 'row' }}>
-          <View style={{ flexBasis: '75%' }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <FieldLabel title={t('Payee')} />
             <TapField
-              icon={<SvgUser width={17} height={17} />}
+              icon={<PhoneIcon name="shop" size={19} />}
               placeholder={
                 transaction.amount > 0
                   ? t('Who paid you?')
@@ -503,7 +497,7 @@ const ChildTransactionEdit = forwardRef<
           </View>
           <View
             style={{
-              flexBasis: '25%',
+              flex: '0 0 32%',
             }}
           >
             <FieldLabel title={t('Amount')} style={{ padding: 0 }} />
@@ -533,7 +527,7 @@ const ChildTransactionEdit = forwardRef<
         <View>
           <FieldLabel title={t('Category')} />
           <TapField
-            icon={<SvgTag width={17} height={17} />}
+            icon={<PhoneIcon name="tag" size={19} />}
             placeholder={t('Select a category')}
             rightContent={dropdownChevron}
             textStyle={{
@@ -559,9 +553,9 @@ const ChildTransactionEdit = forwardRef<
           <FieldLabel title={t('Memo')} />
           <InputField
             ref={noteRef}
-            iconStart={<SvgNotesPaper width={17} height={17} />}
+            iconStart={<PhoneIcon name="note" size={19} />}
             iconEnd={<NoteInsertHashButton inputRef={noteRef} />}
-            placeholder={t('Add a note (optional)')}
+            placeholder={t('Add a memo')}
             disabled={
               !!editingField &&
               editingField !== getFieldName(transaction.id, 'notes')
@@ -1264,7 +1258,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
       >
         <View
           data-testid="transaction-form"
-          style={{ flexShrink: 0, marginTop: 20, marginBottom: 20 }}
+          style={{ flexShrink: 0, padding: '0 8px', margin: '12px 0 20px' }}
         >
           <View
             style={{
@@ -1293,7 +1287,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
           <View>
             <FieldLabel title={t('Payee')} />
             <TapField
-              icon={<SvgUser width={17} height={17} />}
+              icon={<PhoneIcon name="shop" size={19} />}
               placeholder={
                 transaction.amount > 0
                   ? t('Who paid you?')
@@ -1394,7 +1388,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
             <View>
               <FieldLabel title={t('Category')} />
               <TapField
-                icon={<SvgTag width={17} height={17} />}
+                icon={<PhoneIcon name="tag" size={19} />}
                 placeholder={t('Select a category')}
                 rightContent={dropdownChevron}
                 style={{
@@ -1489,7 +1483,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
           <View>
             <FieldLabel title={t('Account')} />
             <TapField
-              icon={<SvgWallet width={17} height={17} />}
+              icon={<PhoneIcon name="accounts" size={19} />}
               placeholder={t('Select an account')}
               rightContent={dropdownChevron}
               isDisabled={
@@ -1508,7 +1502,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
               <InputField
                 type="date"
                 aria-label={t('Date')}
-                iconStart={<SvgCalendar width={17} height={17} />}
+                iconStart={<PhoneIcon name="calendar" size={19} />}
                 disabled={
                   !!editingField &&
                   editingField !== getFieldName(transaction.id, 'date')
@@ -1560,9 +1554,9 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
             <FieldLabel title={t('Memo')} />
             <InputField
               ref={noteRef}
-              iconStart={<SvgNotesPaper width={17} height={17} />}
+              iconStart={<PhoneIcon name="note" size={19} />}
               iconEnd={<NoteInsertHashButton inputRef={noteRef} />}
-              placeholder={t('Add a note (optional)')}
+              placeholder={t('Add a memo')}
               disabled={
                 !!editingField &&
                 editingField !== getFieldName(transaction.id, 'notes')

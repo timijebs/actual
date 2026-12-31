@@ -54,9 +54,9 @@ export function useTransactionRowContextActions({
 
   const selectedIds = useMemo(() => {
     const ids =
-      selectedItems && selectedItems.size > 0
-        ? selectedItems
-        : [transaction.id];
+      // GuapWise: only when this row is one of the ticked ones. Otherwise the
+      // menu of a scheduled row would delete the payments ticked elsewhere.
+      selectedItems?.has(transaction.id) ? selectedItems : [transaction.id];
     return Array.from(new Set(ids));
   }, [transaction, selectedItems]);
 
@@ -160,23 +160,23 @@ export function useTransactionRowContextActions({
   const scheduleActions: ContextMenuItem[] = [
     {
       name: 'view-schedule',
-      text: t('View Schedule'),
+      text: t('See the bill'),
       onClick: onViewSchedule,
       hidden: selectedIds.length !== 1,
     },
     {
       name: 'post-transaction',
-      text: t('Post transaction'),
+      text: t('Enter on its due date'),
       onClick: () => onScheduleAction('post-transaction', selectedIds),
     },
     {
       name: 'post-transaction-today',
-      text: t('Post transaction today'),
+      text: t('Enter now'),
       onClick: () => onScheduleAction('post-transaction-today', selectedIds),
     },
     {
       name: 'skip',
-      text: t('Skip next scheduled date'),
+      text: t('Skip next'),
       onClick: () => onScheduleAction('skip', selectedIds),
       hidden: !canBeSkipped,
     },
@@ -202,19 +202,19 @@ export function useTransactionRowContextActions({
     },
     {
       name: 'view-schedule',
-      text: t('View Schedule'),
+      text: t('See the bill'),
       onClick: onViewSchedule,
       hidden: !(selectedIds.length === 1 && linked),
     },
     {
       name: 'unlink-schedule',
-      text: t('Unlink schedule'),
+      text: t('Take out of its bill'),
       onClick: () => onUnlinkSchedule(selectedIds),
       hidden: !linked,
     },
     {
       name: 'link-schedule',
-      text: t('Link schedule'),
+      text: t('Link to a bill'),
       onClick: () => onLinkSchedule(selectedIds),
       hidden: linked,
     },

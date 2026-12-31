@@ -229,7 +229,7 @@ function EnvelopePlan() {
             boxSizing: 'border-box',
             flex: 1,
             minHeight: 0,
-            padding: '14px 24px 0',
+            padding: `14px ${ROOM} 0`,
             display: 'flex',
             flexDirection: 'column',
             gap: 14,
@@ -287,7 +287,7 @@ function EnvelopePlan() {
               flex: 1,
               minHeight: 0,
               display: 'flex',
-              gap: 20,
+              gap: `min(20px, ${ROOM})`,
               alignItems: 'stretch',
             }}
           >
@@ -357,7 +357,7 @@ function EnvelopePlan() {
                 // table does.
                 flex: `0 1 ${SIDE_PANE_WIDTH}px`,
                 width: SIDE_PANE_WIDTH,
-                minWidth: 300,
+                minWidth: 'clamp(236px, calc(100vw - 522px), 300px)',
                 minHeight: 0,
                 display: 'flex',
                 flexDirection: 'column',
@@ -400,7 +400,12 @@ function EnvelopePlan() {
   );
 }
 
-/** Only the first notice there is to show, so the budget stays in sight. */
+/**
+ * The space at the page's sides. Half a laptop screen gives some of it up,
+ * so every column keeps its place beside the side pane.
+ */
+const ROOM = 'clamp(12px, calc((100vw - 640px) / 8), 24px)';
+
 const COMPACT_KEY = 'guapwise-compact-view';
 
 /** Compact view is a per-device choice, so it lives in this browser only. */

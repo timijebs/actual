@@ -258,7 +258,7 @@ export function SimpleTransactionsTable({
               case 'notes':
                 return (
                   <Field key={i} width="flex">
-                    <Trans>Notes</Trans>
+                    <Trans>Memo</Trans>
                   </Field>
                 );
               case 'amount':
