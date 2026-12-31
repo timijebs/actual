@@ -674,7 +674,7 @@ async function importFlagsAsTags(
       await send('tags-create', {
         tag,
         color,
-        description: 'Imported from YNAB',
+        description: 'Imported from your previous app',
       });
       tick();
     }),

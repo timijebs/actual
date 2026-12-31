@@ -753,6 +753,7 @@ async function matchAndAddTransactions(
   const updatedPreview = [];
   const existingPayeeMap = new Map<string, string>();
   const addedIds = new Set<string>();
+  const fileCounts = new Map<string, number>();
 
   const {
     payeesToCreate,
@@ -869,7 +870,19 @@ async function matchAndAddTransactions(
                 ['bank', acctId, trans.imported_id],
                 addedIds,
               )
-            : uuidv4(),
+            : isPreview || isBankSyncAccount
+              ? uuidv4()
+              : await db.newFileTransactionId(
+                  [
+                    acctId,
+                    trans.date,
+                    trans.amount,
+                    trans.imported_id ?? '',
+                    trans.imported_payee ?? '',
+                    trans.notes ?? '',
+                  ],
+                  fileCounts,
+                ),
         category: trans.category || null,
         cleared: trans.cleared ?? defaultCleared,
       };
@@ -893,7 +906,7 @@ async function matchAndAddTransactions(
   if (!isPreview) {
     await createNewPayees(payeesToCreate, [...added, ...updated]);
     await batchUpdateTransactions({
-      added: isBankSyncAccount ? added.map(withoutEmptyFields) : added,
+      added: added.map(withoutEmptyFields),
       updated,
     });
   }

@@ -331,6 +331,7 @@ export function SelectedTransactionsButton({
     () =>
       !types.trans || linked ? onViewSchedule() : onLinkSchedule(selectedIds),
     {
+      enabled: selectedIds.length > 0,
       scopes: ['app'],
     },
     [onLinkSchedule, onViewSchedule, linked, selectedIds],

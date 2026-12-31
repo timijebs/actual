@@ -47,6 +47,18 @@ const bankSync = (
     ...options,
   });
 
+const line = (payeeName: string, amount: number) => ({
+  account: 'lcl',
+  date: '2026-12-28',
+  payee_name: payeeName,
+  imported_payee: payeeName,
+  amount,
+});
+const FILE = [line('Café', -450), line('Café', -450), line('Rent', -61200)];
+
+const fileImport = (lines: Array<ReturnType<typeof line>>) =>
+  reconcileTransactions('lcl', lines);
+
 async function idsOf(table: 'transactions' | 'payees') {
   const rows = await db.all<{ id: string }>(
     `SELECT id FROM ${table} WHERE tombstone = 0 ORDER BY id`,
@@ -75,6 +87,12 @@ describe('two devices doing the same by themselves', () => {
     );
     expect(laptop.transactions).toHaveLength(3);
     expect(laptop.payees).toHaveLength(4);
+    expect(phone).toEqual(laptop);
+  });
+
+  it('brings in the same bank file once, two equal coffees included', async () => {
+    const [laptop, phone] = await onBothDevices(() => fileImport(FILE));
+    expect(laptop.transactions).toHaveLength(3);
     expect(phone).toEqual(laptop);
   });
 
@@ -123,6 +141,21 @@ describe('ids that were used before', () => {
   it('keeps two payments the bank gives the same id', async () => {
     await bankSync([entry('same', -4.5), entry('same', -9)]);
     expect(await idsOf('transactions')).toHaveLength(2);
+  });
+
+  it('adds a third equal coffee from a later file', async () => {
+    await fileImport(FILE);
+    await fileImport([...FILE, FILE[0]]);
+    expect(await idsOf('transactions')).toHaveLength(4);
+  });
+
+  it('brings a file back in after its payments were deleted', async () => {
+    const { added } = await fileImport(FILE);
+    for (const id of added) {
+      await db.deleteTransaction({ id });
+    }
+    await fileImport(FILE);
+    expect(await idsOf('transactions')).toHaveLength(3);
   });
 
   it('brings a deleted payment back as a new one when asked to', async () => {

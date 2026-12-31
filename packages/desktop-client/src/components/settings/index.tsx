@@ -219,6 +219,7 @@ export function GeneralSettings() {
   const isCurrencyExperimentalEnabled = useFeatureFlag('currency');
   const serverURL = useServerURL();
   const [appLockStatus, setAppLockStatus] = useAppLockStatus();
+  const { isNarrowWidth } = useResponsive();
 
   return (
     <SettingsSections title={t('General')}>
@@ -226,7 +227,7 @@ export function GeneralSettings() {
           what YNAB has: no themes (GuapWise is dark), no sidebar editor,
           no budget type (always envelopes), no language picker. */}
       <FormatSettings />
-      <SidebarSettings />
+      {!isNarrowWidth && <SidebarSettings />}
       <GuideSettings />
       {isCurrencyExperimentalEnabled && <CurrencySettings />}
       {(serverURL || appLockStatus) && (

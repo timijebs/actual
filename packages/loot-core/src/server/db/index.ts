@@ -20,7 +20,7 @@ import {
   schema,
   schemaConfig,
 } from '#server/aql';
-import { unusedSharedId } from '#server/guapwise-shared-id';
+import { sharedId, unusedSharedId } from '#server/guapwise-shared-id';
 import {
   accountGroupModel,
   accountModel,
@@ -600,6 +600,29 @@ export async function newTransactionId(
       (await first('SELECT id FROM transactions WHERE id = ?', [id])) != null,
     ...parts,
   );
+}
+
+/**
+ * GuapWise: the id for a payment from a bank file, so that the same file
+ * brought in on two devices gives each payment once. A file can hold the same
+ * payment twice (two coffees), so these are numbered: the first number that
+ * is still free here. `counts` remembers the numbers given in this import.
+ */
+export async function newFileTransactionId(
+  parts: Array<string | number>,
+  counts: Map<string, number>,
+): Promise<string> {
+  const key = JSON.stringify(parts);
+  for (let number = counts.get(key) ?? 0; ; number++) {
+    const id = sharedId('file', ...parts, number);
+    const isUsed = await first('SELECT id FROM transactions WHERE id = ?', [
+      id,
+    ]);
+    if (isUsed == null) {
+      counts.set(key, number + 1);
+      return id;
+    }
+  }
 }
 
 /**
