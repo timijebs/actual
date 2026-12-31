@@ -108,8 +108,20 @@ describe('help on each screen', () => {
     );
   });
 
+  it('knows the rules and payees screens by both of their addresses', () => {
+    for (const start of ['', '/settings']) {
+      expect(guidesForScreen({ pathname: `${start}/rules` })[0]).toBe('rules');
+      expect(guidesForScreen({ pathname: `${start}/payees` })[0]).toBe(
+        'payees',
+      );
+    }
+    expect(guidesForScreen({ pathname: '/accounts/all' })[0]).toBe(
+      'find-payments',
+    );
+  });
+
   it('always has something to offer', () => {
-    for (const pathname of ['/', '/payees', '/settings', '/anything']) {
+    for (const pathname of ['/', '/tags', '/settings', '/anything']) {
       expect(guidesForScreen({ pathname }).length).toBeGreaterThan(0);
     }
   });

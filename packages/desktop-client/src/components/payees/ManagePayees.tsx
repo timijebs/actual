@@ -273,7 +273,7 @@ export const ManagePayees = ({
           />
         }
       >
-        <View style={styles.tableContainer}>
+        <View data-guide="payees" style={styles.tableContainer}>
           <PayeeTableHeader />
           {filteredPayees.length === 0 ? (
             <EmptyMessage>

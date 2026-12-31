@@ -355,6 +355,7 @@ function TransactionListWithPreviews({
           accountName: account.name,
         })}
         onSearch={onSearch}
+        emptyReason="phone-account"
         onOpenTransaction={onOpenTransaction}
         onRefresh={onRefresh}
         isReconciling={isReconciling}

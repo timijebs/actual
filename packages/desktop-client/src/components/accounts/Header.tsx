@@ -425,7 +425,7 @@ export function AccountHeader({
               <Trans>Import</Trans>
             </Button>
           )}
-          <View style={{ flexShrink: 0 }}>
+          <View data-guide="filter" style={{ flexShrink: 0 }}>
             {/* @ts-expect-error fix me */}
             <FilterButton onApply={onApplyFilter} />
           </View>
@@ -435,21 +435,25 @@ export function AccountHeader({
           <UndoRedoButtons onUndo={undo} onRedo={redo} />
 
           {/* GuapWise: every register has View, All accounts included. */}
-          <ViewOptions
-            range={viewRange}
-            showReconciled={showReconciled}
-            showRunningBalance={showRunningBalance}
-            canShowRunningBalance={canShowRunningBalance}
-            marketAccountId={savedHoldings ? account?.id : undefined}
-            onApply={onApplyView}
-          />
+          <View data-guide="view-options" style={{ flexShrink: 0 }}>
+            <ViewOptions
+              range={viewRange}
+              showReconciled={showReconciled}
+              showRunningBalance={showRunningBalance}
+              canShowRunningBalance={canShowRunningBalance}
+              marketAccountId={savedHoldings ? account?.id : undefined}
+              onApply={onApplyView}
+            />
+          </View>
 
-          <Search
-            placeholder={t('Search')}
-            value={search}
-            onChange={onSearch}
-            ref={searchInput}
-          />
+          <View data-guide="search">
+            <Search
+              placeholder={t('Search')}
+              value={search}
+              onChange={onSearch}
+              ref={searchInput}
+            />
+          </View>
           {workingHard ? (
             <View>
               <AnimatedLoading style={{ width: 16, height: 16 }} />
@@ -510,6 +514,7 @@ export function AccountHeader({
                   ref={reconcileRef}
                   variant="bare"
                   aria-label={t('Reconcile')}
+                  data-guide="reconcile"
                   style={{ padding: 6 }}
                   onPress={() => {
                     setReconcileOpen(true);

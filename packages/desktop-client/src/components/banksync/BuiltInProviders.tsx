@@ -16,7 +16,7 @@ import { spacing } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
 
 import { Warning } from '#components/alerts';
-import { Link } from '#components/common/Link';
+import { GuideLink } from '#components/guapwise/guides/GuideText';
 
 import type { BuiltInBankSyncProviderState } from './useBuiltInBankSyncProviders';
 
@@ -104,15 +104,11 @@ export function BuiltInProviders({
           </Button>
           <Paragraph style={{ fontSize: 15, marginTop: spacing.sm }}>
             <Trans>
-              Connect to a GuapWise server to set up{' '}
-              <Link
-                variant="external"
-                to="https://actualbudget.org/docs/advanced/bank-sync"
-                linkColor="muted"
-              >
-                automatic syncing
-              </Link>
-              .
+              Bank linking needs{' '}
+              <GuideLink to="own-server">your own GuapWise server</GuideLink>.
+              Without one, you can{' '}
+              <GuideLink to="import-file">import a file</GuideLink> from any
+              bank.
             </Trans>
           </Paragraph>
         </View>

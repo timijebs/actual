@@ -12,7 +12,7 @@ export const GUIDE_TARGETS = {
   'assign-button': '[data-guide="assign-button"]',
   'assign-ways': '[data-guide="assign-ways"]',
   'budget-table': '[data-guide="budget-table"]',
-  'category-row': '[data-guide="budget-table"] [role="rowheader"]',
+  'category-row': '[data-guide="category-row"]',
   'category-name': '[data-guide="category-name"]',
   'add-group': '[data-guide="add-group"]',
   'assigned-cell': '[data-guide="assigned-cell"]',
@@ -48,6 +48,18 @@ export const GUIDE_TARGETS = {
   'backup-folder': '[data-guide="backup-folder"]',
   'quick-add': '[data-guide="quick-add"]',
   'phone-accounts': '[data-guide="phone-accounts"]',
+  'phone-account-name': '[data-guide="phone-account-name"]',
+  'phone-import': '[data-guide="phone-import"]',
+  'phone-reconcile': '[data-guide="phone-reconcile"]',
+  reconcile: '[data-guide="reconcile"]',
+  search: '[data-guide="search"]',
+  filter: '[data-guide="filter"]',
+  'view-options': '[data-guide="view-options"]',
+  'next-month': '[data-guide="next-month"]',
+  'months-shown': '[data-guide="months-shown"]',
+  'usual-accounts': '[data-guide="usual-accounts"]',
+  'add-rule': '[data-guide="add-rule"]',
+  payees: '[data-guide="payees"]',
 } as const;
 
 export type GuideTarget = keyof typeof GUIDE_TARGETS;
@@ -64,6 +76,8 @@ export type ShowMeStep = {
     | '/accounts'
     | '/settings/ai'
     | '/settings/general'
+    | '/settings/rules'
+    | '/settings/payees'
     | '/reports'
     | 'account';
   /** The Insights tab to open, with `go: '/reports'`. */
@@ -111,7 +125,22 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
     ),
   };
 
+  const addRule: ShowMeStep = {
+    go: '/settings/rules',
+    target: 'add-rule',
+    text: t(
+      'This button makes a new rule. The ones GuapWise made itself are in the list below.',
+    ),
+  };
+
   if (isPhone) {
+    const accountName: ShowMeStep = {
+      go: 'account',
+      target: 'phone-account-name',
+      text: t('Tap the name of the account.'),
+      isClick: true,
+      missing: noAccount,
+    };
     const unassigned: ShowMeStep = {
       go: '/budget',
       target: 'unassigned',
@@ -149,6 +178,23 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
           text: t('Tap + to add an account.'),
         },
       ],
+      'import-file': [
+        { ...accountName, opens: 'phone-import' },
+        {
+          target: 'phone-import',
+          text: t(
+            'This opens the files on your phone. You see every payment before anything is saved.',
+          ),
+        },
+      ],
+      reconcile: [
+        { ...accountName, opens: 'phone-reconcile' },
+        {
+          target: 'phone-reconcile',
+          text: t('Here you type the balance your bank shows.'),
+        },
+      ],
+      rules: [addRule],
       'privacy-phone': [quickAdd],
       insights: [insightsTabs],
       'buffer-days': [bufferTab],
@@ -307,6 +353,16 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         ),
       },
     ],
+    'import-file': [
+      {
+        go: 'account',
+        target: 'import-file',
+        text: t(
+          'Choose the file here. You see every payment before anything is saved.',
+        ),
+        missing: noAccount,
+      },
+    ],
     'sort-transactions': [
       pickTransaction,
       {
@@ -350,6 +406,14 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         text: t(
           'Repeat turns this into a scheduled transaction. Press Escape to close the empty row again.',
         ),
+      },
+    ],
+    reconcile: [
+      {
+        go: 'account',
+        target: 'reconcile',
+        text: t('Click here and type the balance your bank shows.'),
+        missing: noAccount,
       },
     ],
     'weekly-five': [
@@ -402,6 +466,20 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
       },
       undo,
     ],
+    'months-ahead': [
+      {
+        go: '/budget',
+        target: 'next-month',
+        text: t('This arrow goes to next month. Assign there as usual.'),
+      },
+      {
+        target: 'months-shown',
+        text: t('Or press 2 to see two months side by side.'),
+        missing: t(
+          'In a wider window, two buttons here show one or two months at once.',
+        ),
+      },
+    ],
     transfers: [
       addTransaction,
       {
@@ -418,6 +496,41 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         text: t(
           'Click its Category. Split Transaction is at the bottom of the list.',
         ),
+      },
+    ],
+    rules: [addRule],
+    payees: [
+      {
+        go: '/settings/payees',
+        target: 'payees',
+        text: t(
+          'Click a name to change it. To merge, tick the one to keep first, then the others.',
+        ),
+      },
+    ],
+    'find-payments': [
+      {
+        go: 'account',
+        target: 'search',
+        text: t('Type a shop, an amount or a word from the memo.'),
+        missing: noAccount,
+      },
+      {
+        target: 'filter',
+        text: t('Filter combines conditions, such as category and amount.'),
+        missing: noAccount,
+      },
+      {
+        target: 'view-options',
+        text: t('View chooses which dates the list shows.'),
+        missing: noAccount,
+      },
+    ],
+    'usual-accounts': [
+      pickCategory,
+      {
+        target: 'usual-accounts',
+        text: t('Choose the accounts that belong to this category here.'),
       },
     ],
     'pay-in-n': [

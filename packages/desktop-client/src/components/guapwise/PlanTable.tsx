@@ -251,14 +251,18 @@ function CategoryCell({
   children,
   style,
   role,
+  guide,
 }: {
   children?: ReactNode;
   style?: CSSProperties;
   role?: 'rowheader' | 'columnheader';
+  /** The mark the guides point at. */
+  guide?: string;
 }) {
   return (
     <div
       role={role}
+      data-guide={guide}
       className={cellClass}
       style={{
         ...edgeStyle(CATEGORY_EDGE),
@@ -1286,7 +1290,7 @@ function CategoryRow({
         },
       })}
     >
-      <CategoryCell role="rowheader">
+      <CategoryCell role="rowheader" guide="category-row">
         <DragHandle
           label={t('Drag {{name}} to reorder', { name: label })}
           onStart={() =>

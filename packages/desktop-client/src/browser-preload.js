@@ -164,6 +164,13 @@ global.Actual = {
 
   openFileDialog: async ({ filters = [] }) => {
     const FILE_ACCEPT_OVERRIDES = {
+      // Phones know a CSV by its type; without one it can be greyed out.
+      csv: [
+        'text/csv',
+        'text/comma-separated-values',
+        'application/csv',
+        'application/vnd.ms-excel',
+      ],
       // Safari on iOS requires explicit MIME/UTType values for some extensions to allow selection.
       qfx: [
         'application/vnd.intu.qfx',

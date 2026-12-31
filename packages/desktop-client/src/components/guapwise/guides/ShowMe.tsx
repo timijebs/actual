@@ -125,8 +125,9 @@ function Spotlight({
   const onTargetClick = useEffectEvent((event: MouseEvent) => {
     if (
       step.isClick &&
-      event.target instanceof Node &&
-      findTarget(step.target)?.contains(event.target)
+      event.target instanceof Element &&
+      // Another row than the one pointed at does just as well
+      event.target.closest(GUIDE_TARGETS[step.target])
     ) {
       // The click does its own work first
       setTimeout(moveOn, 200);

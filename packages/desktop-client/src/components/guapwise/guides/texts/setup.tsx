@@ -85,7 +85,8 @@ export function FirstAccount() {
         <Trans>
           Open the account, press <strong>Reconcile</strong> at the top, and
           type the balance your bank shows. GuapWise tells you the difference
-          and can add a correction.
+          and helps you find it (
+          <GuideLink to="reconcile">how to do that</GuideLink>).
         </Trans>
       </P>
       <OnPhone>
@@ -117,7 +118,8 @@ export function BringTransactions() {
           <Trans>
             <strong>Import a file.</strong> Download a statement from your
             bank&apos;s website (CSV, QIF, OFX or QFX), open the account and
-            press <strong>Import</strong>.
+            press <strong>Import</strong> (
+            <GuideLink to="import-file">step by step</GuideLink>).
           </Trans>
         </li>
         <li>
@@ -158,8 +160,8 @@ export function BringTransactions() {
         </li>
         <li>
           <Trans>
-            Your bank&apos;s own page opens. Sign in there and approve. GuapWise
-            never sees your password.
+            Your bank&apos;s own page opens. Sign in there and approve, within
+            an hour. GuapWise never sees your password.
           </Trans>
         </li>
         <li>
@@ -193,6 +195,13 @@ export function BringTransactions() {
           </Trans>
         </li>
       </Points>
+      <OnPhone>
+        <Trans>
+          To import a file, open the account, tap its name at the top and choose{' '}
+          <strong>Import a bank file</strong>. To type a payment, tap the gold +
+          in the bottom bar. Linking a bank is easiest on a computer.
+        </Trans>
+      </OnPhone>
     </>
   );
 }
@@ -237,8 +246,9 @@ export function SortTransactions() {
         </li>
         <li>
           <Trans>
-            <strong>It learns.</strong> Once you have sorted a shop, GuapWise
-            uses the same category next time. Check it the first few times.
+            <strong>It learns.</strong> Sort a shop the same way a few times,
+            and GuapWise fills in that category by itself from then on. You can
+            also <GuideLink to="rules">make a rule</GuideLink> for it.
           </Trans>
         </li>
       </Points>

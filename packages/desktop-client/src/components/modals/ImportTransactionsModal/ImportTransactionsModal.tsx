@@ -15,6 +15,7 @@ import {
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Button, ButtonWithLoading } from '@actual-app/components/button';
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { Input } from '@actual-app/components/input';
 import { Select } from '@actual-app/components/select';
 import { SpaceBetween } from '@actual-app/components/space-between';
@@ -38,6 +39,12 @@ import {
   KeepBalanceOption,
   useStartingBalanceDate,
 } from '#components/guapwise/KeepBalanceOption';
+import {
+  ImportPreview,
+  ImportReadingFold,
+  looksMisread,
+} from '#components/guapwise/mobile/ImportPreview';
+import type { ImportReading } from '#components/guapwise/mobile/ImportPreview';
 import { TableHeader, TableWithNavigator } from '#components/table';
 import { useCategories } from '#hooks/useCategories';
 import { useDateFormat } from '#hooks/useDateFormat';
@@ -51,6 +58,7 @@ import { MultiplierOption } from './MultiplierOption';
 import { Transaction } from './Transaction';
 import {
   applyFieldMappings,
+  doMappingsFit,
   filterByStartDate,
   guessDateFormat,
   guessDelimiter,
@@ -92,6 +100,8 @@ function getFileType(filepath: string): string {
   if (rawType === 'tsv') return 'csv';
   return rawType;
 }
+
+const readableTypes = ['csv', 'qif', 'ofx', 'qfx', 'xml'];
 
 function getInitialDateFormat(transactions, mappings, userFormat) {
   if (transactions.length === 0 || mappings.date == null) {
@@ -155,6 +165,7 @@ export function ImportTransactionsModal({
   onImported,
 }) {
   const { t } = useTranslation();
+  const { isNarrowWidth } = useResponsive();
   const queryClient = useQueryClient();
   const dateFormat = useDateFormat() || ('MM/dd/yyyy' as const);
   const [prefs, savePrefs] = useSyncedPrefs();
@@ -231,9 +242,8 @@ export function ImportTransactionsModal({
   const [clearOnImport, setClearOnImport] = useState(true);
   const [startDate, setStartDate] = useState('');
   const lastParseRef = useRef<LastParse | null>(null);
-  const hasChosenDelimiterRef = useRef(
-    prefs[`csv-delimiter-${accountId}`] != null,
-  );
+  const hasSavedDelimiter = prefs[`csv-delimiter-${accountId}`] != null;
+  const hasChosenDelimiterRef = useRef(false);
 
   const getImportPreview = useCallback(
     async (
@@ -250,7 +260,7 @@ export function ImportTransactionsModal({
       const previewTransactions = [];
       const inOutModeEnabled = isOfxFile(filetype) ? false : inOutMode;
       const getTransDate: (trans: ImportTransaction) => string | null =
-        isOfxFile(filetype)
+        isOfxFile(filetype) || isCamtFile(filetype)
           ? trans => trans.date ?? null
           : trans => parseDate(trans.date, parseDateFormat);
 
@@ -347,18 +357,21 @@ export function ImportTransactionsModal({
       );
 
       let betterDelimiter: string | null = null;
-      if (
-        filetype === 'csv' &&
-        options.delimiter === ',' &&
-        !hasChosenDelimiterRef.current
-      ) {
+      if (filetype === 'csv' && !hasChosenDelimiterRef.current) {
+        const firstLine = parsedTransactions[0] as
+          | Record<string, unknown>
+          | undefined;
+        const isGuess = options.delimiter === ',' && !hasSavedDelimiter;
         if (errors.length > 0) {
           // The reader quotes the line it tripped over
-          betterDelimiter = errors[0].message?.includes(';') ? ';' : null;
-        } else if (parsedTransactions.length > 0) {
-          betterDelimiter = guessDelimiter(
-            parsedTransactions[0] as Record<string, unknown>,
-          );
+          betterDelimiter =
+            isGuess && errors[0].message?.includes(';') ? ';' : null;
+        } else if (
+          firstLine &&
+          // A saved choice only gives way when it clearly does not fit
+          (isGuess || Object.keys(firstLine).length === 1)
+        ) {
+          betterDelimiter = guessDelimiter(firstLine, options.delimiter);
         }
       }
       if (betterDelimiter) {
@@ -399,21 +412,28 @@ export function ImportTransactionsModal({
 
         if (filetype === 'csv') {
           if (!preserveImportSettings) {
-            let mappings = prefs[`csv-mappings-${accountId}`];
-            mappings = mappings
-              ? JSON.parse(mappings)
-              : getInitialMappings(transactions);
+            const savedMappings = prefs[`csv-mappings-${accountId}`];
+            let mappings = savedMappings ? JSON.parse(savedMappings) : null;
+            const isSavedUsed =
+              mappings !== null &&
+              (transactions.length === 0 ||
+                doMappingsFit(
+                  mappings,
+                  transactions[0] as Record<string, unknown>,
+                ));
+            if (!isSavedUsed) {
+              mappings = getInitialMappings(transactions);
+            }
 
-            // @ts-expect-error - mappings might not have outflow/inflow properties
             setFieldMappings(mappings);
 
             // Set initial split mode based on any saved mapping
-            // @ts-expect-error - mappings might not have outflow/inflow properties
             const splitMode = !!(mappings.outflow || mappings.inflow);
             setSplitMode(splitMode);
 
             const parseDateFormat =
-              prefs[`parse-date-${accountId}-${filetype}`] ||
+              ((isSavedUsed || !savedMappings) &&
+                prefs[`parse-date-${accountId}-${filetype}`]) ||
               getInitialDateFormat(transactions, mappings, dateFormat);
             setParseDateFormat(
               isDateFormat(parseDateFormat) ? parseDateFormat : null,
@@ -439,7 +459,7 @@ export function ImportTransactionsModal({
       setLoadingState(null);
     },
     // We use some state variables from the component, but do not want to re-parse when they change
-    [accountId, prefs, dateFormat],
+    [accountId, prefs, dateFormat, hasSavedDelimiter],
   );
 
   function onMultiplierChange(e) {
@@ -942,6 +962,353 @@ export function ImportTransactionsModal({
     });
   }
 
+  // GuapWise: on a phone each payment is a card, with the options folded away
+  // until the file turns out to be read wrongly.
+  const reading: ImportReading = {
+    fieldMappings,
+    parseDateFormat,
+    isDateRaw: filetype === 'csv' || filetype === 'qif',
+    splitMode,
+    inOutMode,
+    outValue,
+    flipAmount,
+    multiplierAmount,
+  };
+  const [isReadingOpen, setIsReadingOpen] = useState<boolean | null>(null);
+  const showsReading =
+    isReadingOpen ??
+    (!!error?.parsed ||
+      (loadingState === null && looksMisread(transactions, reading)));
+
+  // While it is still being read, nothing is known yet
+  const isReadableType =
+    filetype === 'unknown' || readableTypes.includes(filetype);
+
+  const readingOptions = (
+    <>
+      <View
+        style={{
+          marginTop: 10,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 5,
+        }}
+      >
+        <label
+          htmlFor="start-date-filter"
+          style={{
+            display: 'flex',
+            flexDirection: 'row',
+            gap: 5,
+            alignItems: 'baseline',
+          }}
+        >
+          <Trans>Only import transactions since:</Trans>
+          <Input
+            id="start-date-filter"
+            type="date"
+            value={startDate}
+            onChangeValue={value => setStartDate(value)}
+            style={{ width: 150 }}
+          />
+        </label>
+        {startDate && (
+          <Button onPress={() => setStartDate('')}>
+            <Trans>Clear</Trans>
+          </Button>
+        )}
+      </View>
+
+      {filetype === 'csv' && (
+        <View style={{ marginTop: 10 }}>
+          <FieldMappings
+            transactions={transactions}
+            onChange={onUpdateFields}
+            mappings={fieldMappings || undefined}
+            splitMode={splitMode}
+            inOutMode={inOutMode}
+            hasHeaderRow={hasHeaderRow}
+          />
+        </View>
+      )}
+
+      {isOfxFile(filetype) && (
+        <>
+          <CheckboxToggle
+            id="form_fallback_missing_payee"
+            checked={fallbackMissingPayeeToMemo}
+            onChange={setFallbackMissingPayeeToMemo}
+          >
+            <Trans>Use Memo as a fallback for empty Payees</Trans>
+          </CheckboxToggle>
+          <CheckboxToggle
+            id="form_ofx_swap_payee_memo"
+            checked={ofxSwapPayeeAndMemo}
+            onChange={setOfxSwapPayeeAndMemo}
+          >
+            <Trans>Swap Payee and Memo</Trans>
+          </CheckboxToggle>
+        </>
+      )}
+
+      {filetype !== 'csv' && (
+        <CheckboxToggle
+          id="import_notes"
+          checked={importNotes}
+          onChange={setImportNotes}
+        >
+          <Trans>Import notes from file</Trans>
+        </CheckboxToggle>
+      )}
+
+      {filetype === 'qif' && (
+        <CheckboxToggle
+          id="form_qif_swap_payee_memo"
+          checked={qifSwapPayeeAndMemo}
+          onChange={setQifSwapPayeeAndMemo}
+        >
+          <Trans>Swap Payee and Memo</Trans>
+        </CheckboxToggle>
+      )}
+
+      {isCamtFile(filetype) && (
+        <CheckboxToggle
+          id="form_camt_swap_payee_memo"
+          checked={camtSwapPayeeAndMemo}
+          onChange={setCamtSwapPayeeAndMemo}
+        >
+          <Trans>Swap Payee and Memo</Trans>
+        </CheckboxToggle>
+      )}
+
+      {(isOfxFile(filetype) || isCamtFile(filetype)) && (
+        <CheckboxToggle
+          id="form_dont_reconcile"
+          checked={reconcile}
+          onChange={setReconcile}
+        >
+          <Trans>Merge with existing transactions</Trans>
+        </CheckboxToggle>
+      )}
+
+      {(isOfxFile(filetype) || isCamtFile(filetype)) && reconcile && (
+        <CheckboxToggle
+          id="form_reimport_deleted"
+          checked={reimportDeleted}
+          onChange={setReimportDeleted}
+        >
+          <Trans>Reimport deleted transactions</Trans>
+        </CheckboxToggle>
+      )}
+
+      {/*Import Options */}
+      {(filetype === 'qif' || filetype === 'csv') && (
+        <View style={{ marginTop: 10 }}>
+          <SpaceBetween
+            direction={isNarrowWidth ? 'vertical' : 'horizontal'}
+            gap={isNarrowWidth ? 14 : 5}
+            style={{ marginTop: 5, alignItems: 'flex-start' }}
+          >
+            {/* Date Format */}
+            <View>
+              {(filetype === 'qif' || filetype === 'csv') && (
+                <DateFormatSelect
+                  transactions={transactions}
+                  fieldMappings={fieldMappings || undefined}
+                  parseDateFormat={parseDateFormat || undefined}
+                  onChange={value => {
+                    setParseDateFormat(isDateFormat(value) ? value : null);
+                  }}
+                />
+              )}
+            </View>
+
+            {/* CSV Options */}
+            {filetype === 'csv' && (
+              <View style={{ marginLeft: isNarrowWidth ? 0 : 10, gap: 5 }}>
+                <SectionLabel title={t('CSV OPTIONS')} />
+                <label
+                  htmlFor="csv-delimiter-select"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'row',
+                    gap: 5,
+                    alignItems: 'baseline',
+                  }}
+                >
+                  <Trans>Delimiter:</Trans>
+                  <Select
+                    id="csv-delimiter-select"
+                    options={[
+                      [',', ','],
+                      [';', ';'],
+                      ['|', '|'],
+                      ['\t', 'tab'],
+                      ['~', '~'],
+                    ]}
+                    value={delimiter}
+                    onChange={value => {
+                      hasChosenDelimiterRef.current = true;
+                      setDelimiter(value);
+                    }}
+                    style={{ width: 50 }}
+                  />
+                </label>
+                <label
+                  htmlFor="csv-encoding-select"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'row',
+                    gap: 5,
+                    alignItems: 'baseline',
+                  }}
+                >
+                  <Trans>Encoding:</Trans>
+                  <Select
+                    id="csv-encoding-select"
+                    options={[
+                      ['auto', t('Auto (detect)')],
+                      ['utf-8', t('UTF-8')],
+                      ['utf-16le', t('UTF-16 LE')],
+                      ['utf-16be', t('UTF-16 BE')],
+                      ['windows-1252', t('Windows-1252')],
+                      ['windows-1250', t('Windows-1250')],
+                      ['iso-8859-2', t('ISO-8859-2')],
+                    ]}
+                    value={csvEncoding}
+                    onChange={value => {
+                      setCsvEncoding(value);
+                    }}
+                    style={{ width: 130 }}
+                  />
+                </label>
+                <label
+                  htmlFor="csv-skip-start-lines"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'row',
+                    gap: 5,
+                    alignItems: 'baseline',
+                  }}
+                >
+                  <Trans>Skip start lines:</Trans>
+                  <Input
+                    id="csv-skip-start-lines"
+                    type="number"
+                    value={skipStartLines}
+                    min="0"
+                    step="1"
+                    onChangeValue={value => {
+                      setSkipStartLines(Math.abs(parseInt(value, 10) || 0));
+                    }}
+                    style={{ width: 50 }}
+                  />
+                </label>
+                <label
+                  htmlFor="csv-skip-end-lines"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'row',
+                    gap: 5,
+                    alignItems: 'baseline',
+                  }}
+                >
+                  <Trans>Skip end lines:</Trans>
+                  <Input
+                    id="csv-skip-end-lines"
+                    type="number"
+                    value={skipEndLines}
+                    min="0"
+                    step="1"
+                    onChangeValue={value => {
+                      setSkipEndLines(Math.abs(parseInt(value, 10) || 0));
+                    }}
+                    style={{ width: 50 }}
+                  />
+                </label>
+                <CheckboxToggle
+                  id="form_has_header"
+                  checked={hasHeaderRow}
+                  onChange={setHasHeaderRow}
+                >
+                  <Trans>File has header row</Trans>
+                </CheckboxToggle>
+                <CheckboxToggle
+                  id="clear_on_import"
+                  checked={clearOnImport}
+                  onChange={setClearOnImport}
+                >
+                  <Trans>Mark the payments as cleared</Trans>
+                </CheckboxToggle>
+                <CheckboxToggle
+                  id="form_dont_reconcile"
+                  checked={reconcile}
+                  onChange={setReconcile}
+                >
+                  <Trans>Merge with existing transactions</Trans>
+                </CheckboxToggle>
+                {reconcile && (
+                  <CheckboxToggle
+                    id="form_reimport_deleted_csv"
+                    checked={reimportDeleted}
+                    onChange={setReimportDeleted}
+                  >
+                    <Trans>Reimport deleted transactions</Trans>
+                  </CheckboxToggle>
+                )}
+              </View>
+            )}
+
+            {!isNarrowWidth && <View style={{ flex: 1 }} />}
+
+            <View style={{ marginRight: 10, gap: 5 }}>
+              <SectionLabel title={t('AMOUNT OPTIONS')} />
+              <CheckboxToggle
+                id="form_flip"
+                checked={flipAmount}
+                onChange={setFlipAmount}
+              >
+                <Trans>Flip amount</Trans>
+              </CheckboxToggle>
+              <MultiplierOption
+                multiplierEnabled={multiplierEnabled}
+                multiplierAmount={multiplierAmount}
+                onToggle={() => {
+                  setMultiplierEnabled(!multiplierEnabled);
+                  setMultiplierAmount('');
+                }}
+                onChangeAmount={onMultiplierChange}
+              />
+              {filetype === 'csv' && (
+                <>
+                  <LabeledCheckbox
+                    id="form_split"
+                    checked={splitMode}
+                    onChange={() => {
+                      onSplitMode();
+                    }}
+                  >
+                    <Trans>
+                      Split amount into separate inflow/outflow columns
+                    </Trans>
+                  </LabeledCheckbox>
+                  <InOutOption
+                    inOutMode={inOutMode}
+                    outValue={outValue}
+                    onToggle={() => {
+                      setInOutMode(!inOutMode);
+                    }}
+                    onChangeText={setOutValue}
+                  />
+                </>
+              )}
+            </View>
+          </SpaceBetween>
+        </View>
+      )}
+    </>
+  );
+
   return (
     <Modal
       name="import-transactions"
@@ -952,12 +1319,14 @@ export function ImportTransactionsModal({
         <>
           <ModalHeader
             title={
-              t('Import transactions') +
-              (filetype ? ` (${filetype.toUpperCase()})` : '')
+              isNarrowWidth
+                ? t('Import a bank file')
+                : t('Import transactions') +
+                  (filetype ? ` (${filetype.toUpperCase()})` : '')
             }
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
-          {(!error || !error.parsed) && (
+          {!isNarrowWidth && (!error || !error.parsed) && (
             <View
               style={{ ...styles.tableContainer, height: 300, flex: 'unset' }}
             >
@@ -1019,11 +1388,21 @@ export function ImportTransactionsModal({
               }}
             >
               <Text style={{ maxWidth: 450, marginBottom: 15 }}>
-                <Trans>
-                  This file could not be read. Try another format from your
-                  bank, or change the options below.
-                </Trans>{' '}
-                ({error.message})
+                {isReadableType ? (
+                  <>
+                    <Trans>
+                      This file could not be read. Try another format from your
+                      bank, or change the options below.
+                    </Trans>{' '}
+                    ({error.message})
+                  </>
+                ) : (
+                  <Trans>
+                    GuapWise cannot read this sort of file. Download your
+                    payments from your bank as CSV, OFX, QFX, QIF or XML (CAMT).
+                    A PDF or a spreadsheet does not work.
+                  </Trans>
+                )}
               </Text>
               {error.parsed && (
                 <Button onPress={() => onNewFile()}>
@@ -1033,324 +1412,27 @@ export function ImportTransactionsModal({
             </View>
           )}
 
-          <View
-            style={{
-              marginTop: 10,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 5,
-            }}
-          >
-            <label
-              htmlFor="start-date-filter"
-              style={{
-                display: 'flex',
-                flexDirection: 'row',
-                gap: 5,
-                alignItems: 'baseline',
-              }}
-            >
-              <Trans>Only import transactions since:</Trans>
-              <Input
-                id="start-date-filter"
-                type="date"
-                value={startDate}
-                onChangeValue={value => setStartDate(value)}
-                style={{ width: 150 }}
-              />
-            </label>
-            {startDate && (
-              <Button onPress={() => setStartDate('')}>
-                <Trans>Clear</Trans>
-              </Button>
-            )}
-          </View>
-
-          {filetype === 'csv' && (
-            <View style={{ marginTop: 10 }}>
-              <FieldMappings
-                transactions={transactions}
-                onChange={onUpdateFields}
-                mappings={fieldMappings || undefined}
-                splitMode={splitMode}
-                inOutMode={inOutMode}
-                hasHeaderRow={hasHeaderRow}
-              />
-            </View>
-          )}
-
-          {isOfxFile(filetype) && (
+          {!isReadableType ? null : isNarrowWidth ? (
             <>
-              <CheckboxToggle
-                id="form_fallback_missing_payee"
-                checked={fallbackMissingPayeeToMemo}
-                onChange={setFallbackMissingPayeeToMemo}
+              <ImportReadingFold
+                isOpen={showsReading}
+                onToggle={() => setIsReadingOpen(!showsReading)}
               >
-                <Trans>Use Memo as a fallback for empty Payees</Trans>
-              </CheckboxToggle>
-              <CheckboxToggle
-                id="form_ofx_swap_payee_memo"
-                checked={ofxSwapPayeeAndMemo}
-                onChange={setOfxSwapPayeeAndMemo}
-              >
-                <Trans>Swap Payee and Memo</Trans>
-              </CheckboxToggle>
+                {readingOptions}
+              </ImportReadingFold>
+              {!error?.parsed && loadingState !== 'parsing' && (
+                <ImportPreview
+                  transactions={transactions}
+                  reading={reading}
+                  dateFormat={dateFormat}
+                  categoryNames={categories.map(category => category.name)}
+                  canLeaveOut={reconcile}
+                  onToggle={onCheckTransaction}
+                />
+              )}
             </>
-          )}
-
-          {filetype !== 'csv' && (
-            <CheckboxToggle
-              id="import_notes"
-              checked={importNotes}
-              onChange={setImportNotes}
-            >
-              <Trans>Import notes from file</Trans>
-            </CheckboxToggle>
-          )}
-
-          {filetype === 'qif' && (
-            <CheckboxToggle
-              id="form_qif_swap_payee_memo"
-              checked={qifSwapPayeeAndMemo}
-              onChange={setQifSwapPayeeAndMemo}
-            >
-              <Trans>Swap Payee and Memo</Trans>
-            </CheckboxToggle>
-          )}
-
-          {isCamtFile(filetype) && (
-            <CheckboxToggle
-              id="form_camt_swap_payee_memo"
-              checked={camtSwapPayeeAndMemo}
-              onChange={setCamtSwapPayeeAndMemo}
-            >
-              <Trans>Swap Payee and Memo</Trans>
-            </CheckboxToggle>
-          )}
-
-          {(isOfxFile(filetype) || isCamtFile(filetype)) && (
-            <CheckboxToggle
-              id="form_dont_reconcile"
-              checked={reconcile}
-              onChange={setReconcile}
-            >
-              <Trans>Merge with existing transactions</Trans>
-            </CheckboxToggle>
-          )}
-
-          {(isOfxFile(filetype) || isCamtFile(filetype)) && reconcile && (
-            <CheckboxToggle
-              id="form_reimport_deleted"
-              checked={reimportDeleted}
-              onChange={setReimportDeleted}
-            >
-              <Trans>Reimport deleted transactions</Trans>
-            </CheckboxToggle>
-          )}
-
-          {/*Import Options */}
-          {(filetype === 'qif' || filetype === 'csv') && (
-            <View style={{ marginTop: 10 }}>
-              <SpaceBetween
-                gap={5}
-                style={{ marginTop: 5, alignItems: 'flex-start' }}
-              >
-                {/* Date Format */}
-                <View>
-                  {(filetype === 'qif' || filetype === 'csv') && (
-                    <DateFormatSelect
-                      transactions={transactions}
-                      fieldMappings={fieldMappings || undefined}
-                      parseDateFormat={parseDateFormat || undefined}
-                      onChange={value => {
-                        setParseDateFormat(isDateFormat(value) ? value : null);
-                      }}
-                    />
-                  )}
-                </View>
-
-                {/* CSV Options */}
-                {filetype === 'csv' && (
-                  <View style={{ marginLeft: 10, gap: 5 }}>
-                    <SectionLabel title={t('CSV OPTIONS')} />
-                    <label
-                      htmlFor="csv-delimiter-select"
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'row',
-                        gap: 5,
-                        alignItems: 'baseline',
-                      }}
-                    >
-                      <Trans>Delimiter:</Trans>
-                      <Select
-                        id="csv-delimiter-select"
-                        options={[
-                          [',', ','],
-                          [';', ';'],
-                          ['|', '|'],
-                          ['\t', 'tab'],
-                          ['~', '~'],
-                        ]}
-                        value={delimiter}
-                        onChange={value => {
-                          hasChosenDelimiterRef.current = true;
-                          setDelimiter(value);
-                        }}
-                        style={{ width: 50 }}
-                      />
-                    </label>
-                    <label
-                      htmlFor="csv-encoding-select"
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'row',
-                        gap: 5,
-                        alignItems: 'baseline',
-                      }}
-                    >
-                      <Trans>Encoding:</Trans>
-                      <Select
-                        id="csv-encoding-select"
-                        options={[
-                          ['auto', t('Auto (detect)')],
-                          ['utf-8', t('UTF-8')],
-                          ['utf-16le', t('UTF-16 LE')],
-                          ['utf-16be', t('UTF-16 BE')],
-                          ['windows-1252', t('Windows-1252')],
-                          ['windows-1250', t('Windows-1250')],
-                          ['iso-8859-2', t('ISO-8859-2')],
-                        ]}
-                        value={csvEncoding}
-                        onChange={value => {
-                          setCsvEncoding(value);
-                        }}
-                        style={{ width: 130 }}
-                      />
-                    </label>
-                    <label
-                      htmlFor="csv-skip-start-lines"
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'row',
-                        gap: 5,
-                        alignItems: 'baseline',
-                      }}
-                    >
-                      <Trans>Skip start lines:</Trans>
-                      <Input
-                        id="csv-skip-start-lines"
-                        type="number"
-                        value={skipStartLines}
-                        min="0"
-                        step="1"
-                        onChangeValue={value => {
-                          setSkipStartLines(Math.abs(parseInt(value, 10) || 0));
-                        }}
-                        style={{ width: 50 }}
-                      />
-                    </label>
-                    <label
-                      htmlFor="csv-skip-end-lines"
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'row',
-                        gap: 5,
-                        alignItems: 'baseline',
-                      }}
-                    >
-                      <Trans>Skip end lines:</Trans>
-                      <Input
-                        id="csv-skip-end-lines"
-                        type="number"
-                        value={skipEndLines}
-                        min="0"
-                        step="1"
-                        onChangeValue={value => {
-                          setSkipEndLines(Math.abs(parseInt(value, 10) || 0));
-                        }}
-                        style={{ width: 50 }}
-                      />
-                    </label>
-                    <CheckboxToggle
-                      id="form_has_header"
-                      checked={hasHeaderRow}
-                      onChange={setHasHeaderRow}
-                    >
-                      <Trans>File has header row</Trans>
-                    </CheckboxToggle>
-                    <CheckboxToggle
-                      id="clear_on_import"
-                      checked={clearOnImport}
-                      onChange={setClearOnImport}
-                    >
-                      <Trans>Mark the payments as cleared</Trans>
-                    </CheckboxToggle>
-                    <CheckboxToggle
-                      id="form_dont_reconcile"
-                      checked={reconcile}
-                      onChange={setReconcile}
-                    >
-                      <Trans>Merge with existing transactions</Trans>
-                    </CheckboxToggle>
-                    {reconcile && (
-                      <CheckboxToggle
-                        id="form_reimport_deleted_csv"
-                        checked={reimportDeleted}
-                        onChange={setReimportDeleted}
-                      >
-                        <Trans>Reimport deleted transactions</Trans>
-                      </CheckboxToggle>
-                    )}
-                  </View>
-                )}
-
-                <View style={{ flex: 1 }} />
-
-                <View style={{ marginRight: 10, gap: 5 }}>
-                  <SectionLabel title={t('AMOUNT OPTIONS')} />
-                  <CheckboxToggle
-                    id="form_flip"
-                    checked={flipAmount}
-                    onChange={setFlipAmount}
-                  >
-                    <Trans>Flip amount</Trans>
-                  </CheckboxToggle>
-                  <MultiplierOption
-                    multiplierEnabled={multiplierEnabled}
-                    multiplierAmount={multiplierAmount}
-                    onToggle={() => {
-                      setMultiplierEnabled(!multiplierEnabled);
-                      setMultiplierAmount('');
-                    }}
-                    onChangeAmount={onMultiplierChange}
-                  />
-                  {filetype === 'csv' && (
-                    <>
-                      <LabeledCheckbox
-                        id="form_split"
-                        checked={splitMode}
-                        onChange={() => {
-                          onSplitMode();
-                        }}
-                      >
-                        <Trans>
-                          Split amount into separate inflow/outflow columns
-                        </Trans>
-                      </LabeledCheckbox>
-                      <InOutOption
-                        inOutMode={inOutMode}
-                        outValue={outValue}
-                        onToggle={() => {
-                          setInOutMode(!inOutMode);
-                        }}
-                        onChangeText={setOutValue}
-                      />
-                    </>
-                  )}
-                </View>
-              </SpaceBetween>
-            </View>
+          ) : (
+            readingOptions
           )}
 
           {/* Stays in view, however long the options above are */}
@@ -1383,10 +1465,17 @@ export function ImportTransactionsModal({
               </View>
             )}
 
-            <View style={{ flexDirection: 'row', marginTop: 10 }}>
+            <View
+              style={{
+                display: isReadableType ? 'flex' : 'none',
+                flexDirection: 'row',
+                marginTop: 10,
+              }}
+            >
               {/*Submit Button */}
               <View
                 style={{
+                  flex: isNarrowWidth ? 1 : undefined,
                   alignSelf: 'flex-end',
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -1406,6 +1495,11 @@ export function ImportTransactionsModal({
                       variant="primary"
                       autoFocus
                       isDisabled={count === 0}
+                      style={
+                        isNarrowWidth
+                          ? { flex: 1, minHeight: styles.mobileMinHeight }
+                          : undefined
+                      }
                       isLoading={loadingState === 'importing'}
                       onPress={() => {
                         void onImport(() => state.close());

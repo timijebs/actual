@@ -4,6 +4,7 @@ import { Link as RouterLink } from 'react-router';
 
 import { css } from '@emotion/css';
 
+import { Link } from '#components/common/Link';
 import { gw } from '#components/guapwise/tokens';
 
 import type { GuideId } from './guideIds';
@@ -84,6 +85,15 @@ const linkClass = css({
   textDecoration: 'none',
   '&:hover': { textDecoration: 'underline' },
 });
+
+/** A link to a page outside the app, in a new tab. */
+export function OutLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link variant="external" to={to} className={linkClass}>
+      {children}
+    </Link>
+  );
+}
 
 /** A link from one guide to another. */
 export function GuideLink({

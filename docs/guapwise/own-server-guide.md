@@ -195,4 +195,4 @@ Then point your DuckDNS name at the new IP. The password is the one from the old
 - **Checked on 30 Dec 2026 against provider pages:** Oracle's Always Free limits and idle rule; Enable Banking's restricted production mode and redirect-URL rule (their page and Actual's setup page).
 - **Taken from the author's own working setup (Dec 2026):** the script's steps, the firewall and swap details, the nightly backup, the Enable Banking flow.
 - **Not tried from scratch by a new user:** Oracle sign-up screens, DuckDNS sign-up, and running `setup-own-server.sh` on a machine that is not the author's. Treat the first person to follow this as a tester.
-- **Needs to be settled before it is shared:** the GuapWise server image the script downloads must be public. Until then the script fails to pull it on other people's servers.
+- **Checked on 31 Dec 2026:** the GuapWise server image the script downloads is public, so it can be pulled without signing in.

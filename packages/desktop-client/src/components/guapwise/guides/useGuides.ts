@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { GuideId, GuideLevelId } from './guideIds';
 import * as basics from './texts/basics';
+import * as everyday from './texts/everyday';
 import * as features from './texts/features';
 import * as method from './texts/method';
 import * as setup from './texts/setup';
@@ -23,15 +24,23 @@ export const GUIDE_BODIES: Record<GuideId, ComponentType> = {
   'money-for-later': method.MoneyForLater,
   'first-account': setup.FirstAccount,
   'bring-transactions': setup.BringTransactions,
+  'import-file': everyday.ImportFile,
   'sort-transactions': setup.SortTransactions,
   'first-budget': setup.FirstBudget,
   'scheduled-bills': setup.ScheduledBills,
+  reconcile: everyday.ReconcileGuide,
   'weekly-five': setup.WeeklyFive,
   targets: features.Targets,
   'pause-target': features.PauseTarget,
   'moving-money': features.MovingMoney,
+  'months-ahead': everyday.MonthsAhead,
   transfers: features.Transfers,
+  'credit-cards': everyday.CreditCards,
   splitting: features.Splitting,
+  rules: everyday.Rules,
+  payees: everyday.Payees,
+  'find-payments': everyday.FindPayments,
+  'usual-accounts': everyday.UsualAccounts,
   'pay-in-n': features.PayInN,
   refunds: features.RefundsGuide,
   loans: features.Loans,
@@ -40,6 +49,7 @@ export const GUIDE_BODIES: Record<GuideId, ComponentType> = {
   forecast: features.Forecast,
   insights: features.InsightsGuide,
   'privacy-phone': features.PrivacyPhone,
+  'own-server': everyday.OwnServer,
   'bank-link-ends': features.BankLinkEnds,
   switching: switching.Switching,
   'fixing-mistakes': switching.FixingMistakes,
@@ -130,6 +140,11 @@ export function useGuideInfo(): Record<GuideId, GuideInfo> {
       line: t('Link your bank, import a file, or type them.'),
       words: t('bank sync link import csv ofx qif file missing payments'),
     },
+    'import-file': {
+      title: t('Import a file from your bank'),
+      line: t('Any bank, no link needed. On a computer or a phone.'),
+      words: t('csv ofx qfx qif xml statement download export date format'),
+    },
     'sort-transactions': {
       title: t('Sort transactions into categories'),
       line: t('Tell GuapWise what each payment was for.'),
@@ -144,6 +159,11 @@ export function useGuideInfo(): Record<GuideId, GuideInfo> {
       title: t('Scheduled bills'),
       line: t('Tell GuapWise once about rent and subscriptions.'),
       words: t('schedule upcoming repeat recurring subscription rent twice'),
+    },
+    reconcile: {
+      title: t('Check your balance against your bank'),
+      line: t('Reconcile, and what to do about a difference.'),
+      words: t('reconcile wrong balance difference cleared lock match'),
     },
     'weekly-five': {
       title: t('The weekly five minutes'),
@@ -165,15 +185,45 @@ export function useGuideInfo(): Record<GuideId, GuideInfo> {
       line: t('Click the Available amount. That is all.'),
       words: t('move cover undo money moves transfer category'),
     },
+    'months-ahead': {
+      title: t('Fill next month already'),
+      line: t('Give spare money to the months to come.'),
+      words: t('ahead future next month two months set aside later'),
+    },
     transfers: {
       title: t('Transfers between your own accounts'),
       line: t('Not spending, not income: the same money, moved.'),
       words: t('savings move account pair payee'),
     },
+    'credit-cards': {
+      title: t('Credit cards'),
+      line: t('Buying with one, paying it back, and old debt.'),
+      words: t('card debt visa mastercard owe pay off balance'),
+    },
     splitting: {
       title: t('Split one payment over several categories'),
       line: t('Groceries and a gift on one receipt.'),
       words: t('split share friends owe receipt'),
+    },
+    rules: {
+      title: t('Rules: let GuapWise do the sorting'),
+      line: t('If it looks like this, do that.'),
+      words: t('automatic category rename learn condition action stage'),
+    },
+    payees: {
+      title: t('Tidy up your payees'),
+      line: t('Rename and merge the long names banks write.'),
+      words: t('shop name merge rename duplicate learning'),
+    },
+    'find-payments': {
+      title: t('Find a payment'),
+      line: t('Search, filter, and choose which dates you see.'),
+      words: t('search filter view look up old missing gone dates'),
+    },
+    'usual-accounts': {
+      title: t('Which account pays for what'),
+      line: t('A reminder beside each category, and what is still to move.'),
+      words: t('accounts category card savings still to move where'),
     },
     'pay-in-n': {
       title: t('Pay in 3 or 4'),
@@ -214,6 +264,11 @@ export function useGuideInfo(): Record<GuideId, GuideInfo> {
       title: t('Hide amounts, and GuapWise on your phone'),
       line: t('The eye button, the home screen and quick add.'),
       words: t('privacy mobile iphone android install app eye device'),
+    },
+    'own-server': {
+      title: t('Your own GuapWise server'),
+      line: t('What it is, what you get, and whether you need one.'),
+      words: t('self host sync devices oracle administrator setup'),
     },
     'bank-link-ends': {
       title: t('When your bank link ends'),

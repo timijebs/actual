@@ -10,16 +10,20 @@ type MobileSheetRowProps = {
   label: ReactNode;
   onPress: () => void;
   isDestructive?: boolean;
+  /** The mark the guides point at. */
+  guide?: string;
 };
 
 export function MobileSheetRow({
   label,
   onPress,
   isDestructive = false,
+  guide,
 }: MobileSheetRowProps) {
   return (
     <Button
       variant="bare"
+      data-guide={guide}
       onPress={onPress}
       style={{
         ...styles.mediumText,

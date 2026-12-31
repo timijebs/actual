@@ -7,7 +7,13 @@ import { gw } from './tokens';
 
 type EmptyRegisterProps = {
   /** Why the list is empty: it decides what the user can do about it. */
-  reason: 'filtered' | 'uncategorized' | 'account' | 'phone' | 'other';
+  reason:
+    | 'filtered'
+    | 'uncategorized'
+    | 'account'
+    | 'phone'
+    | 'phone-account'
+    | 'other';
 };
 
 /** What an empty list of payments says, instead of only "No transactions". */
@@ -30,6 +36,11 @@ export function EmptyRegister({ reason }: EmptyRegisterProps) {
       ) : reason === 'account' ? (
         <Trans>
           Nothing here yet. Add a transaction, or import a file from your bank.
+        </Trans>
+      ) : reason === 'phone-account' ? (
+        <Trans>
+          Nothing here yet. Add a payment with the + button, or tap the
+          account&apos;s name to import a file from your bank.
         </Trans>
       ) : reason === 'phone' ? (
         <Trans>Nothing here yet. Add a payment with the + button.</Trans>

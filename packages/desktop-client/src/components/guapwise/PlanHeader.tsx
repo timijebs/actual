@@ -105,6 +105,7 @@ export function PlanHeader({
     <div
       role="group"
       aria-label={t('Months shown')}
+      data-guide="months-shown"
       style={{
         display: 'flex',
         flexShrink: 0,
@@ -196,6 +197,7 @@ export function PlanHeader({
           </div>
           <RoundButton
             label={t('Next month')}
+            guide="next-month"
             isDisabled={!canGoForward}
             onPress={() => onChangeMonth(monthUtils.addMonths(month, 1))}
           >
@@ -745,6 +747,8 @@ function MonthNote({
 
 type RoundButtonProps = {
   label: string;
+  /** The mark the guides point at. */
+  guide?: string;
   isDisabled?: boolean;
   onPress: () => void;
   children: ReactNode;
@@ -752,6 +756,7 @@ type RoundButtonProps = {
 
 function RoundButton({
   label,
+  guide,
   isDisabled,
   onPress,
   children,
@@ -760,6 +765,7 @@ function RoundButton({
     <button
       type="button"
       aria-label={label}
+      data-guide={guide}
       disabled={isDisabled}
       onClick={onPress}
       className={css({

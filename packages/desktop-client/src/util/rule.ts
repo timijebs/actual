@@ -62,7 +62,7 @@ export function mapField(field, opts?) {
     case 'category_group':
       return t('category group');
     case 'notes':
-      return t('notes');
+      return t('memo');
     case 'payee':
       return t('payee');
     case 'saved':
@@ -133,9 +133,9 @@ export function friendlyOp(op, type?) {
     case 'link-schedule':
       return t('link schedule');
     case 'prepend-notes':
-      return t('prepend to notes');
+      return t('add before the memo');
     case 'append-notes':
-      return t('append to notes');
+      return t('add after the memo');
     case 'and':
       return t('and');
     case 'or':

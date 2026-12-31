@@ -423,6 +423,7 @@ export type Modal =
         onEditNotes: (id: NoteEntity['id']) => void;
         onClose?: () => void;
         onReconcile?: () => void;
+        onImport?: () => void;
       };
     }
   | {

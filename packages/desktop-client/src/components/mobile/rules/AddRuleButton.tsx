@@ -20,6 +20,7 @@ export function AddRuleButton() {
   return (
     <Button
       variant="bare"
+      data-guide="add-rule"
       aria-label={t('Add new rule')}
       onPress={handleAddRule}
     >

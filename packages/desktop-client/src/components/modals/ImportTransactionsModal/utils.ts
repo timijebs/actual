@@ -143,9 +143,13 @@ export function guessDateFormat(
  * Many European banks put semicolons (or tabs) between the columns. Read with
  * the wrong separator, such a file arrives as one wide column.
  */
-export function guessDelimiter(transaction: Record<string, unknown>) {
+export function guessDelimiter(
+  transaction: Record<string, unknown>,
+  current = ',',
+) {
   const columns = Object.entries(transaction);
-  for (const delimiter of [';', '\t', '|']) {
+  for (const delimiter of [';', '\t', '|', ',']) {
+    if (delimiter === current) continue;
     const isPacked = columns.some(
       ([name, value]) =>
         name.split(delimiter).length > columns.length ||
@@ -292,6 +296,21 @@ export function guessFieldMappings(
     category,
     ...(outflow && inflow ? { outflow, inflow } : {}),
   };
+}
+
+/**
+ * Whether the columns someone chose for an earlier file are in this one too.
+ * Banks change their files, and people have more than one.
+ */
+export function doMappingsFit(
+  mappings: Partial<FieldMapping>,
+  transaction: Record<string, unknown>,
+) {
+  const { date, payee, amount, outflow, inflow } = mappings;
+  return [date, payee, amount, outflow, inflow].every(
+    column =>
+      column == null || column === 'choose-field' || column in transaction,
+  );
 }
 
 export function applyFieldMappings(

@@ -1,4 +1,5 @@
 import {
+  doMappingsFit,
   filterByStartDate,
   guessDateFormat,
   guessDelimiter,
@@ -49,6 +50,25 @@ describe('Import transactions', () => {
         guessDelimiter({ Date: '01/12/2026', Payee: 'A; B', Amount: '5' }),
       ).toBe(null);
     });
+  });
+
+  it('finds a comma when the last file had semicolons', () => {
+    const line = { 'Date,Payee,Amount': '01/12/2026,Rent,-700' };
+    expect(guessDelimiter(line, ';')).toBe(',');
+    expect(guessDelimiter({ Memo: 'one, two, three' }, ',')).toBe(null);
+  });
+
+  it('only keeps the chosen columns when the file has them', () => {
+    const chosen = { date: 'Date', payee: 'Libellé', amount: 'Montant' };
+    expect(
+      doMappingsFit(chosen, { Date: '', Libellé: '', Montant: '', Info: '' }),
+    ).toBe(true);
+    expect(doMappingsFit(chosen, { Date: '', Payee: '', Amount: '' })).toBe(
+      false,
+    );
+    expect(
+      doMappingsFit({ date: 'Date', payee: 'choose-field' }, { Date: '' }),
+    ).toBe(true);
   });
 
   describe('guessing the columns', () => {

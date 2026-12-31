@@ -467,7 +467,8 @@ export function Investments() {
         <Trans>
           GuapWise looks up the prices and records the difference as one{' '}
           <strong>Market change</strong> a day. Live prices for shares and funds
-          need your own GuapWise server. Without it, type the price yourself.
+          need your <GuideLink to="own-server">own GuapWise server</GuideLink>.
+          Without it, type the price yourself.
         </Trans>
       </P>
       <P>
@@ -623,8 +624,9 @@ export function PrivacyPhone() {
       </P>
       <P>
         <Trans>
-          To see the same budget on two devices you need your own GuapWise
-          server. Without one, each device keeps its own.
+          To see the same budget on two devices you need your{' '}
+          <GuideLink to="own-server">own GuapWise server</GuideLink>. Without
+          one, each device keeps its own.
         </Trans>
       </P>
       <H>
