@@ -250,8 +250,16 @@ function AddressRow({ address }: { address: string }) {
         </Text>
         <Text style={{ color: gw.muted }}>
           <Trans>
-            <strong>ChatGPT:</strong> on its website, open Plugins, press the
-            plus and choose Add custom MCP server. Not every plan has this.
+            <strong>ChatGPT:</strong> copy the address, open chatgpt.com/plugins
+            on the web, press the plus, choose Add custom MCP server and paste
+            it. Not every plan has this.
+          </Trans>
+        </Text>
+        <Text style={{ color: gw.muted }}>
+          <Trans>
+            <strong>Gemini:</strong> on gemini.google.com open Settings,
+            Connected Apps, Add a custom app. Google offers this only in the US,
+            to adults, in English.
           </Trans>
         </Text>
         <Text style={{ color: gw.muted }}>

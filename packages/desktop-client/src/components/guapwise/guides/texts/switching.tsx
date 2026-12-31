@@ -292,6 +292,15 @@ export function ConnectAiGuide() {
           <GuideLink to="own-server">your own GuapWise server</GuideLink>.
         </Trans>
       </P>
+      <More title={<Trans>ChatGPT or Gemini?</Trans>}>
+        <P>
+          <Trans>
+            Settings shows the steps under the address. ChatGPT needs a plan
+            that allows a custom server, on its website. Gemini takes one only
+            in the US, for adults, in English.
+          </Trans>
+        </P>
+      </More>
       <More title={<Trans>Who stays in charge?</Trans>}>
         <P>
           <Trans>
