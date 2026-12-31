@@ -20,7 +20,10 @@ export class RulesPage {
    */
   async createNewRule() {
     await this.createNewRuleButton.click();
-    return new EditRuleModal(this.page.getByTestId('edit-rule-modal'));
+    const modal = this.page.getByTestId('edit-rule-modal');
+    // A new rule opens in the plain form. The tests fill in the full editor.
+    await modal.getByRole('button', { name: 'More options' }).click();
+    return new EditRuleModal(modal);
   }
 
   /**

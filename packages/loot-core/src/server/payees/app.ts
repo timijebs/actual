@@ -1,4 +1,5 @@
 import { createApp } from '#server/app';
+import { aqlQuery } from '#server/aql';
 import * as db from '#server/db';
 import { payeeModel } from '#server/models';
 import { mutator } from '#server/mutators';
@@ -6,6 +7,7 @@ import { batchMessages } from '#server/sync';
 import * as rules from '#server/transactions/transaction-rules';
 import { undoable } from '#server/undo';
 import { DEFAULT_MAX_DISTANCE_METERS } from '#shared/constants';
+import { q } from '#shared/query';
 import type { Diff } from '#shared/util';
 import type {
   NearbyPayeeEntity,
@@ -21,6 +23,7 @@ export type PayeesHandlers = {
   'payees-get-orphaned': typeof getOrphanedPayees;
   'payees-get-rule-counts': typeof getPayeeRuleCounts;
   'payees-merge': typeof mergePayees;
+  'guapwise/payees-merge-info': typeof getMergeInfo;
   'payees-batch-change': typeof batchChangePayees;
   'payees-check-orphaned': typeof checkOrphanedPayees;
   'payees-get-rules': typeof getPayeeRules;
@@ -45,6 +48,7 @@ app.method(
     })),
   ),
 );
+app.method('guapwise/payees-merge-info', getMergeInfo);
 app.method('payees-batch-change', mutator(undoable(batchChangePayees)));
 app.method('payees-check-orphaned', checkOrphanedPayees);
 app.method('payees-get-rules', getPayeeRules);
@@ -92,11 +96,68 @@ async function getPayeeRuleCounts() {
 async function mergePayees({
   targetId,
   mergeIds,
+  rememberNames = false,
 }: {
   targetId: PayeeEntity['id'];
   mergeIds: Array<PayeeEntity['id']>;
+  /** GuapWise: a rule gives later payments with the old names the new one. */
+  rememberNames?: boolean;
 }) {
+  const merged = rememberNames ? await getMergeInfo({ ids: mergeIds }) : [];
   await db.mergePayees(targetId, mergeIds);
+
+  const names = merged
+    .filter(payee => payee.isBankName)
+    .map(payee => payee.name);
+  if (names.length > 0) {
+    await rules.updatePayeeRenameRule(names, targetId);
+  }
+}
+
+export type PayeeMergeInfo = Pick<PayeeEntity, 'id' | 'name'> & {
+  /** How many payments carry this name. */
+  payments: number;
+  /** The bank writes the name like this, so a later file brings it back. */
+  isBankName: boolean;
+};
+
+/** GuapWise: what helps to choose which of several names to keep. */
+async function getMergeInfo({
+  ids,
+}: {
+  ids: Array<PayeeEntity['id']>;
+}): Promise<PayeeMergeInfo[]> {
+  const infos: PayeeMergeInfo[] = [];
+  for (const id of new Set(ids)) {
+    const payee = await db.getPayee(id);
+    if (!payee || payee.transfer_acct != null) {
+      continue;
+    }
+    const count = await db.first<{ payments: number }>(
+      `SELECT COUNT(*) AS payments FROM v_transactions_internal_alive
+       WHERE payee = ? AND is_child = 0`,
+      [id],
+    );
+    const { data: written } = await aqlQuery(
+      q('transactions')
+        .filter({
+          payee: id,
+          imported_payee: {
+            $transform: '$lower',
+            $eq: payee.name.toLowerCase(),
+          },
+        })
+        .limit(1)
+        .select('id'),
+    );
+    infos.push({
+      id,
+      name: payee.name,
+      payments: count?.payments ?? 0,
+      isBankName: written.length > 0,
+    });
+  }
+  return infos;
 }
 
 async function batchChangePayees({

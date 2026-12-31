@@ -61,6 +61,7 @@ export const GUIDE_TARGETS = {
   'usual-accounts': '[data-guide="usual-accounts"]',
   'add-rule': '[data-guide="add-rule"]',
   payees: '[data-guide="payees"]',
+  'merge-payees': '[data-guide="merge-payees"]',
 } as const;
 
 export type GuideTarget = keyof typeof GUIDE_TARGETS;
@@ -196,6 +197,15 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         },
       ],
       rules: [addRule],
+      payees: [
+        {
+          go: '/settings/payees',
+          target: 'merge-payees',
+          text: t(
+            'Press Merge and tap every name of the same shop. Outside of that, a tap on a name changes it.',
+          ),
+        },
+      ],
       'privacy-phone': [quickAdd],
       insights: [insightsTabs],
       'buffer-days': [bufferTab],
@@ -508,7 +518,7 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         go: '/settings/payees',
         target: 'payees',
         text: t(
-          'Click a name to change it. To merge, tick the one to keep first, then the others.',
+          'Click a name to change it. To merge, tick the names of one shop and open the menu that appears.',
         ),
       },
     ],

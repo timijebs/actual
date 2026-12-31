@@ -96,8 +96,11 @@ export type Modal =
       name: 'confirm-payees-merge';
       options: {
         payeeIds: string[];
-        targetPayeeId: string;
-        onConfirm: () => void;
+        onConfirm: (choice: {
+          targetId: string;
+          mergeIds: string[];
+          rememberNames: boolean;
+        }) => void | Promise<void>;
       };
     }
   | {
@@ -116,6 +119,8 @@ export type Modal =
       name: 'edit-rule';
       options: {
         rule: RuleEntity | NewRuleEntity;
+        /** GuapWise: from the payment the rule is made for. */
+        hints?: { text?: string; amount?: number };
         onSave?: (rule: RuleEntity) => void;
       };
     }

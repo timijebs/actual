@@ -855,7 +855,7 @@ function PayeeCell({
                 content={
                   <View style={{ padding: 10 }}>
                     <Text style={{ fontWeight: 'bold' }}>
-                      <Trans>Imported Payee</Trans>
+                      <Trans>Bank's text</Trans>
                     </Text>
                     <Text style={{ fontWeight: 'normal' }}>
                       {importedPayee}
@@ -950,7 +950,7 @@ function PayeeCell({
                   content={
                     <View style={{ padding: 10 }}>
                       <Text style={{ fontWeight: 'bold' }}>
-                        <Trans>Imported Payee</Trans>
+                        <Trans>Bank's text</Trans>
                       </Text>
                       <Text style={{ fontWeight: 'normal' }}>
                         {importedPayee}

@@ -37,7 +37,7 @@ export function mapField(field, opts?) {
 
   switch (field) {
     case 'imported_payee':
-      return t('imported payee');
+      return t("bank's text");
     case 'payee_name':
       return t('payee (name)');
     case 'amount':

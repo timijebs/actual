@@ -5,15 +5,18 @@ import { theme } from '@actual-app/components/theme';
 import type { NewRuleEntity, RuleEntity } from '@actual-app/core/types/models';
 
 import { Modal, ModalCloseButton, ModalHeader } from '#components/common/Modal';
-import { RuleEditor } from '#components/rules/RuleEditor';
+import { RuleForm } from '#components/guapwise/RuleForm';
+import type { RuleHints } from '#components/guapwise/SimpleRuleForm';
 
 type EditRuleModalProps = {
   rule: RuleEntity | NewRuleEntity;
+  hints?: RuleHints;
   onSave?: (rule: RuleEntity) => void;
 };
 
 export function EditRuleModal({
   rule: defaultRule,
+  hints,
   onSave: originalOnSave,
 }: EditRuleModalProps) {
   const { t } = useTranslation();
@@ -26,14 +29,15 @@ export function EditRuleModal({
             title={t('Rule')}
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
-          <RuleEditor
+          <RuleForm
             rule={defaultRule}
+            hints={hints}
             onSave={rule => {
               originalOnSave?.(rule);
               state.close();
             }}
             onCancel={() => state.close()}
-            style={{
+            fullStyle={{
               maxWidth: '100%',
               width: 900,
               height: '80vh',

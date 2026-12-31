@@ -15,6 +15,7 @@ import { listen, send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
 import type { UndoState } from '@actual-app/core/server/undo';
 import { MARKET_CHANGE_LIKE } from '@actual-app/core/shared/guapwise-holdings';
+import { tidyPayeeName } from '@actual-app/core/shared/guapwise-smart-sync';
 import { q } from '@actual-app/core/shared/query';
 import type { Query } from '@actual-app/core/shared/query';
 import {
@@ -1484,6 +1485,44 @@ class AccountInternal extends PureComponent<
     const childTransactions = transactions.filter(
       t => t.parent_id === ruleTransaction.id,
     );
+
+    // GuapWise: the everyday rule is for the payee, whatever the amount. The
+    // bank's text often holds a date, so exactly that text never comes back.
+    if (childTransactions.length === 0 && ruleTransaction.payee) {
+      const bankText = ruleTransaction.imported_payee ?? '';
+      const shop = tidyPayeeName(bankText);
+      const hints = {
+        // Only a piece that is really in the bank's text will be found
+        text: bankText.toLowerCase().includes(shop.toLowerCase())
+          ? shop
+          : bankText,
+        amount: ruleTransaction.amount,
+      };
+      const rule = {
+        stage: null,
+        conditionsOp: 'and',
+        conditions: [
+          {
+            field: 'payee',
+            op: 'is',
+            value: ruleTransaction.payee,
+            type: 'id',
+          },
+        ],
+        actions: [
+          {
+            op: 'set',
+            field: 'category',
+            value: ruleTransaction.category ?? null,
+            type: 'id',
+          },
+        ],
+      } satisfies NewRuleEntity;
+      this.props.dispatch(
+        pushModal({ modal: { name: 'edit-rule', options: { rule, hints } } }),
+      );
+      return;
+    }
 
     const payeeCondition = ruleTransaction.imported_payee
       ? ({

@@ -205,4 +205,36 @@ describe('MobilePayeesPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/filter payees/i)).toBeInTheDocument();
   });
+
+  describe('merging', () => {
+    it('ticks names across searches and leaves accounts out', async () => {
+      const user = userEvent.setup();
+      queryClient.setQueryData(payeeQueries.list().queryKey, [
+        ...mockPayees,
+        { id: 'transfer', name: 'Savings', transfer_acct: 'account' },
+      ]);
+      renderPayeesPage();
+
+      await user.click(screen.getByRole('button', { name: 'Merge' }));
+      expect(screen.queryByText(/Savings/)).not.toBeInTheDocument();
+      const mergeThese = screen.getByRole('button', { name: 'Merge these' });
+      expect(mergeThese).toBeDisabled();
+
+      await user.click(screen.getByText('Grocery Store'));
+      const searchBox = screen.getByPlaceholderText(/filter payees/i);
+      await user.type(searchBox, 'gas');
+      await user.click(screen.getByText('Gas Station'));
+      await user.clear(searchBox);
+
+      expect(screen.getAllByTestId('payee-ticked')).toHaveLength(2);
+      expect(mergeThese).toBeEnabled();
+      // A tap ticks, it doesn't open the payee
+      expect(mockNavigate).not.toBeCalled();
+
+      await user.click(screen.getByText('Gas Station'));
+      expect(mergeThese).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByTestId('payee-ticked')).not.toBeInTheDocument();
+    });
+  });
 });

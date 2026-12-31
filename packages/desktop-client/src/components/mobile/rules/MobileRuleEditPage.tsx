@@ -9,9 +9,9 @@ import { send } from '@actual-app/core/platform/client/connection';
 import { q } from '@actual-app/core/shared/query';
 import type { NewRuleEntity, RuleEntity } from '@actual-app/core/types/models';
 
+import { RuleForm } from '#components/guapwise/RuleForm';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import { MobilePageHeader, Page } from '#components/Page';
-import { RuleEditor } from '#components/rules/RuleEditor';
 import { useNavigate } from '#hooks/useNavigate';
 import { useSchedules } from '#hooks/useSchedules';
 import { useUndo } from '#hooks/useUndo';
@@ -95,8 +95,9 @@ export function MobileRuleEditPage() {
     ...(location.state?.rule || {}),
   };
 
-  const handleSave = () => {
-    if (rule?.id) {
+  const handleSave = (_: RuleEntity, { isPlain }: { isPlain: boolean }) => {
+    // The plain form says so itself
+    if (rule?.id && !isPlain) {
       showUndoNotification({
         message: t('Rule saved successfully'),
       });
@@ -191,12 +192,13 @@ export function MobileRuleEditPage() {
       }
       padding={0}
     >
-      <RuleEditor
+      <RuleForm
+        key={rule?.id ?? 'new'}
         rule={defaultRule}
         onSave={handleSave}
         onCancel={handleCancel}
         onDelete={isEditing && !isLinkedToSchedule ? handleDelete : undefined}
-        style={{
+        fullStyle={{
           paddingTop: 10,
           flex: 1,
           backgroundColor: theme.mobilePageBackground,

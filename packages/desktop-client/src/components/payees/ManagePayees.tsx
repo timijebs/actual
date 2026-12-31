@@ -25,6 +25,7 @@ import {
   useSelectedItems,
 } from '#hooks/useSelected';
 import { pushModal } from '#modals/modalsSlice';
+import type { Modal as ModalType } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
 import { PayeeTable } from './PayeeTable';
@@ -56,6 +57,10 @@ function PayeeTableHeader() {
   );
 }
 
+export type PayeeMergeChoice = Parameters<
+  Extract<ModalType, { name: 'confirm-payees-merge' }>['options']['onConfirm']
+>[0];
+
 type ManagePayeesProps = {
   payees: PayeeEntity[];
   ruleCounts: ComponentProps<typeof PayeeTable>['ruleCounts'];
@@ -64,7 +69,7 @@ type ManagePayeesProps = {
   onBatchChange: (diff: Diff<PayeeEntity>) => void;
   onViewRules: ComponentProps<typeof PayeeTable>['onViewRules'];
   onCreateRule: ComponentProps<typeof PayeeTable>['onCreateRule'];
-  onMerge: (ids: string[]) => Promise<void>;
+  onMerge: (choice: PayeeMergeChoice) => Promise<void>;
 };
 
 export const ManagePayees = ({
@@ -191,17 +196,14 @@ export const ManagePayees = ({
     const ids = [...selected.items];
     if (ids.length < 2) return;
 
-    const targetPayeeId = ids[0];
-
     dispatch(
       pushModal({
         modal: {
           name: 'confirm-payees-merge',
           options: {
-            payeeIds: ids.filter(id => id !== targetPayeeId),
-            targetPayeeId,
-            onConfirm: async () => {
-              await props.onMerge(ids);
+            payeeIds: ids,
+            onConfirm: async choice => {
+              await props.onMerge(choice);
               selected.dispatch({ type: 'select-none' });
             },
           },

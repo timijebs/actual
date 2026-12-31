@@ -36,6 +36,8 @@ type GenericInputProps = {
   ref?: Ref<HTMLInputElement>;
   style?: CSSProperties;
   inputStyle?: CSSProperties;
+  /** GuapWise: what an empty payee or category field says. */
+  placeholder?: string;
 } & (
   | ((
       | {
@@ -124,6 +126,7 @@ export const GenericInput = ({
   ref,
   style,
   inputStyle,
+  placeholder,
   ...props
 }: GenericInputProps) => {
   const dispatch = useDispatch();
@@ -160,7 +163,9 @@ export const GenericInput = ({
               updateOnValueChange={isNarrowWidth}
               inputProps={{
                 ref,
-                ...(showPlaceholder ? { placeholder: t('nothing') } : null),
+                ...(showPlaceholder
+                  ? { placeholder: placeholder ?? t('nothing') }
+                  : null),
                 onClick: () => {
                   if (!isNarrowWidth) {
                     return;
@@ -247,7 +252,9 @@ export const GenericInput = ({
               showHiddenCategories
               inputProps={{
                 ref,
-                ...(showPlaceholder ? { placeholder: t('nothing') } : null),
+                ...(showPlaceholder
+                  ? { placeholder: placeholder ?? t('nothing') }
+                  : null),
                 onClick: () => {
                   if (!isNarrowWidth) {
                     return;

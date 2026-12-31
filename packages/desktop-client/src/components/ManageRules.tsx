@@ -9,7 +9,7 @@ import { styles } from '@actual-app/components/styles';
 import { theme } from '@actual-app/components/theme';
 import { spacing } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
-import { send } from '@actual-app/core/platform/client/connection';
+import { listen, send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
 import { getNormalisedString } from '@actual-app/core/shared/normalisation';
 import { q } from '@actual-app/core/shared/query';
@@ -216,6 +216,12 @@ export function ManageRules({
   useEffect(() => {
     return init();
   }, []);
+
+  // Undo and redo can change rules while the list is open
+  const onUndo = useEffectEvent(
+    () => void loadRules().then(() => setLoading(false)),
+  );
+  useEffect(() => listen('undo-event', () => onUndo()), []);
 
   function loadMore() {
     setPage(page => page + 1);

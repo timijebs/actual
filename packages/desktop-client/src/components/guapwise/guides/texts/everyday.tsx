@@ -392,22 +392,16 @@ export function Rules() {
         </li>
         <li>
           <Trans>
-            At the top, say which payments it is for. Usually{' '}
-            <strong>payee</strong> <strong>is</strong>, then the shop. With +
-            you add a second condition, such as the amount.
+            Under <strong>The payee is</strong>, choose the shop.
           </Trans>
         </li>
         <li>
-          <Trans>
-            Below that, say what to do. Usually <strong>set</strong>{' '}
-            <strong>category</strong>, then the category.
-          </Trans>
+          <Trans>Choose the category its payments go to.</Trans>
         </li>
         <li>
           <Trans>
-            The list at the bottom shows the payments you already have that fit.
-            To change those too, tick them and press{' '}
-            <strong>Apply actions</strong>.
+            Below that you see payments you already have that fit. GuapWise
+            leaves them alone, unless you ask it to fill in or change those too.
           </Trans>
         </li>
         <li>
@@ -420,9 +414,8 @@ export function Rules() {
       <P>
         <Trans>
           <strong>Shorter:</strong> select a payment in its account, press{' '}
-          <strong>More</strong> and choose <strong>Create rule</strong>. It is
-          filled in for you, with that payment&apos;s amount too. Remove the
-          amount with the - beside it if the rule should always apply.
+          <strong>More</strong> and choose <strong>Create rule</strong>. The
+          shop and the category are filled in for you.
         </Trans>
       </P>
       <H>
@@ -431,16 +424,24 @@ export function Rules() {
       <Points>
         <li>
           <Trans>
-            <strong>One shop, two purposes:</strong> payee is Amazon and amount
-            is 6.99 goes to Subscriptions. Everything else from Amazon you sort
-            yourself.
+            <strong>One shop, two purposes:</strong> choose Amazon, press{' '}
+            <strong>Only for one amount</strong> and type 6.99. That one goes to
+            Subscriptions, and you sort everything else from Amazon yourself.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>A tidy name:</strong> if <strong>imported payee</strong>{' '}
-            contains CARREFOUR, set payee to Carrefour. Imported payee is the
-            name exactly as your bank wrote it.
+            <strong>A tidy name:</strong> choose{' '}
+            <strong>The bank&apos;s text has</strong> and type CARREFOUR. Then
+            choose the payee name to show, a category, or both. The bank&apos;s
+            text is the name exactly as your bank wrote it.
+          </Trans>
+        </li>
+        <li>
+          <Trans>
+            <strong>Something special:</strong> <strong>More options</strong>{' '}
+            opens the full editor, with other conditions such as the account or
+            the memo, and with splits. What you filled in comes along.
           </Trans>
         </li>
       </Points>
@@ -452,7 +453,7 @@ export function Rules() {
           <Trans>
             Search for the shop at the top of Rules, press <strong>Edit</strong>{' '}
             and change it. Or tick the rule and delete it. Payments that are
-            already sorted stay as they are.
+            already sorted stay as they are, unless you say otherwise.
           </Trans>
         </li>
         <li>
@@ -505,9 +506,10 @@ export function Payees() {
         </li>
         <li>
           <Trans>
-            <strong>Merge:</strong> the same shop under two names? Tick the name
-            you want to keep first, then the others. Open the menu that says how
-            many payees are selected and choose <strong>Merge</strong>.
+            <strong>Merge:</strong> the same shop under two names? Tick them,
+            open the menu that says how many payees are selected and choose{' '}
+            <strong>Merge</strong>. Then pick the name to keep. Undo brings the
+            other names back.
           </Trans>
         </li>
         <li>
@@ -523,9 +525,10 @@ export function Payees() {
       <P>
         <Trans>
           With a linked bank, GuapWise remembers the name you chose. With files,
-          the long name can come back in the next one. A{' '}
-          <GuideLink to="rules">rule</GuideLink> settles it: if imported payee
-          contains MONOPRIX, set payee to Monoprix.
+          the long name can come back in the next one. When you merge, keep the
+          box about your bank ticked and that is settled. You can also make a{' '}
+          <GuideLink to="rules">rule</GuideLink>: when the bank&apos;s text has
+          MONOPRIX, show the name Monoprix.
         </Trans>
       </P>
       <H>
@@ -543,7 +546,9 @@ export function Payees() {
       <OnPhone>
         <Trans>
           Tap <strong>More</strong>, then <strong>Payees</strong>. Tap a name to
-          change it. Merging needs a computer.
+          change it. To merge, tap <strong>Merge</strong> at the top, tap every
+          name of the same shop and then <strong>Merge these</strong>. The
+          search helps when the names are far apart.
         </Trans>
       </OnPhone>
     </>

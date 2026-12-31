@@ -67,7 +67,7 @@ export function useStuck(): StuckInfo[] {
     {
       problem: t('One shop has several names'),
       answer: t(
-        'Open Settings, Payees, tick the names and merge them. A rule keeps the next ones tidy.',
+        'Open Settings, Payees, tick the names and merge them. On a phone, press Merge at the top first.',
       ),
       guides: ['payees', 'rules'],
     },
