@@ -55,7 +55,7 @@ export function FirstMonthCard({
   return <CurrentStep progress={progress} />;
 }
 
-function Shell({
+export function Shell({
   children,
   isSlim = false,
   label,
@@ -453,7 +453,7 @@ function Overview({ progress }: { progress: FirstMonthProgress }) {
   );
 }
 
-function ProgressRing({ done, total }: { done: number; total: number }) {
+export function ProgressRing({ done, total }: { done: number; total: number }) {
   const radius = 16;
   const around = 2 * Math.PI * radius;
   const share = total === 0 ? 0 : done / total;

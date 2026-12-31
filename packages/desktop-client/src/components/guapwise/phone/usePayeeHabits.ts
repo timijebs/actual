@@ -10,7 +10,12 @@ export function usePayeeHabits() {
   const { data } = useQuery<RecentRow>(
     () =>
       q('transactions')
-        .filter({ is_parent: false, tombstone: false })
+        .filter({
+          is_parent: false,
+          tombstone: false,
+          // A change in value is nobody you pay
+          'account.offbudget': false,
+        })
         .orderBy({ date: 'desc' })
         .limit(400)
         .select(['payee', 'category', 'account']),

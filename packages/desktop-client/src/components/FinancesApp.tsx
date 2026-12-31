@@ -28,6 +28,7 @@ import { ContextMenu } from './ContextMenu';
 import { EnableBankingCallback } from './EnableBankingCallback';
 import { FeatureErrorFallback } from './FeatureErrorFallback';
 import { GlobalKeys } from './GlobalKeys';
+import { DemoTour } from './guapwise/guides/DemoTour';
 import { FirstMonthKeeper } from './guapwise/guides/FirstMonthKeeper';
 import { GuidePanel } from './guapwise/guides/GuidePanel';
 import { GuidesPage } from './guapwise/guides/GuidesPage';
@@ -166,6 +167,7 @@ export function FinancesApp() {
       <GuidePanel />
       <ShowMe />
       <FirstMonthKeeper />
+      <DemoTour />
       <View
         style={{
           flexDirection: 'row',

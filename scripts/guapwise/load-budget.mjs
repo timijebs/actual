@@ -44,6 +44,9 @@ export async function openBudget({ source, file, width = 1500, height = 900 }) {
   // The budget screen is up once the sidebar's Budget link is there.
   await page.waitForURL('**/budget', { timeout: 180_000 });
   await page.waitForTimeout(2000);
+  if (source === 'demo') {
+    await page.getByRole('button', { name: 'Let me look around' }).click();
+  }
   return { browser, page, close: () => browser.close() };
 }
 

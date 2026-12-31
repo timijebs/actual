@@ -23,6 +23,8 @@ const LOADING_MS = 2000;
 /** How long a target may be gone before the last step counts as finished. */
 const FINISHED_MS = 500;
 const CAPTION_WIDTH = 310;
+/** What a phone's title bar and bottom bar take, with some room. */
+const PHONE_BAR = 90;
 /** Room the caption needs above or below what it points at. */
 const CAPTION_ROOM = 190;
 
@@ -65,6 +67,7 @@ export function ShowMe() {
   return createPortal(
     <Spotlight
       key={`${show.id}-${show.step}`}
+      isDemo={show.id.startsWith('demo-')}
       step={step}
       next={steps[show.step + 1]}
       index={show.step}
@@ -75,11 +78,14 @@ export function ShowMe() {
 }
 
 function Spotlight({
+  isDemo,
   step,
   next,
   index,
   count,
 }: {
+  /** Part of the demo's guide, where Skip goes on to the next thing to try. */
+  isDemo: boolean;
   step: ShowMeStep;
   next: ShowMeStep | undefined;
   index: number;
@@ -97,15 +103,15 @@ function Spotlight({
   const firstAccount =
     openAccounts.find(account => !account.offbudget) ?? openAccounts[0];
 
-  function stop() {
-    stopShowMe({ isPhone: isNarrowWidth });
+  function stop(how: 'stopped' | 'read' | 'used' = 'stopped') {
+    stopShowMe({ isPhone: isNarrowWidth, how });
   }
 
-  function moveOn() {
+  function moveOn(how: 'read' | 'used') {
     if (next) {
       goToShowMeStep(index + 1);
     } else {
-      stop();
+      stop(how);
     }
   }
 
@@ -134,7 +140,7 @@ function Spotlight({
       event.target.closest(GUIDE_TARGETS[step.target])
     ) {
       // The click does its own work first
-      setTimeout(moveOn, 200);
+      setTimeout(() => moveOn('used'), 200);
     }
   });
 
@@ -142,7 +148,7 @@ function Spotlight({
   // such as opening a list in the same row, leaves the step as it is.
   const passOverIfOpen = useEffectEvent(() => {
     if (step.isClick && step.opens && findTarget(step.opens)) {
-      moveOn();
+      moveOn('used');
       return true;
     }
     return false;
@@ -152,7 +158,7 @@ function Spotlight({
   // was sent: there is nothing left to show.
   const finishIfLast = useEffectEvent(() => {
     if (!next) {
-      stop();
+      stop('used');
     }
   });
 
@@ -183,7 +189,14 @@ function Spotlight({
           (isLoading && (top + height > window.innerHeight || top < 0))
         ) {
           isFound = true;
-          element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          // On a phone the bars at the top and bottom lie over the page
+          const isUnderBar =
+            isNarrowWidth &&
+            (top < PHONE_BAR || top + height > window.innerHeight - PHONE_BAR);
+          element.scrollIntoView({
+            block: isUnderBar ? 'center' : 'nearest',
+            inline: 'nearest',
+          });
         }
         setIsMissing(false);
         setBox(old =>
@@ -208,7 +221,7 @@ function Spotlight({
     };
     follow();
     return () => cancelAnimationFrame(frame);
-  }, [step.target, step.go]);
+  }, [step.target, step.go, isNarrowWidth]);
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => onTargetClick(event);
@@ -295,22 +308,26 @@ function Spotlight({
             {count > 1 &&
               t('{{number}} of {{count}}', { number: index + 1, count })}
           </span>
-          {next && (
-            <GuideButton kind="quiet" onClick={stop}>
+          {(next || isDemo) && (
+            <GuideButton kind="quiet" onClick={() => stop()}>
               <Trans>Stop</Trans>
             </GuideButton>
           )}
           <GuideButton
             kind={step.isClick && box ? 'plain' : 'gold'}
             onClick={() => {
+              if (isDemo && step.isClick) {
+                stop('read');
+                return;
+              }
               closePopUpOf(step, next);
-              moveOn();
+              moveOn('read');
             }}
           >
-            {!next ? (
-              <Trans>Done</Trans>
-            ) : step.isClick && box ? (
+            {step.isClick && box && (next || isDemo) ? (
               <Trans>Skip</Trans>
+            ) : !next && !isDemo ? (
+              <Trans>Done</Trans>
             ) : (
               <Trans>Next</Trans>
             )}

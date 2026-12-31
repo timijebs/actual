@@ -110,6 +110,13 @@ function AssignForm({
   const suggestions = [
     { label: t('Reach target'), amount: budgeted + need, show: need > 0 },
     {
+      label: t('All that is left'),
+      amount: budgeted + (unassigned ?? 0),
+      // What it adds says more here than what it adds up to
+      text: `+${format(unassigned ?? 0, 'financial')}`,
+      show: (unassigned ?? 0) > 0,
+    },
+    {
       label: t('Last month'),
       amount: preview?.['assigned-last-month'] ?? 0,
       show: true,
@@ -196,7 +203,7 @@ function AssignForm({
           >
             {each.label}{' '}
             <Money size={14} colour={gw.gold}>
-              {format(each.amount, 'financial')}
+              {each.text ?? format(each.amount, 'financial')}
             </Money>
           </PhoneChip>
         ))}

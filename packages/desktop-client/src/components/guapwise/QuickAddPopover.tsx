@@ -99,6 +99,7 @@ function QuickAddForm({
 
   return (
     <form
+      data-guide="quick-add-form"
       aria-label={t('Add a transaction')}
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
