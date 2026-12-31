@@ -2,6 +2,18 @@ import { format as formatDate_ } from '@actual-app/core/shared/months';
 import { looselyParseAmount } from '@actual-app/core/shared/util';
 import * as d from 'date-fns';
 
+/** The files a bank may give that GuapWise can read. */
+export const BANK_FILES = [
+  'qif',
+  'ofx',
+  'qfx',
+  'csv',
+  'tsv',
+  'xlsx',
+  'xls',
+  'xml',
+];
+
 export type DateFormat =
   | 'yyyy mm dd'
   | 'yy mm dd'
@@ -227,8 +239,11 @@ const COLUMN_NAMES = {
   payee: /payee|merchant|counterparty|beneficiary|libell|description/i,
   notes: /notes|memo|reference/i,
   outflow: /debit|débit|paid out|money out|withdrawal|outflow/i,
-  inflow: /credit|crédit|paid in|money in|deposit|inflow/i,
+  inflow: /credit|crédit|paid in|money in|deposit|lodg|inflow/i,
 };
+// Second choice, when no column has one of the names above
+const DETAILS = /narration|remark|details|particulars/i;
+const NOT_WORDS = /date|balance|solde|saldo/i;
 
 /** Which column of a bank file holds what: by its name first, then its value */
 export function guessFieldMappings(
@@ -251,40 +266,46 @@ export function guessFieldMappings(
   }
   const named = (key: keyof typeof COLUMN_NAMES) =>
     find(name => COLUMN_NAMES[key].test(name));
-  const isAmountOrEmpty = (value: string) => /^[-+]?[.,\d\s]*$/.test(value);
+  // "₦5,000.00", "NGN 5,000.00" and "--" are amounts too
+  const isAmountOrEmpty = (value: string) =>
+    /^[-+]*[.,\d\s]*$/.test(value.replace(/\p{Sc}|[A-Z]{3}/gu, ''));
 
   const date = take(
     named('date') ??
       find((_name, value) => /^\d+[-/.]\d+[-/.]\d+$/.test(value)),
   );
-  let amount = take(named('amount'));
+  const paidOut = find(
+    (name, value) => COLUMN_NAMES.outflow.test(name) && isAmountOrEmpty(value),
+  );
+  const paidIn = find(
+    (name, value) =>
+      name !== paidOut &&
+      COLUMN_NAMES.inflow.test(name) &&
+      isAmountOrEmpty(value),
+  );
+  let amount = named('amount');
   let outflow: string | null = null;
   let inflow: string | null = null;
-  if (amount == null) {
-    const paidOut = find(
-      (name, value) =>
-        COLUMN_NAMES.outflow.test(name) && isAmountOrEmpty(value),
-    );
-    const paidIn = find(
-      (name, value) =>
-        name !== paidOut &&
-        COLUMN_NAMES.inflow.test(name) &&
-        isAmountOrEmpty(value),
-    );
-    if (paidOut != null && paidIn != null) {
-      outflow = take(paidOut);
-      inflow = take(paidIn);
-    } else {
-      amount = take(find((_name, value) => /^-?[.,\d]+$/.test(value)));
-    }
+  // "Debit amount" beside "Credit amount" is only half of the payments
+  const isHalf = amount === paidOut || amount === paidIn;
+  if (paidOut != null && paidIn != null && (amount == null || isHalf)) {
+    amount = null;
+    outflow = take(paidOut);
+    inflow = take(paidIn);
+  } else {
+    amount = take(amount ?? find((_name, value) => /^-?[.,\d]+$/.test(value)));
   }
   const category = take(named('category'));
   const notesByName = named('notes');
   const payee = take(
-    named('payee') ?? find(name => name !== notesByName) ?? find(() => true),
+    named('payee') ??
+      find(name => DETAILS.test(name)) ??
+      find(name => name !== notesByName && !NOT_WORDS.test(name)) ??
+      find(() => true),
   );
   const notes =
-    take(notesByName !== payee ? notesByName : null) ?? take(find(() => true));
+    take(notesByName !== payee ? notesByName : null) ??
+    take(find(name => !NOT_WORDS.test(name)) ?? find(() => true));
   const inOut = find(() => true);
 
   return {

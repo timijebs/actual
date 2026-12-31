@@ -3,6 +3,7 @@ import { Trans } from 'react-i18next';
 import {
   Example,
   GuideLink,
+  InNigeria,
   More,
   OnComputer,
   OnPhone,
@@ -20,7 +21,7 @@ export function ImportFile() {
         <Trans>
           Your bank&apos;s website lets you download your payments as a file.
           Take <strong>OFX</strong> or <strong>QFX</strong> if you can, or else{' '}
-          <strong>CSV</strong>. Not a PDF.
+          <strong>CSV</strong> or <strong>Excel</strong>. Not a PDF.
         </Trans>
       </P>
       <OnComputer>
@@ -70,6 +71,30 @@ export function ImportFile() {
           </li>
         </Steps>
       </OnPhone>
+      <InNigeria>
+        <More title={<Trans>Banks in Nigeria</Trans>}>
+          <Points>
+            <li>
+              <Trans>
+                <strong>Kuda:</strong> tap your profile picture, then Statements
+                &amp; Reports. Pick the dates and Excel. It comes by email.
+              </Trans>
+            </li>
+            <li>
+              <Trans>
+                <strong>GTBank:</strong> in internet banking, open My Account,
+                then Account Statement. Export it as Excel.
+              </Trans>
+            </li>
+            <li>
+              <Trans>
+                <strong>Only a PDF?</strong> OPay sends one, for example. Type
+                those payments for now.
+              </Trans>
+            </li>
+          </Points>
+        </More>
+      </InNigeria>
       <More title={<Trans>Something looks wrong</Trans>}>
         <OnPhone>
           <P>
@@ -90,7 +115,7 @@ export function ImportFile() {
           <li>
             <Trans>
               <strong>Names or amounts missing:</strong> say which column holds
-              what, under <strong>CSV fields</strong>.
+              what, under <strong>Columns</strong>.
             </Trans>
           </li>
           <li>

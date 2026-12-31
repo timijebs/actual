@@ -25,7 +25,10 @@ if (preview && process.env.VERCEL_ENV === 'production') {
   process.exit(0);
 }
 
-const pages = readdirSync(source).filter(name => name.endsWith('.html'));
+// Also the ones in folders, such as ng/index.html
+const pages = readdirSync(source, { recursive: true }).filter(name =>
+  name.endsWith('.html'),
+);
 const read = name => readFileSync(join(source, name), 'utf8');
 const unfinished = pages.filter(name => read(name).includes('to-fill'));
 if (unfinished.length > 0 && !preview) {

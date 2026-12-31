@@ -1,0 +1,59 @@
+import {
+  GW_COUNTRIES,
+  readCountry,
+} from '@actual-app/core/shared/guapwise-country';
+import type { GwCountry } from '@actual-app/core/shared/guapwise-country';
+
+const KEY = 'guapwise-country';
+
+/** What a country changes for someone who starts there. */
+const COUNTRIES: Record<
+  GwCountry,
+  { locale: string; timeZones: string[]; currency: string }
+> = {
+  NG: { locale: 'en-NG', timeZones: ['Africa/Lagos'], currency: 'NGN' },
+};
+
+export function countryDetails(country: GwCountry) {
+  return COUNTRIES[country];
+}
+
+/**
+ * A home page made for a country opens the app with its code: /?country=ng.
+ * This device remembers it, for the budget someone starts there later. The
+ * other home page's demo (/?demo) forgets it again.
+ */
+export function rememberCountryFromAddress() {
+  const url = new URL(window.location.href);
+  const asked = url.searchParams.get('country');
+  if (asked === null && !url.searchParams.has('demo')) {
+    return;
+  }
+  const country = readCountry(asked);
+  if (country) {
+    window.localStorage.setItem(KEY, country);
+  } else {
+    window.localStorage.removeItem(KEY);
+  }
+  if (asked !== null) {
+    url.searchParams.delete('country');
+    window.history.replaceState(window.history.state, '', url);
+  }
+}
+
+/**
+ * The country whose touches a new budget or the demo gets: the one the home
+ * page asked for, or else the one this device's clock is set to. Phones in
+ * Nigeria are often in American English, so the language says nothing.
+ */
+export function currentCountry(
+  timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
+): GwCountry | null {
+  return (
+    readCountry(window.localStorage.getItem(KEY)) ??
+    GW_COUNTRIES.find(country =>
+      COUNTRIES[country].timeZones.includes(timeZone),
+    ) ??
+    null
+  );
+}

@@ -21,6 +21,7 @@ import {
   createBudget,
   loadBudget,
 } from '#budgetfiles/budgetfilesSlice';
+import { rememberCountryFromAddress } from '#components/guapwise/country';
 import {
   DEMO_BUDGET_ID,
   rememberDemo,
@@ -78,6 +79,7 @@ function AppInner() {
       return;
     }
     isInitialized.current = true;
+    rememberCountryFromAddress();
     const isDemoAskedFor = startsInDemo();
 
     const maybeUpdate = async <T,>(cb?: () => T): Promise<T | void> => {

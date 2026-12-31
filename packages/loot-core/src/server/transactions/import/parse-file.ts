@@ -5,6 +5,7 @@ import * as fs from '#platform/server/fs';
 import { logger } from '#platform/server/log';
 import { looselyParseAmount } from '#shared/util';
 
+import { ExcelError, readExcelPayments } from './guapwise-excel';
 import { ofx2json } from './ofx2json';
 import { qif2json } from './qif2json';
 import { xmlCAMT2json } from './xmlcamt2json';
@@ -127,6 +128,9 @@ export async function parseFile(
       case '.csv':
       case '.tsv':
         return parseCSV(filepath, options);
+      case '.xlsx':
+      case '.xls':
+        return parseExcel(filepath);
       case '.ofx':
       case '.qfx':
         return parseOFX(filepath, options);
@@ -201,6 +205,30 @@ async function parseCSV(
   }
 
   return { errors, transactions: data };
+}
+
+/** GuapWise: gives the same lines as a CSV with the columns' names on top. */
+async function parseExcel(filepath: string): Promise<ParseFileResult> {
+  try {
+    const bytes = await fs.readFile(filepath, 'binary');
+    return {
+      errors: [],
+      transactions: await readExcelPayments(bytes, decodeBytes),
+    };
+  } catch (err) {
+    return {
+      errors: [
+        {
+          message:
+            err instanceof ExcelError
+              ? err.message
+              : 'This Excel file could not be read. Save it as CSV and choose that one.',
+          internal: err.stack,
+        },
+      ],
+      transactions: [],
+    };
+  }
 }
 
 async function parseQIF(

@@ -17,11 +17,15 @@ async function setup() {
 
   let storedGlobalPrefs: GlobalPrefs = {};
   let globalLoads = 0;
+  let whileClosing: (() => Promise<unknown>) | undefined;
   let releaseFirstLoad: (() => void) | undefined;
 
   initServer({
     'load-prefs': async () => ({ id: 'my-budget' }),
-    'close-budget': async () => 'ok',
+    'close-budget': async () => {
+      await whileClosing?.();
+      return 'ok';
+    },
     'preferences/get': async () => ({}),
     'save-global-prefs': async prefs => {
       storedGlobalPrefs = { ...storedGlobalPrefs, ...prefs };
@@ -45,6 +49,9 @@ async function setup() {
     loadPrefs,
     saveGlobalPrefs,
     closeBudget,
+    doWhileClosing: (action: () => Promise<unknown>) => {
+      whileClosing = action;
+    },
     waitForFirstLoad: () => vi.waitFor(() => expect(globalLoads).toBe(1)),
     releaseFirstLoad: () => releaseFirstLoad?.(),
   };
@@ -63,6 +70,25 @@ describe('prefsSlice', () => {
     await store.dispatch(closeBudget());
     server.releaseFirstLoad();
     await loading;
+
+    expect(store.getState().prefs.local.id).toBeUndefined();
+  });
+
+  it('stays closed when settings are asked for while a budget closes', async () => {
+    const { store, loadPrefs, closeBudget, ...server } = await setup();
+    store.dispatch({
+      type: 'prefs/setPrefs',
+      payload: { local: { id: 'my-budget' }, global: {}, synced: {} },
+    });
+
+    // A sync that ends just then loads the settings again
+    server.doWhileClosing(async () => {
+      const loading = store.dispatch(loadPrefs());
+      await server.waitForFirstLoad();
+      server.releaseFirstLoad();
+      await loading;
+    });
+    await store.dispatch(closeBudget());
 
     expect(store.getState().prefs.local.id).toBeUndefined();
   });

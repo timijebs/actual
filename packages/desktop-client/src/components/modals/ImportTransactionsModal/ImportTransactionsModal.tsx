@@ -58,6 +58,7 @@ import { MultiplierOption } from './MultiplierOption';
 import { Transaction } from './Transaction';
 import {
   applyFieldMappings,
+  BANK_FILES,
   doMappingsFit,
   filterByStartDate,
   guessDateFormat,
@@ -97,9 +98,12 @@ function getFileType(filepath: string): string {
   const m = filepath.match(/\.([^.]*)$/);
   if (!m) return 'ofx';
   const rawType = m[1].toLowerCase();
-  if (rawType === 'tsv') return 'csv';
+  // GuapWise: an Excel file arrives as the same named columns as a CSV
+  if (rawType === 'tsv' || isExcelFile(filepath)) return 'csv';
   return rawType;
 }
+
+const isExcelFile = (filepath: string) => /\.xlsx?$/i.test(filepath);
 
 const readableTypes = ['csv', 'qif', 'ofx', 'qfx', 'xml'];
 
@@ -357,7 +361,11 @@ export function ImportTransactionsModal({
       );
 
       let betterDelimiter: string | null = null;
-      if (filetype === 'csv' && !hasChosenDelimiterRef.current) {
+      if (
+        filetype === 'csv' &&
+        !isExcelFile(filename) &&
+        !hasChosenDelimiterRef.current
+      ) {
         const firstLine = parsedTransactions[0] as
           | Record<string, unknown>
           | undefined;
@@ -549,7 +557,7 @@ export function ImportTransactionsModal({
       filters: [
         {
           name: 'Financial Files',
-          extensions: ['qif', 'ofx', 'qfx', 'csv', 'tsv', 'xml'],
+          extensions: BANK_FILES,
         },
       ],
     });
@@ -1027,7 +1035,7 @@ export function ImportTransactionsModal({
             mappings={fieldMappings || undefined}
             splitMode={splitMode}
             inOutMode={inOutMode}
-            hasHeaderRow={hasHeaderRow}
+            hasHeaderRow={hasHeaderRow || isExcelFile(filename)}
           />
         </View>
       )}
@@ -1126,113 +1134,124 @@ export function ImportTransactionsModal({
             {/* CSV Options */}
             {filetype === 'csv' && (
               <View style={{ marginLeft: isNarrowWidth ? 0 : 10, gap: 5 }}>
-                <SectionLabel title={t('CSV OPTIONS')} />
-                <label
-                  htmlFor="csv-delimiter-select"
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'row',
-                    gap: 5,
-                    alignItems: 'baseline',
-                  }}
-                >
-                  <Trans>Delimiter:</Trans>
-                  <Select
-                    id="csv-delimiter-select"
-                    options={[
-                      [',', ','],
-                      [';', ';'],
-                      ['|', '|'],
-                      ['\t', 'tab'],
-                      ['~', '~'],
-                    ]}
-                    value={delimiter}
-                    onChange={value => {
-                      hasChosenDelimiterRef.current = true;
-                      setDelimiter(value);
-                    }}
-                    style={{ width: 50 }}
-                  />
-                </label>
-                <label
-                  htmlFor="csv-encoding-select"
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'row',
-                    gap: 5,
-                    alignItems: 'baseline',
-                  }}
-                >
-                  <Trans>Encoding:</Trans>
-                  <Select
-                    id="csv-encoding-select"
-                    options={[
-                      ['auto', t('Auto (detect)')],
-                      ['utf-8', t('UTF-8')],
-                      ['utf-16le', t('UTF-16 LE')],
-                      ['utf-16be', t('UTF-16 BE')],
-                      ['windows-1252', t('Windows-1252')],
-                      ['windows-1250', t('Windows-1250')],
-                      ['iso-8859-2', t('ISO-8859-2')],
-                    ]}
-                    value={csvEncoding}
-                    onChange={value => {
-                      setCsvEncoding(value);
-                    }}
-                    style={{ width: 130 }}
-                  />
-                </label>
-                <label
-                  htmlFor="csv-skip-start-lines"
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'row',
-                    gap: 5,
-                    alignItems: 'baseline',
-                  }}
-                >
-                  <Trans>Skip start lines:</Trans>
-                  <Input
-                    id="csv-skip-start-lines"
-                    type="number"
-                    value={skipStartLines}
-                    min="0"
-                    step="1"
-                    onChangeValue={value => {
-                      setSkipStartLines(Math.abs(parseInt(value, 10) || 0));
-                    }}
-                    style={{ width: 50 }}
-                  />
-                </label>
-                <label
-                  htmlFor="csv-skip-end-lines"
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'row',
-                    gap: 5,
-                    alignItems: 'baseline',
-                  }}
-                >
-                  <Trans>Skip end lines:</Trans>
-                  <Input
-                    id="csv-skip-end-lines"
-                    type="number"
-                    value={skipEndLines}
-                    min="0"
-                    step="1"
-                    onChangeValue={value => {
-                      setSkipEndLines(Math.abs(parseInt(value, 10) || 0));
-                    }}
-                    style={{ width: 50 }}
-                  />
-                </label>
-                <CheckboxToggle
-                  id="form_has_header"
-                  checked={hasHeaderRow}
-                  onChange={setHasHeaderRow}
-                >
-                  <Trans>File has header row</Trans>
-                </CheckboxToggle>
+                <SectionLabel
+                  title={
+                    isExcelFile(filename)
+                      ? t('IMPORT OPTIONS')
+                      : t('CSV OPTIONS')
+                  }
+                />
+                {!isExcelFile(filename) && (
+                  <>
+                    {' '}
+                    <label
+                      htmlFor="csv-delimiter-select"
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'row',
+                        gap: 5,
+                        alignItems: 'baseline',
+                      }}
+                    >
+                      <Trans>Delimiter:</Trans>
+                      <Select
+                        id="csv-delimiter-select"
+                        options={[
+                          [',', ','],
+                          [';', ';'],
+                          ['|', '|'],
+                          ['\t', 'tab'],
+                          ['~', '~'],
+                        ]}
+                        value={delimiter}
+                        onChange={value => {
+                          hasChosenDelimiterRef.current = true;
+                          setDelimiter(value);
+                        }}
+                        style={{ width: 50 }}
+                      />
+                    </label>
+                    <label
+                      htmlFor="csv-encoding-select"
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'row',
+                        gap: 5,
+                        alignItems: 'baseline',
+                      }}
+                    >
+                      <Trans>Encoding:</Trans>
+                      <Select
+                        id="csv-encoding-select"
+                        options={[
+                          ['auto', t('Auto (detect)')],
+                          ['utf-8', t('UTF-8')],
+                          ['utf-16le', t('UTF-16 LE')],
+                          ['utf-16be', t('UTF-16 BE')],
+                          ['windows-1252', t('Windows-1252')],
+                          ['windows-1250', t('Windows-1250')],
+                          ['iso-8859-2', t('ISO-8859-2')],
+                        ]}
+                        value={csvEncoding}
+                        onChange={value => {
+                          setCsvEncoding(value);
+                        }}
+                        style={{ width: 130 }}
+                      />
+                    </label>
+                    <label
+                      htmlFor="csv-skip-start-lines"
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'row',
+                        gap: 5,
+                        alignItems: 'baseline',
+                      }}
+                    >
+                      <Trans>Skip start lines:</Trans>
+                      <Input
+                        id="csv-skip-start-lines"
+                        type="number"
+                        value={skipStartLines}
+                        min="0"
+                        step="1"
+                        onChangeValue={value => {
+                          setSkipStartLines(Math.abs(parseInt(value, 10) || 0));
+                        }}
+                        style={{ width: 50 }}
+                      />
+                    </label>
+                    <label
+                      htmlFor="csv-skip-end-lines"
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'row',
+                        gap: 5,
+                        alignItems: 'baseline',
+                      }}
+                    >
+                      <Trans>Skip end lines:</Trans>
+                      <Input
+                        id="csv-skip-end-lines"
+                        type="number"
+                        value={skipEndLines}
+                        min="0"
+                        step="1"
+                        onChangeValue={value => {
+                          setSkipEndLines(Math.abs(parseInt(value, 10) || 0));
+                        }}
+                        style={{ width: 50 }}
+                      />
+                    </label>
+                    <CheckboxToggle
+                      id="form_has_header"
+                      checked={hasHeaderRow}
+                      onChange={setHasHeaderRow}
+                    >
+                      <Trans>File has header row</Trans>
+                    </CheckboxToggle>
+                  </>
+                )}
                 <CheckboxToggle
                   id="clear_on_import"
                   checked={clearOnImport}
@@ -1322,7 +1341,9 @@ export function ImportTransactionsModal({
               isNarrowWidth
                 ? t('Import a bank file')
                 : t('Import transactions') +
-                  (filetype ? ` (${filetype.toUpperCase()})` : '')
+                  (filetype
+                    ? ` (${isExcelFile(filename) ? 'EXCEL' : filetype.toUpperCase()})`
+                    : '')
             }
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
@@ -1388,7 +1409,9 @@ export function ImportTransactionsModal({
               }}
             >
               <Text style={{ maxWidth: 450, marginBottom: 15 }}>
-                {isReadableType ? (
+                {isExcelFile(filename) ? (
+                  error.message
+                ) : isReadableType ? (
                   <>
                     <Trans>
                       This file could not be read. Try another format from your
@@ -1399,8 +1422,8 @@ export function ImportTransactionsModal({
                 ) : (
                   <Trans>
                     GuapWise cannot read this sort of file. Download your
-                    payments from your bank as CSV, OFX, QFX, QIF or XML (CAMT).
-                    A PDF or a spreadsheet does not work.
+                    payments from your bank as Excel, CSV, OFX, QFX, QIF or XML
+                    (CAMT). A PDF does not work.
                   </Trans>
                 )}
               </Text>

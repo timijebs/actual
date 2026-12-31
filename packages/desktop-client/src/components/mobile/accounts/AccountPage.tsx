@@ -16,6 +16,7 @@ import { pressable } from '#components/guapwise/phone/ui';
 import { gw } from '#components/guapwise/tokens';
 import { useBankAccountStatus } from '#components/guapwise/useBankStatus';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
+import { BANK_FILES } from '#components/modals/ImportTransactionsModal/utils';
 import { MobilePageHeader, Page } from '#components/Page';
 import { useAccount } from '#hooks/useAccount';
 import { useSyncedPref } from '#hooks/useSyncedPref';
@@ -180,7 +181,7 @@ function AccountHeader({ account }: { readonly account: AccountEntity }) {
       filters: [
         {
           name: t('Financial files'),
-          extensions: ['qif', 'ofx', 'qfx', 'csv', 'tsv', 'xml'],
+          extensions: BANK_FILES,
         },
       ],
     });

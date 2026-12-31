@@ -8,6 +8,7 @@ import { render, renderHook } from '@testing-library/react';
 import { GUIDE_IDS, nextGuide } from './guideIds';
 import type { GuideId } from './guideIds';
 import { guidesForScreen } from './guidesForScreen';
+import { GuideCountry } from './GuideText';
 import { matchesSearch } from './matchesSearch';
 import { GUIDE_TARGETS, useShowMeSteps } from './showMe';
 import { useStuck } from './stuck';
@@ -50,6 +51,7 @@ const EMPHASIS = new Set([
   'OFX',
   'QFX',
   'CSV',
+  'Excel',
   'Import a file',
   'Add it',
   // Written with more words on the screen, or by the server
@@ -127,9 +129,10 @@ describe('the guides', () => {
 });
 
 describe.each([
-  { device: 'a computer', width: 1400 },
-  { device: 'a phone', width: 390 },
-])('a guide on $device', ({ width }) => {
+  { device: 'a computer', width: 1400, country: null },
+  { device: 'a phone', width: 390, country: null },
+  { device: 'a phone in Nigeria', width: 390, country: 'NG' as const },
+])('a guide on $device', ({ width, country }) => {
   const before = window.innerWidth;
   beforeEach(() => {
     window.innerWidth = width;
@@ -140,7 +143,12 @@ describe.each([
 
   function read(id: GuideId) {
     const Body = GUIDE_BODIES[id];
-    return render(<Body />, { wrapper: MemoryRouter }).container;
+    return render(
+      <GuideCountry value={country}>
+        <Body />
+      </GuideCountry>,
+      { wrapper: MemoryRouter },
+    ).container;
   }
   const countWords = (element: Element) =>
     [...element.childNodes]
@@ -169,6 +177,19 @@ describe.each([
     );
     expect(unknown).toEqual([]);
   });
+});
+
+it('Nigeria has lines of its own, for Nigeria only', () => {
+  const Body = GUIDE_BODIES['import-file'];
+  const read = (country: 'NG' | null) =>
+    render(
+      <GuideCountry value={country}>
+        <Body />
+      </GuideCountry>,
+      { wrapper: MemoryRouter },
+    ).container.textContent;
+  expect(read('NG')).toContain('Kuda');
+  expect(read(null)).not.toContain('Kuda');
 });
 
 describe('Show me', () => {

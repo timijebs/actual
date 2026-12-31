@@ -1,7 +1,9 @@
+import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
+import type { GwCountry } from '@actual-app/core/shared/guapwise-country';
 import { css } from '@emotion/css';
 
 import { Link } from '#components/common/Link';
@@ -170,6 +172,14 @@ export function OnComputer({ children }: { children: ReactNode }) {
 export function OnPhone({ children }: { children: ReactNode }) {
   const { isNarrowWidth } = useResponsive();
   return isNarrowWidth ? children : null;
+}
+
+/** The country the open budget belongs to, going by its currency. */
+export const GuideCountry = createContext<GwCountry | null>(null);
+
+/** Something that only holds in Nigeria. */
+export function InNigeria({ children }: { children: ReactNode }) {
+  return useContext(GuideCountry) === 'NG' ? children : null;
 }
 
 const linkClass = css({

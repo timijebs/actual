@@ -46,6 +46,23 @@ export function dropPrefsBeingLoaded() {
   closedBudgets++;
 }
 
+let closingBudgets = 0;
+
+/**
+ * Runs what closes a budget. Settings asked for meanwhile, by a sync that
+ * just ended for example, are still that budget's: they are dropped too.
+ */
+export async function whileBudgetCloses(close: () => Promise<unknown>) {
+  dropPrefsBeingLoaded();
+  closingBudgets++;
+  try {
+    await close();
+  } finally {
+    closingBudgets--;
+    dropPrefsBeingLoaded();
+  }
+}
+
 export const loadPrefs = createAppAsyncThunk(
   `${sliceName}/loadPrefs`,
   async (_, { dispatch, getState }) => {
@@ -69,7 +86,7 @@ export const loadPrefs = createAppAsyncThunk(
       ]);
     } while (savesBeforeLoad !== globalPrefsSaveCount);
 
-    if (closedBeforeLoad !== closedBudgets) {
+    if (closingBudgets > 0 || closedBeforeLoad !== closedBudgets) {
       return prefs;
     }
 

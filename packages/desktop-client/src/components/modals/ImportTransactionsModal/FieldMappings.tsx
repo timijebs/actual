@@ -54,7 +54,7 @@ export function FieldMappings({
 
   return (
     <View>
-      <SectionLabel title={t('CSV FIELDS')} />
+      <SectionLabel title={t('COLUMNS')} />
       <SpaceBetween gap={10} style={{ marginTop: 5, alignItems: 'flex-start' }}>
         <View style={fieldStyle}>
           <SubLabel title={t('Date')} />

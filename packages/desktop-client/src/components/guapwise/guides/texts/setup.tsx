@@ -2,6 +2,7 @@ import { Trans } from 'react-i18next';
 
 import {
   GuideLink,
+  InNigeria,
   More,
   OnComputer,
   OnPhone,
@@ -110,6 +111,13 @@ export function BringTransactions() {
       <P>
         <Trans>Three ways to get your payments in. You can mix them.</Trans>
       </P>
+      <InNigeria>
+        <P>
+          <Trans>
+            Nigerian banks cannot be linked yet, only banks in Europe.
+          </Trans>
+        </P>
+      </InNigeria>
       <OnComputer>
         <Points>
           <li>

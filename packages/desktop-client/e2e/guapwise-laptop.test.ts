@@ -323,3 +323,48 @@ test('the home page leads into a demo, and out of it', async ({ browser }) => {
   await expect(unassigned()).toBeVisible({ timeout: 30_000 });
   await expect(note).toBeHidden();
 });
+
+test('in Nigeria: a demo and a new budget in naira, with an Excel statement', async ({
+  browser,
+}) => {
+  ({ page, problems } = await openApp(browser, 'laptop'));
+  await page.goto('/?country=ng&demo');
+  await expect(unassigned()).toContainText('12,500', { timeout: 30_000 });
+  await expect(available('🏠 Rent')).toContainText('700,000');
+
+  await page.getByRole('button', { name: 'Start my own' }).click();
+  await page.getByRole('button', { name: 'Start a new budget' }).click();
+  await expect(assigned('🤝 Ajo')).toContainText('0.00', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Not now' }).first().click();
+
+  await page.getByRole('button', { name: 'Add account' }).first().click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Bank');
+  await page.getByRole('textbox', { name: 'Balance' }).fill('0');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  const account = new AccountPage(page);
+  await expect(account.accountBalance).toContainText('0.00');
+
+  // The table many banks send under the name of an Excel file
+  const rows = [
+    ['Account statement'],
+    ['Trans. Date', 'Debits', 'Credits', 'Remarks'],
+    ['01-Jan-2017', '', '480,000.00', 'Salary'],
+    ['01-Jan-2017', '26.88', '', 'Transfer fee'],
+    ['Total', '26.88', '480,000.00', ''],
+  ];
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: 'statement.xls',
+    mimeType: 'application/vnd.ms-excel',
+    buffer: Buffer.from(
+      `<table>${rows
+        .map(cells => `<tr><td>${cells.join('</td><td>')}</td></tr>`)
+        .join('')}</table>`,
+    ),
+  });
+  await page.getByRole('button', { name: 'Import 2 transactions' }).click();
+  await expect(account.accountBalance).toContainText('479,973.12');
+});

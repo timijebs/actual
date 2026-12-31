@@ -1,11 +1,20 @@
 import type { StarterSetup } from '@actual-app/core/server/budgetfiles/guapwise-starter';
+import type { GwCountry } from '@actual-app/core/shared/guapwise-country';
 import { t } from 'i18next';
+
+import { countryDetails, currentCountry } from './country';
 
 /**
  * What a new budget opens with: the twelve categories the guides use as their
  * example, and dates and amounts written the way this browser writes them.
  */
-export function starterSetup(locale: string = navigator.language) {
+export function starterSetup(
+  locale: string = navigator.language,
+  country: GwCountry | null = currentCountry(),
+): StarterSetup {
+  if (country === 'NG') {
+    return nigerianSetup();
+  }
   return {
     groups: [
       {
@@ -37,7 +46,58 @@ export function starterSetup(locale: string = navigator.language) {
       },
     ],
     prefs: formatsFor(locale),
-  } satisfies StarterSetup;
+  };
+}
+
+/** The same start in Nigeria: naira, and what a month costs there. */
+function nigerianSetup(): StarterSetup {
+  const { locale, currency } = countryDetails('NG');
+  return {
+    groups: [
+      {
+        name: t('Bills'),
+        categories: [
+          t('🏠 Rent'),
+          t('💡 Light and fuel'),
+          t('📱 Airtime and data'),
+          t('🏦 Bank charges'),
+        ],
+      },
+      {
+        name: t('Everyday'),
+        categories: [
+          t('🛒 Foodstuff'),
+          t('🚌 Transport'),
+          t('🍛 Eating out'),
+          t('🎈 Personal'),
+        ],
+      },
+      {
+        name: t('Family and friends'),
+        categories: [
+          t('👪 Family support'),
+          t('🙏 Giving'),
+          t('🎊 Parties and aso ebi'),
+        ],
+      },
+      {
+        name: t('Later'),
+        categories: [t('☔ Emergency fund'), t('🤝 Ajo'), t('🔧 Repairs')],
+      },
+    ],
+    prefs: {
+      ...formatsFor(locale),
+      defaultCurrencyCode: currency,
+      currencySymbolPosition: 'before',
+    },
+  };
+}
+
+/** How the demo writes dates and amounts: the country's way, if it has one. */
+export function demoFormats(country: GwCountry | null = currentCountry()) {
+  return formatsFor(
+    country ? countryDetails(country).locale : navigator.language,
+  );
 }
 
 /** The nearest of the formats in Settings. Left out: the app's own default. */
