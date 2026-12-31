@@ -3,6 +3,7 @@
 import { aqlQuery } from '#server/aql';
 import { createAllBudgets } from '#server/budget/base';
 import { getCategoryNeeds } from '#server/budget/guapwise-auto-assign';
+import { getPaidScheduleIds } from '#server/budget/guapwise-scheduled-bills';
 import * as db from '#server/db';
 import { app as forecastApp } from '#server/forecast/app';
 import {
@@ -508,12 +509,15 @@ export async function listBills(
     q('schedules').filter({ completed: false }).select('*'),
   );
   const bills = [];
+  const paid = await getPaidScheduleIds(data as ScheduleEntity[]);
   for (const schedule of data as ScheduleEntity[]) {
     if (planIds.has(schedule.id)) continue;
     if (context.accounts.get(schedule._account)?.isHidden) continue;
     const { date: dateCond } = extractScheduleConds(schedule._conditions);
     const dates = new Set<string>();
-    if (schedule.next_date <= end) dates.add(schedule.next_date);
+    if (schedule.next_date <= end && !paid.has(schedule.id)) {
+      dates.add(schedule.next_date);
+    }
     if (dateCond && scheduleIsRecurring(dateCond)) {
       for (const date of getOccurrencesBetween(
         dateCond,

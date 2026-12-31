@@ -18,6 +18,7 @@ import type { TransObjectLiteral } from '@actual-app/core/types/util';
 import { format as formatDate } from 'date-fns';
 import { t } from 'i18next';
 
+import { useAccountFormat, useFx } from '#components/guapwise/useCurrency';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
@@ -43,13 +44,12 @@ export function ReconcilingMessage({
     useSheetValue<'account', 'balanceCleared'>(
       bindings.accountBalanceCleared(accountId),
     ) ?? 0;
-  const format = useFormat();
+  const format = useAccountFormat(accountId);
   const targetDiff = targetBalance - cleared;
 
-  const clearedBalance = format(cleared, 'financial');
-  const bankBalance = format(targetBalance, 'financial');
-  const difference =
-    (targetDiff > 0 ? '+' : '') + format(targetDiff, 'financial');
+  const clearedBalance = format(cleared);
+  const bankBalance = format(targetBalance);
+  const difference = (targetDiff > 0 ? '+' : '') + format(targetDiff);
 
   return (
     <View
@@ -145,6 +145,8 @@ export function ReconcileMenu({
   });
   const lastSyncedBalance = account.balance_current;
   const format = useFormat();
+  const inAccountCurrency = useAccountFormat(account.id);
+  const isForeign = useFx().currencyOf(account.id) != null;
   const dateFormat = useDateFormat() || 'MM/dd/yyyy';
   const locale = useLocale();
 
@@ -157,9 +159,13 @@ export function ReconcileMenu({
   useEffect(() => {
     if (clearedBalance != null) {
       exactAmount.current = clearedBalance;
-      setInputValue(format(clearedBalance, 'financial'));
+      setInputValue(
+        isForeign
+          ? format.forEdit(clearedBalance)
+          : format(clearedBalance, 'financial'),
+      );
     }
-  }, [clearedBalance, format]);
+  }, [clearedBalance, format, isForeign]);
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -201,12 +207,16 @@ export function ReconcileMenu({
           <View>
             <Text style={{ margin: '0 6px 8px 0', textAlign: 'right' }}>
               <Trans>Last Balance from Bank: </Trans>
-              {format(lastSyncedBalance, 'financial')}
+              {inAccountCurrency(lastSyncedBalance)}
             </Text>
             <Button
               onPress={() => {
                 exactAmount.current = lastSyncedBalance;
-                setInputValue(format(lastSyncedBalance, 'financial'));
+                setInputValue(
+                  isForeign
+                    ? format.forEdit(lastSyncedBalance)
+                    : format(lastSyncedBalance, 'financial'),
+                );
               }}
               style={{ marginBottom: 7 }}
             >

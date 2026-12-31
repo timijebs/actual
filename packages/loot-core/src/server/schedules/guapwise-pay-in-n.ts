@@ -613,6 +613,27 @@ export async function createPayInNPlan(
   return scheduleId;
 }
 
+/** When two payments are merged, the plan follows the one that stays. */
+export async function movePayInNPayment(fromId: string, toId: string) {
+  const rows = await db.all<{ id: string; value: string | null }>(
+    `SELECT id, value FROM preferences WHERE id LIKE '${PLAN_PREF}%'`,
+  );
+  for (const row of rows) {
+    const plan = readPayInNPlan(row.value);
+    if (plan && [plan.firstPaymentId, plan.purchaseId].includes(fromId)) {
+      const moved = (id: string | null) => (id === fromId ? toId : id);
+      await savePref(
+        row.id,
+        JSON.stringify({
+          ...plan,
+          firstPaymentId: moved(plan.firstPaymentId),
+          purchaseId: moved(plan.purchaseId),
+        }),
+      );
+    }
+  }
+}
+
 async function planStatus(
   id: string,
   plan: PayInNPlan,

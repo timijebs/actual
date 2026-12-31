@@ -90,7 +90,13 @@ export async function createSingleTimeScheduleFromTransaction(
           value: {
             start: repeat.start,
             ...REPEATS[repeat.choice],
-            patterns: [],
+            // Paid on the 31st: on 28 February, then on 31 March again
+            patterns:
+              REPEATS[repeat.choice].frequency === 'monthly' &&
+              monthUtils.getDay(transaction.date) >
+                monthUtils.getDay(repeat.start)
+                ? [{ type: 'day', value: monthUtils.getDay(transaction.date) }]
+                : [],
             skipWeekend: false,
             weekendSolveMode: 'after',
             endMode: 'never',

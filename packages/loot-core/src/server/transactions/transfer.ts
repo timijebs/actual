@@ -4,6 +4,7 @@ import { tidyPayeeName } from '#shared/guapwise-smart-sync';
 import * as monthUtils from '#shared/months';
 
 import {
+  accountCurrency,
   isForeignAccount,
   transferAmountFor,
 } from './guapwise-transfer-currency';
@@ -244,7 +245,8 @@ export async function onBankEntryRemoved(transaction) {
  * currencies. A change typed in the budget's currency (euros sent) moves
  * the other side to that day's rate; a change typed in the other currency
  * (naira received) is a correction of that side only, so the euros stay.
- * Other edits (a note, a date) leave both amounts alone. Undefined means
+ * Other edits (a note, a date) leave both amounts alone, unless the transfer
+ * now goes to an account in another currency than before. Undefined means
  * "leave it"; null means the accounts share a currency.
  */
 async function crossCurrencyAmount(transaction, transferredAccount, changed) {
@@ -255,6 +257,14 @@ async function crossCurrencyAmount(transaction, transferredAccount, changed) {
     transaction.date,
   );
   if (otherAmount == null) return null;
+  const other = await db.getTransaction(transaction.transfer_id);
+  if (other && other.account !== transferredAccount) {
+    const [before, after] = await Promise.all([
+      accountCurrency(other.account),
+      accountCurrency(transferredAccount),
+    ]);
+    if (before?.code !== after?.code) return otherAmount;
+  }
   const amountChanged = !changed || 'amount' in changed || 'account' in changed;
   if (!amountChanged || (await isForeignAccount(transaction.account))) {
     return undefined;

@@ -3,7 +3,6 @@ import type { FormEvent, RefObject } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { send } from '@actual-app/core/platform/client/connection';
-import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
 import { getScheduledAmount } from '@actual-app/core/shared/schedules';
 import {
@@ -13,8 +12,6 @@ import {
 } from '@actual-app/core/shared/util';
 import type {
   RecurConfig,
-  RecurPattern,
-  RuleActionEntity,
   RuleConditionEntity,
   ScheduleEntity,
 } from '@actual-app/core/types/models';
@@ -26,41 +23,15 @@ import { aqlQuery } from '#queries/aqlQuery';
 
 import { CategorySelect } from './CategorySelect';
 import { GwPopover } from './GwPopover';
+import {
+  actionValue,
+  changedDateValue,
+  repeatKeyFor,
+  withActionValue,
+} from './scheduledPayment';
+import type { RepeatKey } from './scheduledPayment';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw } from './tokens';
-
-type RepeatKey =
-  | 'never'
-  | 'weekly'
-  | 'every-other-week'
-  | 'twice-a-month'
-  | 'every-4-weeks'
-  | 'monthly'
-  | 'every-other-month'
-  | 'every-3-months'
-  | 'every-4-months'
-  | 'twice-a-year'
-  | 'yearly'
-  | 'every-other-year'
-  | 'custom';
-
-const PRESETS: Array<{
-  key: Exclude<RepeatKey, 'never' | 'custom'>;
-  frequency: RecurConfig['frequency'];
-  interval: number;
-}> = [
-  { key: 'weekly', frequency: 'weekly', interval: 1 },
-  { key: 'every-other-week', frequency: 'weekly', interval: 2 },
-  { key: 'twice-a-month', frequency: 'monthly', interval: 1 },
-  { key: 'every-4-weeks', frequency: 'weekly', interval: 4 },
-  { key: 'monthly', frequency: 'monthly', interval: 1 },
-  { key: 'every-other-month', frequency: 'monthly', interval: 2 },
-  { key: 'every-3-months', frequency: 'monthly', interval: 3 },
-  { key: 'every-4-months', frequency: 'monthly', interval: 4 },
-  { key: 'twice-a-year', frequency: 'monthly', interval: 6 },
-  { key: 'yearly', frequency: 'yearly', interval: 1 },
-  { key: 'every-other-year', frequency: 'yearly', interval: 2 },
-];
 
 type LoadedSchedule = ScheduleEntity & {
   _payee: string | null;
@@ -126,6 +97,7 @@ function ScheduledTransactionEditor({
   const [date, setDate] = useState('');
   const [repeat, setRepeat] = useState<RepeatKey>('never');
   const [payeeName, setPayeeName] = useState('');
+  const shownPayee = payees.find(p => p.id === schedule?._payee)?.name ?? '';
   const [category, setCategory] = useState('');
   const [memo, setMemo] = useState('');
   const [outflow, setOutflow] = useState('');
@@ -178,7 +150,10 @@ function ScheduledTransactionEditor({
 
     let payeeId: string | null = null;
     const trimmed = payeeName.trim();
-    if (trimmed) {
+    if (trimmed === shownPayee.trim()) {
+      // Another payee can have the same name as the account of a transfer
+      payeeId = schedule._payee;
+    } else if (trimmed) {
       const existing = payees.find(
         p => p.name.toLowerCase() === trimmed.toLowerCase(),
       );
@@ -187,14 +162,24 @@ function ScheduledTransactionEditor({
         : await send('payee-create', { name: trimmed });
     }
 
+    const dateValue = changedDateValue({
+      repeat,
+      date,
+      current: schedule._date,
+      nextDate: schedule.next_date,
+    });
+    const oldDate = schedule._conditions.find(cond => cond.field === 'date');
+
     const conditions: RuleConditionEntity[] = [
       { op: 'is', field: 'payee', value: payeeId ?? '' },
       { op: 'is', field: 'account', value: account },
-      {
-        op: 'isapprox',
-        field: 'date',
-        value: dateValueFor(repeat, date, schedule._date),
-      },
+      dateValue == null && oldDate
+        ? oldDate
+        : {
+            op: 'isapprox',
+            field: 'date',
+            value: dateValue ?? schedule._date,
+          },
       isAmountChanged
         ? {
             op: schedule._amountOp === 'is' ? 'is' : 'isapprox',
@@ -212,23 +197,18 @@ function ScheduledTransactionEditor({
       await send('schedule/update', {
         schedule: { id: schedule.id },
         conditions,
-        resetNextDate: true,
+        // Otherwise a late bill would move to its next date unpaid
+        resetNextDate: dateValue != null,
       });
       // Category and memo live on the schedule's rule, as its actions.
       const rule = await send('rule-get', { id: schedule.rule });
       if (rule) {
-        const kept = rule.actions.filter(
-          action =>
-            !(
-              action.op === 'set' &&
-              (action.field === 'category' || action.field === 'notes')
-            ),
+        const actions = withActionValue(
+          withActionValue(rule.actions, 'category', category),
+          'notes',
+          memo.trim(),
         );
-        const added = [
-          category && { op: 'set', field: 'category', value: category },
-          memo.trim() && { op: 'set', field: 'notes', value: memo.trim() },
-        ].filter(Boolean) as RuleActionEntity[];
-        await send('rule-update', { ...rule, actions: [...kept, ...added] });
+        await send('rule-update', { ...rule, actions });
       }
       close();
     } catch {
@@ -468,65 +448,4 @@ function linkClass(color: string) {
 function readAmount(text: string) {
   const amount = currencyToAmount(text.trim());
   return amount == null ? 0 : amountToInteger(Math.abs(amount));
-}
-
-function actionValue(actions: RuleActionEntity[], field: string) {
-  const action = actions.find(
-    a => a.op === 'set' && 'field' in a && a.field === field,
-  );
-  return action && 'value' in action && typeof action.value === 'string'
-    ? action.value
-    : '';
-}
-
-function repeatKeyFor(dateValue: string | RecurConfig): RepeatKey {
-  if (typeof dateValue === 'string') return 'never';
-  const interval = dateValue.interval ?? 1;
-  const patterns = dateValue.patterns ?? [];
-  if (
-    dateValue.frequency === 'monthly' &&
-    interval === 1 &&
-    patterns.length === 2 &&
-    patterns.every(p => p.type === 'day')
-  ) {
-    return 'twice-a-month';
-  }
-  if (patterns.length > 0) return 'custom';
-  const preset = PRESETS.find(
-    p =>
-      p.key !== 'twice-a-month' &&
-      p.frequency === dateValue.frequency &&
-      p.interval === interval,
-  );
-  return preset?.key ?? 'custom';
-}
-
-function dateValueFor(
-  repeat: RepeatKey,
-  date: string,
-  current: string | RecurConfig,
-): string | RecurConfig {
-  if (repeat === 'never') return date;
-  const old = typeof current === 'string' ? null : current;
-  if (repeat === 'custom' && old) return { ...old, start: date };
-  const preset = PRESETS.find(p => p.key === repeat) ?? PRESETS[4];
-  const day = Number(date.slice(8, 10));
-  const patterns: RecurPattern[] =
-    repeat === 'twice-a-month'
-      ? [
-          { type: 'day', value: day },
-          { type: 'day', value: day <= 15 ? day + 15 : day - 15 },
-        ]
-      : [];
-  return {
-    frequency: preset.frequency,
-    interval: preset.interval,
-    patterns,
-    skipWeekend: old?.skipWeekend ?? false,
-    weekendSolveMode: old?.weekendSolveMode ?? 'after',
-    endMode: old?.endMode ?? 'never',
-    endOccurrences: old?.endOccurrences,
-    endDate: old?.endDate ?? monthUtils.currentDay(),
-    start: date,
-  };
 }

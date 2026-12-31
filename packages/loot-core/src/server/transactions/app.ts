@@ -3,6 +3,7 @@ import { createApp } from '#server/app';
 import { aqlQuery } from '#server/aql';
 import * as db from '#server/db';
 import { mutator } from '#server/mutators';
+import { movePayInNPayment } from '#server/schedules/guapwise-pay-in-n';
 import { moveRefund, settleRefunds } from '#server/schedules/guapwise-refunds';
 import { undoable } from '#server/undo';
 import { q, Query } from '#shared/query';
@@ -74,6 +75,7 @@ async function handleMergeTransactions(
   const dropped = transactions.find(({ id }) => id !== kept);
   if (dropped) {
     await moveRefund(dropped.id, kept);
+    await movePayInNPayment(dropped.id, kept);
   }
   return kept;
 }

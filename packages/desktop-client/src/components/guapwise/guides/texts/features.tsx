@@ -537,7 +537,8 @@ export function Forecast() {
       <P>
         <Trans>
           It only knows what you tell it, so add your{' '}
-          <GuideLink to="scheduled-bills">scheduled bills</GuideLink> first.
+          <GuideLink to="scheduled-bills">scheduled bills</GuideLink> first. A
+          bill that is late counts today, until it is paid.
         </Trans>
       </P>
     </>

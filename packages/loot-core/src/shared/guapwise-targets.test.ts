@@ -247,6 +247,27 @@ describe('evaluateTarget', () => {
     expect(result.amount).toBe(1715);
     expect(result.dueMonth).toBe('2027-06');
   });
+
+  it('comes back to the 31st after a shorter month', () => {
+    const endOfMonth: GwTarget = {
+      cadence: 'custom',
+      amount: 1000,
+      mode: 'set-aside',
+      due: '2026-12-31',
+      repeat: { every: 1, unit: 'month' },
+    };
+    expect(nextDueDate(endOfMonth, '2027-01')).toBe('2027-01-31');
+    expect(nextDueDate(endOfMonth, '2027-02')).toBe('2027-02-28');
+    expect(nextDueDate(endOfMonth, '2027-03')).toBe('2027-03-31');
+    const leapDay: GwTarget = {
+      cadence: 'yearly',
+      amount: 1000,
+      mode: 'set-aside',
+      due: '2024-02-29',
+    };
+    expect(nextDueDate(leapDay, '2027-01')).toBe('2027-02-28');
+    expect(nextDueDate(leapDay, '2028-01')).toBe('2028-02-29');
+  });
 });
 
 describe('readTarget', () => {

@@ -21,6 +21,7 @@ import * as monthUtils from '#shared/months';
 import { q } from '#shared/query';
 import {
   extractScheduleConds,
+  getHasTransactionsQuery,
   getOccurrencesBetween,
   getScheduledAmount,
   scheduleIsRecurring,
@@ -38,6 +39,19 @@ export type ScheduledBills = {
   /** Every scheduled date in the month, paid or not. Spending is negative. */
   month: number;
 };
+
+/**
+ * The schedules whose next date is already paid. That date stays the next
+ * one until it has passed, also for a bill paid today or a day or two early.
+ */
+export async function getPaidScheduleIds(
+  schedules: readonly ScheduleEntity[],
+): Promise<Set<string>> {
+  const { data } = await aqlQuery(getHasTransactionsQuery(schedules));
+  return new Set(
+    (data as Array<{ schedule: string }>).map(({ schedule }) => schedule),
+  );
+}
 
 /**
  * Each category's scheduled transactions in `month`, by the category they
@@ -65,6 +79,7 @@ export async function getScheduledBills(
   );
 
   const lookups = createRuleLookups();
+  const paid = await getPaidScheduleIds(schedules);
 
   for (const schedule of schedules) {
     const dates = new Set<string>();
@@ -100,8 +115,13 @@ export async function getScheduledBills(
       const entry = bills.get(category) ?? { upcoming: 0, month: 0 };
       entry.month += amount;
       // Like the Budget's rows: nothing before today, or before the
-      // schedule's next date, is still to come.
-      if (date >= upcomingFrom && date >= schedule.next_date) {
+      // schedule's next date, is still to come, nor that date once paid.
+      if (
+        date >= upcomingFrom &&
+        (paid.has(schedule.id)
+          ? date > schedule.next_date
+          : date >= schedule.next_date)
+      ) {
         entry.upcoming += amount;
       }
       bills.set(category, entry);

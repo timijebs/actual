@@ -9,6 +9,7 @@ import {
   getScheduledAmount,
   scheduleIsRecurring,
 } from '@actual-app/core/shared/schedules';
+import type { ScheduleStatuses } from '@actual-app/core/shared/schedules';
 import type { ScheduleEntity } from '@actual-app/core/types/models';
 
 import { useSchedules } from '#hooks/useSchedules';
@@ -45,7 +46,7 @@ export function useUpcoming(month: string) {
     () => q('schedules').filter({ completed: false }).select('*'),
     [],
   );
-  const { schedules, isLoading } = useSchedules({ query });
+  const { schedules, statuses, isLoading } = useSchedules({ query });
   const payInN = usePayInNMonth(month);
   const [byCategory, setByCategory] = useState<Map<string, Upcoming[]>>(
     () => new Map(),
@@ -59,8 +60,9 @@ export function useUpcoming(month: string) {
         : occurrencesIn(
             schedules.filter(schedule => !payInN.planIds.has(schedule.id)),
             month,
+            statuses,
           ),
-    [isLoading, schedules, month, payInN.planIds],
+    [isLoading, schedules, statuses, month, payInN.planIds],
   );
 
   useEffect(() => {
@@ -135,7 +137,11 @@ export function useUpcoming(month: string) {
 }
 
 /** Each schedule's dates from today (or the month's start) to its end. */
-function occurrencesIn(schedules: readonly ScheduleEntity[], month: string) {
+export function occurrencesIn(
+  schedules: readonly ScheduleEntity[],
+  month: string,
+  statuses: ScheduleStatuses,
+) {
   const today = monthUtils.currentDay();
   const monthStart = monthUtils.firstDayOfMonth(month);
   const start = today > monthStart ? today : monthStart;
@@ -146,13 +152,17 @@ function occurrencesIn(schedules: readonly ScheduleEntity[], month: string) {
   return schedules.flatMap(schedule => {
     const { date: dateCond } = extractScheduleConds(schedule._conditions);
     const dates = new Set<string>();
-    if (schedule.next_date >= start && schedule.next_date <= end) {
+    // A bill paid today, or a day or two early, keeps its date for now
+    const isPaid = statuses.get(schedule.id) === 'paid';
+    if (!isPaid && schedule.next_date >= start && schedule.next_date <= end) {
       dates.add(schedule.next_date);
     }
     if (dateCond && scheduleIsRecurring(dateCond)) {
       for (const date of getOccurrencesBetween(dateCond, start, endExclusive)) {
         // Nothing before the schedule's next date is still to come.
-        if (date >= schedule.next_date) dates.add(date);
+        if (isPaid ? date > schedule.next_date : date >= schedule.next_date) {
+          dates.add(date);
+        }
       }
     }
     return [...dates].map(date => ({ schedule, date }));

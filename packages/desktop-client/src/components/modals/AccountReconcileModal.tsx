@@ -15,12 +15,12 @@ import { format as formatDate } from 'date-fns';
 
 import { Modal, ModalCloseButton, ModalHeader } from '#components/common/Modal';
 import { FinancialText } from '#components/FinancialText';
+import { useAccountFormat } from '#components/guapwise/useCurrency';
 import { FieldLabel } from '#components/mobile/MobileForms';
 import { AmountInput } from '#components/mobile/transactions/AmountInput';
 import { useAccount } from '#hooks/useAccount';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
-import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
 import { useSheetValue } from '#hooks/useSheetValue';
 import type { Modal as ModalType } from '#modals/modalsSlice';
@@ -41,7 +41,7 @@ export function AccountReconcileModal({
   const clearedBalance = useSheetValue<'account', 'balanceCleared'>(
     bindings.accountBalanceCleared(accountId),
   );
-  const format = useFormat();
+  const format = useAccountFormat(accountId);
   const dateFormat = useDateFormat() || 'MM/dd/yyyy';
   const locale = useLocale();
 
@@ -113,9 +113,7 @@ export function AccountReconcileModal({
             >
               <Text>
                 <Trans>Last Balance from Bank: </Trans>
-                <FinancialText>
-                  {format(lastSyncedBalance, 'financial')}
-                </FinancialText>
+                <FinancialText>{format(lastSyncedBalance)}</FinancialText>
               </Text>
               <Button
                 style={{

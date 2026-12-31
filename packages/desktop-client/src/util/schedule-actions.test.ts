@@ -73,4 +73,24 @@ describe('createSingleTimeScheduleFromTransaction', () => {
       }),
     );
   });
+
+  it.each([
+    // Paid on 31 January: 28 February, then the 31st again
+    ['2027-01-31', '2027-02-28', [{ type: 'day', value: 31 }]],
+    ['2027-01-15', '2027-02-15', []],
+  ])(
+    'repeats a payment of %s on its own day',
+    async (date, start, patterns) => {
+      await createSingleTimeScheduleFromTransaction(
+        { ...makeTransaction([]), date, is_parent: false },
+        { choice: 'monthly', start },
+      );
+      expect(createSchedule.mock.calls[0][0].conditions[0].value).toMatchObject(
+        {
+          start,
+          patterns,
+        },
+      );
+    },
+  );
 });

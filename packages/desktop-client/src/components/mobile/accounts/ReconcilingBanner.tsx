@@ -10,7 +10,7 @@ import { View } from '@actual-app/components/view';
 import type { AccountEntity } from '@actual-app/core/types/models';
 import type { TransObjectLiteral } from '@actual-app/core/types/util';
 
-import { useFormat } from '#hooks/useFormat';
+import { useAccountFormat } from '#components/guapwise/useCurrency';
 import { useSheetValue } from '#hooks/useSheetValue';
 import * as bindings from '#spreadsheet/bindings';
 
@@ -29,7 +29,7 @@ export function ReconcilingBanner({
   onExit,
   onCreateTransaction,
 }: ReconcilingBannerProps) {
-  const format = useFormat();
+  const format = useAccountFormat(account.id);
   const cleared = useSheetValue<'account', 'balanceCleared'>(
     bindings.accountBalanceCleared(account.id),
   );
@@ -50,10 +50,9 @@ export function ReconcilingBanner({
 
   const targetDiff = targetBalance - cleared;
 
-  const clearedBalance = format(cleared, 'financial');
-  const bankBalance = format(targetBalance, 'financial');
-  const difference =
-    (targetDiff > 0 ? '+' : '') + format(targetDiff, 'financial');
+  const clearedBalance = format(cleared);
+  const bankBalance = format(targetBalance);
+  const difference = (targetDiff > 0 ? '+' : '') + format(targetDiff);
 
   const isBalanced = targetDiff === 0;
 

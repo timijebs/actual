@@ -154,6 +154,52 @@ describe('ReconcilingMessage math & UI', () => {
   });
 });
 
+describe('reconciling an account in another currency', () => {
+  test('asks and answers in the currency of the account', async () => {
+    vi.mocked(useSheetValue).mockReturnValue(123456);
+    const account = {
+      ...generateAccount('Pounds', false, true),
+      balance_current: 200000,
+    };
+    const store = configureTestAppStore({
+      queryClient: createTestQueryClient(),
+    });
+    store.dispatch(
+      mergeSyncedPrefs({
+        defaultCurrencyCode: 'EUR',
+        [`guapwise-account-currency-${account.id}`]:
+          '{"code":"GBP","rate":null}',
+      }),
+    );
+    const onReconcile = vi.fn();
+    render(
+      <TestProviders store={store}>
+        <ReconcilingMessage
+          accountId={account.id}
+          targetBalance={200000}
+          onDone={vi.fn()}
+          onExit={vi.fn()}
+          onCreateTransaction={vi.fn()}
+        />
+        <ReconcileMenu
+          account={account}
+          onReconcile={onReconcile}
+          onClose={vi.fn()}
+        />
+      </TestProviders>,
+    );
+    expect(screen.getByText('£1,234.56')).toBeInTheDocument();
+    expect(screen.getByText('+£765.44')).toBeInTheDocument();
+    expect(screen.queryByText(/€/)).not.toBeInTheDocument();
+
+    const input = screen.getByRole('textbox');
+    await userEvent.clear(input);
+    await userEvent.type(input, '1,500.25');
+    await userEvent.click(screen.getByRole('button', { name: 'Reconcile' }));
+    expect(onReconcile).toHaveBeenCalledWith(150025);
+  });
+});
+
 describe('ReconcileMenu arithmetic evaluation', () => {
   // useSheetValue is mocked above via relative path
 

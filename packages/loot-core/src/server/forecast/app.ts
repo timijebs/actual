@@ -39,6 +39,8 @@ export type ForecastRequestParams = {
   endDate?: string;
   includeAccountlessSchedules?: boolean;
   source?: ForecastSource;
+  /** GuapWise: count a scheduled payment that is late today. */
+  includeLate?: boolean;
 };
 
 function createUnassignedForecastAccount(): AccountWithComputedBalance {
@@ -72,6 +74,7 @@ export async function generateForecast({
   endDate,
   includeAccountlessSchedules,
   source = 'schedules',
+  includeLate = false,
 }: ForecastRequestParams): Promise<ForecastResult> {
   const includeUnassigned = includeAccountlessSchedules ?? false;
   const dateContext = buildForecastDateContext(startDate, endDate);
@@ -162,6 +165,7 @@ export async function generateForecast({
     accountsById,
     ruleAccountsById,
     await getPostedScheduleTransactions(schedules),
+    includeLate ? dateContext.firstForecastDate : null,
   );
   const { dataPoints, lowestBalance } = projectForecastData({
     accounts,

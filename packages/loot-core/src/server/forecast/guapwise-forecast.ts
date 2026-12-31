@@ -47,8 +47,8 @@ export type ForecastInflow = {
   arrived: ForecastArrival | null;
   /**
    * Set when the money was added from a scheduled inflow: the balance
-   * outlook then leaves that schedule's next occurrence out, so the same
-   * pay is not counted twice.
+   * outlook then leaves that occurrence out, so the same pay is not counted
+   * twice.
    */
   scheduleId: string | null;
 };
@@ -58,6 +58,22 @@ export type ForecastArrival = {
   amount: number;
   payee: string;
   account: string;
+};
+
+/** Expected money and the occurrence of the schedule it was added from. */
+export type ScheduleLink = { scheduleId: string; date: string };
+
+/** Who a payment in a saved forecast went to, and for what. */
+type RecipeDetails = {
+  amount: number;
+  payeeName: string;
+  category: string | null;
+  notes: string | null;
+  /**
+   * A transfer: the other account (null: Expected money). Only one side
+   * is kept; the other is made again with it.
+   */
+  transferTo?: string | null;
 };
 
 /** What a saved forecast keeps: its differences from the real budget. */
@@ -71,22 +87,19 @@ export type ForecastRecipe = {
     label: string;
     accountId: string | null;
     scheduleId?: string | null;
+    /** The day the schedule had for it; older forecasts do not have it. */
+    scheduleDate?: string;
   }>;
   budgets: Array<{ month: string; category: string; amount: number }>;
   buffered: Array<{ month: string; amount: number }>;
-  transactions: Array<{
-    accountId: string;
-    date: string;
-    amount: number;
-    payeeName: string;
-    category: string | null;
-    notes: string | null;
-    /**
-     * A transfer: the other account (null: Expected money). Only one side
-     * is kept; the other is made again with it.
-     */
-    transferTo?: string | null;
-  }>;
+  transactions: Array<
+    RecipeDetails & {
+      accountId: string;
+      date: string;
+      /** The parts of a payment split over categories. */
+      parts?: RecipeDetails[];
+    }
+  >;
   /** What the person wrote about this forecast. */
   notes?: string;
 };
@@ -116,7 +129,7 @@ type ForecastState = {
   accountId: string | null;
   arrivals: Record<string, ForecastArrival>;
   /** Inflow id -> the scheduled inflow it was added from. */
-  scheduleLinks: Record<string, string>;
+  scheduleLinks: Record<string, ScheduleLink>;
 };
 
 let state: ForecastState | null = null;
@@ -446,6 +459,7 @@ export async function addInflow({
   label,
   accountId = null,
   scheduleId = null,
+  scheduleDate,
   keepSign = false,
 }: {
   amount: number;
@@ -453,6 +467,8 @@ export async function addInflow({
   label?: string;
   accountId?: string | null;
   scheduleId?: string | null;
+  /** The day the schedule has for this money, when `date` is another one. */
+  scheduleDate?: string;
   /** Replaying a saved forecast: money taken out of Expected money stays out. */
   keepSign?: boolean;
 }): Promise<ForecastStatus | { error: string }> {
@@ -463,6 +479,7 @@ export async function addInflow({
     return { error: 'no-amount' };
   }
   const id = uuid();
+  const day = date ?? monthUtils.currentDay();
   await batchMessages(async () => {
     const account = accountId ?? (await ensureExpectedAccount());
     const payee = await payeeIdFor(label?.trim() || EXPECTED_MONEY_ACCOUNT);
@@ -472,7 +489,7 @@ export async function addInflow({
           id,
           account,
           amount: Math.round(keepSign ? amount : Math.abs(amount)),
-          date: date ?? monthUtils.currentDay(),
+          date: day,
           payee,
           category: categoryForIncome() ?? undefined,
           cleared: false,
@@ -483,7 +500,7 @@ export async function addInflow({
   });
   state.expectedIds.push(id);
   if (scheduleId) {
-    state.scheduleLinks[id] = scheduleId;
+    state.scheduleLinks[id] = { scheduleId, date: scheduleDate ?? day };
   }
   await saveDraftSoon();
   return getForecastStatus();
@@ -536,9 +553,13 @@ export function getExpectedAccountId(): string | null {
   return state?.accountId ?? null;
 }
 
-/** Scheduled inflows that expected money was added from, one per inflow. */
-export function getScheduleLinks(): string[] {
-  return state ? Object.values(state.scheduleLinks) : [];
+/**
+ * Scheduled inflows that expected money was added from, one per inflow. Only
+ * for money that is still there: Undo can take it away again.
+ */
+export function getScheduleLinks(): ScheduleLink[] {
+  const links = state?.scheduleLinks ?? {};
+  return inflowIds().flatMap(id => links[id] ?? []);
 }
 
 /** Changes or removes money added with `addInflow`. */
@@ -629,7 +650,7 @@ export async function getForecastStatus(): Promise<ForecastStatus> {
         accountId: pretend.has(row.acct) ? null : row.acct,
         accountName: row.accountName ?? EXPECTED_MONEY_ACCOUNT,
         arrived: state.arrivals[row.id] ?? null,
-        scheduleId: state.scheduleLinks[row.id] ?? null,
+        scheduleId: state.scheduleLinks[row.id]?.scheduleId ?? null,
       });
     }
   }
@@ -705,6 +726,7 @@ export async function buildRecipe(name: string): Promise<ForecastRecipe> {
     label: inflow.label,
     accountId: inflow.accountId,
     scheduleId: inflow.scheduleId,
+    scheduleDate: current.scheduleLinks[inflow.id]?.date,
   }));
 
   // Pretend spending: transactions made in the forecast, in accounts the
@@ -718,28 +740,56 @@ export async function buildRecipe(name: string): Promise<ForecastRecipe> {
     ),
   );
   const inflowSet = new Set(status.inflows.map(inflow => inflow.id));
-  const transactions = copyRows<{
+  const rows = copyRows<{
     id: string;
     acct: string;
     date: number;
     amount: number;
     payeeName: string | null;
     transferAcct: string | null;
+    transferId: string | null;
     category: string | null;
     notes: string | null;
+    isParent: number;
+    parentId: string | null;
   }>(
     `SELECT t.id, t.acct, t.date, t.amount, p.name AS payeeName,
-            p.transfer_acct AS transferAcct, t.category, t.notes
+            p.transfer_acct AS transferAcct, t.transferred_id AS transferId,
+            t.category, t.notes, t.isParent,
+            CASE WHEN t.isChild = 1 THEN t.parent_id END AS parentId
      FROM transactions t
      LEFT JOIN payee_mapping pm ON pm.id = t.description
      LEFT JOIN payees p ON p.id = pm.targetId
-     WHERE t.tombstone = 0 AND t.isChild = 0 AND t.isParent = 0`,
-  )
+     WHERE t.tombstone = 0
+     ORDER BY t.sort_order DESC`,
+  ).filter(row => !realIds.has(row.id) && realAccounts.has(row.acct));
+  const details = (row: (typeof rows)[number]): RecipeDetails => ({
+    amount: row.amount,
+    payeeName: row.transferAcct ? '' : (row.payeeName ?? ''),
+    category: row.category,
+    notes: row.notes,
+    ...(row.transferAcct
+      ? {
+          transferTo: realAccounts.has(row.transferAcct)
+            ? row.transferAcct
+            : null,
+        }
+      : {}),
+  });
+  const partsOf = new Map<string, typeof rows>();
+  for (const row of rows) {
+    if (row.parentId) {
+      partsOf.set(row.parentId, [...(partsOf.get(row.parentId) ?? []), row]);
+    }
+  }
+  // The other side of a transfer inside a split comes back with its part
+  const partIds = new Set([...partsOf.values()].flat().map(row => row.id));
+  const transactions = rows
     .filter(
       row =>
-        !realIds.has(row.id) &&
+        !row.parentId &&
         !inflowSet.has(row.id) &&
-        realAccounts.has(row.acct) &&
+        !(row.transferId && partIds.has(row.transferId)) &&
         // A transfer between two real accounts is kept once, from the side
         // the money leaves; the other side is made again with it.
         !(
@@ -751,16 +801,9 @@ export async function buildRecipe(name: string): Promise<ForecastRecipe> {
     .map(row => ({
       accountId: row.acct,
       date: db.fromDateRepr(row.date),
-      amount: row.amount,
-      payeeName: row.transferAcct ? '' : (row.payeeName ?? ''),
-      category: row.category,
-      notes: row.notes,
-      ...(row.transferAcct
-        ? {
-            transferTo: realAccounts.has(row.transferAcct)
-              ? row.transferAcct
-              : null,
-          }
+      ...details(row),
+      ...(row.isParent
+        ? { parts: (partsOf.get(row.id) ?? []).map(details) }
         : {}),
     }));
 
@@ -818,6 +861,7 @@ async function replayRecipe(recipe: ForecastRecipe) {
           ? inflow.accountId
           : null,
       scheduleId: inflow.scheduleId ?? null,
+      scheduleDate: inflow.scheduleDate,
     });
   }
 
@@ -836,38 +880,58 @@ async function replayRecipe(recipe: ForecastRecipe) {
     }
   });
 
-  const added: TransactionEntity[] = [];
-  for (const row of recipe.transactions) {
-    if (!accounts.has(row.accountId)) {
-      continue;
-    }
-    let payee = row.payeeName ? await payeeIdFor(row.payeeName) : undefined;
+  const payeeFor = async (row: RecipeDetails) => {
     if (row.transferTo !== undefined) {
       const other =
-        row.transferTo && accounts.has(row.transferTo)
-          ? row.transferTo
-          : row.transferTo
-            ? null
-            : await ensureExpectedAccount();
+        row.transferTo === null
+          ? await ensureExpectedAccount()
+          : accounts.has(row.transferTo)
+            ? row.transferTo
+            : null;
       const transferPayee = other
         ? copyRows<{ id: string }>(
             'SELECT id FROM payees WHERE transfer_acct = ? AND tombstone = 0',
             [other],
           )[0]
         : null;
-      payee = transferPayee?.id ?? payee;
+      if (transferPayee) {
+        return transferPayee.id;
+      }
     }
-    added.push({
+    return row.payeeName ? await payeeIdFor(row.payeeName) : undefined;
+  };
+  const added: TransactionEntity[] = [];
+  for (const row of recipe.transactions) {
+    if (!accounts.has(row.accountId)) {
+      continue;
+    }
+    const entity = async (part: RecipeDetails): Promise<TransactionEntity> => ({
       id: uuid(),
       account: row.accountId,
       date: row.date,
-      amount: row.amount,
-      payee,
+      amount: part.amount,
+      payee: await payeeFor(part),
       category:
-        row.category && categories.has(row.category) ? row.category : undefined,
-      notes: row.notes ?? undefined,
+        part.category && categories.has(part.category)
+          ? part.category
+          : undefined,
+      notes: part.notes ?? undefined,
       cleared: false,
     });
+    const transaction = await entity(row);
+    if (!row.parts?.length) {
+      added.push(transaction);
+      continue;
+    }
+    added.push({ ...transaction, is_parent: true });
+    for (const [index, part] of row.parts.entries()) {
+      added.push({
+        ...(await entity(part)),
+        is_child: true,
+        parent_id: transaction.id,
+        sort_order: -1 - index,
+      });
+    }
   }
   if (added.length > 0) {
     await batchUpdateTransactions({ added, learnCategories: false });
@@ -884,7 +948,13 @@ function findArrivals() {
   if (!state) {
     return;
   }
-  const current = state;
+  const pairs: Array<{
+    inflowId: string;
+    realId: string;
+    amountApart: number;
+    daysApart: number;
+    arrival: ForecastArrival;
+  }> = [];
   for (const id of inflowIds()) {
     const inflow = copyRows<{ amount: number; date: number }>(
       'SELECT amount, date FROM transactions WHERE id = ? AND tombstone = 0',
@@ -898,29 +968,46 @@ function findArrivals() {
     const to = db.toDateRepr(monthUtils.addDays(day, 7));
     const low = Math.floor(inflow.amount * 0.95);
     const high = Math.ceil(inflow.amount * 1.05);
-    const match = realRows<{
+    for (const match of realRows<{
+      id: string;
       date: number;
       amount: number;
       payee: string | null;
       account: string;
     }>(
-      `SELECT t.date, t.amount, p.name AS payee, a.name AS account
+      `SELECT t.id, t.date, t.amount, p.name AS payee, a.name AS account
        FROM transactions t
        JOIN accounts a ON a.id = t.acct
        LEFT JOIN payees p ON p.id = t.description
        WHERE t.tombstone = 0 AND t.isChild = 0 AND a.offbudget = 0
          AND a.tombstone = 0 AND p.transfer_acct IS NULL
-         AND t.amount BETWEEN ? AND ? AND t.date BETWEEN ? AND ?
-       ORDER BY ABS(t.amount - ?) LIMIT 1`,
-      [low, high, from, to, inflow.amount],
-    )[0];
-    if (match) {
-      current.arrivals[id] = {
-        date: db.fromDateRepr(match.date),
-        amount: match.amount,
-        payee: match.payee ?? '',
-        account: match.account,
-      };
+         AND t.amount BETWEEN ? AND ? AND t.date BETWEEN ? AND ?`,
+      [low, high, from, to],
+    )) {
+      const date = db.fromDateRepr(match.date);
+      pairs.push({
+        inflowId: id,
+        realId: match.id,
+        amountApart: Math.abs(match.amount - inflow.amount),
+        daysApart: Math.abs(monthUtils.differenceInCalendarDays(date, day)),
+        arrival: {
+          date,
+          amount: match.amount,
+          payee: match.payee ?? '',
+          account: match.account,
+        },
+      });
+    }
+  }
+  // The closest pairs first; one payment is the arrival of one amount only
+  pairs.sort(
+    (a, b) => a.amountApart - b.amountApart || a.daysApart - b.daysApart,
+  );
+  const used = new Set<string>();
+  for (const { inflowId, realId, arrival } of pairs) {
+    if (!state.arrivals[inflowId] && !used.has(realId)) {
+      state.arrivals[inflowId] = arrival;
+      used.add(realId);
     }
   }
 }
