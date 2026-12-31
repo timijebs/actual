@@ -9,7 +9,7 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 import { t } from 'i18next';
 
 import { resetApp, setAppState } from '#app/appSlice';
-import { starterSetup } from '#components/guapwise/starterSetup';
+import { formatsFor, starterSetup } from '#components/guapwise/starterSetup';
 import { closeModal, pushModal } from '#modals/modalsSlice';
 import {
   dropPrefsBeingLoaded,
@@ -178,7 +178,9 @@ export const createBudget = createAppAsyncThunk(
     );
 
     if (demoMode) {
-      await send('create-demo-budget');
+      await send('create-demo-budget', {
+        formats: formatsFor(navigator.language),
+      });
     } else {
       await send('create-budget', {
         testMode,

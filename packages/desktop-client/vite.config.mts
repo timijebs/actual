@@ -420,6 +420,8 @@ export default defineConfig(async ({ mode, command }) => {
                 /^\/admin\/.*$/,
                 /^\/secret\/.*$/,
                 /^\/openid\/.*$/,
+                // GuapWise: the public home page, in previews only
+                /^\/home\/.*$/,
                 // GuapWise: the page where the user lets an AI in
                 /^\/ai\/.*$/,
                 /^\/mcp$/,

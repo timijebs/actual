@@ -306,3 +306,20 @@ test('every screen opens', async ({ browser }) => {
   ({ page, problems } = await openApp(browser, 'laptop'));
   await openEveryScreen(page);
 });
+
+test('the home page leads into a demo, and out of it', async ({ browser }) => {
+  ({ page, problems } = await openApp(browser, 'laptop'));
+  await page.goto('/?demo');
+  const note = page.getByText('A made-up budget. Change anything you like.');
+  await expect(note).toBeVisible({ timeout: 30_000 });
+  await expect(unassigned()).toContainText('37.07');
+  await expect(available('🏠 Rent')).toContainText('720.00');
+
+  await page.reload();
+  await expect(note).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole('button', { name: 'Start my own' }).click();
+  await page.getByRole('button', { name: 'Start a new budget' }).click();
+  await expect(unassigned()).toBeVisible({ timeout: 30_000 });
+  await expect(note).toBeHidden();
+});

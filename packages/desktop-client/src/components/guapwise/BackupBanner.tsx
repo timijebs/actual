@@ -18,9 +18,9 @@ import {
   useBackupLive,
   useBackupState,
 } from './backupStore';
+import { DEMO_BUDGET_ID } from './demo';
 import { useIsFirstMonthBusy } from './guides/FirstMonthCard';
 import { gw } from './tokens';
-import { DEMO_BUDGET_ID } from './useBackupKeeper';
 import { useNow } from './useNow';
 
 const button = css({

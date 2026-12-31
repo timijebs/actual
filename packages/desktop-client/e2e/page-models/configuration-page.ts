@@ -13,10 +13,14 @@ export class ConfigurationPage {
     this.heading = page.getByRole('heading');
   }
 
+  /** The busy budget the tests were written for (loot-core/src/mocks). */
   async createTestFile() {
     await this.page
       .getByRole('button', { name: 'Try the demo', exact: true })
-      .click();
+      .waitFor();
+    await this.page.evaluate(() => {
+      window.__actionsForMenu.createBudget({ testMode: true });
+    });
     const budgetPage = new BudgetPage(this.page);
     // Wait for the budget page to be fully mounted before returning so
     // callers don't race the virtualized budget-table's layout step.
@@ -24,6 +28,7 @@ export class ConfigurationPage {
     return budgetPage;
   }
 
+  /** What a visitor gets: GuapWise's own demo. */
   async createDemoFile() {
     await this.page.getByRole('button', { name: 'Try the demo' }).click();
     const budgetPage = new BudgetPage(this.page);

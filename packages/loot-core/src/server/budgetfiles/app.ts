@@ -70,6 +70,7 @@ import {
   startBackupService,
   stopBackupService,
 } from './backups';
+import { fillDemoBudget } from './guapwise-demo';
 import { applyStarterSetup } from './guapwise-starter';
 import type { StarterSetup } from './guapwise-starter';
 
@@ -335,7 +336,12 @@ async function loadBudgetOnce(id: Budget['id']) {
   return _loadBudget(id);
 }
 
-async function createDemoBudget() {
+async function createDemoBudget({
+  formats,
+}: {
+  /** GuapWise: how this browser writes dates and amounts. */
+  formats?: StarterSetup['prefs'];
+} = {}) {
   // Make sure the read only flag isn't leftover (normally it's
   // reset when signing in, but you don't have to sign in for the
   // demo budget)
@@ -345,6 +351,7 @@ async function createDemoBudget() {
     budgetName: 'Demo Budget',
     testMode: true,
     testBudgetId: DEMO_BUDGET_ID,
+    formats,
   });
 }
 
@@ -515,6 +522,7 @@ async function createBudget({
   testMode,
   testBudgetId,
   starter,
+  formats,
 }: {
   budgetName?: Budget['name'];
   avoidUpload?: boolean;
@@ -522,6 +530,8 @@ async function createBudget({
   testBudgetId?: Budget['name'];
   /** GuapWise: the categories and formats a budget made by hand opens with. */
   starter?: StarterSetup;
+  /** GuapWise: the same formats, for the demo. */
+  formats?: StarterSetup['prefs'];
 } = {}) {
   let id;
   if (testMode) {
@@ -577,7 +587,9 @@ async function createBudget({
     }
   }
 
-  if (testMode) {
+  if (id === DEMO_BUDGET_ID) {
+    await fillDemoBudget(formats);
+  } else if (testMode) {
     await createTestBudget(mainApp.handlers);
   }
 

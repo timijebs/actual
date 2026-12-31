@@ -491,10 +491,11 @@ test.describe('Accounts', () => {
     });
 
     test('creates a transfer from two existing transactions', async () => {
-      accountPage = await navigation.goToAccountPage('Budget \\d');
+      accountPage = await navigation.goToAccountPage(
+        'Budget \\d',
+        'On Budget Accounts',
+      );
       await accountPage.waitFor();
-
-      await expect(accountPage.accountName).toHaveText('On Budget Accounts');
 
       await accountPage.filterByNote('Test Acc Transfer');
 
