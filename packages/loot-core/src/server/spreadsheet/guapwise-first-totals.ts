@@ -1,3 +1,4 @@
+import { logger } from '#platform/server/log';
 import * as sheet from '#server/sheet';
 import type { QueryState } from '#shared/query';
 
@@ -86,7 +87,11 @@ async function run(target: Sheet, waiting: Waiting) {
     if (!isSheetOpen(target)) {
       break;
     }
-    target.createQuery(sheetName, name, query);
+    try {
+      target.createQuery(sheetName, name, query);
+    } catch (error) {
+      logger.error(`Could not work out ${name}`, error);
+    }
     // The database answers within the same turn; the next one goes to
     // whatever the screen has asked for meanwhile
     await new Promise(resolve => setTimeout(resolve, 0));

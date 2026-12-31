@@ -610,11 +610,14 @@ export async function postTransactionForSchedule({
 
   // Read the day once: it can change while the transaction is saved.
   const postDay = currentDay();
+  const date = today ? postDay : schedule.next_date;
   const transaction = {
+    // GuapWise: every open device posts what is due by itself
+    id: await db.newTransactionId(['schedule', schedule.id, date]),
     payee: schedule._payee,
     account: schedule._account,
     amount: getScheduledAmount(schedule._amount),
-    date: today ? postDay : schedule.next_date,
+    date,
     schedule: schedule.id,
     cleared: false,
   };

@@ -58,10 +58,16 @@ global.resetRandomId = () => {
   _id = 1;
 };
 
-vi.mock('uuid', () => ({
+vi.mock('uuid', async () => ({
   v4: () => {
     return 'id' + _id++;
   },
+  // Always the same for the same input, so nothing to make predictable
+  v5: (
+    await vi.importActual<{ v5: (name: string, namespace: string) => string }>(
+      'uuid',
+    )
+  ).v5,
 }));
 vi.mock('#server/migrate/migrations', async () => {
   const realMigrations = await vi.importActual<typeof MigrationsType>(

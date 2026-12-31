@@ -18,8 +18,8 @@ import type {
   CategoryGroupEntity,
 } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
-import { AutoTextSize } from 'auto-text-size';
 
+import { FitText } from '#components/guapwise/FitText';
 import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
@@ -91,11 +91,10 @@ function ToBudget({ onPress, show3Columns }: ToBudgetProps) {
       <Button variant="bare" onPress={onPress}>
         <View>
           <View>
-            <AutoTextSize
+            <FitText
               as={Label}
               minFontSizePx={6}
               maxFontSizePx={12}
-              mode="oneline"
               title={amount < 0 ? t('Assigned too much') : t('Unassigned')}
               style={{
                 ...(amount < 0 ? styles.smallText : {}),
@@ -106,12 +105,11 @@ function ToBudget({ onPress, show3Columns }: ToBudgetProps) {
             />
           </View>
           <PrivacyFilter>
-            <AutoTextSize
+            <FitText
               key={amount}
               as={Text}
               minFontSizePx={6}
               maxFontSizePx={12}
-              mode="oneline"
               style={{
                 ...styles.tnum,
                 fontSize: 12,
@@ -125,7 +123,7 @@ function ToBudget({ onPress, show3Columns }: ToBudgetProps) {
               }}
             >
               {format(amount, 'financial')}
-            </AutoTextSize>
+            </FitText>
           </PrivacyFilter>
         </View>
         <SvgCheveronRight
@@ -172,11 +170,10 @@ function Saved({ projected, onPress, show3Columns }: SavedProps) {
         <View style={{ alignItems: 'flex-start' }}>
           {projected ? (
             <View>
-              <AutoTextSize
+              <FitText
                 as={Label}
                 minFontSizePx={6}
                 maxFontSizePx={12}
-                mode="oneline"
                 title={t('Projected savings')}
                 style={{
                   color: theme.formInputText,
@@ -202,12 +199,11 @@ function Saved({ projected, onPress, show3Columns }: SavedProps) {
             {({ type, value }) => (
               <View>
                 <PrivacyFilter>
-                  <AutoTextSize
+                  <FitText
                     key={value}
                     as={Text}
                     minFontSizePx={6}
                     maxFontSizePx={12}
-                    mode="oneline"
                     style={{
                       ...styles.tnum,
                       textAlign: 'left',
@@ -221,7 +217,7 @@ function Saved({ projected, onPress, show3Columns }: SavedProps) {
                     }}
                   >
                     {format(value, type)}
-                  </AutoTextSize>
+                  </FitText>
                 </PrivacyFilter>
               </View>
             )}
@@ -520,11 +516,10 @@ function BudgetTableHeader({
                       />
                     )}
                     <View>
-                      <AutoTextSize
+                      <FitText
                         as={Label}
                         minFontSizePx={8}
                         maxFontSizePx={12}
-                        mode="multiline"
                         title={t('Assigned')}
                         style={{ color: theme.formInputText, paddingRight: 4 }}
                       />
@@ -532,12 +527,11 @@ function BudgetTableHeader({
                   </View>
                   <View>
                     <PrivacyFilter>
-                      <AutoTextSize
+                      <FitText
                         key={value}
                         as={Text}
                         minFontSizePx={6}
                         maxFontSizePx={12}
-                        mode="oneline"
                         style={{
                           ...amountStyle,
                           paddingRight: 4,
@@ -547,7 +541,7 @@ function BudgetTableHeader({
                           budgetType === 'tracking' ? value : -value,
                           formatType,
                         )}
-                      </AutoTextSize>
+                      </FitText>
                     </PrivacyFilter>
                   </View>
                 </View>
@@ -588,11 +582,10 @@ function BudgetTableHeader({
                       />
                     )}
                     <View>
-                      <AutoTextSize
+                      <FitText
                         as={Label}
                         minFontSizePx={6}
                         maxFontSizePx={12}
-                        mode="oneline"
                         title={t('Activity')}
                         style={{ color: theme.formInputText, paddingRight: 4 }}
                       />
@@ -600,19 +593,18 @@ function BudgetTableHeader({
                   </View>
                   <View>
                     <PrivacyFilter>
-                      <AutoTextSize
+                      <FitText
                         key={value}
                         as={Text}
                         minFontSizePx={6}
                         maxFontSizePx={12}
-                        mode="oneline"
                         style={{
                           ...amountStyle,
                           paddingRight: 4,
                         }}
                       >
                         {format(value, type)}
-                      </AutoTextSize>
+                      </FitText>
                     </PrivacyFilter>
                   </View>
                 </View>
@@ -632,27 +624,25 @@ function BudgetTableHeader({
             <View style={{ width: columnWidth }}>
               <View style={{ flex: 1, alignItems: 'flex-end !important' }}>
                 <View>
-                  <AutoTextSize
+                  <FitText
                     as={Label}
                     minFontSizePx={6}
                     maxFontSizePx={12}
-                    mode="oneline"
                     title={t('Available')}
                     style={{ color: theme.formInputText }}
                   />
                 </View>
                 <View>
                   <PrivacyFilter>
-                    <AutoTextSize
+                    <FitText
                       key={value}
                       as={Text}
                       minFontSizePx={6}
                       maxFontSizePx={12}
-                      mode="oneline"
                       style={amountStyle}
                     >
                       {format(value, type)}
-                    </AutoTextSize>
+                    </FitText>
                   </PrivacyFilter>
                 </View>
               </View>

@@ -8,9 +8,9 @@ import { Text } from '@actual-app/components/text';
 import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { CategoryEntity } from '@actual-app/core/types/models';
-import { AutoTextSize } from 'auto-text-size';
 
 import { makeAmountGrey } from '#components/budget/util';
+import { FitText } from '#components/guapwise/FitText';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { CellValue } from '#components/spreadsheet/CellValue';
 import { useFormat } from '#hooks/useFormat';
@@ -208,12 +208,11 @@ export function BudgetCell<
             })}
           >
             <PrivacyFilter>
-              <AutoTextSize
+              <FitText
                 key={value}
                 as={Text}
                 minFontSizePx={6}
                 maxFontSizePx={12}
-                mode="oneline"
                 style={{
                   ...styles.tnum,
                   maxWidth: columnWidth,
@@ -222,7 +221,7 @@ export function BudgetCell<
                 }}
               >
                 {format(value, type)}
-              </AutoTextSize>
+              </FitText>
             </PrivacyFilter>
           </Button>
         )

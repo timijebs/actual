@@ -240,7 +240,11 @@ function AccountListItem({
             {props => (
               <CellValueText<'account', 'balance'>
                 {...props}
-                value={fx.toBase(account.id, props.value ?? 0)}
+                value={
+                  (props.value == null
+                    ? props.value
+                    : fx.toBase(account.id, props.value)) as typeof props.value
+                }
                 style={{
                   fontSize: 16,
                   ...makeAmountFullStyle(props.value, {

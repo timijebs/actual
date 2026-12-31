@@ -10,9 +10,9 @@ import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { CategoryEntity } from '@actual-app/core/types/models';
-import { AutoTextSize } from 'auto-text-size';
 
 import { makeAmountGrey } from '#components/budget/util';
+import { FitText } from '#components/guapwise/FitText';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { CellValue } from '#components/spreadsheet/CellValue';
 import { useCategoryScheduleGoalTemplateIndicator } from '#hooks/useCategoryScheduleGoalTemplateIndicator';
@@ -70,12 +70,11 @@ export function SpentCell({
             })}
           >
             <PrivacyFilter>
-              <AutoTextSize
+              <FitText
                 key={value}
                 as={Text}
                 minFontSizePx={6}
                 maxFontSizePx={12}
-                mode="oneline"
                 style={{
                   ...styles.tnum,
                   ...makeAmountGrey(value),
@@ -85,7 +84,7 @@ export function SpentCell({
                 }}
               >
                 {format(value, type)}
-              </AutoTextSize>
+              </FitText>
             </PrivacyFilter>
           </Button>
           {schedule && scheduleStatus && (

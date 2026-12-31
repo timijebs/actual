@@ -18,8 +18,8 @@ import type {
   CategoryGroupEntity,
 } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
-import { AutoTextSize } from 'auto-text-size';
 
+import { FitText } from '#components/guapwise/FitText';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { CellValue } from '#components/spreadsheet/CellValue';
 import { useFormat } from '#hooks/useFormat';
@@ -362,16 +362,15 @@ function ExpenseGroupCells({
             {({ type, value }) => (
               <View>
                 <PrivacyFilter>
-                  <AutoTextSize
+                  <FitText
                     key={value}
                     as={Text}
                     minFontSizePx={6}
                     maxFontSizePx={12}
-                    mode="oneline"
                     style={amountStyle}
                   >
                     {format(value, type)}
-                  </AutoTextSize>
+                  </FitText>
                 </PrivacyFilter>
               </View>
             )}
@@ -390,16 +389,15 @@ function ExpenseGroupCells({
           {({ type, value }) => (
             <View>
               <PrivacyFilter>
-                <AutoTextSize
+                <FitText
                   key={value}
                   as={Text}
                   minFontSizePx={6}
                   maxFontSizePx={12}
-                  mode="oneline"
                   style={amountStyle}
                 >
                   {format(value, type)}
-                </AutoTextSize>
+                </FitText>
               </PrivacyFilter>
             </View>
           )}
@@ -412,16 +410,15 @@ function ExpenseGroupCells({
         {({ type, value }) => (
           <View>
             <PrivacyFilter>
-              <AutoTextSize
+              <FitText
                 key={value}
                 as={Text}
                 minFontSizePx={6}
                 maxFontSizePx={12}
-                mode="oneline"
                 style={amountStyle}
               >
                 {format(value, type)}
-              </AutoTextSize>
+              </FitText>
             </PrivacyFilter>
           </View>
         )}

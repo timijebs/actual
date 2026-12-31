@@ -30,9 +30,13 @@ export function useSheetValue<
 
   const memoizedBinding = useMemoizedBinding(
     () =>
-      typeof binding === 'string'
-        ? { name: bindingName, value: undefined, query: undefined }
-        : { ...binding, name: bindingName },
+      ({
+        ...(typeof binding === 'string'
+          ? { value: undefined, query: undefined }
+          : binding),
+        // Without a sheet in front, such as `__global!`: that is `sheetName`
+        name: bindingName,
+      }) as BindingObject<SheetName, FieldName>,
     binding,
   );
 

@@ -42,11 +42,13 @@ export function SidebarBalance<FieldName extends SheetFields<'account'>>({
       {props => {
         const stored = typeof props.value === 'number' ? props.value : 0;
         const value =
-          currency && accountId
-            ? fx.toBase(accountId, stored)
-            : includes
-              ? stored + adjustment
-              : props.value;
+          props.value == null
+            ? props.value
+            : currency && accountId
+              ? fx.toBase(accountId, stored)
+              : includes
+                ? stored + adjustment
+                : props.value;
         const text = (
           <CellValueText<'account', FieldName>
             {...props}

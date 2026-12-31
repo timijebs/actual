@@ -48,6 +48,8 @@ UI: `packages/desktop-client/src/components/guapwise/` (call it `gw/`). Engine:
 | Live prices (holdings)                   | `shared/guapwise-holdings.ts`, `server/accounts/guapwise-holdings.ts`, `sync-server/src/app-prices.ts` (Yahoo route), `gw/Holdings`, `useHoldings`; pref `guapwise-holdings-<accountId>`                                                                                                                                                                 |
 | Bank sync, smart sorting                 | `hooks/useAutomaticBankSync.ts`; after each sync `server/accounts/guapwise-smart-sync.ts` pays bills, links transfers and fills categories (rules in `shared/guapwise-smart-sync.ts`)                                                                                                                                                                    |
 | Connect your AI (`/settings/ai`)         | Tools: `shared/guapwise-ai.ts`, `server/ai/*`; `/mcp` + sign-in page: `sync-server/src/app-ai/*`; the budget runs in a child process (`api/guapwise-ai-worker.ts`, built by `build:ai-worker` inside the sync-server build); UI `gw/ConnectAi*`                                                                                                          |
+| Speed with years of data                 | `server/budget/guapwise-plan-cache.ts` (answers the Budget screen asks for repeatedly), `server/spreadsheet/guapwise-first-totals.ts` (balances wait until the screen is there), `server/accounts/guapwise-match-candidates.ts` (bank import matching), `gw/FitText` (phone amounts measured together)                                                   |
+| Two devices at once                      | `server/guapwise-shared-id.ts`: whatever the app adds by itself (bank payments, automatic bills, transfer halves, new payees) gets the same id on every device; `useBudgetSync` in `hooks/useAutomaticBankSync.ts` syncs every 30 s while visible and on reconnect                                                                                       |
 | Global undo/redo                         | `#undo` + `loot-core/src/platform/client/undo/index.ts` (history 100000, jumps to the screen of the change); the note is `gw/UndoNote` + `server/guapwise-undo-note.ts`                                                                                                                                                                                  |
 | Insights (route `/reports`)              | `gw/reflect/*` (`reflectData.ts` = maths), mounted in `reports/ReportRouter.tsx`                                                                                                                                                                                                                                                                         |
 | Theme, logo                              | `gw/tokens.ts` (`gw` palette), `GuapwiseThemeStyle`; logo = `gw/logo.svg` (after a swap run `scripts/guapwise/make-icons.mjs`); feature flag defaults in `hooks/useFeatureFlag.ts`                                                                                                                                                                       |
@@ -72,6 +74,10 @@ node scripts/guapwise/load-budget.mjs demo shot.png          # demo budget
 node scripts/guapwise/load-budget.mjs ynab \
   /mnt/project-files/actual-setup/data/ynab-export-2026-12-05.json shot.png   # Ibk's real data
 ```
+
+A made-up budget with years of data, for anything that could be slow:
+`node scripts/guapwise/make-big-budget.mjs big.json 10` (years), then load it
+with `load-budget.mjs ynab big.json shot.png`.
 
 For your own checks, `import { openBudget } from './scripts/guapwise/load-budget.mjs'`
 gives a Playwright `page` already on `/budget`. Rebuild after code changes
