@@ -18,20 +18,20 @@ const NEW_APP = 'https://app.guapwise.eu/';
 const BOTH = [
   [
     '<li>Free, with no account</li>',
-    "<li>Free, and you don't need an account</li>",
+    '<li>Free, and you don’t need an account</li>',
   ],
   [
-    "<li>One device: laptop and phone don't share</li>",
+    '<li>One device: laptop and phone don’t share</li>',
     `<li>
-                Laptop and phone: sign in with your email, and it's on my server
+                Laptop and phone: sign in with your email, and it’s on my server
                 too
               </li>`,
   ],
   [
     `              It runs on your device or your server, so it costs me next to
-              nothing. It's built on Actual Budget, which is open source.`,
+              nothing. It’s built on Actual Budget, which is open source.`,
     `              It runs on your device, so it costs me next to nothing. Sharing
-              between laptop and phone is free while GuapWise is in beta. It's
+              between laptop and phone is free while GuapWise is in beta. It’s
               built on Actual Budget, which is open source.`,
   ],
 ];
@@ -42,8 +42,8 @@ const question = lostDevice => [
   `          <details>
             <summary>Can my laptop and phone share a budget?</summary>
             <p>
-              Yes. Sign in with your email on both; there's no password to
-              remember. It's by invitation for now, so
+              Yes. Sign in with your email on both; there’s no password to
+              remember. It’s by invitation for now, so
               <a href="mailto:hello@guapwise.eu">write to me</a> for one. Your
               budget is then kept on my server in Paris too. See
               <a href="PRIVACY">who can see it</a>.
@@ -72,27 +72,27 @@ const CHANGES = {
       'No cookies, no trackers, and your budget stays on your device unless you sign in."',
     ],
     [
-      '<p class="lead">I don\'t track you, and I can\'t see your budget.</p>',
+      '<p class="lead">I don’t track you, and I can’t see your budget.</p>',
       `<p class="lead">
-        I don't track you. Your budget stays on your device, unless you choose
+        I don’t track you. Your budget stays on your device, unless you choose
         to sign in.
       </p>`,
     ],
     [
-      `          Your budget is saved in your browser, on your device. It isn't sent to
+      `          Your budget is saved in your browser, on your device. It isn’t sent to
           me.`,
       `          Without signing in, your budget is saved in your browser, on your
-          device. It isn't sent to me.`,
+          device. It isn’t sent to me.`,
     ],
     [
-      `          The app's files, the demo included, come from Vercel, a company in the
+      `          The app’s files, the demo included, come from Vercel, a company in the
           United States. To send them, Vercel sees your IP address and which
           browser you use. See
           <a href="https://vercel.com/legal/privacy-notice"
-            >Vercel's privacy notice</a
+            >Vercel’s privacy notice</a
           >.`,
-      `          The app's files, the demo included, come from my server in Paris, which
-          I rent from Oracle. It needs your IP address to send them, and doesn't
+      `          The app’s files, the demo included, come from my server in Paris, which
+          I rent from Oracle. It needs your IP address to send them, and doesn’t
           keep a log of visits.`,
     ],
     [
@@ -114,14 +114,14 @@ const CHANGES = {
       </ul>
       <p>
         <strong>Who can see it?</strong> Not the other people who sign in. The
-        connection is encrypted, but the budget on the server isn't encrypted
-        with a key only you have. So I could technically open it. I don't. If
-        you don't want to rely on that, don't sign in, or run a server of your
+        connection is encrypted, but the budget on the server isn’t encrypted
+        with a key only you have. So I could technically open it. I don’t. If
+        you don’t want to rely on that, don’t sign in, or run a server of your
         own.
       </p>
       <p>
         <strong>For how long?</strong> Until you delete your account in the app,
-        under Settings, General. It's gone from the server at once, and from the
+        under Settings, General. It’s gone from the server at once, and from the
         nightly copies within 14 days. An email address that only asked for a
         code is deleted within two days, and from the copies within 14 more.
       </p>
@@ -129,8 +129,8 @@ const CHANGES = {
         <strong>Who else?</strong> Oracle rents me the server and keeps the
         nightly copies, in Paris. Resend, a company in the United States, sends
         the email with your code, so it sees your address. I use nothing for
-        adverts and sell nothing. The law calls the reason "contract": without
-        this, your devices can't share a budget.
+        adverts and sell nothing. The law calls the reason “contract”: without
+        this, your devices can’t share a budget.
       </p>
 
       <h2>If you write to me</h2>`,
