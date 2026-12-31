@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="5 5 110 110">
+<!-- The GuapWise logo: a strapped stack of cash in three colours, like the
+     shares of a budget. This file is the only copy the app uses. To change
+     the logo, replace it and run node scripts/guapwise/make-icons.mjs to
+     rebuild every app icon. The fine print is left out of the tiny icons. -->
+<defs>
+<linearGradient id="gwl0" gradientUnits="userSpaceOnUse" x1="8" y1="32.95" x2="71" y2="64.45">
+<stop offset="0" stop-color="#F0C850"/>
+<stop offset="1" stop-color="#DDB02E"/>
+</linearGradient>
+<linearGradient id="gwr0" gradientUnits="userSpaceOnUse" x1="71" y1="64.45" x2="112" y2="43.95">
+<stop offset="0" stop-color="#B8861F"/>
+<stop offset="1" stop-color="#96690F"/>
+</linearGradient>
+<linearGradient id="gwl1" gradientUnits="userSpaceOnUse" x1="8" y1="51.25" x2="71" y2="82.75">
+<stop offset="0" stop-color="#DCC0FF"/>
+<stop offset="1" stop-color="#C79BFF"/>
+</linearGradient>
+<linearGradient id="gwr1" gradientUnits="userSpaceOnUse" x1="71" y1="82.75" x2="112" y2="62.25">
+<stop offset="0" stop-color="#9A6BD3"/>
+<stop offset="1" stop-color="#7A4DB3"/>
+</linearGradient>
+<linearGradient id="gwl2" gradientUnits="userSpaceOnUse" x1="8" y1="67.05" x2="71" y2="98.55">
+<stop offset="0" stop-color="#98D043"/>
+<stop offset="1" stop-color="#77BA21"/>
+</linearGradient>
+<linearGradient id="gwr2" gradientUnits="userSpaceOnUse" x1="71" y1="98.55" x2="112" y2="78.05">
+<stop offset="0" stop-color="#568A16"/>
+<stop offset="1" stop-color="#426E0D"/>
+</linearGradient>
+<linearGradient id="gwt" gradientUnits="userSpaceOnUse" x1="8" y1="32.95" x2="112" y2="43.95">
+<stop offset="0" stop-color="#FFE99A"/>
+<stop offset="0.5" stop-color="#F6D672"/>
+<stop offset="1" stop-color="#EDBE45"/>
+</linearGradient>
+</defs>
+<path d="M8 32.95L71 64.45L71 78.45L8 46.95Z" fill="url(#gwl0)"/>
+<path d="M112 43.95L71 64.45L71 78.45L112 57.95Z" fill="url(#gwr0)"/>
+<path d="M8 51.25L71 82.75L71 94.25L8 62.75Z" fill="url(#gwl1)"/>
+<path d="M112 62.25L71 82.75L71 94.25L112 73.75Z" fill="url(#gwr1)"/>
+<path d="M8 67.05L71 98.55L71 107.55L8 76.05Z" fill="url(#gwl2)"/>
+<path d="M112 78.05L71 98.55L71 107.55L112 87.05Z" fill="url(#gwr2)"/>
+<path d="M49 12.45L112 43.95L71 64.45L8 32.95Z" fill="url(#gwt)"/>
+<path d="M8 32.95L71 64.45L112 43.95" fill="none" stroke="#FFF1BE" stroke-width="1"/>
+<g class="fine">
+<path d="M8 36.45L71 67.95L112 47.45" fill="none" stroke="#2C1F35" stroke-opacity=".28" stroke-width=".9"/>
+<path d="M8 39.95L71 71.45L112 50.95" fill="none" stroke="#2C1F35" stroke-opacity=".28" stroke-width=".9"/>
+<path d="M8 43.45L71 74.95L112 54.45" fill="none" stroke="#2C1F35" stroke-opacity=".28" stroke-width=".9"/>
+<path d="M8 55.08L71 86.58L112 66.08" fill="none" stroke="#2C1F35" stroke-opacity=".28" stroke-width=".9"/>
+<path d="M8 58.92L71 90.42L112 69.92" fill="none" stroke="#2C1F35" stroke-opacity=".28" stroke-width=".9"/>
+<path d="M8 70.05L71 101.55L112 81.05" fill="none" stroke="#2C1F35" stroke-opacity=".28" stroke-width=".9"/>
+<path d="M8 73.05L71 104.55L112 84.05" fill="none" stroke="#2C1F35" stroke-opacity=".28" stroke-width=".9"/>
+<path d="M49 15.65L105.6 43.95L71 61.25L14.4 32.95Z" fill="none" stroke="#BE8C1C" stroke-width="1.5" stroke-opacity="1"/>
+<g transform="matrix(1 .5 -1 .5 49 18.25)">
+<rect x="-2" y="-2" width="4" height="4" fill="#BE8C1C"/>
+</g>
+<g transform="matrix(1 .5 -1 .5 100.4 43.95)">
+<rect x="-2" y="-2" width="4" height="4" fill="#BE8C1C"/>
+</g>
+<g transform="matrix(1 .5 -1 .5 71 58.65)">
+<rect x="-2" y="-2" width="4" height="4" fill="#BE8C1C"/>
+</g>
+<g transform="matrix(1 .5 -1 .5 19.6 32.95)">
+<rect x="-2" y="-2" width="4" height="4" fill="#BE8C1C"/>
+</g>
+</g>
+<path d="M75 25.45L86 30.95L45 51.45L34 45.95Z" fill="#FFF3DC"/>
+<path d="M34 45.95L45 51.45L45 94.55L34 89.05Z" fill="#DCCBB0"/>
+<path d="M76.7 26.3L35.7 46.8L35.7 89.9" fill="none" stroke="#D9A92E" stroke-width="1.1"/>
+<path d="M84.3 30.1L43.3 50.6L43.3 93.7" fill="none" stroke="#D9A92E" stroke-width="1.1"/>
+</svg>
