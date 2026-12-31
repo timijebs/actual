@@ -153,7 +153,7 @@ export function useGuideInfo(): Record<GuideId, GuideInfo> {
     'first-budget': {
       title: t('Make your first budget'),
       line: t('Bills first, then food, then the rest.'),
-      words: t('assign columns activity available month'),
+      words: t('assign columns spent activity available month'),
     },
     'scheduled-bills': {
       title: t('Scheduled bills'),

@@ -1359,6 +1359,7 @@ export async function doImport(data: Budget) {
         await importBudgets(data, entityIdMap, tick);
         await importTargets(data, entityIdMap);
         await importCurrency(data);
+        await importFormats(data);
       },
     },
   ]);
@@ -1393,6 +1394,46 @@ async function importCurrency(data: Budget) {
     });
   } catch (error) {
     logger.warn('Could not bring the YNAB currency over', error);
+  }
+}
+
+/**
+ * GuapWise: writes dates and amounts the way the old budget did (12/04/2026
+ * is April or December). A style the app doesn't have keeps its default.
+ */
+async function importFormats(data: Budget) {
+  const dateFormats = {
+    'MM/DD/YYYY': 'MM/dd/yyyy',
+    'DD/MM/YYYY': 'dd/MM/yyyy',
+    'DD-MM-YYYY': 'dd-MM-yyyy',
+    'DD.MM.YYYY': 'dd.MM.yyyy',
+    'YYYY-MM-DD': 'yyyy-MM-dd',
+    'YYYY/MM/DD': 'yyyy-MM-dd',
+    'YYYY.MM.DD': 'yyyy-MM-dd',
+  } as const;
+  const dateFormat = data.date_format && dateFormats[data.date_format.format];
+  const { group_separator: group, decimal_separator: decimal } =
+    data.currency_format ?? {};
+  const numberFormat =
+    decimal === ','
+      ? group === '.'
+        ? 'dot-comma'
+        : 'space-comma'
+      : group === "'" || group === '\u2019'
+        ? 'apostrophe-dot'
+        : undefined;
+  try {
+    if (dateFormat) {
+      await send('preferences/save', { id: 'dateFormat', value: dateFormat });
+    }
+    if (numberFormat) {
+      await send('preferences/save', {
+        id: 'numberFormat',
+        value: numberFormat,
+      });
+    }
+  } catch (error) {
+    logger.warn('Could not bring the date and number style over', error);
   }
 }
 

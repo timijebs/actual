@@ -62,7 +62,10 @@ export const AccountRow = memo(
           name="accountName"
           width={250}
           plain
-          style={{ color: theme.tableText, padding: spacing.sm }}
+          style={{
+            color: theme.tableText,
+            padding: `${spacing.sm}px ${spacing.lg}px`,
+          }}
         >
           {potentiallyTruncatedAccountName}
         </Cell>
@@ -71,7 +74,10 @@ export const AccountRow = memo(
           name="bankName"
           width="flex"
           plain
-          style={{ color: theme.tableText, padding: spacing.sm }}
+          style={{
+            color: theme.tableText,
+            padding: `${spacing.sm}px ${spacing.lg}px`,
+          }}
         >
           {bankName}
         </Cell>
@@ -90,7 +96,7 @@ export const AccountRow = memo(
               plain
               style={{
                 color: theme.tableText,
-                padding: spacing.sm,
+                padding: `${spacing.sm}px ${spacing.lg}px`,
                 textDecoration: 'underline',
                 textDecorationStyle: 'dashed',
                 textDecorationColor: theme.pageTextSubdued,
@@ -106,13 +112,13 @@ export const AccountRow = memo(
         )}
 
         {account.account_sync_source ? (
-          <Cell name="edit" plain style={{ paddingRight: spacing.sm }}>
+          <Cell name="edit" plain style={{ padding: `6px ${spacing.md}px` }}>
             <Button onPress={() => onAction(account, 'edit')}>
               <Trans>Edit</Trans>
             </Button>
           </Cell>
         ) : (
-          <Cell name="link" plain style={{ paddingRight: spacing.sm }}>
+          <Cell name="link" plain style={{ padding: `6px ${spacing.md}px` }}>
             <Button onPress={() => onAction(account, 'link')}>
               <Trans>Link account</Trans>
             </Button>

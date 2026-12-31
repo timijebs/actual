@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import * as monthUtils from '@actual-app/core/shared/months';
-import { css } from '@emotion/css';
 
+import { chipClass } from '#components/guapwise/FilterChips';
 import {
   chipRow,
   IconButton,
@@ -15,7 +15,7 @@ import {
 import { gw } from '#components/guapwise/tokens';
 import { useSidebarOnOpen } from '#components/guapwise/useSidebarOnOpen';
 import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
-import { MobileHeaderInSlot } from '#components/Page';
+import { MobileHeaderInSlot, pageTitleStyle } from '#components/Page';
 import { useAccounts } from '#hooks/useAccounts';
 
 import {
@@ -118,13 +118,26 @@ export function ReflectPage() {
           // On a phone: tighter sides, and room under for the bottom bar.
           padding: isNarrowWidth
             ? `4px ${PAGE_SIDE}px calc(24px + ${MOBILE_NAV_SPACE})`
-            : '28px 28px 40px',
+            : '14px 24px 40px',
           display: 'flex',
           flexDirection: 'column',
-          gap: isNarrowWidth ? 14 : 18,
+          gap: 14,
           minWidth: 0,
         }}
       >
+        {!isNarrowWidth && (
+          <h1
+            style={{
+              ...pageTitleStyle,
+              display: 'flex',
+              alignItems: 'center',
+              minHeight: 36,
+              margin: 0,
+            }}
+          >
+            <Trans>Insights</Trans>
+          </h1>
+        )}
         {isNarrowWidth ? (
           <PhoneTabs value={tab} labels={tabLabels} onChange={setTab} />
         ) : (
@@ -134,9 +147,8 @@ export function ReflectPage() {
             aria-label={t('Reports')}
             style={{
               display: 'flex',
-              gap: 4,
-              borderBottom: `1px solid ${gw.line}`,
-              overflowX: 'auto',
+              flexWrap: 'wrap',
+              gap: 8,
             }}
           >
             {REFLECT_TABS.map(id => {
@@ -149,48 +161,13 @@ export function ReflectPage() {
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => setTab(id)}
-                  className={css({
-                    position: 'relative',
-                    padding: '10px 14px 12px',
-                    border: 0,
-                    background: 'transparent',
-                    color: isSelected ? gw.gold : gw.muted,
-                    font: 'inherit',
-                    fontSize: 14,
-                    fontWeight: 600,
-                    whiteSpace: 'nowrap',
-                    cursor: 'pointer',
-                    '&:hover': { color: isSelected ? gw.gold : gw.text },
-                    '&::after': {
-                      content: '""',
-                      position: 'absolute',
-                      left: 10,
-                      right: 10,
-                      bottom: -1,
-                      height: 3,
-                      borderRadius: 3,
-                      background: isSelected ? gw.gold : 'transparent',
-                    },
-                  })}
+                  className={chipClass(isSelected)}
                 >
                   {tabLabels[id]}
                 </button>
               );
             })}
           </div>
-        )}
-
-        {!isNarrowWidth && (
-          <h1
-            style={{
-              margin: '6px 0 0',
-              fontSize: 26,
-              fontWeight: 700,
-              letterSpacing: '-0.02em',
-            }}
-          >
-            {tabLabels[tab]}
-          </h1>
         )}
 
         <div

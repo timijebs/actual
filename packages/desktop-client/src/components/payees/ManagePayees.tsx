@@ -6,6 +6,7 @@ import { SvgSubtract } from '@actual-app/components/icons/v0';
 import { SvgLightBulb } from '@actual-app/components/icons/v1';
 import { SvgViewHide, SvgViewShow } from '@actual-app/components/icons/v2';
 import { styles } from '@actual-app/components/styles';
+import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { memoizeOne } from '@actual-app/core/shared/memoize';
 import { getNormalisedString } from '@actual-app/core/shared/normalisation';
@@ -277,7 +278,14 @@ export const ManagePayees = ({
         }
       >
         <DuplicatePayeesBar />
-        <View data-guide="payees" style={styles.tableContainer}>
+        <View
+          data-guide="payees"
+          style={{
+            ...styles.tableContainer,
+            paddingInline: 8,
+            backgroundColor: theme.tableBackground,
+          }}
+        >
           <PayeeTableHeader />
           {filteredPayees.length === 0 ? (
             <EmptyMessage>

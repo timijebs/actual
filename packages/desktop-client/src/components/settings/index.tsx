@@ -156,6 +156,7 @@ function SettingsSections({ title, children }: SettingsSectionsProps) {
       header={
         <MobilePageHeader title={title} leftContent={<SettingsBackButton />} />
       }
+      padding={16}
     >
       {sections}
     </Page>
@@ -311,7 +312,6 @@ export function ExperimentalSettings() {
 }
 
 export function Settings() {
-  const { t } = useTranslation();
   const { isNarrowWidth } = useResponsive();
   const dispatch = useDispatch();
   const isCurrencyExperimentalEnabled = useFeatureFlag('currency');
@@ -339,13 +339,12 @@ export function Settings() {
   }
 
   return (
-    <Page header={t('Settings')}>
+    <Page header={null}>
       <View
         style={{
           flexDirection: 'row',
           flex: 1,
           gap: spacing.xl,
-          paddingTop: 10,
         }}
       >
         <SettingsNav />

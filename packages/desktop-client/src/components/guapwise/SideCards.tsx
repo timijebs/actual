@@ -14,7 +14,7 @@ import { SheetNameProvider } from '#hooks/useSheetName';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { AutoAssignList, useAutoAssignPreview } from './AutoAssign';
-import { ChevronDownIcon } from './PlanTable';
+import { ChevronDownIcon, spentText } from './PlanTable';
 import { RefundsCard } from './Refunds';
 import { gw, scrollAreaClass } from './tokens';
 
@@ -42,10 +42,6 @@ export function SideCards({
   const fillMonths = isBothMonths && months.length > 1 ? months : [month];
   const fillPreview = useAutoAssignPreview(month, selected, fillMonths);
   const hasSelection = selected.length > 0;
-  const totalBudgeted =
-    useEnvelopeSheetValue(envelopeBudget.totalBudgeted) ?? 0;
-  const totalSpent = useEnvelopeSheetValue(envelopeBudget.totalSpent) ?? 0;
-  const totalBalance = useEnvelopeSheetValue(envelopeBudget.totalBalance) ?? 0;
   const monthName = monthUtils.format(month, 'MMMM');
 
   return (
@@ -53,10 +49,11 @@ export function SideCards({
       className={scrollAreaClass}
       aria-label={t('Month summary and quick fill')}
       style={{
-        // Fills the pane column in PlanPage, below the actions strip.
+        // Fills the pane column in PlanPage, below the Unassigned card.
         flex: 1,
         minHeight: 0,
-        // The pane scrolls on its own, like YNAB's.
+        borderRadius: 20,
+        // The pane scrolls on its own.
         overflowY: 'auto',
         paddingBottom: 24,
         display: 'flex',
@@ -101,8 +98,8 @@ export function SideCards({
             value={preview ? format(preview.assigned, 'financial') : '…'}
           />
           <Line
-            label={t('Activity')}
-            value={preview ? format(preview.activity, 'financial') : '…'}
+            label={t('Spent')}
+            value={preview ? spentText(format, preview.activity) : '…'}
           />
           <Divider />
           <Line
@@ -110,35 +107,11 @@ export function SideCards({
             value={preview ? format(preview.available, 'financial') : '…'}
             isBold
           />
-          <Divider />
-          <CostToBeMe month={month} preview={preview} />
         </Card>
-      ) : (
-        <Card title={t('{{month}} at a glance', { month: monthName })}>
-          <Line
-            label={t('Carried over')}
-            // What the categories brought in from last month, so the four
-            // lines add up: carried + assigned + activity = available.
-            value={format(
-              totalBalance + totalBudgeted - totalSpent,
-              'financial',
-            )}
-          />
-          <Line
-            label={t('Assigned in {{month}}', { month: monthName })}
-            value={format(-totalBudgeted, 'financial')}
-          />
-          <Line label={t('Activity')} value={format(totalSpent, 'financial')} />
-          <Divider />
-          <Line
-            label={t('Available')}
-            value={format(totalBalance, 'financial')}
-            isBold
-          />
-          <Divider />
-          <CostToBeMe month={month} preview={preview} />
-        </Card>
-      )}
+      ) : null}
+      <Card title={t('What my month costs')}>
+        <MonthCosts month={month} preview={preview} />
+      </Card>
 
       <Card
         title={hasSelection ? t('Quick fill selected') : t('Quick fill')}
@@ -172,11 +145,10 @@ export function SideCards({
 }
 
 /**
- * Like YNAB's "Cost to Be Me": what this month's targets add up to, plus
- * the scheduled bills of categories that have no target. It shares the
- * summary card, as in YNAB.
+ * What this month's targets add up to, plus the scheduled bills of
+ * categories that have no target.
  */
-function CostToBeMe({
+function MonthCosts({
   month,
   preview,
 }: {
@@ -187,9 +159,6 @@ function CostToBeMe({
   const format = useFormat();
   return (
     <>
-      <h3 style={{ margin: '4px 0 0', fontSize: 15, fontWeight: 600 }}>
-        <Trans>What my month costs</Trans>
-      </h3>
       <Line
         label={t("{{month}}'s targets", {
           month: monthUtils.format(month, 'MMMM'),
@@ -395,10 +364,10 @@ export function Card({
   return (
     <section
       style={{
-        padding: 16,
-        borderRadius: 16,
+        flexShrink: 0,
+        padding: 18,
+        borderRadius: 20,
         background: tone === 'quick' ? gw.quickCard : gw.surface,
-        border: `1px solid ${tone === 'quick' ? gw.quickLine : gw.line}`,
         display: 'flex',
         flexDirection: 'column',
         gap: 10,
@@ -503,7 +472,7 @@ export function Line({
 }
 
 export function Divider() {
-  return <div style={{ height: 1, background: gw.line }} />;
+  return <div style={{ height: 1, background: gw.surfaceRaised }} />;
 }
 
 export function BoltIcon() {

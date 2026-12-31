@@ -39,10 +39,13 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ deviceScaleFactor: 1 });
 for (const [file, size, share] of ICONS) {
   const inner = Math.round(size * share);
+  // Details marked "fine" (the coin's ridges) only blur at tab size.
+  const drawing =
+    size > 32 ? art : art.replace(/<g class="fine">[\s\S]*?<\/g>/, '');
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(
     `<body style="margin:0;width:${size}px;height:${size}px;display:grid;place-items:center;background:${BACKGROUND}">
-      <div style="width:${inner}px;height:${inner}px">${art.replace('<svg ', '<svg width="100%" height="100%" ')}</div>
+      <div style="width:${inner}px;height:${inner}px">${drawing.replace('<svg ', '<svg width="100%" height="100%" ')}</div>
     </body>`,
   );
   await page.screenshot({ path: join(folder, file), omitBackground: false });

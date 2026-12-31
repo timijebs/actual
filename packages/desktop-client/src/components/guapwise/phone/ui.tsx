@@ -445,11 +445,13 @@ export function Segments<T extends string>({
   options,
   value,
   onChange,
+  background = gw.surface,
 }: {
   label: string;
   options: Array<[T, string]>;
   value: T;
   onChange: (value: T) => void;
+  background?: string;
 }) {
   return (
     <div
@@ -460,7 +462,7 @@ export function Segments<T extends string>({
         display: 'flex',
         padding: 4,
         borderRadius: 15,
-        background: gw.surface,
+        background,
       }}
     >
       {options.map(([option, name]) => (

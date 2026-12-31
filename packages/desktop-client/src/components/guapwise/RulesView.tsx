@@ -35,9 +35,9 @@ export function RulesViewBar({
         flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: 10,
+        gap: 8,
         flexShrink: 0,
-        padding: isNarrowWidth ? '10px 12px' : 0,
+        padding: isNarrowWidth ? '10px 16px' : 0,
       }}
     >
       {hasBills ? (
@@ -59,7 +59,10 @@ export function RulesViewBar({
           onOrder(event.target.value === 'run' ? 'run' : 'name')
         }
         className={selectClass}
-        style={{ minHeight: isNarrowWidth ? 40 : 32 }}
+        style={{
+          height: isNarrowWidth ? 40 : 36,
+          maxWidth: isNarrowWidth ? 104 : undefined,
+        }}
       >
         <option value="name">{t('A to Z')}</option>
         <option value="run">
@@ -121,16 +124,15 @@ function Count({ children }: { children: ReactNode }) {
 const groupClass = css({
   display: 'flex',
   padding: 3,
-  borderRadius: 999,
-  background: gw.surfaceRaised,
-  border: `1px solid ${gw.line}`,
+  borderRadius: 11,
+  background: gw.surface,
 });
 
 const selectClass = css({
   padding: '0 10px',
-  borderRadius: 10,
-  border: `1px solid ${gw.line}`,
-  background: gw.surfaceRaised,
+  borderRadius: 11,
+  border: 0,
+  background: gw.surface,
   color: gw.text,
   font: 'inherit',
   fontSize: 13,

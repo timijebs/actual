@@ -1,16 +1,18 @@
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import {
-  SvgChatBubbleDots,
-  SvgCog,
-  SvgDownload,
-} from '@actual-app/components/icons/v1';
-import { SvgSettingsSliderAlternate } from '@actual-app/components/icons/v2';
+import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { spacing } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
 
+import {
+  LineChat,
+  LineDownload,
+  LineSettings,
+  LineSliders,
+} from '#components/guapwise/lineIcons';
+import { pageTitleStyle } from '#components/Page';
 import {
   getDefaultSidebarMenuItems,
   getSidebarMenuItemPath,
@@ -51,12 +53,23 @@ export function SettingsNav() {
               backgroundColor: theme.settingsCardBackground,
               borderRadius: 22,
             }
-          : { width: 180, flexShrink: 0, gap: spacing.xxs }
+          : { width: 190, flexShrink: 0, gap: spacing.xxs }
       }
     >
+      {!isNarrowWidth && (
+        <Text
+          style={{
+            ...pageTitleStyle,
+            lineHeight: '36px',
+            marginBottom: spacing.sm,
+          }}
+        >
+          <Trans>Settings</Trans>
+        </Text>
+      )}
       <SettingsNavLink
         title={t('General')}
-        Icon={SvgCog}
+        Icon={LineSettings}
         to="/settings/general"
       />
       {menuItems.map(item => (
@@ -69,17 +82,17 @@ export function SettingsNav() {
       ))}
       <SettingsNavLink
         title={t('Connect your AI')}
-        Icon={SvgChatBubbleDots}
+        Icon={LineChat}
         to="/settings/ai"
       />
       <SettingsNavLink
         title={t('Install GuapWise')}
-        Icon={SvgDownload}
+        Icon={LineDownload}
         to="/settings/install"
       />
       <SettingsNavLink
         title={t('Advanced')}
-        Icon={SvgSettingsSliderAlternate}
+        Icon={LineSliders}
         to="/settings/advanced"
       />
     </View>

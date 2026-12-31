@@ -58,13 +58,13 @@ const expectMediaDeclaration = (
 };
 
 describe('Button size', () => {
-  it('keeps the legacy look when size is omitted', () => {
+  it('uses the GuapWise padding when size is omitted', () => {
     render(<Button>Default</Button>);
 
     const button = screen.getByRole('button', { name: 'Default' });
     const computed = getComputedStyle(button);
 
-    expect(computed.padding).toBe('5px 10px');
+    expect(computed.padding).toBe('7px 13px');
     expect(computed.fontSize).toBe('13px');
   });
 
@@ -144,13 +144,13 @@ describe('Text size', () => {
 });
 
 describe('Input size', () => {
-  it('keeps the legacy look when size is omitted', () => {
+  it('uses the GuapWise padding when size is omitted', () => {
     render(<Input placeholder="Default" />);
 
     const input = screen.getByPlaceholderText('Default');
     const computed = getComputedStyle(input);
 
-    expect(computed.padding).toBe('5px');
+    expect(computed.padding).toBe('6px 10px');
     expect(computed.fontSize).toBe('13px');
   });
 

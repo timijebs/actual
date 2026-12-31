@@ -24,7 +24,7 @@ import { ImportCheckCard } from '#components/guapwise/ImportCheckCard';
 import { InstallBanner } from '#components/guapwise/InstallBanner';
 import { matchesFilter, splitEmoji } from '#components/guapwise/planUtils';
 import type { PlanFilter } from '#components/guapwise/planUtils';
-import { gw } from '#components/guapwise/tokens';
+import { gw, noticesClass } from '#components/guapwise/tokens';
 import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
@@ -381,13 +381,6 @@ function HeroButton({
     </button>
   );
 }
-
-/** Only the first notice there is to show, so the budget stays in sight. */
-const noticesClass = css({
-  flexShrink: 0,
-  '&:empty': { display: 'none' },
-  '& > *:not(:first-child)': { display: 'none' },
-});
 
 function Notices() {
   const navigate = useNavigate();

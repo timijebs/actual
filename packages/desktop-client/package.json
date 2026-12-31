@@ -58,6 +58,8 @@
     "#components/guapwise/tokens": "./src/components/guapwise/tokens.ts",
     "#components/guapwise/typedAmount": "./src/components/guapwise/typedAmount.ts",
     "#components/guapwise/unassignedCategory": "./src/components/guapwise/unassignedCategory.ts",
+    "#components/guapwise/barStore": "./src/components/guapwise/barStore.ts",
+    "#components/guapwise/useQuickAdd": "./src/components/guapwise/useQuickAdd.ts",
     "#components/guapwise/useSidebarOnOpen": "./src/components/guapwise/useSidebarOnOpen.ts",
     "#components/guapwise/transferPick": "./src/components/guapwise/transferPick.ts",
     "#components/guapwise/useBankStatus": "./src/components/guapwise/useBankStatus.ts",

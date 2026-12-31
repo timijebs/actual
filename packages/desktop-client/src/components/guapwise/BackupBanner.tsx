@@ -126,11 +126,10 @@ export function BackupBanner({ compact = false }: { compact?: boolean }) {
         alignItems: 'center',
         gap: 12,
         flexShrink: 0,
-        padding: compact ? '14px 16px' : '8px 14px',
+        padding: compact ? '14px 16px' : '10px 12px 10px 18px',
         margin: 0,
         // On a phone, a soft card like the ones around it
-        borderRadius: compact ? 22 : 8,
-        border: compact ? 0 : `1px solid ${gw.line}`,
+        borderRadius: compact ? 22 : 16,
         background: gw.surface,
         color: gw.text,
         fontSize: 13.5,

@@ -316,7 +316,7 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
     go: '/budget',
     target: 'unassigned',
     text: t(
-      'This box shows the money that has no purpose yet. The aim is zero.',
+      'This card shows the money that has no purpose yet. The aim is zero.',
     ),
   };
   const assign: ShowMeStep = {
@@ -365,6 +365,10 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         text: t('Your accounts live in this sidebar. Add them here.'),
       },
       {
+        target: 'quick-add',
+        text: t('Adds a payment in a few seconds, from any screen.'),
+      },
+      {
         target: 'help',
         text: t(
           'Lost? Help has guides for the screen you are on, a word list, and answers for when you are stuck.',
@@ -394,7 +398,9 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
       },
       {
         target: 'category-name',
-        text: t('Click a name to rename, hide or delete the category.'),
+        text: t(
+          'Point at a name and press its pencil to rename, hide or delete the category.',
+        ),
         missing: t('There are no categories yet.'),
       },
     ],
@@ -573,7 +579,7 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
       },
       {
         target: 'months-shown',
-        text: t('Or press 2 to see two months side by side.'),
+        text: t('Or see two months side by side with this one.'),
         missing: t(
           'In a wider window, two buttons here show one or two months at once.',
         ),
@@ -663,6 +669,12 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         go: '/budget',
         target: 'privacy',
         text: t('The eye hides every amount. Click it again to show them.'),
+      },
+      {
+        target: 'quick-add',
+        text: t(
+          'Adds a payment in a few seconds, from any screen. The Q key opens it too.',
+        ),
       },
     ],
     switching: [

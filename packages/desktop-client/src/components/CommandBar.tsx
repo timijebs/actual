@@ -1,35 +1,45 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ComponentProps, ComponentType, ReactNode, SVGProps } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import {
-  SvgBookReference,
-  SvgCog,
-  SvgLibrary,
-  SvgPiggyBank,
-  SvgReports,
-} from '@actual-app/components/icons/v1';
-import { SvgHelp, SvgNotesPaperText } from '@actual-app/components/icons/v2';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
-import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { css } from '@emotion/css';
 import { Command } from 'cmdk';
 
+import { setBarPopup, useBarPopup } from '#components/guapwise/barStore';
 import { GUIDE_IDS, isGuideId } from '#components/guapwise/guides/guideIds';
 import { openGuide } from '#components/guapwise/guides/guideStore';
 import { useGuideInfo } from '#components/guapwise/guides/useGuides';
+import { useShowGwSidebar } from '#components/guapwise/GwSidebar';
+import {
+  LineAccount,
+  LineAddAccount,
+  LineBank,
+  LineBudget,
+  LineEye,
+  LineGuides,
+  LineHelp,
+  LineInsights,
+  LinePlus,
+  LineReport,
+  LineSettings,
+} from '#components/guapwise/lineIcons';
+import { gw } from '#components/guapwise/tokens';
 import { SidebarBalance } from '#components/sidebar/redesign/SidebarBalance';
 import { getSidebarMenuItemPath } from '#components/sidebar/sidebarMenu';
 import { useSidebarMenuItemDetails } from '#components/sidebar/useSidebarMenuItemDetails';
 import { useAccounts } from '#hooks/useAccounts';
+import { useCategories } from '#hooks/useCategories';
 import { useDashboardPages } from '#hooks/useDashboardPages';
-import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useModalState } from '#hooks/useModalState';
 import { useNavigate } from '#hooks/useNavigate';
 import { useReports } from '#hooks/useReports';
 import { useSidebarMenu } from '#hooks/useSidebarMenu';
+import { useSyncedPref } from '#hooks/useSyncedPref';
+import { replaceModal } from '#modals/modalsSlice';
+import { useDispatch } from '#redux';
 import type { Binding, SheetFields } from '#spreadsheet';
 import {
   accountBalance,
@@ -98,46 +108,61 @@ function BalanceRow<FieldName extends SheetFields<'account'>>({
 
 export function CommandBar() {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const open = useBarPopup() === 'search';
+  const setOpen = (next: boolean) => setBarPopup(next ? 'search' : null);
   const [search, setSearch] = useState('');
   const navigate = useNavigate();
-  const [budgetName] = useMetadataPref('budgetName');
+  const dispatch = useDispatch();
+  const showGwSidebar = useShowGwSidebar();
+  const [isPrivatePref, setIsPrivatePref] = useSyncedPref('isPrivacyEnabled');
+  const isPrivate = String(isPrivatePref) === 'true';
+  const [budgetType = 'envelope'] = useSyncedPref('budgetType');
+  const { data: categories } = useCategories();
+  const categoryItems = (categories?.grouped ?? [])
+    .filter(group => !group.is_income && !group.hidden)
+    .flatMap(group =>
+      (group.categories ?? [])
+        .filter(category => !category.hidden)
+        .map(category => ({
+          id: category.id,
+          name: category.name,
+          Icon: LineBudget,
+        })),
+    );
   const { modalStack } = useModalState();
   const guides = useGuideInfo();
 
   const { availableItems: menuItems } = useSidebarMenu();
   const menuItemDetails = useSidebarMenuItemDetails();
 
-  const navigationItems = useMemo(
-    () => [
-      ...menuItems.map(item => ({
-        id: item.id === 'reports' ? 'reports-nav' : item.id,
-        name: menuItemDetails[item.id].title,
-        path: getSidebarMenuItemPath(item.id, !item.hidden),
-        Icon: menuItemDetails[item.id].Icon,
-      })),
-      { id: 'settings', name: t('Settings'), path: '/settings', Icon: SvgCog },
-      {
-        id: 'accounts',
-        name: t('All Accounts'),
-        path: '/accounts',
-        content: (
-          <BalanceRow<'accounts-balance'>
-            label={t('All Accounts')}
-            binding={allAccountBalance()}
-            includes={account => !account.closed}
-          />
-        ),
-        Icon: SvgLibrary,
-      },
-    ],
-    [t, menuItems, menuItemDetails],
-  );
-
-  useEffect(() => {
-    // Reset search when closing
-    if (!open) setSearch('');
-  }, [open]);
+  const navigationItems = [
+    ...menuItems.map(item => ({
+      id: item.id === 'reports' ? 'reports-nav' : item.id,
+      name: menuItemDetails[item.id].title,
+      path: getSidebarMenuItemPath(item.id, !item.hidden),
+      Icon: menuItemDetails[item.id].Icon,
+    })),
+    {
+      id: 'accounts',
+      name: t('All accounts'),
+      path: '/accounts',
+      content: (
+        <BalanceRow<'accounts-balance'>
+          label={t('All accounts')}
+          binding={allAccountBalance()}
+          includes={account => !account.closed}
+        />
+      ),
+      Icon: LineAccount,
+    },
+    { id: 'guides', name: t('Guides'), path: '/guides', Icon: LineGuides },
+    {
+      id: 'settings',
+      name: t('Settings'),
+      path: '/settings',
+      Icon: LineSettings,
+    },
+  ];
 
   const { data: allAccounts = [] } = useAccounts();
   const { data: customReports = [] } = useReports();
@@ -145,35 +170,59 @@ export function CommandBar() {
 
   const accounts = allAccounts.filter(acc => !acc.closed);
 
-  const openEventListener = useCallback(
-    (e: KeyboardEvent) => {
+  // Do not open the search over a modal
+  const hasModal = modalStack.length > 0;
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        // Do not open CommandBar if a modal is already open
-        if (modalStack.length > 0) return;
-        setOpen(true);
+        if (!hasModal) setBarPopup('search');
       }
-    },
-    [modalStack.length],
-  );
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [hasModal]);
 
-  useEffect(() => {
-    document.addEventListener('keydown', openEventListener);
-    return () => document.removeEventListener('keydown', openEventListener);
-  }, [openEventListener]);
+  const handleNavigate = (path: string, state?: object) => {
+    setOpen(false);
+    void navigate(path, { state });
+  };
 
-  const handleNavigate = useCallback(
-    (path: string) => {
-      setOpen(false);
-      void navigate(path);
+  const actions = [
+    ...(showGwSidebar
+      ? [
+          {
+            id: 'add-payment',
+            name: t('Add a payment'),
+            Icon: LinePlus,
+            run: () => setBarPopup('quick-add'),
+          },
+        ]
+      : []),
+    {
+      id: 'add-account',
+      name: t('Add account'),
+      Icon: LineAddAccount,
+      run: () => {
+        setOpen(false);
+        dispatch(replaceModal({ modal: { name: 'add-account', options: {} } }));
+      },
     },
-    [navigate],
-  );
+    {
+      id: 'hide-amounts',
+      name: isPrivate ? t('Show amounts') : t('Hide amounts'),
+      Icon: LineEye,
+      run: () => {
+        setOpen(false);
+        setIsPrivatePref(String(!isPrivate));
+      },
+    },
+  ];
 
   const sections: SearchSection[] = [
     {
       key: 'navigation',
-      heading: t('Navigation'),
+      heading: t('Go to'),
       items: navigationItems,
       onSelect: ({ id }) => {
         const item = navigationItems.find(item => item.id === id);
@@ -181,32 +230,38 @@ export function CommandBar() {
       },
     },
     {
+      key: 'actions',
+      heading: t('Do'),
+      items: actions,
+      onSelect: ({ id }) => actions.find(action => action.id === id)?.run(),
+    },
+    {
       key: 'accounts',
       heading: t('Accounts'),
       items: [
         {
           id: 'onbudget',
-          name: t('On Budget'),
+          name: t('Budget accounts'),
           content: (
             <BalanceRow<'onbudget-accounts-balance'>
-              label={t('On Budget')}
+              label={t('Budget accounts')}
               binding={onBudgetAccountBalance()}
               includes={account => !account.offbudget && !account.closed}
             />
           ),
-          Icon: SvgLibrary,
+          Icon: LineAccount,
         },
         {
           id: 'offbudget',
-          name: t('Off Budget'),
+          name: t('Tracking accounts'),
           content: (
             <BalanceRow<'offbudget-accounts-balance'>
-              label={t('Off Budget')}
+              label={t('Tracking accounts')}
               binding={offBudgetAccountBalance()}
               includes={account => !!account.offbudget && !account.closed}
             />
           ),
-          Icon: SvgLibrary,
+          Icon: LineAccount,
         },
         ...accounts.map(account => ({
           ...account,
@@ -217,40 +272,51 @@ export function CommandBar() {
               accountId={account.id}
             />
           ),
-          Icon: SvgPiggyBank,
+          Icon: LineBank,
         })),
       ],
       onSelect: ({ id }) => handleNavigate(`/accounts/${id}`),
     },
     {
+      key: 'categories',
+      heading: t('Categories'),
+      // Long lists only show once there is something to look for
+      items:
+        search.trim() === '' || budgetType === 'tracking' ? [] : categoryItems,
+      onSelect: ({ id }) => handleNavigate('/budget', { categoryId: id }),
+    },
+    {
       key: 'reports',
-      heading: t('Reports'),
+      heading: t('Insights'),
       items: dashboardPages.map(dashboardPage => ({
         ...dashboardPage,
-        Icon: SvgReports,
+        Icon: LineInsights,
       })),
       onSelect: ({ id }) => handleNavigate(`/reports/${id}`),
     },
     {
       key: 'reports-custom',
-      heading: t('Custom Reports'),
+      heading: t('Custom reports'),
       items: customReports.map(report => ({
         ...report,
-        Icon: SvgNotesPaperText,
+        Icon: LineReport,
       })),
       onSelect: ({ id }) => handleNavigate(`/reports/custom/${id}`),
     },
     {
       key: 'help',
       heading: t('Guides'),
-      items: [
-        { id: 'stuck', name: t('I am stuck'), Icon: SvgHelp },
-        ...GUIDE_IDS.map(id => ({
-          id,
-          name: guides[id].title,
-          Icon: SvgBookReference,
-        })),
-      ],
+      items:
+        search.trim() === ''
+          ? []
+          : [
+              { id: 'stuck', name: t('I am stuck'), Icon: LineHelp },
+              ...GUIDE_IDS.map(id => ({
+                id,
+                name: guides[id].title,
+                Icon: LineGuides,
+              })),
+            ],
       onSelect: ({ id }) => {
         if (isGuideId(id)) {
           setOpen(false);
@@ -275,49 +341,51 @@ export function CommandBar() {
     <Command.Dialog
       vimBindings
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={next => {
+        setOpen(next);
+        if (!next) setSearch('');
+      }}
       label={t('Command Bar')}
       aria-label={t('Command Bar')}
       shouldFilter={false}
       className={css({
         position: 'fixed',
-        top: '30%',
+        top: '16%',
         left: '50%',
-        transform: 'translate(-50%, -30%)',
+        transform: 'translateX(-50%)',
         width: '90%',
-        maxWidth: '600px',
-        backgroundColor: theme.modalBackground,
-        border: `1px solid ${theme.modalBorder}`,
-        color: theme.pageText,
-        borderRadius: '8px',
-        // oxlint-disable-next-line actual/no-color-literals
-        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+        maxWidth: 560,
+        backgroundColor: gw.surface,
+        border: `1px solid ${gw.line}`,
+        color: gw.text,
+        borderRadius: 20,
+        boxShadow: gw.shadow,
         overflow: 'hidden',
         zIndex: 3001,
       })}
     >
       <Command.Input
         autoFocus
-        placeholder={t('Search {{budgetName}}...', { budgetName })}
+        placeholder={t('Find a screen, account, category or guide')}
         value={search}
         onValueChange={setSearch}
         className={css({
           width: '100%',
-          padding: '12px 16px',
-          fontSize: '1rem',
-          border: 'none',
-          borderBottom: `1px solid ${theme.tableBorderSeparator}`,
-          backgroundColor: 'transparent',
-          color: theme.pageText,
+          boxSizing: 'border-box',
+          padding: '18px 20px',
+          border: 0,
+          borderBottom: `1px solid ${gw.surfaceRaised}`,
+          background: 'transparent',
+          color: gw.text,
+          font: 'inherit',
+          fontSize: 17,
           outline: 'none',
-          '&::placeholder': {
-            color: theme.pageTextSubdued,
-          },
+          '&::placeholder': { color: gw.muted },
         })}
       />
       <Command.List
         className={css({
-          maxHeight: '300px',
+          maxHeight: 'min(420px, 56vh)',
           overflowY: 'auto',
           padding: '8px 0',
           // Hide the scrollbar
@@ -338,11 +406,10 @@ export function CommandBar() {
                 className={css({
                   padding: '0 8px',
                   '& [cmdk-group-heading]': {
-                    padding: '8px 8px 4px',
-                    fontSize: '0.8rem',
-                    fontWeight: 500,
-                    color: theme.pageTextSubdued,
-                    textTransform: 'uppercase',
+                    padding: '10px 12px 4px',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: gw.muted,
                   },
                 })}
               >
@@ -352,28 +419,27 @@ export function CommandBar() {
                     onSelect={() => section.onSelect({ id })}
                     value={name}
                     className={css({
-                      padding: '8px 16px',
+                      padding: '0 12px',
+                      minHeight: 40,
                       cursor: 'pointer',
-                      fontSize: '0.9rem',
-                      borderRadius: '4px',
-                      margin: '0',
+                      fontSize: 15,
+                      borderRadius: 12,
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '8px',
+                      gap: 12,
+                      '& > svg': { color: gw.muted },
                       // Avoid showing mouse hover styles when using keyboard navigation
                       '[data-cmdk-list]:not([data-cmdk-list-nav-active]) &:hover':
                         {
-                          backgroundColor: theme.menuItemBackgroundHover,
-                          color: theme.menuItemTextHover,
+                          backgroundColor: gw.tile,
                         },
 
                       "&[data-selected='true']": {
-                        backgroundColor: theme.menuItemBackgroundHover,
-                        color: theme.menuItemTextHover,
+                        backgroundColor: gw.tile,
                       },
                     })}
                   >
-                    <Icon width={16} height={16} />
+                    <Icon width={19} height={19} />
                     {content || name}
                   </Command.Item>
                 ))}
@@ -387,10 +453,10 @@ export function CommandBar() {
               padding: '16px',
               textAlign: 'center',
               fontSize: '0.9rem',
-              color: theme.pageTextSubdued,
+              color: gw.muted,
             })}
           >
-            <Trans>No results found</Trans>
+            <Trans>Nothing found</Trans>
           </Command.Empty>
         )}
       </Command.List>

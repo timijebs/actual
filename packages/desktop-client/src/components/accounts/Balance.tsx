@@ -180,7 +180,7 @@ type BalanceTileProps = {
   inBudgetCurrency?: number;
 };
 
-/** One amount in the Cleared + Uncleared = Working strip. */
+/** The balance, or one of the two parts it is made of. */
 function BalanceTile({
   label,
   amount,
@@ -190,38 +190,8 @@ function BalanceTile({
 }: BalanceTileProps) {
   const format = useFormat();
   return (
-    <View
-      style={{
-        padding: '8px 14px',
-      }}
-    >
-      <PrivacyFilter>
-        <FinancialText
-          style={{
-            fontSize: isMain ? 20 : 17,
-            fontWeight: 800,
-            color:
-              (amount ?? 0) < 0
-                ? theme.numberNegative
-                : (amount ?? 0) > 0
-                  ? theme.numberPositive
-                  : theme.pageTextSubdued,
-          }}
-        >
-          {amount == null
-            ? '…'
-            : currencyCode
-              ? formatIn(amount, currencyCode)
-              : format(amount, 'financial')}
-        </FinancialText>
-      </PrivacyFilter>
-      <Text
-        style={{
-          fontSize: 12,
-          fontWeight: 600,
-          color: theme.pageTextSubdued,
-        }}
-      >
+    <View style={{ flexShrink: 0 }}>
+      <Text style={{ fontSize: 13, color: theme.pageTextSubdued }}>
         {label}
         {inBudgetCurrency != null && (
           <>
@@ -234,6 +204,26 @@ function BalanceTile({
           </>
         )}
       </Text>
+      <PrivacyFilter>
+        <FinancialText
+          style={{
+            fontSize: isMain ? 30 : 16,
+            fontWeight: isMain ? 700 : 600,
+            lineHeight: isMain ? '36px' : '22px',
+            letterSpacing: isMain ? '-0.02em' : undefined,
+            color:
+              isMain && (amount ?? 0) < 0
+                ? theme.numberNegative
+                : theme.pageText,
+          }}
+        >
+          {amount == null
+            ? '…'
+            : currencyCode
+              ? formatIn(amount, currencyCode)
+              : format(amount, 'financial')}
+        </FinancialText>
+      </PrivacyFilter>
     </View>
   );
 }
@@ -243,7 +233,7 @@ type BalanceStripProps = {
   account?: AccountEntity;
 };
 
-/** GuapWise: YNAB-style Cleared + Uncleared = Working balance. */
+/** The account's balance, and how much of it the bank has already. */
 function BalanceStrip({ balanceQuery, account }: BalanceStripProps) {
   const { t } = useTranslation();
   const fx = useFx();
@@ -275,38 +265,13 @@ function BalanceStrip({ balanceQuery, account }: BalanceStripProps) {
     total && total.filter({ cleared: true }),
   );
 
-  const operator = (sign: string) => (
-    <Text
-      aria-hidden="true"
-      style={{ fontSize: 18, fontWeight: 700, color: theme.pageTextSubdued }}
-    >
-      {sign}
-    </Text>
-  );
-
   return (
     <View
       data-testid="account-balance"
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
+      style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 26 }}
     >
       <BalanceTile
-        label={t('Cleared balance')}
-        amount={cleared == null ? null : cleared + clearedAdjustment}
-        currencyCode={currencyCode}
-      />
-      {operator('+')}
-      <BalanceTile
-        label={t('Uncleared balance')}
-        amount={
-          uncleared == null
-            ? null
-            : uncleared + workingAdjustment - clearedAdjustment
-        }
-        currencyCode={currencyCode}
-      />
-      {operator('=')}
-      <BalanceTile
-        label={t('Working balance')}
+        label={t('Balance')}
         amount={working == null ? null : working + workingAdjustment}
         isMain
         currencyCode={currencyCode}
@@ -315,6 +280,20 @@ function BalanceStrip({ balanceQuery, account }: BalanceStripProps) {
             ? fx.toBase(account.id, working)
             : undefined
         }
+      />
+      <BalanceTile
+        label={t('Cleared')}
+        amount={cleared == null ? null : cleared + clearedAdjustment}
+        currencyCode={currencyCode}
+      />
+      <BalanceTile
+        label={t('Not cleared yet')}
+        amount={
+          uncleared == null
+            ? null
+            : uncleared + workingAdjustment - clearedAdjustment
+        }
+        currencyCode={currencyCode}
       />
     </View>
   );
@@ -344,10 +323,8 @@ export function Balances({
       style={{
         flexDirection: 'row',
         flexWrap: 'wrap',
-        alignItems: 'center',
-        marginTop: -5,
-        marginLeft: -14,
-        gap: 10,
+        alignItems: 'flex-end',
+        gap: '10px 26px',
       }}
     >
       <BalanceStrip balanceQuery={balanceQuery} account={account} />

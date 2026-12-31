@@ -2,10 +2,10 @@ import type { Locator, Page } from '@playwright/test';
 
 type SettingsSection =
   | 'General'
-  | 'Schedules'
+  | 'Bills and repeats'
   | 'Payees'
   | 'Rules'
-  | 'Bank Sync'
+  | 'Bank connections'
   | 'Tags'
   | 'Advanced';
 

@@ -71,15 +71,16 @@ export const styles: CSSProperties = {
     },
     paddingTop: 8, // height of the titlebar
     [`@media (min-width: ${tokens.breakpoint_small})`]: {
-      paddingTop: 36,
+      // The page's title is level with the buttons at its top right
+      paddingTop: 14,
     },
   },
   pageContent: {
     paddingLeft: 2,
     paddingRight: 2,
     [`@media (min-width: ${tokens.breakpoint_small})`]: {
-      paddingLeft: 20,
-      paddingRight: 20,
+      paddingLeft: 24,
+      paddingRight: 24,
     },
   },
   settingsPageContent: {
@@ -188,9 +189,8 @@ export const styles: CSSProperties = {
   },
   tableContainer: {
     flex: 1,
-    border: '1px solid ' + theme.tableBorder,
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     overflow: 'hidden',
   },
 };

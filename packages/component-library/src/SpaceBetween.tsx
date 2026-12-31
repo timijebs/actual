@@ -9,6 +9,7 @@ type SpaceBetweenProps = {
   gap?: number;
   wrap?: boolean;
   align?: 'start' | 'center' | 'end' | 'stretch';
+  className?: string;
   style?: CSSProperties;
   children: ReactNode;
 };

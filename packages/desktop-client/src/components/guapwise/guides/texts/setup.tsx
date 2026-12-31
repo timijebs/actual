@@ -294,8 +294,8 @@ export function FirstBudget() {
       <Steps>
         <li>
           <Trans>
-            Open <strong>Budget</strong> and look at <strong>Unassigned</strong>{' '}
-            at the top. That is what you have to hand out.
+            Open <strong>Budget</strong> and look at <strong>Unassigned</strong>
+            , on the right. That is what you have to hand out.
           </Trans>
         </li>
         <li>
@@ -328,8 +328,7 @@ export function FirstBudget() {
         </li>
         <li>
           <Trans>
-            <strong>Activity:</strong> what went out of it, or back in, this
-            month.
+            <strong>Spent:</strong> what went out of it, or back in, this month.
           </Trans>
         </li>
         <li>

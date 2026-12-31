@@ -121,6 +121,9 @@ export function SpendingBreakdown({
   const { categories, groups } = useCategoryMeta();
   const [mode, setMode] = useState<'categories' | 'groups'>('categories');
   const [hovered, setHovered] = useState<number | null>(null);
+  // Names around the ring need room beside it; the list has them too.
+  const [chartWidth, setChartWidth] = useState(0);
+  const hasNames = chartWidth >= 520;
   const { isNarrowWidth } = useResponsive();
 
   if (!rows) return <Loading title={t('Where it went')} />;
@@ -220,13 +223,17 @@ export function SpendingBreakdown({
             <div
               style={{
                 position: 'relative',
-                height: isNarrowWidth ? 270 : 520,
+                height: isNarrowWidth ? 270 : hasNames ? 520 : 320,
               }}
             >
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                onResize={width => setChartWidth(width)}
+              >
                 <PieChart
                   margin={
-                    isNarrowWidth
+                    isNarrowWidth || !hasNames
                       ? { top: 10, right: 10, bottom: 10, left: 10 }
                       : { top: 50, right: 150, bottom: 50, left: 150 }
                   }
@@ -243,7 +250,7 @@ export function SpendingBreakdown({
                     stroke={gw.surface}
                     strokeWidth={2}
                     // On a phone the names go in a list under the ring.
-                    label={isNarrowWidth ? false : renderLabel}
+                    label={isNarrowWidth || !hasNames ? false : renderLabel}
                     labelLine={false}
                     // Animating would hide the labels on every hover.
                     isAnimationActive={false}

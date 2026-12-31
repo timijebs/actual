@@ -291,6 +291,7 @@ export function ManageRules({
         <View
           style={{
             ...styles.tableContainer,
+            paddingInline: 8,
             backgroundColor: theme.tableBackground,
           }}
         >

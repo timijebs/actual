@@ -117,7 +117,7 @@ export function BankSync() {
                 {syncSourceReadable[syncProvider]}
               </Text>
             )}
-            <View style={styles.tableContainer}>
+            <View style={{ ...styles.tableContainer, borderRadius: 20 }}>
               <AccountsHeader unlinked={syncProvider === 'unlinked'} />
               <AccountsList
                 accounts={accounts}

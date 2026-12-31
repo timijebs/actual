@@ -93,8 +93,7 @@ export function BuiltInProviders({
       {syncServerStatus !== 'online' ? (
         <View
           style={{
-            border: `1px solid ${theme.tableBorder}`,
-            borderRadius: 8,
+            borderRadius: 18,
             padding: spacing.lg,
             backgroundColor: theme.tableBackground,
           }}
@@ -125,8 +124,7 @@ export function BuiltInProviders({
               key={provider.id}
               data-testid={`bank-sync-provider-${provider.id}`}
               style={{
-                border: `1px solid ${theme.tableBorder}`,
-                borderRadius: 8,
+                borderRadius: 18,
                 padding: spacing.lg,
                 backgroundColor: theme.tableBackground,
                 gap: spacing.lg,

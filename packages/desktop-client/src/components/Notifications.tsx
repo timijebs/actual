@@ -21,6 +21,8 @@ import { useDispatch, useSelector } from '#redux';
 
 import { Link } from './common/Link';
 import { MODAL_Z_INDEX } from './common/Modal';
+import { PhoneIcon } from './guapwise/phone/icons';
+import { gw } from './guapwise/tokens';
 
 // Notification stacking configuration
 const MAX_VISIBLE_NOTIFICATIONS = 3; // Maximum number of notifications visible in the stack
@@ -213,7 +215,7 @@ function Notification({
         opacity: spring.opacity,
         pointerEvents: isInteractive ? 'auto' : 'none',
         color: positive
-          ? theme.noticeText
+          ? theme.pageText
           : error
             ? theme.errorTextDark
             : theme.warningTextDark,
@@ -225,22 +227,15 @@ function Notification({
       <View
         style={{
           position: 'relative',
-          padding: '14px 14px',
-          paddingRight: 40,
-          borderRadius: 8,
+          padding: '14px 44px 14px 18px',
+          borderRadius: 16,
           ...styles.mediumText,
           backgroundColor: positive
-            ? theme.noticeBackgroundLight
+            ? gw.surfaceRaised
             : error
               ? theme.errorBackground
               : theme.warningBackground,
-          borderTop: `3px solid ${
-            positive
-              ? theme.noticeBorder
-              : error
-                ? theme.errorBorder
-                : theme.warningBorder
-          }`,
+          border: `1px solid ${positive ? gw.line : 'transparent'}`,
           ...styles.shadowLarge,
           maxWidth: 550,
           '& a': { color: 'currentColor' },
@@ -252,8 +247,8 @@ function Notification({
           aria-label={t('Close')}
           style={{
             position: 'absolute',
-            top: 8,
-            right: 8,
+            top: 9,
+            right: 9,
             padding: 8,
             color: 'currentColor',
             opacity: 0.7,
@@ -287,6 +282,11 @@ function Notification({
             gap={10}
             style={{ width: '100%', alignItems: 'flex-start' }}
           >
+            {positive && (
+              <span style={{ display: 'flex', color: gw.green }}>
+                <PhoneIcon name="check" size={20} weight={2.6} />
+              </span>
+            )}
             <View style={{ flex: 1, minWidth: 0 }}>{processedMessage}</View>
             {button && (
               <ButtonWithLoading

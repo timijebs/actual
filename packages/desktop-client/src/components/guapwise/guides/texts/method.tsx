@@ -23,7 +23,7 @@ export function MoneyWithAPurpose() {
         <Trans>
           You have 1,000 in your bank today. Rent is 600, food about 250, and
           you would like 50 for fun. That is 900. The other 100 has no purpose
-          yet, so it shows as <strong>Unassigned</strong> at the top of Budget.
+          yet, so Budget shows it as <strong>Unassigned</strong>.
         </Trans>
       </Example>
       <P>
@@ -46,8 +46,8 @@ export function MoneyWithAPurpose() {
       <Steps>
         <li>
           <Trans>
-            Look at the <strong>Unassigned</strong> box at the top of Budget. A
-            number there is money waiting for a purpose.
+            Look at the <strong>Unassigned</strong> card, on the right of
+            Budget. A number there is money waiting for a purpose.
           </Trans>
         </li>
         <li>
@@ -195,12 +195,13 @@ export function Categories() {
         </li>
         <li>
           <Trans>
-            <strong>Rename or hide:</strong> click the category&apos;s name.
+            <strong>Rename or hide:</strong> point at the category and press the
+            pencil beside its name, or right-click it.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Merge two:</strong> click the name of the one you do not
+            <strong>Merge two:</strong> press the pencil of the one you do not
             want and choose Delete. GuapWise asks which category gets its
             transactions and its money.
           </Trans>

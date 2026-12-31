@@ -46,9 +46,9 @@ test.describe('Help menu', () => {
       keyboardShortcutsModal.getByPlaceholder('Search shortcuts');
     await expect(searchBox).toHaveValue('');
 
-    await searchBox.fill('command');
+    await searchBox.fill('everything');
     await expect(
-      keyboardShortcutsModal.getByText('Open the Command Palette'),
+      keyboardShortcutsModal.getByText('Search everything'),
     ).toBeVisible();
     await expect(page).toMatchThemeScreenshots();
 

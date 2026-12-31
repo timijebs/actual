@@ -137,8 +137,7 @@ function Card({ children }: { children: ReactNode }) {
       style={{
         padding: 16,
         gap: 12,
-        borderRadius: 10,
-        border: `1px solid ${gw.line}`,
+        borderRadius: 20,
         background: gw.surface,
         color: gw.text,
         lineHeight: 1.5,

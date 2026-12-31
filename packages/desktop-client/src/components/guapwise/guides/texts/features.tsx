@@ -636,10 +636,12 @@ export function PrivacyPhone() {
       </H>
       <P>
         <Trans>
-          The gold <strong>+</strong> in the middle of the bottom bar adds a
-          payment in a few seconds, while you are still at the till: the amount,
-          who you paid, done. GuapWise suggests the category you used last time
-          and says what that category has left. Money coming in and moves
+          The gold <strong>+</strong> in the middle of the phone&apos;s bottom
+          bar adds a payment in a few seconds, while you are still at the till:
+          the amount, who you paid, done. On a computer it is{' '}
+          <strong>Add a payment</strong> in the sidebar, or the{' '}
+          <strong>Q</strong> key. GuapWise suggests the category you used last
+          time and says what that category has left. Money coming in and moves
           between your accounts are there too.
         </Trans>
       </P>
@@ -658,7 +660,7 @@ export function PrivacyPhone() {
       <P>
         <Trans>
           Could someone know your server password? Then change it: on a
-          computer, click <strong>Server online</strong> at the top and choose{' '}
+          computer, click the cloud at the top right and choose{' '}
           <strong>Change password</strong>. That signs out every device and
           every connected AI at once.
         </Trans>

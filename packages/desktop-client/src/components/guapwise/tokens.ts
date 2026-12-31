@@ -62,6 +62,8 @@ export const gw = {
   goldGlow: 'rgba(221, 176, 46, 0.25)',
   monthTint: 'rgba(0, 0, 0, 0.22)',
   monthTintSoft: 'rgba(255, 255, 255, 0.035)',
+  /** Behind a gold amount: what still needs money. */
+  goldTint: 'rgba(221, 176, 46, 0.14)',
   green: '#77BA21',
   greenSoft: 'rgba(119, 186, 33, 0.14)',
   onGreen: '#0E1505',
@@ -70,6 +72,8 @@ export const gw = {
   overBg: '#7A1E2B',
   overButton: '#9E2B3B',
   red: '#FF6B7A',
+  /** Behind a red amount: what is overspent. */
+  redTint: 'rgba(255, 107, 122, 0.16)',
   onRed: '#2E0509',
   // YNAB's overspent red: white text sits on it.
   overspent: '#BF2E3B',
@@ -178,8 +182,11 @@ export const guapwiseThemeCss = `${forecastPaletteCss}
   --color-tableTextLight: ${gw.muted};
   --color-tableTextSubdued: ${gw.muted};
   --color-tableHeaderText: ${gw.muted};
-  --color-tableHeaderBackground: ${gw.surfaceRaised};
-  --color-tableBorder: ${gw.line};
+  --color-tableHeaderBackground: ${gw.surface};
+  --color-tableBorder: ${gw.surfaceRaised};
+  --color-noteTagBackground: ${gw.tile};
+  --color-noteTagBackgroundHover: ${gw.tileHover};
+  --color-noteTagText: ${gw.text};
   --color-tableRowHeaderBackground: ${gw.surfaceRaised};
   --color-tableRowHeaderText: ${gw.text};
   --color-numberPositive: ${gw.green};
@@ -330,14 +337,19 @@ export const scrollAreaClass = css({
   '&::-webkit-scrollbar': { display: 'none' },
 });
 
+/** The notices above the budget, one at a time: the first one that shows. */
+export const noticesClass = css({
+  flexShrink: 0,
+  '&:empty': { display: 'none' },
+  // The notices set their own display on themselves
+  '& > *:not(:first-child)': { display: 'none !important' },
+});
+
 /** The Plan's right-hand pane keeps one width, whatever it shows. */
 export const SIDE_PANE_WIDTH = 380;
 
-/**
- * The Plan's filter line, where each month's tab sticks up. The side pane
- * starts below it, level with the table's cards.
- */
-export const PLAN_TAB_ROW_HEIGHT = 44;
+/** The Budget's filter line, with each month's name in two-month view. */
+export const PLAN_TAB_ROW_HEIGHT = 40;
 
 /**
  * Privacy mode's blurred copy sits on the right edge like the amount or hint

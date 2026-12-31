@@ -114,7 +114,7 @@ export class Navigation {
 
   async goToSchedulesPage() {
     const settingsPage = await this.goToSettingsPage();
-    await settingsPage.goToSection('Schedules');
+    await settingsPage.goToSection('Bills and repeats');
 
     return new SchedulesPage(this.page);
   }
@@ -135,7 +135,7 @@ export class Navigation {
 
   async goToBankSyncPage() {
     const settingsPage = await this.goToSettingsPage();
-    await settingsPage.goToSection('Bank Sync');
+    await settingsPage.goToSection('Bank connections');
 
     return new BankSyncPage(this.page);
   }

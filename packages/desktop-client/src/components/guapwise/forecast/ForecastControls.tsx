@@ -149,11 +149,11 @@ export function ForecastSwitch({
           display: 'flex',
           alignItems: 'center',
           gap: 8,
-          minHeight: 36,
+          height: 36,
           padding: '0 10px 0 12px',
-          borderRadius: 999,
-          border: `1px solid ${isOn ? gw.goldRule : gw.line}`,
-          background: isOn ? gw.goldSoft : 'transparent',
+          borderRadius: 11,
+          border: 0,
+          background: isOn ? gw.goldSoft : gw.surface,
           boxShadow: isOn ? `0 0 14px ${gw.goldGlow}` : 'none',
           color: isOn ? gw.gold : gw.muted,
           font: 'inherit',
@@ -487,8 +487,8 @@ function SavedForecastList({
 }
 
 /**
- * The Expected money card, left of the 1 or 2 month selector while a
- * forecast is open: type an amount, press + and it is in.
+ * Expected money, in the Unassigned card while a forecast is open: type an
+ * amount, press + and it is in.
  */
 export function ExpectedMoneyCard({ month }: { month: string }) {
   const { t } = useTranslation();
@@ -530,12 +530,8 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
         gap: 6,
         padding: 4,
         borderRadius: 12,
-        background: gw.surface,
+        background: gw.surfaceRaised,
         border: `1px solid ${gw.goldRule}`,
-        // Gives way first when the window is narrow, so the buttons to its
-        // right never wrap
-        minWidth: 0,
-        flex: '0 1 auto',
         overflow: 'hidden',
       }}
       title={t('Expected money')}
@@ -546,6 +542,7 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
           display: 'flex',
           alignItems: 'center',
           gap: 4,
+          flex: 1,
           // never smaller than a small box and the + button
           minWidth: 76,
         }}
@@ -554,11 +551,10 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
           className={css({
             position: 'relative',
             display: 'flex',
-            width: 134,
+            flex: 1,
             minWidth: 42,
-            flexShrink: 1,
             // The hint inside follows the box's own width, so it never shows
-            // cut off ("Expe…") when the header is tight.
+            // cut off ("Expe…") when the pane is narrow.
             containerType: 'inline-size',
             containerName: 'gw-expected',
           })}
@@ -581,7 +577,7 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
               fontSize: 13,
               fontVariantNumeric: 'tabular-nums',
               '&:focus': { outline: 'none', background: gw.surfaceRaised },
-              '@container (max-width: 600px)': { padding: '0 8px' },
+              '@container (max-width: 260px)': { padding: '0 8px' },
             })}
           />
           {text === '' && (
@@ -599,7 +595,7 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
                 overflow: 'hidden',
                 pointerEvents: 'none',
                 '& .short': { display: 'none' },
-                // A narrow header has room for a number only: the card's
+                // A narrow pane has room for a number only: the card's
                 // tooltip says what it is
                 '@container gw-expected (max-width: 118px)': {
                   padding: '0 8px',
@@ -687,9 +683,9 @@ export function ExpectedMoneyCard({ month }: { month: string }) {
           <span
             className={css({
               marginLeft: 6,
-              // The header is a size container (see PlanHeader): on a narrow
-              // window only the count stays, the total is in the tooltip
-              '@container (max-width: 600px)': { display: 'none' },
+              // The card is a size container (see UnassignedCard): in a narrow
+              // pane only the count stays, the total is in the tooltip
+              '@container (max-width: 260px)': { display: 'none' },
             })}
           >
             <PrivacyFilter>
@@ -929,11 +925,6 @@ export function ForecastTag() {
   return (
     <span
       style={{
-        position: 'absolute',
-        // Under the card: above it there is no room, and it was cut off.
-        bottom: -9,
-        left: '50%',
-        transform: 'translateX(-50%)',
         padding: '2px 10px',
         borderRadius: 999,
         background: gw.gold,
@@ -943,8 +934,6 @@ export function ForecastTag() {
         letterSpacing: 0.8,
         textTransform: 'uppercase',
         whiteSpace: 'nowrap',
-        boxShadow: `0 0 12px ${gw.goldGlow}`,
-        pointerEvents: 'none',
       }}
     >
       {status.name ?? <Trans>Forecast</Trans>}

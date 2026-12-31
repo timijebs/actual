@@ -8,9 +8,33 @@ import { gw } from './tokens';
 
 type FilterChipsProps = {
   filters: Array<[PlanFilter, string]>;
+  /** How many categories the ones worth acting on hold. */
+  counts: Partial<Record<PlanFilter, number>>;
   value: PlanFilter;
   onChange: (value: PlanFilter) => void;
 };
+
+/** One chip: gold when it is the chosen one. */
+export function chipClass(isOn: boolean) {
+  return css({
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    height: 32,
+    padding: '0 13px',
+    flexShrink: 0,
+    borderRadius: 11,
+    border: 0,
+    background: isOn ? gw.gold : gw.surface,
+    color: isOn ? gw.onGold : gw.text,
+    font: 'inherit',
+    fontSize: 13,
+    fontWeight: 600,
+    whiteSpace: 'nowrap',
+    cursor: 'pointer',
+    '&:hover': { background: isOn ? gw.goldHover : gw.tile },
+  });
+}
 
 /**
  * The category filters. They always keep their full size and spacing; when
@@ -18,7 +42,12 @@ type FilterChipsProps = {
  * scrolls sideways, with the mouse wheel too, and fades at the edge that
  * has more chips behind it.
  */
-export function FilterChips({ filters, value, onChange }: FilterChipsProps) {
+export function FilterChips({
+  filters,
+  counts,
+  value,
+  onChange,
+}: FilterChipsProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState({ start: false, end: false });
@@ -92,22 +121,24 @@ export function FilterChips({ filters, value, onChange }: FilterChipsProps) {
               behavior: 'smooth',
             });
           }}
-          className={css({
-            minHeight: 28,
-            padding: '3px 12px',
-            flexShrink: 0,
-            borderRadius: 999,
-            border: `1px solid ${value === filter ? gw.gold : gw.line}`,
-            background: value === filter ? gw.gold : gw.surfaceRaised,
-            color: value === filter ? gw.onGold : gw.text,
-            font: 'inherit',
-            fontSize: 13,
-            fontWeight: 500,
-            whiteSpace: 'nowrap',
-            cursor: 'pointer',
-          })}
+          className={chipClass(value === filter)}
         >
           {label}
+          {(counts[filter] ?? 0) > 0 && (
+            <span
+              style={{
+                color:
+                  value === filter
+                    ? gw.onGold
+                    : filter === 'overspent'
+                      ? gw.red
+                      : gw.gold,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {counts[filter]}
+            </span>
+          )}
         </button>
       ))}
     </div>

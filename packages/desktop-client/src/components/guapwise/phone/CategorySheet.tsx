@@ -197,7 +197,7 @@ function CategoryDetails({
           {balance < 0 ? <Trans>Cover</Trans> : <Trans>Move</Trans>}
         </Action>
         <Action icon="list" onPress={showPayments}>
-          <Trans>Activity</Trans>
+          <Trans>Payments</Trans>
         </Action>
       </div>
 

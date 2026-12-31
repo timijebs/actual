@@ -1,27 +1,19 @@
 import React from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { Trans, useTranslation } from 'react-i18next';
-import { Route, Routes, useLocation } from 'react-router';
+import { NavLink, Route, Routes, useLocation } from 'react-router';
 
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { SvgArrowLeft } from '@actual-app/components/icons/v1';
 import {
   SvgAlertTriangle,
   SvgNavigationMenu,
-  SvgViewHide,
-  SvgViewShow,
 } from '@actual-app/components/icons/v2';
 import { SpaceBetween } from '@actual-app/components/space-between';
-import { styles } from '@actual-app/components/styles';
 import type { CSSProperties } from '@actual-app/components/styles';
-import { Text } from '@actual-app/components/text';
-import { theme } from '@actual-app/components/theme';
-import { Tooltip } from '@actual-app/components/tooltip';
 import { View } from '@actual-app/components/view';
 import { isDevelopmentEnvironment } from '@actual-app/core/shared/environment';
 import * as Platform from '@actual-app/core/shared/platform';
-import { css } from '@emotion/css';
 
 import { sync } from '#app/appSlice';
 import { SharedArrayBufferWarning } from '#components/SharedArrayBufferWarning';
@@ -36,8 +28,11 @@ import * as bindings from '#spreadsheet/bindings';
 
 import { AccountSyncCheck } from './accounts/AccountSyncCheck';
 import { AnimatedRefresh } from './AnimatedRefresh';
-import { Link } from './common/Link';
+import { setBarPopup } from './guapwise/barStore';
 import { useShowGwSidebar } from './guapwise/GwSidebar';
+import { IconTile, iconTileClass } from './guapwise/IconTile';
+import { PhoneIcon } from './guapwise/phone/icons';
+import { gw } from './guapwise/tokens';
 import { HelpMenu } from './HelpMenu';
 import { LoggedInUser } from './LoggedInUser';
 import { useServerURL } from './ServerContext';
@@ -51,20 +46,14 @@ function UncategorizedButton() {
   }
 
   return (
-    <Link
-      variant="button"
-      buttonVariant="bare"
+    <NavLink
       to="/categories/uncategorized"
-      style={{
-        color: theme.errorText,
-      }}
+      className={iconTileClass}
+      style={{ padding: '0 12px', color: gw.gold, textDecoration: 'none' }}
     >
-      {count === 1 ? (
-        <Trans>1 uncategorized transaction</Trans>
-      ) : (
-        <Trans count={count}>{{ count }} uncategorized transactions</Trans>
-      )}
-    </Link>
+      <PhoneIcon name="tag" size={16} />
+      <Trans>{{ number: count }} without a category</Trans>
+    </NavLink>
   );
 }
 
@@ -77,8 +66,6 @@ function PrivacyButton({ style }: PrivacyButtonProps) {
   const [isPrivacyEnabledPref, setPrivacyEnabledPref] =
     useSyncedPref('isPrivacyEnabled');
   const isPrivacyEnabled = String(isPrivacyEnabledPref) === 'true';
-
-  const privacyIconStyle = { width: 15, height: 15 };
 
   useHotkeys(
     'shift+ctrl+p, shift+cmd+p, shift+meta+p',
@@ -93,42 +80,33 @@ function PrivacyButton({ style }: PrivacyButtonProps) {
   );
 
   return (
-    <Tooltip
-      placement="bottom end"
-      content={
-        isPrivacyEnabled ? (
-          <Trans>Disable privacy mode</Trans>
-        ) : (
-          <Trans>Enable privacy mode</Trans>
-        )
+    <IconTile
+      icon={isPrivacyEnabled ? 'eyeOff' : 'eye'}
+      guide="privacy"
+      label={
+        isPrivacyEnabled ? t('Disable privacy mode') : t('Enable privacy mode')
       }
-    >
-      <Button
-        variant="bare"
-        data-guide="privacy"
-        aria-label={
-          isPrivacyEnabled
-            ? t('Disable privacy mode')
-            : t('Enable privacy mode')
-        }
-        onPress={() => setPrivacyEnabledPref(String(!isPrivacyEnabled))}
-        style={style}
-      >
-        {isPrivacyEnabled ? (
-          <SvgViewHide style={privacyIconStyle} />
-        ) : (
-          <SvgViewShow style={privacyIconStyle} />
-        )}
-      </Button>
-    </Tooltip>
+      tip={isPrivacyEnabled ? t('Show amounts') : t('Hide amounts')}
+      onClick={() => setPrivacyEnabledPref(String(!isPrivacyEnabled))}
+      style={style}
+    />
   );
 }
 
-type ServerSyncButtonProps = {
-  style?: CSSProperties;
-  isMobile?: boolean;
-};
-function ServerSyncButton({ style, isMobile = false }: ServerSyncButtonProps) {
+/** Finds any screen, account, category or guide. Ctrl+K opens it too. */
+function SearchButton() {
+  const { t } = useTranslation();
+  return (
+    <IconTile
+      icon="search"
+      label={t('Search everything')}
+      tip={t('Search everything (Ctrl+K)')}
+      onClick={() => setBarPopup('search')}
+    />
+  );
+}
+
+function ServerSyncButton() {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   // Give the layout some time to apply the starting animation so we
@@ -136,53 +114,6 @@ function ServerSyncButton({ style, isMobile = false }: ServerSyncButtonProps) {
   const { isSyncing: syncing, syncState } = useSyncStatus({
     syncingEndDelayMs: 200,
   });
-
-  const mobileColor =
-    syncState === 'error'
-      ? theme.errorText
-      : syncState === 'disabled' ||
-          syncState === 'offline' ||
-          syncState === 'local'
-        ? theme.mobileHeaderTextSubdued
-        : theme.mobileHeaderText;
-  const desktopColor =
-    syncState === 'error'
-      ? theme.errorTextDark
-      : syncState === 'disabled' ||
-          syncState === 'offline' ||
-          syncState === 'local'
-        ? theme.buttonBareDisabledText
-        : theme.buttonBareText;
-
-  const activeStyle = isMobile
-    ? {
-        color: mobileColor,
-      }
-    : {};
-
-  const hoveredStyle = isMobile
-    ? {
-        color: mobileColor,
-        // oxlint-disable-next-line actual/theme-token-roles
-        background: theme.mobileHeaderTextHover,
-      }
-    : {};
-
-  const mobileIconStyle = {
-    color: mobileColor,
-    justifyContent: 'center',
-    margin: 10,
-    paddingLeft: 5,
-    paddingRight: 3,
-  };
-
-  const mobileTextStyle = {
-    ...styles.text,
-    fontWeight: 500,
-    marginLeft: 2,
-    marginRight: 5,
-  };
-
   const onSync = () => dispatch(sync());
 
   useHotkeys(
@@ -196,62 +127,37 @@ function ServerSyncButton({ style, isMobile = false }: ServerSyncButtonProps) {
     [onSync],
   );
 
-  const tooltipContent =
-    syncState === 'error' ? (
-      <Trans>Sync error — click to retry</Trans>
-    ) : syncState === 'offline' ? (
-      <Trans>Offline — will sync when reconnected</Trans>
-    ) : syncState === 'local' ? (
-      <Trans>Local file, not connected to a server</Trans>
-    ) : syncState === 'disabled' ? (
-      <Trans>Syncing disabled for this file</Trans>
-    ) : (
-      <Trans>
-        Sync with your server to back up this file and access it on other
-        devices
-      </Trans>
-    );
+  const isError = syncState === 'error';
+  const isQuiet =
+    syncState === 'disabled' ||
+    syncState === 'offline' ||
+    syncState === 'local';
+  const tip = isError
+    ? t('Sync error, click to retry')
+    : syncState === 'offline'
+      ? t('Offline, will sync when reconnected')
+      : syncState === 'local'
+        ? t('Local file, not connected to a server')
+        : syncState === 'disabled'
+          ? t('Syncing disabled for this file')
+          : t(
+              'Sync with your server to back up this file and access it on other devices',
+            );
 
   return (
-    <Tooltip placement="bottom end" content={tooltipContent}>
-      <Button
-        variant="bare"
-        aria-label={t('Server Sync')}
-        className={css({
-          ...(isMobile
-            ? {
-                ...style,
-                WebkitAppRegion: 'none',
-                ...mobileIconStyle,
-              }
-            : {
-                ...style,
-                WebkitAppRegion: 'none',
-                color: desktopColor,
-              }),
-          '&[data-hovered]': hoveredStyle,
-          '&[data-pressed]': activeStyle,
-        })}
-        onPress={onSync}
-        isDisabled={syncState === 'offline'}
-        aria-disabled={syncState === 'offline'}
-      >
-        {isMobile ? (
-          syncState === 'error' ? (
-            <SvgAlertTriangle width={14} height={14} />
-          ) : (
-            <AnimatedRefresh width={18} height={18} animating={syncing} />
-          )
-        ) : syncState === 'error' ? (
-          <SvgAlertTriangle width={13} />
-        ) : (
-          <AnimatedRefresh animating={syncing} />
-        )}
-        <Text style={isMobile ? { ...mobileTextStyle } : null}>
-          {syncState === 'disabled' ? ` ${t('Disabled')}` : null}
-        </Text>
-      </Button>
-    </Tooltip>
+    <IconTile
+      label={t('Server Sync')}
+      tip={tip}
+      onClick={onSync}
+      disabled={syncState === 'offline'}
+      style={{ color: isError ? gw.red : isQuiet ? gw.disabled : gw.text }}
+    >
+      {isError ? (
+        <SvgAlertTriangle width={14} height={14} />
+      ) : (
+        <AnimatedRefresh width={15} height={15} animating={syncing} />
+      )}
+    </IconTile>
   );
 }
 
@@ -297,13 +203,14 @@ export function TitlebarActions() {
   const serverURL = useServerURL();
   const isTestEnv = useIsTestEnv();
   return (
-    <SpaceBetween gap={10}>
+    <SpaceBetween gap={6}>
       <UncategorizedButton />
+      <SearchButton />
       {isDevelopmentEnvironment() && !isTestEnv && <ThemeSelector />}
       <PrivacyButton />
       {serverURL ? <ServerSyncButton /> : null}
       <SharedArrayBufferWarning />
-      <LoggedInUser />
+      <LoggedInUser isTile />
       <HelpMenu />
     </SpaceBetween>
   );
@@ -329,8 +236,9 @@ export function Titlebar({ style }: TitlebarProps) {
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        padding: '0 10px 0 15px',
-        height: 36,
+        gap: 6,
+        // Level with the page's title, which leaves this side free
+        padding: '14px 24px 0',
         pointerEvents: 'none',
         '& *': {
           pointerEvents: 'auto',
@@ -342,26 +250,22 @@ export function Titlebar({ style }: TitlebarProps) {
       }}
     >
       <SidebarMenuButton />
-      <Routes>
-        <Route
-          path="*"
-          element={
-            location.state?.goBack ? (
-              <Button variant="bare" onPress={() => navigate(-1)}>
-                <SvgArrowLeft
-                  width={10}
-                  height={10}
-                  style={{ marginRight: 5 }}
-                />{' '}
-                <Trans>Back</Trans>
-              </Button>
-            ) : null
-          }
-        />
-
-        <Route path="/accounts/:id" element={<AccountSyncCheck />} />
-      </Routes>
       <View style={{ flex: 1 }} />
+      {location.state?.goBack && (
+        <button
+          type="button"
+          className={iconTileClass}
+          style={{ padding: '0 14px 0 10px' }}
+          onClick={() => navigate(-1)}
+        >
+          <PhoneIcon name="left" size={16} />
+          <Trans>Back</Trans>
+        </button>
+      )}
+      <Routes>
+        <Route path="/accounts/:id" element={<AccountSyncCheck />} />
+        <Route path="*" element={null} />
+      </Routes>
       <TitlebarActions />
     </View>
   );

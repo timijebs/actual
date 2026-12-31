@@ -48,7 +48,7 @@ test.describe('Mobile Schedules', () => {
     await expect(schedulesPage.searchBox).toBeVisible();
     await expect(schedulesPage.searchBox).toHaveAttribute(
       'placeholder',
-      'Filter schedules…',
+      'Find a bill…',
     );
 
     await expect(page).toMatchThemeScreenshots();

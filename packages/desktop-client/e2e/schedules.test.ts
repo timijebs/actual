@@ -28,7 +28,9 @@ test.describe('Schedules', () => {
 
   test('finds schedules from the page menu', async () => {
     await page.getByRole('button', { name: 'Menu' }).first().click();
-    await page.getByRole('button', { name: 'Find schedules' }).click();
+    await page
+      .getByRole('button', { name: 'Find bills in my payments' })
+      .click();
     await expect(
       page.getByRole('heading', { name: 'Found Schedules' }),
     ).toBeVisible();
