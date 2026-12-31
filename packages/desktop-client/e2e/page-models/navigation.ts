@@ -99,13 +99,16 @@ export class Navigation {
       .first();
   }
 
-  async goToAccountPage(accountName: string) {
+  async goToAccountPage(
+    accountName: string,
+    title: string | RegExp = new RegExp(accountName, 'i'),
+  ) {
     await (await this.accountInSidebar(accountName)).click();
 
     // The account before stays on screen for a moment, and what is filtered
     // there goes when the new one comes
     const accountPage = new AccountPage(this.page);
-    await expect(accountPage.accountName).toHaveText(new RegExp(accountName));
+    await expect(accountPage.accountName).toHaveText(title);
     return accountPage;
   }
 
