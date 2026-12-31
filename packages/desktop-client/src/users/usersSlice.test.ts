@@ -7,8 +7,8 @@ import { configureAppStore } from '#redux/store';
 
 import { getUserData, loadUserData } from './usersSlice';
 
-const SIGNED_IN = { offline: false, userName: '' };
-let user: typeof SIGNED_IN | { offline: true } | null;
+const SIGNED_IN = { offline: false };
+let user: { offline: boolean } | null;
 
 function openBudget() {
   const store = configureAppStore({ queryClient: new QueryClient() });
