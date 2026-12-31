@@ -93,10 +93,12 @@ export function ScheduleLink({
             }}
           >
             <Text>
-              {t(
-                'Choose the schedule these {{ count }} transactions belong to:',
-                { count: ids?.length ?? 0 },
-              )}
+              {ids?.length === 1
+                ? t('Choose the schedule this transaction belongs to:')
+                : t(
+                    'Choose the schedule these {{ count }} transactions belong to:',
+                    { count: ids?.length ?? 0 },
+                  )}
             </Text>
             <InitialFocus<HTMLInputElement>>
               {node => (

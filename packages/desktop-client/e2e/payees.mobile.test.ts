@@ -54,8 +54,8 @@ test.describe('Mobile Payees', () => {
   test('filters out unrelated payees', async () => {
     await payeesPage.searchFor('asdfasdf-nonsense');
 
-    // Get the text 'No payees found.' from the page
-    const noPayeesMessage = page.getByText('No payees found.');
+    // Get the text 'No payees here.' from the page
+    const noPayeesMessage = page.getByText('No payees here.');
 
     // Assert it is visible
     await expect(noPayeesMessage).toBeVisible();
@@ -88,7 +88,7 @@ test.describe('Mobile Payees', () => {
     await payeesPage.searchFor('NonExistentPayee123456789');
 
     // Check that empty message is shown
-    const emptyMessage = page.getByText('No payees found.');
+    const emptyMessage = page.getByText('No payees here.');
     await expect(emptyMessage).toBeVisible();
 
     // Check that no payee items are visible

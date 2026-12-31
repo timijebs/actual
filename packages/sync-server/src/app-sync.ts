@@ -205,6 +205,13 @@ app.post('/sync', async (req, res): Promise<void> => {
     return;
   }
 
+  // GuapWise: an AI that may only look can't get a change in, whatever
+  // happens in the process that reads the budget for it
+  if (res.locals.isReadOnly && messages.length > 0) {
+    res.status(403).send('read-only');
+    return;
+  }
+
   const errorMessage = validateSyncedFile(groupId, keyId, currentFile);
   if (errorMessage) {
     res.status(400);

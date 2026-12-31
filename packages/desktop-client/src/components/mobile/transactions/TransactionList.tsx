@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type { CSSProperties } from 'react';
+import type { ComponentProps, CSSProperties } from 'react';
 import {
   Collection,
   Header,
@@ -39,6 +39,7 @@ import type {
   TransactionEntity,
 } from '@actual-app/core/types/models';
 
+import { EmptyRegister } from '#components/guapwise/EmptyRegister';
 import { FloatingActionBar } from '#components/mobile/FloatingActionBar';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategoriesById } from '#hooks/useCategories';
@@ -91,6 +92,8 @@ type TransactionListProps = {
   showMakeTransfer?: boolean;
   isReconciling?: boolean;
   onToggleTransactionCleared?: (transaction: TransactionEntity) => void;
+  /** GuapWise: what the list says when there is nothing in it. */
+  emptyReason?: ComponentProps<typeof EmptyRegister>['reason'];
 };
 
 export function TransactionList({
@@ -104,6 +107,7 @@ export function TransactionList({
   showMakeTransfer = false,
   isReconciling = false,
   onToggleTransactionCleared,
+  emptyReason = 'phone',
 }: TransactionListProps) {
   const locale = useLocale();
   const { t } = useTranslation();
@@ -208,9 +212,7 @@ export function TransactionList({
                     backgroundColor: theme.mobilePageBackground,
                   }}
                 >
-                  <Text size="large">
-                    <Trans>No transactions</Trans>
-                  </Text>
+                  <EmptyRegister reason={emptyReason} />
                 </View>
               )
             }
@@ -567,7 +569,7 @@ function SelectedTransactionsFloatingActionBar({
                 },
                 {
                   name: 'notes',
-                  text: t('Notes'),
+                  text: t('Memo'),
                 },
                 {
                   name: 'category',

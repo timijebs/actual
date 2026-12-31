@@ -65,21 +65,25 @@ export function useUpcoming(month: string) {
 
   useEffect(() => {
     let isCurrent = true;
-    void Promise.all(
-      occurrences.map(({ schedule, date }) =>
-        send('rules-run', {
-          transaction: {
-            id: `upcoming/${schedule.id}/${date}`,
-            payee: schedule._payee,
-            account: schedule._account,
-            amount: getScheduledAmount(schedule._amount),
-            date,
-            schedule: schedule.id,
-          },
-        }).then(transaction => ({ schedule, date, transaction })),
-      ),
-    ).then(results => {
+    const ruled =
+      occurrences.length > 0
+        ? send('guapwise/rules-run-many', {
+            transactions: occurrences.map(({ schedule, date }) => ({
+              id: `upcoming/${schedule.id}/${date}`,
+              payee: schedule._payee,
+              account: schedule._account,
+              amount: getScheduledAmount(schedule._amount),
+              date,
+              schedule: schedule.id,
+            })),
+          })
+        : Promise.resolve([]);
+    void ruled.then(transactions => {
       if (!isCurrent) return;
+      const results = occurrences.map((occurrence, i) => ({
+        ...occurrence,
+        transaction: transactions[i],
+      }));
       const next = new Map<string, Upcoming[]>();
       for (const { schedule, date, transaction } of results) {
         const category = transaction?.category;

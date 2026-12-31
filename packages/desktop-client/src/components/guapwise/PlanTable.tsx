@@ -208,15 +208,18 @@ function MonthBlock({
   edge,
   children,
   style,
+  role,
 }: {
   /** Two months share the width, so each card packs its numbers closer. */
   isTight: boolean;
   edge: Edge;
   children?: ReactNode;
   style?: CSSProperties;
+  role?: 'gridcell';
 }) {
   return (
     <div
+      role={role}
       className={cellClass}
       style={{
         ...edgeStyle(edge),
@@ -248,14 +251,18 @@ function CategoryCell({
   children,
   style,
   role,
+  guide,
 }: {
   children?: ReactNode;
   style?: CSSProperties;
   role?: 'rowheader' | 'columnheader';
+  /** The mark the guides point at. */
+  guide?: string;
 }) {
   return (
     <div
       role={role}
+      data-guide={guide}
       className={cellClass}
       style={{
         ...edgeStyle(CATEGORY_EDGE),
@@ -475,6 +482,9 @@ export function PlanTable({
 
   return (
     <div
+      role="grid"
+      aria-label={t('Budget')}
+      aria-multiselectable
       data-guide="budget-table"
       style={{
         flex: '1 1 640px',
@@ -556,6 +566,9 @@ export function PlanTable({
         >
           <div
             style={{
+              // With one month the name adds nothing (it's in the header
+              // already), so the filters get the whole line.
+              gridColumn: months.length === 1 ? '1 / -1' : undefined,
               display: 'flex',
               alignItems: 'center',
               minWidth: 0,
@@ -565,13 +578,8 @@ export function PlanTable({
           >
             {filterBar}
           </div>
-          <MonthCells months={months}>
+          <MonthCells months={months.length === 1 ? [] : months}>
             {month => {
-              // With one month the name adds nothing (it's in the header
-              // already), so the card starts at the column headings.
-              if (months.length === 1) {
-                return <div aria-hidden="true" />;
-              }
               const isActive = activeMonths.includes(month);
               return (
                 <div
@@ -943,7 +951,7 @@ function GroupRow({
         drag.onDrop();
       }}
     >
-      <CategoryCell>
+      <CategoryCell role="rowheader">
         <DragHandle
           label={t('Drag {{name}} to reorder', { name: group.name })}
           onStart={() => drag.onDragStart({ kind: 'group', id: group.id })}
@@ -977,7 +985,7 @@ function GroupRow({
       <MonthCells months={months}>
         {(month, edge) => (
           <SheetNameProvider name={monthUtils.sheetForMonth(month)}>
-            <MonthBlock isTight={months.length > 1} edge={edge}>
+            <MonthBlock role="gridcell" isTight={months.length > 1} edge={edge}>
               <GroupMonthCells groupId={group.id} />
             </MonthBlock>
           </SheetNameProvider>
@@ -1282,7 +1290,7 @@ function CategoryRow({
         },
       })}
     >
-      <CategoryCell role="rowheader">
+      <CategoryCell role="rowheader" guide="category-row">
         <DragHandle
           label={t('Drag {{name}} to reorder', { name: label })}
           onStart={() =>
@@ -1430,7 +1438,7 @@ function CategoryRow({
       <MonthCells months={months}>
         {(month, edge) => (
           <SheetNameProvider name={monthUtils.sheetForMonth(month)}>
-            <MonthBlock isTight={months.length > 1} edge={edge}>
+            <MonthBlock role="gridcell" isTight={months.length > 1} edge={edge}>
               <CategoryMonthCells
                 category={category}
                 month={month}
@@ -1546,6 +1554,7 @@ function CategoryMonthCells({
   return (
     <>
       <AssignedInput
+        month={month}
         value={numbers.budgeted}
         label={category.name}
         onSave={amount => onSetBudget(month, category.id, amount)}
@@ -1567,6 +1576,10 @@ function CategoryMonthCells({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={isActivityOpen}
+        aria-label={t('Activity in {{name}}: {{amount}}', {
+          name: category.name,
+          amount: format(numbers.spent, 'financial'),
+        })}
         onClick={() => setIsActivityOpen(true)}
         className={css({
           ...numberStyle,
@@ -1591,7 +1604,10 @@ function CategoryMonthCells({
           data-overspent={numbers.balance < 0}
           aria-haspopup="dialog"
           aria-expanded={isMoveOpen}
-          aria-label={t('Move money for {{name}}', { name: category.name })}
+          aria-label={t('Move money for {{name}}, {{amount}} available', {
+            name: category.name,
+            amount: format(numbers.balance, 'financial'),
+          })}
           onClick={() => setIsMoveOpen(true)}
           className={css({
             border: 0,
@@ -1636,6 +1652,7 @@ function CategoryMonthCells({
 }
 
 type AssignedInputProps = {
+  month: string;
   value: number;
   label: string;
   onSave: (amount: number) => void;
@@ -1661,7 +1678,17 @@ const CALCULATOR_KEYS: Array<[string, string]> = [
   ['/', '÷'],
 ];
 
-function AssignedInput({ value, label, onSave }: AssignedInputProps) {
+/** The Assigned amount above or below this one, in the same month. */
+function neighbouringAmount(input: HTMLElement, month: string, step: 1 | -1) {
+  const cells = [
+    ...document.querySelectorAll<HTMLElement>(
+      `[data-assigned-month="${month}"]`,
+    ),
+  ];
+  return cells[cells.indexOf(input) + step] ?? null;
+}
+
+function AssignedInput({ month, value, label, onSave }: AssignedInputProps) {
   const { t } = useTranslation();
   const format = useFormat();
   const [draft, setDraft] = useState<string | null>(null);
@@ -1680,8 +1707,18 @@ function AssignedInput({ value, label, onSave }: AssignedInputProps) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' || event.key === 'Tab') {
+      // On to the next category, so a whole month can be typed in one go
+      const next = neighbouringAmount(
+        event.currentTarget,
+        month,
+        event.shiftKey ? -1 : 1,
+      );
+      if (event.key === 'Enter' || next) {
+        event.preventDefault();
+      }
       commit();
+      next?.click();
     } else if (event.key === 'Escape') {
       setDraft(null);
       setIsCalculatorOpen(false);
@@ -1716,6 +1753,7 @@ function AssignedInput({ value, label, onSave }: AssignedInputProps) {
           ref={inputRef}
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- opened by the user's click
           autoFocus
+          data-assigned-month={month}
           aria-label={t('Assigned to {{name}}', { name: label })}
           value={draft}
           onChange={event => setDraft(event.target.value)}
@@ -1814,6 +1852,7 @@ function AssignedInput({ value, label, onSave }: AssignedInputProps) {
     <button
       type="button"
       data-guide="assigned-cell"
+      data-assigned-month={month}
       aria-label={t('Edit assigned for {{name}}', { name: label })}
       onClick={() => setDraft(format.forEdit(value))}
       className={`gw-assigned ${css({

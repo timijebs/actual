@@ -48,3 +48,33 @@ export function filterCategorySuggestions<T extends CategorySuggestion>(
 
   return splitItem ? [splitItem, ...filtered] : filtered;
 }
+
+/**
+ * The same for GuapWise's picker, which draws its buttons around the list:
+ * New category above it, Split below. The order has to match the screen,
+ * because Enter picks by position. New category stays, so a name that isn't
+ * there yet is never a dead end.
+ */
+export function filterPickerSuggestions<T extends CategorySuggestion>(
+  suggestions: T[],
+  value: string,
+): T[] {
+  if (!value) {
+    return suggestions;
+  }
+  const button = (id: string) => suggestions.filter(item => item.id === id);
+  const categories = suggestions.filter(item => item.group);
+  return [
+    ...button('new-category'),
+    ...sortByGroup(filterCategorySuggestions(categories, value)),
+    ...button('split'),
+  ];
+}
+
+/** Keeps the best match first, with the rest of its group right behind it. */
+function sortByGroup<T extends CategorySuggestion>(items: T[]): T[] {
+  const groups = [...new Set(items.map(item => item.group?.name))];
+  return groups.flatMap(name =>
+    items.filter(item => item.group?.name === name),
+  );
+}

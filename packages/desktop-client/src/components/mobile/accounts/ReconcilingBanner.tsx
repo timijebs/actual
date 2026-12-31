@@ -122,13 +122,12 @@ export function ReconcilingBanner({
           }}
         >
           <Trans>
-            Your cleared balance{' '}
-            <strong>{{ clearedBalance } as TransObjectLiteral}</strong> needs{' '}
-            <strong>{{ difference } as TransObjectLiteral}</strong> to match
-            your bank&apos;s balance of{' '}
-            <Text style={{ fontWeight: 700 }}>
-              {{ bankBalance } as TransObjectLiteral}
-            </Text>
+            Your bank says{' '}
+            <strong>{{ bankBalance } as TransObjectLiteral}</strong>, GuapWise
+            has <strong>{{ clearedBalance } as TransObjectLiteral}</strong>{' '}
+            cleared. The difference is{' '}
+            <strong>{{ difference } as TransObjectLiteral}</strong>: look for a
+            payment that is missing, wrong or not cleared yet.
           </Trans>
         </Text>
         <View
@@ -143,7 +142,7 @@ export function ReconcilingBanner({
             style={{ flex: 1, minHeight: styles.mobileMinHeight }}
             onPress={() => runAction(() => onCreateTransaction(targetDiff))}
           >
-            <Trans>Create reconciliation transaction</Trans>
+            <Trans>Add the difference</Trans>
           </Button>
           <Button
             variant="primary"
@@ -151,7 +150,7 @@ export function ReconcilingBanner({
             style={{ flex: 1, minHeight: styles.mobileMinHeight }}
             onPress={onExit}
           >
-            <Trans>Exit reconciliation</Trans>
+            <Trans>Stop for now</Trans>
           </Button>
         </View>
       </View>

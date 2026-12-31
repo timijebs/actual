@@ -120,6 +120,7 @@ export function CategoryAccountsCard({
           type="button"
           aria-haspopup="dialog"
           aria-expanded={isPicking}
+          data-guide="usual-accounts"
           onClick={() => setIsPicking(true)}
           className={smallButtonClass}
         >

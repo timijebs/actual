@@ -389,6 +389,34 @@ describe('letting an app in', () => {
       );
     }
   });
+
+  it('is no stepping stone to a page of a stranger', async () => {
+    const evil = 'https://evil.example/cb';
+    const clientId = await register([evil]);
+    const page = await get(
+      authorizeUrl(clientId, { redirect_uri: evil, response_type: 'token' }),
+    ).expect(400);
+    expect(page.headers.location).toBeUndefined();
+    expect(page.text).toContain('unsupported_response_type');
+  });
+
+  it('starts over when the password changes halfway', async () => {
+    const clientId = await register();
+    const { answer } = await signIn(authorizeUrl(clientId));
+    const code = await getCode(clientId);
+    await changePassword(PASSWORD);
+    const page = await answer({
+      answer: 'yes',
+      budget: fileId,
+      permission: 'look',
+    }).expect(400);
+    expect(page.text).toContain('type="password"');
+    await exchange(clientId, code).expect(400);
+    db.mutate(
+      'INSERT OR IGNORE INTO sessions (token, user_id, expires_at) VALUES (?, ?, -1)',
+      [sessionToken, userId],
+    );
+  });
 });
 
 describe('tokens', () => {
@@ -523,9 +551,15 @@ describe('what an AI may do', () => {
       expect.objectContaining({ fileId, userId }),
       'get_overview',
       {},
-      { permission: 'look', hiddenAccounts: ['secret'], rules: 'Rent first.' },
+      expect.any(Function),
       false,
     );
+    const [, , , getAccess] = vi.mocked(worker.callBudgetTool).mock.calls[0];
+    expect(getAccess()).toEqual({
+      permission: 'look',
+      hiddenAccounts: ['secret'],
+      rules: 'Rent first.',
+    });
     const hello = await rpc(access, 'initialize', {
       protocolVersion: '2025-06-18',
       capabilities: {},
@@ -580,6 +614,27 @@ describe('what an AI may do', () => {
     await settings('post', '/settings').send({ hiddenAccounts: ['bank'] });
     expect((await call(access, 'list_changes')).value.changes).toEqual([]);
     await settings('post', '/settings').send({ hiddenAccounts: [] });
+  });
+
+  it('looks again at what is allowed when a waiting call gets its turn', async () => {
+    const { access } = await connect('change');
+    vi.mocked(worker.callBudgetTool).mockResolvedValue({
+      result: {},
+      change: null,
+    });
+    await call(access, 'assign_money', {
+      month: '2026-12',
+      how: 'set',
+      categories: [{ category: 'Food', amount: 1 }],
+    });
+    const [, , , getAccess] = vi.mocked(worker.callBudgetTool).mock.calls[0];
+    expect(getAccess().permission).toBe('change');
+    const { body } = await settings('get', '/status');
+    const connection = `/connections/${body.data.connections[0].id}`;
+    await settings('post', connection).send({ permission: 'look' });
+    expect(getAccess).toThrow('can only look');
+    await settings('delete', connection).expect(200);
+    expect(getAccess).toThrow('was ended');
   });
 
   it('passes on mistakes in words, and hides what broke', async () => {

@@ -553,7 +553,7 @@ const ChildTransactionEdit = forwardRef<
         </View>
 
         <View>
-          <FieldLabel title={t('Notes')} />
+          <FieldLabel title={t('Memo')} />
           <InputField
             ref={noteRef}
             iconStart={<SvgNotesPaper width={17} height={17} />}
@@ -1299,10 +1299,9 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
                       border: `1px solid ${theme.buttonNormalBorder}`,
                       color: theme.buttonNormalText,
                       fontSize: '11px',
-                      padding: '4px 8px',
-                      borderRadius: 3,
-                      height: 'auto',
-                      minHeight: 'auto',
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      minHeight: 32,
                     }}
                   >
                     <Trans>Save</Trans>
@@ -1349,7 +1348,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
                       minHeight: 'auto',
                     }}
                   >
-                    <Trans>Request Location</Trans>
+                    <Trans>Use my location</Trans>
                     <SvgLocation
                       width={10}
                       height={10}
@@ -1480,6 +1479,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
               <FieldLabel title={t('Date')} />
               <InputField
                 type="date"
+                aria-label={t('Date')}
                 iconStart={<SvgCalendar width={17} height={17} />}
                 disabled={
                   !!editingField &&
@@ -1510,6 +1510,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
                 <FieldLabel title={t('Reconciled')} />
                 <ToggleField
                   id="reconciled"
+                  aria-label={t('Reconciled')}
                   isOn
                   onToggle={() => onUnlockReconciledInner(transaction)}
                 />
@@ -1519,6 +1520,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
                 <FieldLabel title={t('Cleared')} />
                 <ToggleField
                   id="cleared"
+                  aria-label={t('Cleared')}
                   isOn={!!transaction.cleared}
                   onToggle={on => onUpdateInner(transaction, 'cleared', on)}
                 />
@@ -1527,7 +1529,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
           </View>
 
           <View>
-            <FieldLabel title={t('Notes')} />
+            <FieldLabel title={t('Memo')} />
             <InputField
               ref={noteRef}
               iconStart={<SvgNotesPaper width={17} height={17} />}

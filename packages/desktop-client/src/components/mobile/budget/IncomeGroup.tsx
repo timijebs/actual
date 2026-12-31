@@ -14,15 +14,15 @@ import { View } from '@actual-app/components/view';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { CategoryGroupEntity } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
-import { AutoTextSize } from 'auto-text-size';
 
+import { FitText } from '#components/guapwise/FitText';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { CellValue } from '#components/spreadsheet/CellValue';
 import { useFormat } from '#hooks/useFormat';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
-import { getColumnWidth, ROW_HEIGHT } from './BudgetTable';
+import { getColumnWidth, ROW_HEIGHT, rowTouchArea } from './BudgetTable';
 import { GroupBudgetCell } from './GroupBudgetCell';
 import { IncomeCategoryList } from './IncomeCategoryList';
 
@@ -171,6 +171,7 @@ function IncomeGroupName({
   isCollapsed,
   onToggleCollapse,
 }: IncomeGroupNameProps) {
+  const { t } = useTranslation();
   const sidebarColumnWidth = getColumnWidth({
     isSidebar: true,
     offset: -13.5,
@@ -195,6 +196,12 @@ function IncomeGroupName({
           marginLeft: -5,
         })}
         onPress={() => onToggleCollapse(group.id)}
+        aria-expanded={!isCollapsed(group.id)}
+        aria-label={
+          isCollapsed(group.id)
+            ? t('Show the categories in {{name}}', { name: group.name })
+            : t('Hide the categories in {{name}}', { name: group.name })
+        }
       >
         <SvgExpandArrow
           width={8}
@@ -208,6 +215,7 @@ function IncomeGroupName({
       </Button>
       <Button
         variant="bare"
+        className={rowTouchArea}
         style={{
           maxWidth: sidebarColumnWidth,
         }}
@@ -293,12 +301,11 @@ function IncomeGroupCells({
         {({ type, value }) => (
           <View>
             <PrivacyFilter>
-              <AutoTextSize
+              <FitText
                 key={value}
                 as={Text}
                 minFontSizePx={6}
                 maxFontSizePx={12}
-                mode="oneline"
                 style={{
                   ...styles.tnum,
                   width: columnWidth,
@@ -311,7 +318,7 @@ function IncomeGroupCells({
                 }}
               >
                 {format(value, type)}
-              </AutoTextSize>
+              </FitText>
             </PrivacyFilter>
           </View>
         )}

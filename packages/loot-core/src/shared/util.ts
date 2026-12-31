@@ -243,24 +243,6 @@ export function reapplyThousandSeparators(amountText: string) {
     : integerPart;
 }
 
-export function appendDecimals(
-  amountText: string,
-  hideDecimals = false,
-): string {
-  const { decimalSeparator: separator } = getNumberFormat();
-  let result = amountText;
-  if (result.slice(-1) === separator) {
-    result = result.slice(0, -1);
-  }
-  if (!hideDecimals) {
-    result = result.replaceAll(/[,.]/g, '');
-    result = result.replace(/^0+(?!$)/, '');
-    result = result.padStart(3, '0');
-    result = result.slice(0, -2) + separator + result.slice(-2);
-  }
-  return amountToCurrency(currencyToAmount(result));
-}
-
 const NUMBER_FORMATS = [
   'comma-dot',
   'dot-comma',
@@ -317,6 +299,23 @@ export function setNumberFormat(config: typeof numberFormatConfig) {
   numberFormatConfig = config;
 }
 
+// GuapWise: making one of these takes far longer than using it, and every
+// amount on the screen asks for one.
+const intlFormatters = new Map<string, Intl.NumberFormat>();
+
+function getIntlFormatter(
+  locale: string,
+  options: { minimumFractionDigits: number; maximumFractionDigits: number },
+): Intl.NumberFormat {
+  const key = `${locale} ${options.minimumFractionDigits} ${options.maximumFractionDigits}`;
+  let formatter = intlFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, options);
+    intlFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 export function getNumberFormat({
   format = numberFormatConfig.format,
   hideFraction = numberFormatConfig.hideFraction,
@@ -326,7 +325,7 @@ export function getNumberFormat({
   hideFraction?: boolean;
   decimalPlaces?: number;
 } = numberFormatConfig) {
-  let locale, thousandsSeparator, decimalSeparator;
+  let locale: string, thousandsSeparator: string, decimalSeparator: string;
 
   const currentFormat = format || numberFormatConfig.format;
   const currentHideFraction =
@@ -376,7 +375,7 @@ export function getNumberFormat({
           maximumFractionDigits: currentHideFraction ? 0 : 2,
         };
 
-  const intlFormatter = new Intl.NumberFormat(locale, fractionDigitsOptions);
+  const intlFormatter = getIntlFormatter(locale, fractionDigitsOptions);
 
   // Wrapper to handle -0 edge case
   // Normalize apostrophe-dot to U+2019 for consistency across

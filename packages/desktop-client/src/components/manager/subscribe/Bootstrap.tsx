@@ -15,7 +15,10 @@ import { useNavigate } from '#hooks/useNavigate';
 import { useDispatch } from '#redux';
 
 import { Title, useBootstrapped } from './common';
-import { ConfirmPasswordForm } from './ConfirmPasswordForm';
+import {
+  ConfirmPasswordForm,
+  MIN_PASSWORD_LENGTH,
+} from './ConfirmPasswordForm';
 
 export function Bootstrap() {
   const { t } = useTranslation();
@@ -30,6 +33,11 @@ export function Bootstrap() {
     switch (error) {
       case 'invalid-password':
         return t('Password cannot be empty');
+      case 'password-short':
+        return t(
+          'Use at least {{count}} characters. A few random words is best.',
+          { count: MIN_PASSWORD_LENGTH },
+        );
       case 'password-match':
         return t('Passwords do not match');
       case 'network-failure':

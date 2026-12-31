@@ -271,6 +271,8 @@ type ImportTransactionsPayload = {
   transactions: TransactionEntity[];
   reconcile: boolean;
   reimportDeleted?: boolean;
+  /** Payments from before the account was added leave its balance alone. */
+  keepStartingBalance?: boolean;
 };
 
 export function useImportTransactionsMutation() {
@@ -284,6 +286,7 @@ export function useImportTransactionsMutation() {
       transactions,
       reconcile,
       reimportDeleted,
+      keepStartingBalance,
     }: ImportTransactionsPayload) => {
       if (!reconcile) {
         await send('api/transactions-add', {
@@ -302,7 +305,10 @@ export function useImportTransactionsMutation() {
         accountId,
         transactions,
         isPreview: false,
-        opts: reimportDeleted !== undefined ? { reimportDeleted } : undefined,
+        opts: {
+          ...(reimportDeleted !== undefined && { reimportDeleted }),
+          keepStartingBalance,
+        },
       });
 
       errors.forEach(error => {

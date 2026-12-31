@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { send } from '@actual-app/core/platform/client/connection';
 import { q } from '@actual-app/core/shared/query';
@@ -123,6 +123,24 @@ export function runAutoAssign(
   });
 }
 
+/** What Quick fill can go by; the last two options only clear amounts. */
+const FILL_OPTIONS = [
+  'underfunded',
+  'assigned-last-month',
+  'spent-last-month',
+  'average-assigned',
+  'average-spent',
+] as const satisfies readonly AutoAssignOption[];
+
+/** A new budget: no targets and no earlier month, so nothing to fill from. */
+export function hasNothingToFillFrom(preview: AutoAssignPreview | null) {
+  return (
+    preview !== null &&
+    preview.targets === 0 &&
+    FILL_OPTIONS.every(option => preview[option] === 0)
+  );
+}
+
 type AutoAssignListProps = {
   month: string;
   /** Several months to fill at once, oldest first. */
@@ -157,6 +175,21 @@ export function AutoAssignList({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {selected.length === 0 && hasNothingToFillFrom(preview) && (
+        <p
+          style={{
+            margin: 0,
+            color: gw.muted,
+            fontSize: 13,
+            lineHeight: 1.45,
+          }}
+        >
+          <Trans>
+            Nothing to fill from yet. Quick fill uses your targets and earlier
+            months. For now, type an amount in the Assigned column.
+          </Trans>
+        </p>
+      )}
       {groups.map((group, index) => (
         <div
           key={index}

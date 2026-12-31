@@ -273,11 +273,14 @@ export const ManagePayees = ({
           />
         }
       >
-        <View style={styles.tableContainer}>
+        <View data-guide="payees" style={styles.tableContainer}>
           <PayeeTableHeader />
           {filteredPayees.length === 0 ? (
             <EmptyMessage>
-              <Trans>No payees</Trans>
+              <Trans>
+                No payees here. A payee is a shop, person or company you pay,
+                and appears once you use it.
+              </Trans>
             </EmptyMessage>
           ) : (
             <PayeeTable

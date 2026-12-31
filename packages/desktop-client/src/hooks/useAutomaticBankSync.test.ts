@@ -41,6 +41,9 @@ vi.mock('#hooks/useAccounts', () => ({ useAccounts: vi.fn() }));
 vi.mock('#hooks/useLocalPref', () => ({
   useLocalPref: () => [undefined, setLastAutomaticRun],
 }));
+vi.mock('#hooks/useMetadataPref', () => ({
+  useMetadataPref: () => ['cloud-file'],
+}));
 vi.mock('#hooks/useSyncedPref', () => ({
   useSyncedPref: () => [chosen.interval],
 }));
@@ -331,6 +334,36 @@ describe('useAutomaticBankSync', () => {
     window.dispatchEvent(new Event('focus'));
     expect(sync).toHaveBeenCalledTimes(1);
     expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('sends what was changed offline once the server is back', async () => {
+    mockAccounts([]);
+    vi.mocked(useSyncServerStatus).mockReturnValue('offline');
+    const { rerender } = renderHook(() => useAutomaticBankSync());
+    await settle();
+    expect(sync).not.toHaveBeenCalled();
+
+    vi.mocked(useSyncServerStatus).mockReturnValue('online');
+    rerender();
+    expect(sync).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches what another device changed while both are open', async () => {
+    vi.useFakeTimers();
+    try {
+      mockAccounts([]);
+      const { unmount } = renderHook(() => useAutomaticBankSync());
+      await vi.advanceTimersByTimeAsync(65 * 1000);
+      expect(sync).toHaveBeenCalledTimes(2);
+
+      // A problem that needs the user is not raised again and again
+      syncBudget.mockResolvedValue({ error: { reason: 'file-has-reset' } });
+      await vi.advanceTimersByTimeAsync(5 * MINUTE);
+      expect(sync).toHaveBeenCalledTimes(3);
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('syncs as soon as the accounts finish loading', async () => {

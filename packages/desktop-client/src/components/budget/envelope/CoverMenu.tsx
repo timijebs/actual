@@ -113,7 +113,7 @@ export function CoverMenu({
               paddingTop: 3,
             }}
           >
-            <Trans>Transfer</Trans>
+            <Trans>Cover</Trans>
           </Button>
         </View>
       </View>

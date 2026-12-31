@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { SpaceBetween } from '@actual-app/components/space-between';
 import { View } from '@actual-app/components/view';
 
@@ -38,6 +39,7 @@ export function FieldMappings({
   hasHeaderRow,
 }: FieldMappingsProps) {
   const { t } = useTranslation();
+  const { isNarrowWidth } = useResponsive();
   if (transactions.length === 0) {
     return null;
   }
@@ -45,11 +47,16 @@ export function FieldMappings({
   const trans = stripCsvImportTransaction(transactions[0]);
   const options = Object.keys(trans);
 
+  // Two beside each other on a phone, with room for the column's name
+  const phoneStyle = { flex: '1 1 40%', minWidth: 0 };
+  const fieldStyle = isNarrowWidth ? phoneStyle : { flex: 1 };
+  const halfFieldStyle = isNarrowWidth ? phoneStyle : { flex: 0.5 };
+
   return (
     <View>
       <SectionLabel title={t('CSV FIELDS')} />
       <SpaceBetween gap={10} style={{ marginTop: 5, alignItems: 'flex-start' }}>
-        <View style={{ flex: 1 }}>
+        <View style={fieldStyle}>
           <SubLabel title={t('Date')} />
           <SelectField
             options={options}
@@ -59,7 +66,7 @@ export function FieldMappings({
             firstTransaction={transactions[0]}
           />
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={fieldStyle}>
           <SubLabel title={t('Payee')} />
           <SelectField
             options={options}
@@ -69,8 +76,8 @@ export function FieldMappings({
             firstTransaction={transactions[0]}
           />
         </View>
-        <View style={{ flex: 1 }}>
-          <SubLabel title={t('Notes')} />
+        <View style={fieldStyle}>
+          <SubLabel title={t('Memo')} />
           <SelectField
             options={options}
             value={mappings.notes}
@@ -79,7 +86,7 @@ export function FieldMappings({
             firstTransaction={transactions[0]}
           />
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={fieldStyle}>
           <SubLabel title={t('Category')} />
           <SelectField
             options={options}
@@ -91,7 +98,7 @@ export function FieldMappings({
         </View>
         {splitMode && !inOutMode ? (
           <>
-            <View style={{ flex: 0.5 }}>
+            <View style={halfFieldStyle}>
               <SubLabel title={t('Outflow')} />
               <SelectField
                 options={options}
@@ -101,7 +108,7 @@ export function FieldMappings({
                 firstTransaction={transactions[0]}
               />
             </View>
-            <View style={{ flex: 0.5 }}>
+            <View style={halfFieldStyle}>
               <SubLabel title={t('Inflow')} />
               <SelectField
                 options={options}
@@ -115,7 +122,7 @@ export function FieldMappings({
         ) : (
           <>
             {inOutMode && (
-              <View style={{ flex: 1 }}>
+              <View style={fieldStyle}>
                 <SubLabel title={t('In/Out')} />
                 <SelectField
                   options={options}
@@ -126,7 +133,7 @@ export function FieldMappings({
                 />
               </View>
             )}
-            <View style={{ flex: 1 }}>
+            <View style={fieldStyle}>
               <SubLabel title={t('Amount')} />
               <SelectField
                 options={options}

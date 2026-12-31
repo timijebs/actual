@@ -17,7 +17,7 @@ export class BalanceMenuModal {
     this.heading = locator.getByRole('heading');
     this.balanceAmountInput = locator.getByTestId('amount-input');
     this.transferToAnotherCategoryButton = locator.getByRole('button', {
-      name: 'Transfer to another category',
+      name: 'Move money to another category',
     });
     this.coverOverspendingButton = locator.getByRole('button', {
       name: 'Cover overspending',

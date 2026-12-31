@@ -13,6 +13,7 @@ import { useAccounts } from '#hooks/useAccounts';
 
 import {
   isReflectTab,
+  monthsWithData,
   readRangeChoice,
   REFLECT_TABS,
   resolveRange,
@@ -62,7 +63,8 @@ export function ReflectPage() {
 
   // One range for every tab, remembered between visits.
   const [rangeChoice, setRangeChoice] = useRangeChoice();
-  const { start, end } = resolveRange(rangeChoice, currentMonth, earliestMonth);
+  const range = resolveRange(rangeChoice, currentMonth, earliestMonth);
+  const { start, end } = monthsWithData(range, earliestMonth);
   const months = monthUtils.rangeInclusive(start, end);
   const rangeLabel = rangeText(start, end);
 
@@ -183,8 +185,8 @@ export function ReflectPage() {
             <OutlookMonths months={outlookMonths} onChange={setOutlookMonths} />
           ) : (
             <DateStepper
-              start={start}
-              end={end}
+              start={range.start}
+              end={range.end}
               currentMonth={currentMonth}
               earliestMonth={earliestMonth}
               onChange={setRangeChoice}

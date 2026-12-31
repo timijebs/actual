@@ -92,6 +92,12 @@ export function CellValueText<
     ...props,
   };
 
+  // GuapWise: an account's balance is still being added up, which must not
+  // look like an empty account. (Budget cells without a value do mean zero.)
+  if (isFinancial && value == null && name?.startsWith('__global!')) {
+    return <FinancialText {...sharedProps}>…</FinancialText>;
+  }
+
   if (isFinancial) {
     return (
       <FinancialText

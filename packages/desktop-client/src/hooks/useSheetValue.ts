@@ -26,13 +26,17 @@ export function useSheetValue<
   binding: Binding<SheetName, FieldName>,
   onChange?: (result: SheetValueResult<SheetName, FieldName>) => void,
 ): SheetValueResult<SheetName, FieldName>['value'] {
-  const { sheetName, fullSheetName } = useSheetName(binding);
+  const { sheetName, bindingName, fullSheetName } = useSheetName(binding);
 
   const memoizedBinding = useMemoizedBinding(
     () =>
-      typeof binding === 'string'
-        ? { name: binding, value: undefined, query: undefined }
-        : binding,
+      ({
+        ...(typeof binding === 'string'
+          ? { value: undefined, query: undefined }
+          : binding),
+        // Without a sheet in front, such as `__global!`: that is `sheetName`
+        name: bindingName,
+      }) as BindingObject<SheetName, FieldName>,
     binding,
   );
 

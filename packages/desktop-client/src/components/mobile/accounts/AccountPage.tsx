@@ -22,7 +22,9 @@ import {
   collapseModals,
   openAccountCloseModal,
   pushModal,
+  replaceModal,
 } from '#modals/modalsSlice';
+import { addNotification } from '#notifications/notificationsSlice';
 import { useDispatch, useSelector } from '#redux';
 
 import { AccountTransactions } from './AccountTransactions';
@@ -170,6 +172,44 @@ function AccountHeader({ account }: { readonly account: AccountEntity }) {
     );
   }, [account.id, dispatch, setSearchParams]);
 
+  const onImport = useCallback(async () => {
+    // First thing after the tap: a phone only opens its files then
+    const files = await window.Actual.openFileDialog({
+      filters: [
+        {
+          name: t('Financial files'),
+          extensions: ['qif', 'ofx', 'qfx', 'csv', 'tsv', 'xml'],
+        },
+      ],
+    });
+    if (!files?.[0]) {
+      return;
+    }
+    dispatch(
+      replaceModal({
+        modal: {
+          name: 'import-transactions',
+          options: {
+            accountId: account.id,
+            filename: files[0],
+            onImported: didChange => {
+              dispatch(
+                addNotification({
+                  notification: {
+                    type: 'message',
+                    message: didChange
+                      ? t('The payments from your file are in.')
+                      : t('You already had everything in that file.'),
+                  },
+                }),
+              );
+            },
+          },
+        },
+      }),
+    );
+  }, [account.id, dispatch, t]);
+
   const onClick = useCallback(() => {
     dispatch(
       pushModal({
@@ -182,6 +222,7 @@ function AccountHeader({ account }: { readonly account: AccountEntity }) {
             onCloseAccount,
             onReopenAccount,
             onReconcile,
+            onImport,
           },
         },
       }),
@@ -191,6 +232,7 @@ function AccountHeader({ account }: { readonly account: AccountEntity }) {
     dispatch,
     onCloseAccount,
     onEditNotes,
+    onImport,
     onReconcile,
     onReopenAccount,
     onSave,
@@ -220,7 +262,7 @@ function AccountHeader({ account }: { readonly account: AccountEntity }) {
           }}
         />
       )}
-      <Button variant="bare" onPress={onClick}>
+      <Button variant="bare" data-guide="phone-account-name" onPress={onClick}>
         <Text
           size="extra-large"
           style={{

@@ -29,15 +29,29 @@ export function guidesForScreen({
     if (tab === 'outlook') return ['forecast', 'scheduled-bills', 'insights'];
     return ['insights', 'buffer-days'];
   }
+  // Lists of several accounts: people come here to look for something
+  if (
+    /^\/accounts\/(all|onbudget|offbudget|closed|uncategorized)$/.test(pathname)
+  ) {
+    return pathname.endsWith('/uncategorized')
+      ? ['sort-transactions', 'rules', 'find-payments']
+      : ['find-payments', 'sort-transactions', 'accounts'];
+  }
   if (/^\/accounts\/[^/]+/.test(pathname)) {
     if (accountFamily === 'loan') return ['loans', 'transfers', 'pay-in-n'];
     if (accountFamily === 'tracking') {
       return ['investments', 'currencies', 'accounts'];
     }
-    return ['sort-transactions', 'bring-transactions', 'scheduled-bills'];
+    return [
+      'sort-transactions',
+      'bring-transactions',
+      'reconcile',
+      'find-payments',
+      'scheduled-bills',
+    ];
   }
   if (pathname.startsWith('/accounts')) {
-    return ['first-account', 'accounts', 'sort-transactions'];
+    return ['first-account', 'accounts', 'find-payments'];
   }
   if (pathname.startsWith('/transactions')) {
     return ['sort-transactions', 'splitting', 'transfers'];
@@ -49,13 +63,17 @@ export function guidesForScreen({
     return ['scheduled-bills', 'forecast'];
   }
   if (pathname.endsWith('/bank-sync') || pathname.startsWith('/bank-sync/')) {
-    return ['bring-transactions', 'bank-link-ends'];
+    return ['bring-transactions', 'bank-link-ends', 'own-server'];
   }
   if (pathname === '/settings/ai') return ['connect-ai'];
   if (pathname === '/settings/general') return ['backups', 'privacy-phone'];
   if (pathname === '/settings/install') return ['privacy-phone'];
-  if (pathname.startsWith('/payees') || pathname.startsWith('/rules')) {
-    return ['sort-transactions', 'transfers'];
+  // The old addresses, without /settings, lead to the same screens
+  if (/^(\/settings)?\/rules(\/|$)/.test(pathname)) {
+    return ['rules', 'payees', 'sort-transactions'];
+  }
+  if (/^(\/settings)?\/payees(\/|$)/.test(pathname)) {
+    return ['payees', 'rules', 'sort-transactions'];
   }
   if (pathname.startsWith('/settings')) {
     return ['privacy-phone', 'currencies', 'connect-ai'];

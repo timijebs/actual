@@ -2,7 +2,10 @@ import { format } from 'date-fns';
 
 import { aqlQuery } from '#server/aql';
 import * as db from '#server/db';
-import { runRules } from '#server/transactions/transaction-rules';
+import {
+  createRuleLookups,
+  runRules,
+} from '#server/transactions/transaction-rules';
 import * as monthUtils from '#shared/months';
 import { q } from '#shared/query';
 import {
@@ -210,6 +213,7 @@ export async function buildFutureScheduleOccurrences(
     ...ruleAccountsById.keys(),
   ]);
   const payeesById = new Map<string, Awaited<ReturnType<typeof db.getPayee>>>();
+  const lookups = createRuleLookups();
   const simulatedTransactions: TransactionEntity[] = [];
   const occurrences: Array<{
     accountId: string;
@@ -247,6 +251,7 @@ export async function buildFutureScheduleOccurrences(
       const sourceTransaction = await runRules(
         baseTransaction,
         ruleAccountsById,
+        lookups,
       );
       simulatedTransactions.push(sourceTransaction);
       occurrences.push({
@@ -296,6 +301,7 @@ export async function buildFutureScheduleOccurrences(
           cleared: false,
         },
         ruleAccountsById,
+        lookups,
       );
 
       const sourceAccount = accountsById.get(sourceTransaction.account);

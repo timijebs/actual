@@ -79,7 +79,7 @@ export function ImportCheckCard() {
     <div
       className={css({
         flex: 1,
-        minWidth: 150,
+        minWidth: 'min(150px, 100%)',
         padding: '8px 12px',
         borderRadius: 10,
         background: gw.tile,

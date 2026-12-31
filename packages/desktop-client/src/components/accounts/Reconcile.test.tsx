@@ -71,9 +71,7 @@ describe('ReconcilingMessage math & UI', () => {
 
     expect(screen.getByText('All reconciled!')).toBeInTheDocument();
     // No reconciliation transaction button when diff is zero
-    expect(
-      screen.queryByText('Create reconciliation transaction'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Add the difference')).not.toBeInTheDocument();
 
     // Done button triggers callback
     await userEvent.click(screen.getByText('Lock transactions'));
@@ -98,7 +96,7 @@ describe('ReconcilingMessage math & UI', () => {
       </TestProviders>,
     );
 
-    await userEvent.click(screen.getByText('Exit reconciliation'));
+    await userEvent.click(screen.getByText('Stop for now'));
     expect(onExit).toHaveBeenCalledTimes(1);
     expect(onDone).not.toHaveBeenCalled();
   });
@@ -126,9 +124,7 @@ describe('ReconcilingMessage math & UI', () => {
     // Positive diff shows plus sign
     expect(screen.getByText('+70.00')).toBeInTheDocument();
 
-    await userEvent.click(
-      screen.getByText('Create reconciliation transaction'),
-    );
+    await userEvent.click(screen.getByText('Add the difference'));
     expect(onCreateTransaction).toHaveBeenCalledWith(7000);
   });
 
@@ -153,9 +149,7 @@ describe('ReconcilingMessage math & UI', () => {
     expect(screen.getByText('100.00')).toBeInTheDocument();
     expect(screen.getByText('-20.00')).toBeInTheDocument();
 
-    await userEvent.click(
-      screen.getByText('Create reconciliation transaction'),
-    );
+    await userEvent.click(screen.getByText('Add the difference'));
     expect(onCreateTransaction).toHaveBeenCalledWith(-2000);
   });
 });

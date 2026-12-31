@@ -18,7 +18,6 @@ export function AddScheduleButton() {
     <Button
       variant="bare"
       aria-label={t('Add new schedule')}
-      style={{ margin: 10 }}
       onPress={handleAddSchedule}
     >
       <SvgAdd width={20} height={20} />

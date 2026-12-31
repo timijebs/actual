@@ -138,6 +138,9 @@ export async function addTransfer(transaction, transferredAccount) {
   }
 
   const transferTransaction = {
+    // GuapWise: when two devices add the same payment, its other half is the
+    // same one too
+    id: await db.newTransactionId(['transfer', transaction.id]),
     account: transferredAccount,
     // GuapWise: in the other account's own currency when it has another.
     amount: otherAmount ?? -transaction.amount,

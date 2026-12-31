@@ -59,9 +59,13 @@ export function BankSyncStatus() {
                   iconStyle={{ color: theme.infoText }}
                 />
                 <Text style={{ marginLeft: 5 }}>
-                  <Trans count={accountsSyncingCount}>
-                    Syncing... {{ count }} accounts remaining
-                  </Trans>
+                  {accountsSyncingCount === 1 ? (
+                    <Trans>Syncing... 1 account remaining</Trans>
+                  ) : (
+                    <Trans count={accountsSyncingCount}>
+                      Syncing... {{ count }} accounts remaining
+                    </Trans>
+                  )}
                 </Text>
               </View>
             </animated.div>

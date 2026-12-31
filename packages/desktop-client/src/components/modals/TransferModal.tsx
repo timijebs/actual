@@ -18,7 +18,6 @@ import { CalculatorAmountInput } from '#components/mobile/transactions/Calculato
 import { AmountInput } from '#components/util/AmountInput';
 import { useCategories } from '#hooks/useCategories';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
-import { useSyncedPref } from '#hooks/useSyncedPref';
 import { pushModal } from '#modals/modalsSlice';
 import type { Modal as ModalType } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
@@ -34,7 +33,6 @@ export function TransferModal({
   onSubmit,
 }: TransferModalProps) {
   const { t } = useTranslation();
-  const [hideFraction] = useSyncedPref('hideFraction');
   const mobileCalculatorEnabled = useFeatureFlag('mobileCalculator');
 
   const { data: { grouped: originalCategoryGroups } = { grouped: [] } } =
@@ -124,7 +122,6 @@ export function TransferModal({
                 <InitialFocus>
                   <AmountInput
                     value={amount}
-                    autoDecimals={String(hideFraction) !== 'true'}
                     style={amountStyle}
                     inputStyle={{
                       height: styles.mobileMinHeight,

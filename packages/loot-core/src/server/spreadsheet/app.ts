@@ -2,6 +2,7 @@ import { createApp } from '#server/app';
 import * as sheet from '#server/sheet';
 import type { QueryState } from '#shared/query';
 
+import { askForTotal, waitForTotal } from './guapwise-first-totals';
 import { resolveName, unresolveName } from './util';
 
 export type SpreadsheetHandlers = {
@@ -23,7 +24,9 @@ async function getCell({
   sheetName: string;
   name: string;
 }) {
-  const node = sheet.get()._getNode(resolveName(sheetName, name));
+  const resolvedName = resolveName(sheetName, name);
+  await waitForTotal(resolvedName);
+  const node = sheet.get()._getNode(resolvedName);
   return { name: node.name, value: node.value };
 }
 
@@ -47,8 +50,6 @@ async function createQuery({
   name: string;
   query: QueryState;
 }) {
-  // Always run it regardless of cache. We don't know anything has changed
-  // between the cache value being saved and now
-  sheet.get().createQuery(sheetName, name, query);
+  askForTotal({ sheetName, name, query });
   return 'ok';
 }

@@ -24,6 +24,7 @@ export function AccountMenuModal({
   onEditNotes,
   onClose,
   onReconcile,
+  onImport,
 }: AccountMenuModalProps) {
   const { t } = useTranslation();
   const account = useAccount(accountId);
@@ -70,7 +71,15 @@ export function AccountMenuModal({
             {onReconcile && (
               <MobileSheetRow
                 label={t('Reconcile')}
+                guide="phone-reconcile"
                 onPress={() => onReconcile()}
+              />
+            )}
+            {onImport && !account.closed && (
+              <MobileSheetRow
+                label={t('Import a bank file')}
+                guide="phone-import"
+                onPress={() => onImport()}
               />
             )}
             <MobileSheetRow

@@ -23,17 +23,13 @@ export function ImportYNAB5Modal() {
 
   function getErrorMessage(error: string): string {
     switch (error) {
-      case 'parse-error':
-        return t(
-          'Unable to parse file. Please select a JSON file saved from the online app.',
-        );
       case 'not-ynab5':
         return t(
-          'This file is not valid. Please select a JSON file saved from the online app.',
+          'This is not a budget file GuapWise can read. Choose the JSON file you saved from the online app. A bank statement (CSV) is imported later, from inside an account.',
         );
       default:
         return t(
-          'An unknown error occurred while importing. Please try again.',
+          'The import stopped halfway and nothing was kept. Try again, or email hello@guapwise.eu if it keeps happening.',
         );
     }
   }
@@ -49,10 +45,16 @@ export function ImportYNAB5Modal() {
       setImporting(true);
       setError(null);
       try {
-        await dispatch(importBudget({ filepath: res[0], type: 'ynab5' }));
-        void navigate('/budget');
-      } catch (err) {
-        setError(err.message);
+        const result = await dispatch(
+          importBudget({ filepath: res[0], type: 'ynab5' }),
+        ).unwrap();
+        if (result.error) {
+          setError(result.message ?? getErrorMessage(result.error));
+        } else {
+          void navigate('/budget');
+        }
+      } catch {
+        setError(getErrorMessage('unknown'));
       } finally {
         setImporting(false);
       }
@@ -76,7 +78,7 @@ export function ImportYNAB5Modal() {
           <View style={{ ...styles.smallText, lineHeight: 1.5, marginTop: 20 }}>
             {error && (
               <Block style={{ color: theme.errorText, marginBottom: 15 }}>
-                {getErrorMessage(error)}
+                {error}
               </Block>
             )}
 

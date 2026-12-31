@@ -148,9 +148,7 @@ export class MobileAccountPage {
    * Create a reconciliation balance adjustment transaction
    */
   async createReconciliationTransaction() {
-    await this.page
-      .getByRole('button', { name: 'Create reconciliation transaction' })
-      .click();
+    await this.page.getByRole('button', { name: 'Add the difference' }).click();
   }
 
   /**

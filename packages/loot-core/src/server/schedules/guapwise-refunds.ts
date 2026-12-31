@@ -649,9 +649,9 @@ export async function stopRefund({ purchaseId }: { purchaseId: string }) {
 /** Tags used in notes, with how often on money out and money in. */
 export async function listRefundTags(): Promise<RefundTag[]> {
   const rows = await db.all<{ amount: number; notes: string }>(
-    `SELECT t.amount, t.notes FROM v_transactions t
+    `SELECT t.amount, t.notes FROM v_transactions_internal_alive t
      WHERE t.tombstone = 0 AND t.is_parent = 0 AND t.transfer_id IS NULL
-       AND t.notes LIKE '%#%'`,
+       AND instr(t.notes, '#') > 0`,
   );
   const counts = new Map<string, RefundTag>();
   for (const row of rows) {
@@ -677,9 +677,9 @@ export async function listRefundTags(): Promise<RefundTag[]> {
  */
 async function suggestRefundTags(): Promise<RefundTagPair | null> {
   const rows = await db.all<{ amount: number; date: number; notes: string }>(
-    `SELECT t.amount, t.date, t.notes FROM v_transactions t
+    `SELECT t.amount, t.date, t.notes FROM v_transactions_internal_alive t
      WHERE t.tombstone = 0 AND t.is_parent = 0 AND t.transfer_id IS NULL
-       AND t.notes LIKE '%#%'`,
+       AND instr(t.notes, '#') > 0`,
   );
   const outflows = new Map<string, Array<{ amount: number; date: number }>>();
   const inflows = new Map<string, Array<{ amount: number; date: number }>>();

@@ -32,9 +32,9 @@ import { describeSchedule } from '#util/schedule';
 
 import { EmptyMessage } from './common/EmptyMessage';
 import { InfiniteScrollWrapper } from './common/InfiniteScrollWrapper';
-import { Link } from './common/Link';
 import { ManagePage } from './common/ManagePage';
 import { Search } from './common/Search';
+import { GuideLink } from './guapwise/guides/GuideText';
 import { RulesHeader } from './rules/RulesHeader';
 import { RulesList } from './rules/RulesList';
 import { SelectedItemsButton } from './table';
@@ -312,17 +312,17 @@ export function ManageRules({
         description={
           <>
             <Trans>Rules are always run in the order that you see them.</Trans>{' '}
-            <Link
-              variant="external"
-              to="https://actualbudget.org/docs/budgeting/rules/"
-              linkColor="muted"
-            >
-              <Trans>Learn more</Trans>
-            </Link>
+            <GuideLink to="rules">
+              <Trans>How rules work</Trans>
+            </GuideLink>
           </>
         }
         actions={
-          <Button variant="primary" onPress={onCreateRule}>
+          <Button
+            variant="primary"
+            data-guide="add-rule"
+            onPress={onCreateRule}
+          >
             <SvgAdd
               width={10}
               height={10}
@@ -342,7 +342,9 @@ export function ManageRules({
         selection={
           <SelectedItemsButton<'delete'>
             id="selected-rules"
-            name={count => t('{{count}} rules', { count })}
+            name={count =>
+              count === 1 ? t('1 rule') : t('{{count}} rules', { count })
+            }
             items={[{ name: 'delete', text: t('Delete') }]}
             onSelect={onDeleteSelected}
           />
@@ -357,7 +359,14 @@ export function ManageRules({
           <RulesHeader />
           {filteredRules.length === 0 ? (
             <EmptyMessage>
-              <Trans>No rules</Trans>
+              {filter ? (
+                <Trans>No rule fits your search.</Trans>
+              ) : (
+                <Trans>
+                  No rules yet. A rule can fill in a category or rename a payee
+                  for you, each time a payment comes in.
+                </Trans>
+              )}
             </EmptyMessage>
           ) : (
             <InfiniteScrollWrapper loadMore={loadMore}>

@@ -26,7 +26,9 @@ export function useFirstMonthTexts() {
     transactions: {
       when: t('Day 1'),
       title: t('Bring in your transactions'),
-      line: t('Link your bank, import a file, or type in the last few.'),
+      line: t(
+        'Link your bank, import a file, or type what you pay from now on.',
+      ),
     },
     sort: {
       when: t('Day 2'),
@@ -35,8 +37,8 @@ export function useFirstMonthTexts() {
     },
     categories: {
       when: t('Day 2'),
-      title: t('Keep your categories short'),
-      line: t('Start with 10 to 15. You can change them any time.'),
+      title: t('Make the categories yours'),
+      line: t('A few are ready for you. Rename, hide or add what you like.'),
     },
     assign: {
       when: t('Day 3'),

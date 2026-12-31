@@ -12,7 +12,11 @@ import {
   getPayInNMonth,
   getPayInNPlanIds,
 } from '#server/schedules/guapwise-pay-in-n';
-import { runRules } from '#server/transactions/transaction-rules';
+import {
+  createRuleLookups,
+  runRules,
+} from '#server/transactions/transaction-rules';
+import type { PayInNMonth } from '#shared/guapwise-pay-in-n';
 import * as monthUtils from '#shared/months';
 import { q } from '#shared/query';
 import {
@@ -22,6 +26,8 @@ import {
   scheduleIsRecurring,
 } from '#shared/schedules';
 import type { ScheduleEntity } from '#types/models';
+
+import { cachedForPlan } from './guapwise-plan-cache';
 
 export type ScheduledBills = {
   /**
@@ -58,6 +64,8 @@ export async function getScheduledBills(
     (await db.getAccounts()).map(account => [account.id, account]),
   );
 
+  const lookups = createRuleLookups();
+
   for (const schedule of schedules) {
     const dates = new Set<string>();
     if (schedule.next_date >= monthStart && schedule.next_date <= monthEnd) {
@@ -84,6 +92,7 @@ export async function getScheduledBills(
           schedule: schedule.id,
         },
         accounts,
+        lookups,
       );
       const category: unknown = transaction?.category;
       const amount: unknown = transaction?.amount;
@@ -106,7 +115,14 @@ export async function getScheduledBills(
  * Pay in N instalments added in, and the instalments on their own (a
  * category with a target adds them on top of it).
  */
-export async function getBillsAndPayInN(month: string) {
+export function getBillsAndPayInN(month: string): Promise<{
+  bills: ReadonlyMap<string, ScheduledBills>;
+  payInN: ReadonlyMap<string, PayInNMonth>;
+}> {
+  return cachedForPlan(`bills-${month}`, () => loadBillsAndPayInN(month));
+}
+
+async function loadBillsAndPayInN(month: string) {
   const bills = await getScheduledBills(month);
   const { byCategory } = await getPayInNMonth({ month });
   const payInN = new Map(Object.entries(byCategory));

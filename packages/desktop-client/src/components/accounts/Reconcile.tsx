@@ -87,16 +87,21 @@ export function ReconcilingMessage({
           </View>
         ) : (
           <View style={{ color: theme.tableText }}>
-            <Text style={{ fontStyle: 'italic', textAlign: 'center' }}>
+            <Text
+              style={{
+                fontStyle: 'italic',
+                textAlign: 'center',
+                maxWidth: 420,
+              }}
+            >
               <Trans>
-                Your cleared balance{' '}
+                Your bank says{' '}
+                <strong>{{ bankBalance } as TransObjectLiteral}</strong>,
+                GuapWise has{' '}
                 <strong>{{ clearedBalance } as TransObjectLiteral}</strong>{' '}
-                needs <strong>{{ difference } as TransObjectLiteral}</strong> to
-                match
-                <br /> your bank&apos;s balance of{' '}
-                <Text style={{ fontWeight: 700 }}>
-                  {{ bankBalance } as TransObjectLiteral}
-                </Text>
+                cleared. The difference is{' '}
+                <strong>{{ difference } as TransObjectLiteral}</strong>: look
+                for a payment that is missing, wrong or not cleared yet.
               </Trans>
             </Text>
           </View>
@@ -106,15 +111,13 @@ export function ReconcilingMessage({
             variant="primary"
             onPress={targetDiff === 0 ? onDone : onExit}
           >
-            {targetDiff === 0
-              ? t('Lock transactions')
-              : t('Exit reconciliation')}
+            {targetDiff === 0 ? t('Lock transactions') : t('Stop for now')}
           </Button>
         </View>
         {targetDiff !== 0 && (
           <View style={{ marginLeft: 15 }}>
             <Button onPress={() => onCreateTransaction(targetDiff)}>
-              <Trans>Create reconciliation transaction</Trans>
+              <Trans>Add the difference</Trans>
             </Button>
           </View>
         )}
@@ -179,8 +182,7 @@ export function ReconcileMenu({
       <View style={{ padding: '5px 8px' }}>
         <Text>
           <Trans>
-            Enter the current balance of your bank account that you want to
-            reconcile with:
+            How much does your bank say is in this account right now?
           </Trans>
         </Text>
         {inputValue != null && (

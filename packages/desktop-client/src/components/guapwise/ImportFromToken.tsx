@@ -170,7 +170,7 @@ export function ImportFromToken() {
               <>
                 <Text>
                   {t(
-                    'GuapWise can fetch your whole budget from your old app: accounts, categories, targets, scheduled payments and every transaction. All it needs is a personal access token, which works like a password that only lets an app read your budget.',
+                    'GuapWise can fetch your whole budget from your old app: accounts, categories, targets, scheduled payments and every transaction. All it needs is a personal access token, which works like a password for your old budget. GuapWise only reads with it and does not keep it. Delete the token in your old app once your budget is here.',
                   )}
                 </Text>
                 <View style={{ gap: 6 }}>

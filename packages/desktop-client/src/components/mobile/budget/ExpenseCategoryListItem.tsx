@@ -27,7 +27,7 @@ import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
 import { BalanceCell } from './BalanceCell';
 import { BudgetCell } from './BudgetCell';
-import { getColumnWidth, ROW_HEIGHT } from './BudgetTable';
+import { getColumnWidth, ROW_HEIGHT, rowTouchArea } from './BudgetTable';
 import { SpentCell } from './SpentCell';
 
 type ExpenseCategoryNameProps = {
@@ -67,6 +67,7 @@ function ExpenseCategoryName({
       />
       <Button
         variant="bare"
+        className={rowTouchArea}
         style={{
           maxWidth: sidebarColumnWidth,
         }}

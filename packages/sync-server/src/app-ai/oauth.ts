@@ -222,13 +222,16 @@ type OpenRequest = {
   state: string | null;
   codeChallenge: string;
   /** Set once the password was right. */
-  userId: string | null;
+  signedIn: SignedIn | null;
 };
+/** Only good for as long as the password stays what it was. */
+type SignedIn = { userId: string; passwordMark: string };
 type Code = {
   expiresAt: number;
   clientId: string;
   redirectUri: string;
   codeChallenge: string;
+  passwordMark: string;
   grant: Parameters<typeof createGrant>[0];
 };
 
@@ -305,6 +308,14 @@ function passwordUserId(): string | null {
     "SELECT id FROM users WHERE user_name = '' AND enabled = 1",
   );
   return row?.id ?? null;
+}
+
+/** Changes with the password, so nothing begun with the old one finishes. */
+function currentPasswordMark(): string {
+  const row: { extra_data: string } | null = getAccountDb().first(
+    "SELECT extra_data FROM auth WHERE method = 'password'",
+  );
+  return digest(row?.extra_data ?? '');
 }
 
 function usesPassword(): boolean {
@@ -386,7 +397,50 @@ app.post('/register', registerLimiter, (req, res) => {
     });
 });
 
-app.get('/authorize', async (req, res) => {
+// Each visit can make the server look up the app that asks, so not endlessly
+const visitLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  legacyHeaders: false,
+  standardHeaders: true,
+  handler: (_req, res) =>
+    sendPage(
+      res,
+      messagePage(
+        'Too many tries',
+        'Wait 15 minutes, then connect again from your AI.',
+      ),
+      { status: 429 },
+    ),
+});
+
+/**
+ * Tells the app what is wrong with its request. Anyone can register an app,
+ * so only one that is known is sent back without the user saying so: this
+ * server's address must not lead people to a stranger's page.
+ */
+function refuse(
+  req: Request,
+  res: Response,
+  client: AiClient,
+  back: Pick<OpenRequest, 'redirectUri' | 'state'>,
+  answer: Record<string, string>,
+) {
+  if (describeApp(client, back.redirectUri).isKnown) {
+    sendBack(req, res, back, answer);
+    return;
+  }
+  sendPage(
+    res,
+    messagePage(
+      'This app asked in a way GuapWise does not support',
+      `Nothing was connected. The app can read why here: ${answer.error}${answer.error_description ? ` (${answer.error_description})` : ''}.`,
+    ),
+    { status: 400 },
+  );
+}
+
+app.get('/authorize', visitLimiter, async (req, res) => {
   const { query } = req;
   const client = await findClient(query.client_id);
   const redirectUri = text(query.redirect_uri);
@@ -404,7 +458,7 @@ app.get('/authorize', async (req, res) => {
   }
   const back = { redirectUri, state: text(query.state) };
   if (query.response_type !== 'code') {
-    sendBack(req, res, back, { error: 'unsupported_response_type' });
+    refuse(req, res, client, back, { error: 'unsupported_response_type' });
     return;
   }
   const codeChallenge = text(query.code_challenge);
@@ -413,14 +467,14 @@ app.get('/authorize', async (req, res) => {
     !/^[\w-]{43}$/.test(codeChallenge) ||
     query.code_challenge_method !== 'S256'
   ) {
-    sendBack(req, res, back, {
+    refuse(req, res, client, back, {
       error: 'invalid_request',
       error_description: 'PKCE with S256 is required',
     });
     return;
   }
   if (!isOurResource(req, query.resource)) {
-    sendBack(req, res, back, { error: 'invalid_target' });
+    refuse(req, res, client, back, { error: 'invalid_target' });
     return;
   }
   if (!usesPassword()) {
@@ -443,7 +497,7 @@ app.get('/authorize', async (req, res) => {
     clientId: client.id,
     ...back,
     codeChallenge,
-    userId: null,
+    signedIn: null,
   });
   res.cookie(COOKIE, browser, {
     httpOnly: true,
@@ -505,6 +559,8 @@ app.post('/authorize', passwordLimiter, async (req, res) => {
 
   if (body.answer === 'sign-in') {
     const userId = passwordUserId();
+    // Before the check: a password changed meanwhile must not count
+    const passwordMark = currentPasswordMark();
     if (
       !userId ||
       !usesPassword() ||
@@ -517,7 +573,7 @@ app.post('/authorize', passwordLimiter, async (req, res) => {
       );
       return;
     }
-    request.userId = userId;
+    request.signedIn = { userId, passwordMark };
     sendPage(res, allowPage(request.app, id, listBudgets(userId)), {
       redirectUri,
     });
@@ -529,11 +585,17 @@ app.post('/authorize', passwordLimiter, async (req, res) => {
       ? body.permission
       : null;
   const fileId = text(body.budget);
-  const { userId } = request;
-  if (body.answer !== 'yes' || !userId) {
+  const { signedIn } = request;
+  if (
+    body.answer !== 'yes' ||
+    !signedIn ||
+    signedIn.passwordMark !== currentPasswordMark()
+  ) {
+    request.signedIn = null;
     sendPage(res, signInPage(request.app, id), { status: 400, redirectUri });
     return;
   }
+  const { userId, passwordMark } = signedIn;
   if (!permission || !fileId || !canUseBudget(fileId, userId)) {
     sendPage(res, allowPage(request.app, id, listBudgets(userId)), {
       status: 400,
@@ -547,6 +609,7 @@ app.post('/authorize', passwordLimiter, async (req, res) => {
     clientId: request.clientId,
     redirectUri,
     codeChallenge: request.codeChallenge,
+    passwordMark,
     grant: {
       userId,
       fileId,
@@ -580,6 +643,7 @@ app.post('/token', (req, res) => {
         createHash('sha256').update(verifier).digest('base64url'),
         code.codeChallenge,
       ) &&
+      code.passwordMark === currentPasswordMark() &&
       canUseBudget(code.grant.fileId, code.grant.userId)
     ) {
       tokens = createGrant(code.grant);

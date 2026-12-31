@@ -255,7 +255,11 @@ export class WorkerBridge {
 
     // Everything else goes to the connection layer
     if (msg && msg.type === 'push' && msg.name === 'show-budgets') {
-      this._applyRole('UNASSIGNED', null);
+      // The budget is gone, but a leader keeps its backend: its own backend
+      // says this too, after an import that failed, and the coordinator goes
+      // on sending it requests. An evicted leader has already let go of its
+      // backend when it was told to transfer
+      this._currentBudgetId = null;
     }
     this._dispatch(event);
   }

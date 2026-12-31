@@ -159,11 +159,15 @@ export function transaction(
 // it. This is rarely used, and only needed for specific cases (like
 // batch importing a bunch of data). Don't use this.
 let transactionDepth = 0;
-export async function asyncTransaction(db: Database, fn: () => Promise<void>) {
+export async function asyncTransaction(
+  db: Database,
+  fn: () => Promise<void>,
+  { immediate = false }: TransactionOptions = {},
+) {
   // Support nested transactions by "coalescing" them into the parent
   // one if one is already started
   if (transactionDepth === 0) {
-    asNative(db).exec('BEGIN TRANSACTION');
+    asNative(db).exec(immediate ? 'BEGIN IMMEDIATE' : 'BEGIN TRANSACTION');
   }
   transactionDepth++;
 

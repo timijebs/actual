@@ -24,24 +24,3 @@ export function useCaretAfterRender(
 export function getInputType(event: Event) {
   return event instanceof InputEvent ? event.inputType : '';
 }
-
-/** The caret position in `text` that has `digitsAfter` digits after it */
-export function caretBeforeDigits(
-  text: string,
-  digitsAfter: number,
-  inputType: string,
-) {
-  let caret = text.length;
-  let digits = 0;
-  while (caret > 0 && digits < digitsAfter) {
-    caret--;
-    if (/\d/.test(text[caret])) digits++;
-  }
-  // Keep the caret against the digit before it, so backspace removes that
-  // digit rather than a separator that is only put back. Forward delete
-  // needs the caret after the separator for the same reason.
-  if (inputType !== 'deleteContentForward') {
-    while (caret > 0 && /\D/.test(text[caret - 1])) caret--;
-  }
-  return caret;
-}

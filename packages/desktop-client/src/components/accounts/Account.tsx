@@ -7,11 +7,9 @@ import React, {
 } from 'react';
 import type { ReactElement, RefObject } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { Trans } from 'react-i18next';
 import { Navigate, useLocation, useParams } from 'react-router';
 
 import { styles } from '@actual-app/components/styles';
-import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { listen, send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
@@ -50,6 +48,7 @@ import { markAccountRead } from '#accounts/accountsSlice';
 import * as reconciliation from '#accounts/reconciliation';
 import { FeatureErrorFallback } from '#components/FeatureErrorFallback';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
+import { EmptyRegister } from '#components/guapwise/EmptyRegister';
 import { useHiddenMarketAccounts } from '#components/guapwise/useHoldings';
 import { usePayInNPlans } from '#components/guapwise/usePayInNMonth';
 import { useSidebarOnOpen } from '#components/guapwise/useSidebarOnOpen';
@@ -2163,16 +2162,17 @@ class AccountInternal extends PureComponent<
                         }
                       />
                     ) : !loading ? (
-                      <View
-                        style={{
-                          color: theme.tableText,
-                          marginTop: 20,
-                          textAlign: 'center',
-                          fontStyle: 'italic',
-                        }}
-                      >
-                        <Trans>No transactions</Trans>
-                      </View>
+                      <EmptyRegister
+                        reason={
+                          transactionsFiltered || this.state.search !== ''
+                            ? 'filtered'
+                            : accountId === 'uncategorized'
+                              ? 'uncategorized'
+                              : account
+                                ? 'account'
+                                : 'other'
+                        }
+                      />
                     ) : null
                   }
                   onSort={this.onSort}

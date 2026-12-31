@@ -121,7 +121,7 @@ export function EditFieldModal({
     }
 
     case 'notes':
-      label = t('Notes');
+      label = t('Memo');
       width = tokens.breakpoint_small;
       if (noteMode === 'findAndReplace') {
         apply = () => {

@@ -4,10 +4,10 @@ import { Button } from '@actual-app/components/button';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import type { CategoryGroupEntity } from '@actual-app/core/types/models';
-import { AutoTextSize } from 'auto-text-size';
 
 import type { CategoryMonthProps } from '#components/budget';
 import { makeAmountGrey } from '#components/budget/util';
+import { FitText } from '#components/guapwise/FitText';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { CellValue } from '#components/spreadsheet/CellValue';
 import { useFormat } from '#hooks/useFormat';
@@ -17,6 +17,8 @@ import { useSyncedPref } from '#hooks/useSyncedPref';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 import type { Binding } from '#spreadsheet';
+
+import { rowTouchArea } from './BudgetTable';
 
 type GroupBudgetCellProps = {
   binding: Binding<'envelope-budget' | 'tracking-budget', 'group-budget'>;
@@ -83,6 +85,7 @@ export function GroupBudgetCell({
       {({ type, value }) => (
         <Button
           variant="bare"
+          className={rowTouchArea}
           style={{
             maxWidth: columnWidth,
             paddingRight: 0,
@@ -104,12 +107,11 @@ export function GroupBudgetCell({
           }
         >
           <PrivacyFilter>
-            <AutoTextSize
+            <FitText
               key={value}
               as={Text}
               minFontSizePx={6}
               maxFontSizePx={12}
-              mode="oneline"
               style={{
                 ...styles.tnum,
                 maxWidth: columnWidth,
@@ -119,7 +121,7 @@ export function GroupBudgetCell({
               }}
             >
               {format(value, type)}
-            </AutoTextSize>
+            </FitText>
           </PrivacyFilter>
         </Button>
       )}

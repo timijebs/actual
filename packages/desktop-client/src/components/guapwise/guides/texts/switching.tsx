@@ -126,7 +126,8 @@ export function FixingMistakes() {
           <Trans>
             <strong>Balance is wrong?</strong> Open the account and press{' '}
             <strong>Reconcile</strong>. Type what your bank says and GuapWise
-            shows the difference.
+            shows the difference (
+            <GuideLink to="reconcile">how to find it</GuideLink>).
           </Trans>
         </li>
         <li>
@@ -251,9 +252,10 @@ export function BackupsGuide() {
       </Steps>
       <P>
         <Trans>
-          If your budget lives on your own GuapWise server, the budget is not
-          only on your device. Keep a copy anyway, unless you know the server is
-          backed up too.
+          If your budget lives on your{' '}
+          <GuideLink to="own-server">own GuapWise server</GuideLink>, the budget
+          is not only on your device. Keep a copy anyway, unless you know the
+          server is backed up too.
         </Trans>
       </P>
     </>
@@ -273,7 +275,8 @@ export function ConnectAiGuide() {
       <P>
         <Trans>
           Set it up under <strong>Settings</strong>,{' '}
-          <strong>Connect your AI</strong>. It needs your own GuapWise server.
+          <strong>Connect your AI</strong>. It needs your{' '}
+          <GuideLink to="own-server">own GuapWise server</GuideLink>.
         </Trans>
       </P>
       <H>

@@ -52,6 +52,7 @@ import { setAccountCurrency } from './guapwise-currency';
 import * as holdings from './guapwise-holdings';
 import { repayLoanWithSavings } from './guapwise-loan';
 import type { SmartSyncResult } from './guapwise-smart-sync';
+import { keepStartingBalance } from './guapwise-starting-balance';
 import * as link from './link';
 import { getStartingBalancePayee } from './payees';
 import * as bankSync from './sync';
@@ -1857,6 +1858,9 @@ async function importTransactions({
         payeeNameNormalization,
       },
     );
+    if (opts?.keepStartingBalance && !isPreview) {
+      await keepStartingBalance(accountId, reconciled.added);
+    }
     return {
       errors: [],
       added: reconciled.added,

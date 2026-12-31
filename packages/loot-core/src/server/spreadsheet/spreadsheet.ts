@@ -21,6 +21,9 @@ export type Node = {
   sheet: unknown;
   query?: QueryState;
   sql?: { sqlPieces: unknown; state: { dependencies: unknown[] } };
+  /** GuapWise: the query as text, and whether its answer is there or coming. */
+  queryKey?: string;
+  hasAnswer?: boolean;
   dynamic?: boolean;
   _run?: unknown;
   _dependencies?: string[];
@@ -187,6 +190,10 @@ export class Spreadsheet {
       } catch (e) {
         logger.log('Error while evaluating ' + name + ':', e);
         // If an error happens, bail on the rest of the computations
+        for (const cell of this.computeQueue.slice(idx)) {
+          const skipped = this.nodes.get(cell);
+          if (skipped) skipped.hasAnswer = false;
+        }
         this.running = false;
         this.computeQueue = [];
         return;
@@ -203,6 +210,7 @@ export class Spreadsheet {
           err => {
             // TODO: use captureException here
             logger.warn(`Failed running ${node.name}!`, err);
+            node.hasAnswer = false;
             this.runComputations(idx + 1);
           },
         );
@@ -361,8 +369,15 @@ export class Spreadsheet {
     const name = resolveName(sheetName, cellName);
     const node = this._getNode(name);
 
-    if (node.query !== query) {
+    // GuapWise: every screen asks for its totals again when it opens. Any
+    // change to the data recomputes them (`triggerDatabaseChanges`), so the
+    // same question again needs no new trip through all transactions.
+    const queryKey = JSON.stringify(query);
+
+    if (!node.hasAnswer || node.queryKey !== queryKey) {
       node.query = query;
+      node.queryKey = queryKey;
+      node.hasAnswer = true;
       const { sqlPieces, state } = compileQuery(
         node.query,
         schema,
@@ -517,6 +532,9 @@ export class Spreadsheet {
 
   triggerDatabaseChanges(oldValues, newValues) {
     const tables = new Set([...oldValues.keys(), ...newValues.keys()]);
+    // Merging points the mapping elsewhere, which queries read through
+    if (tables.has('category_mapping')) tables.add('categories');
+    if (tables.has('payee_mapping')) tables.add('payees');
 
     this.startTransaction();
     // TODO: Create an index of deps so we don't have to iterate

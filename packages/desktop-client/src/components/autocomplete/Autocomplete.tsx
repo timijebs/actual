@@ -347,6 +347,8 @@ function SingleAutocomplete<T extends AutocompleteItem>({
     <Downshift
       onSelect={(item, { inputValue }) => {
         setSelectedItem(item);
+        // A choice made is kept: Escape after it must not put the old one back
+        setOriginalItem(item);
         setHighlightedIndex(null);
 
         if (clearOnSelect) {

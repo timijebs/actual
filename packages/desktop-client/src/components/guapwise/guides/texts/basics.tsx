@@ -267,6 +267,18 @@ export function Accounts() {
           picked the wrong side, make a new account and delete the old one.
         </Trans>
       </P>
+      <H>
+        <Trans>Closed an account at your bank?</Trans>
+      </H>
+      <P>
+        <Trans>
+          Open it, press the menu (three dots) and choose{' '}
+          <strong>Close account</strong>. If there is still money in it,
+          GuapWise asks which account it goes to. Everything you did with it
+          stays, and you can open it again later. An account without any
+          transactions is simply deleted.
+        </Trans>
+      </P>
     </>
   );
 }

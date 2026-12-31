@@ -127,7 +127,12 @@ export function listenForSyncEvent(store: AppStore, queryClient: QueryClient) {
 
       const tables = event.tables;
 
-      if (tables.includes('prefs')) {
+      // GuapWise: 'preferences' (targets, account types, settings) only counts
+      // when it comes from another device; own changes are shown already
+      if (
+        tables.includes('prefs') ||
+        (event.type === 'success' && tables.includes('preferences'))
+      ) {
         void store.dispatch(loadPrefs());
       }
 

@@ -27,6 +27,7 @@ const button = css({
   border: 'none',
   borderRadius: 6,
   padding: '5px 12px',
+  '@media (pointer: coarse)': { minHeight: 36 },
   fontFamily: 'inherit',
   fontSize: 13,
   fontWeight: 600,
