@@ -286,10 +286,9 @@ export function ImportCheckCard() {
               </ul>
               <div className={css({ marginTop: 6, color: gw.muted })}>
                 <Trans>
-                  This usually comes from a credit card spent beyond what was
-                  set aside for it. The old app leaves that as card debt and
-                  does not touch the next month's Unassigned; GuapWise takes it
-                  out of the next month's Unassigned.
+                  Usually a credit card spent beyond what was set aside for it.
+                  The old app leaves that as card debt. GuapWise takes it out of
+                  next month's Unassigned.
                 </Trans>{' '}
                 {unassigned.matchesFrom &&
                   t('From {{month}} on, every month matches.', {

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Trans } from 'react-i18next';
 import { Link as RouterLink } from 'react-router';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { css } from '@emotion/css';
 
 import { Link } from '#components/common/Link';
+import { PhoneIcon } from '#components/guapwise/phone/icons';
 import { gw } from '#components/guapwise/tokens';
 
 import type { GuideId } from './guideIds';
@@ -16,68 +17,159 @@ export function P({ children }: { children: ReactNode }) {
   return <p style={{ margin: 0 }}>{children}</p>;
 }
 
-export function H({ children }: { children: ReactNode }) {
-  return (
-    <h3
-      style={{
-        margin: '6px 0 -4px',
-        fontSize: 14,
-        fontWeight: 700,
-        color: gw.text,
-      }}
-    >
-      {children}
-    </h3>
-  );
-}
-
-const listClass = css({
-  margin: 0,
-  paddingLeft: 22,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 7,
-  '& li::marker': { color: gw.gold, fontWeight: 600 },
+const moreClass = css({
+  borderRadius: 14,
+  background: gw.surfaceRaised,
+  '& > summary': {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    padding: '11px 14px',
+    borderRadius: 14,
+    fontWeight: 600,
+    fontSize: 14,
+    cursor: 'pointer',
+    listStyle: 'none',
+    '&::-webkit-details-marker': { display: 'none' },
+    '& svg': { color: gw.muted, transition: 'transform 150ms' },
+    '&:hover svg': { color: gw.gold },
+  },
+  '&[open] > summary svg': { transform: 'rotate(180deg)' },
 });
 
-/** Things to do, in order. */
-export function Steps({ children }: { children: ReactNode }) {
-  return <ol className={listClass}>{children}</ol>;
+/**
+ * Something only some people want to know, behind its question. A guide shows
+ * the few lines everyone needs; the rest opens with a press.
+ */
+export function More({
+  title,
+  children,
+}: {
+  title: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <details className={moreClass}>
+      <summary>
+        <span>{title}</span>
+        <PhoneIcon name="down" size={16} weight={2.4} />
+      </summary>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+          padding: '0 14px 13px',
+          color: gw.muted,
+        }}
+      >
+        {children}
+      </div>
+    </details>
+  );
 }
+
+const listStyle = {
+  margin: 0,
+  padding: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  listStyle: 'none',
+} as const;
+
+const stepsClass = css({
+  ...listStyle,
+  gap: 10,
+  '& > li': {
+    position: 'relative',
+    minHeight: 26,
+    paddingTop: 2,
+    paddingLeft: 38,
+    boxSizing: 'border-box',
+    counterIncrement: 'step',
+  },
+  '& > li::before': {
+    content: 'counter(step)',
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    display: 'grid',
+    placeItems: 'center',
+    width: 26,
+    height: 26,
+    borderRadius: 999,
+    background: gw.goldSoft,
+    color: gw.gold,
+    fontSize: 13,
+    fontWeight: 700,
+  },
+});
+
+/** Things to do, in order. `from` carries on from the steps above it. */
+export function Steps({
+  from = 1,
+  children,
+}: {
+  from?: number;
+  children: ReactNode;
+}) {
+  return (
+    <ol
+      start={from}
+      className={stepsClass}
+      style={{ counterReset: `step ${from - 1}` }}
+    >
+      {children}
+    </ol>
+  );
+}
+
+const pointsClass = css({
+  ...listStyle,
+  gap: 7,
+  '& > li': { position: 'relative', paddingLeft: 18 },
+  '& > li::before': {
+    content: '""',
+    position: 'absolute',
+    top: '0.62em',
+    left: 3,
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+    background: gw.gold,
+  },
+});
 
 export function Points({ children }: { children: ReactNode }) {
-  return <ul className={listClass}>{children}</ul>;
-}
-
-function Box({ title, children }: { title: ReactNode; children: ReactNode }) {
-  return (
-    <div
-      style={{
-        padding: '10px 12px',
-        borderRadius: 10,
-        background: gw.surfaceRaised,
-        border: `1px solid ${gw.line}`,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 4,
-      }}
-    >
-      <span style={{ fontSize: 12, fontWeight: 700, color: gw.gold }}>
-        {title}
-      </span>
-      <div>{children}</div>
-    </div>
-  );
+  return <ul className={pointsClass}>{children}</ul>;
 }
 
 /** A worked example with numbers. */
 export function Example({ children }: { children: ReactNode }) {
-  return <Box title={<Trans>For example</Trans>}>{children}</Box>;
+  return (
+    <div
+      style={{
+        padding: '2px 0 2px 14px',
+        borderLeft: `3px solid ${gw.goldRule}`,
+        color: gw.muted,
+      }}
+    >
+      {children}
+    </div>
+  );
 }
 
-/** What differs on a phone. */
+/* A guide only says what holds for the device it is read on. */
+
+export function OnComputer({ children }: { children: ReactNode }) {
+  const { isNarrowWidth } = useResponsive();
+  return isNarrowWidth ? null : children;
+}
+
 export function OnPhone({ children }: { children: ReactNode }) {
-  return <Box title={<Trans>On a phone</Trans>}>{children}</Box>;
+  const { isNarrowWidth } = useResponsive();
+  return isNarrowWidth ? children : null;
 }
 
 const linkClass = css({

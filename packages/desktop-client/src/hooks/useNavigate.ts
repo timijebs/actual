@@ -25,13 +25,15 @@ export function useNavigate(): NavigateFunction {
         // Opening the screen you are already on keeps where you came from.
         // Counting it as the previous screen would send the next press back
         // a page, and out of the app when there is no earlier page.
+        // The same goes for a screen that takes the place of this one.
         const isHere = isSamePath(to, location);
+        const staysInPlace = isHere || !!options.replace;
         const optionsWithPrevLocation: NavigateOptions = {
-          replace: options.replace || isHere ? true : undefined,
+          replace: staysInPlace ? true : undefined,
           ...options,
           state: {
             ...options?.state,
-            previousLocation: isHere ? previousLocation : location,
+            previousLocation: staysInPlace ? previousLocation : location,
           },
         };
 

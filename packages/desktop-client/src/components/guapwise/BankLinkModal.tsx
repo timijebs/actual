@@ -596,8 +596,8 @@ function PickBank({
       {fixedBank ? (
         <Muted>
           <Trans>
-            Your bank asks you to approve GuapWise's access again from time to
-            time. Your accounts and transactions stay as they are.
+            Your bank asks for this again from time to time. Your accounts and
+            payments stay as they are.
           </Trans>
         </Muted>
       ) : (
@@ -701,8 +701,7 @@ function PickBank({
       <Muted>
         <Trans>
           Your bank opens in a new window. Enable Banking, a separate service,
-          gets read-only access: it can see transactions but can never move
-          money.
+          can only read your payments. It can never move money.
         </Trans>
       </Muted>
       <EditorButton
@@ -741,7 +740,7 @@ function WaitForBank({
               'Still waiting. Once you approve at your bank, this carries on by itself.',
             )
           : t(
-              'Approve access in the window that opened. This carries on by itself once you are done, even if you come back later.',
+              'Approve access in the window that opened. This then carries on by itself.',
             )}
       </Muted>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>

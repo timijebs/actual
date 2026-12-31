@@ -505,8 +505,8 @@ function IncomingRefund({
       {options.length === 0 ? (
         <p style={hintStyle}>
           <Trans>
-            No purchase found for this amount. Select the purchase, choose
-            Refund and mark it as due; then link this to it.
+            No purchase found for this amount. Mark the purchase as Refund due
+            first, then link this to it.
           </Trans>
         </p>
       ) : (

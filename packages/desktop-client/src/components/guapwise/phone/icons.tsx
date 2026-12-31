@@ -143,6 +143,29 @@ const SHAPES = {
       <path d="M8.5 8.5h.01" />
     </>
   ),
+  share: (
+    <path d="M12 15V3M8 7l4-4 4 4M8 10H6a1 1 0 00-1 1v9a1 1 0 001 1h12a1 1 0 001-1v-9a1 1 0 00-1-1h-2" />
+  ),
+  dots: (
+    <>
+      <circle cx="12" cy="5" r="1.4" />
+      <circle cx="12" cy="12" r="1.4" />
+      <circle cx="12" cy="19" r="1.4" />
+    </>
+  ),
+  addBox: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="4" />
+      <path d="M12 8.5v7M8.5 12h7" />
+    </>
+  ),
+  compass: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M15.5 8.5l-2 5-5 2 2-5z" />
+    </>
+  ),
+  menuBar: <path d="M4 5h16v14H4zM4 9h16M7 7h2" />,
   note: <path d="M5 4h14v11l-5 5H5zM14 20v-5h5" />,
 } satisfies Record<string, ReactNode>;
 

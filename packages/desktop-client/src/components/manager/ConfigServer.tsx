@@ -427,14 +427,13 @@ export function ConfigServer() {
           >
             {currentUrl ? (
               <Trans>
-                Existing sessions will be logged out and you will log in to this
-                server. We will validate that GuapWise is running at this URL.
+                You will log in to this server, and out of the one you use now.
               </Trans>
             ) : (
               <Trans>
-                A sync server keeps your budget up to date across all your
-                devices and unlocks features like bank syncing. It is completely
-                optional: GuapWise works great on just this device too.
+                A server keeps your budget the same on all your devices and can
+                link your bank. You do not need one: GuapWise works on just this
+                device too.
               </Trans>
             )}
           </Text>

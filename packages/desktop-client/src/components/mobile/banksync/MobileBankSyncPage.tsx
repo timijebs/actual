@@ -151,9 +151,7 @@ export function MobileBankSyncPage() {
             }}
           >
             <Trans>
-              Linked accounts will appear here. Use a provider above to link
-              your bank, or create an account from the Accounts tab and connect
-              it here later.
+              Linked accounts show up here. Link your bank above to start.
             </Trans>
           </Text>
         </View>

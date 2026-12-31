@@ -84,19 +84,16 @@ export function ImportYNAB4Modal() {
             <View style={{ alignItems: 'center' }}>
               <Paragraph>
                 <Trans>
-                  To import data from the old desktop app, locate where its data
-                  is stored. It is usually in your Documents folder, in a folder
-                  named after the app. Your data is a directory inside that with
-                  the <code>.ynab4</code> suffix.
+                  Look in your Documents folder for the old app's folder. Your
+                  budget is in there, with a name that ends in{' '}
+                  <code>.ynab4</code>.
                 </Trans>
               </Paragraph>
               <Paragraph>
                 <Trans>
-                  When you've located your data,{' '}
-                  <strong>compress it into a zip file</strong>. On macOS,
-                  right-click the folder and select "Compress". On Windows,
-                  right-click and select "Send to &rarr; Compressed (zipped)
-                  folder". Upload the zipped folder for importing.
+                  <strong>Make it a zip file:</strong> right-click it and choose
+                  Compress (Mac) or Send to, Compressed (zipped) folder
+                  (Windows). Then select it here.
                 </Trans>
               </Paragraph>
               {!importing && (

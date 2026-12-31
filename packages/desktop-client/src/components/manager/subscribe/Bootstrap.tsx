@@ -85,9 +85,7 @@ export function Bootstrap() {
       <Title text={t('Welcome to GuapWise!')} />
       <Paragraph style={{ fontSize: 16, color: theme.pageTextDark }}>
         <Trans>
-          GuapWise is a super fast privacy-focused app for managing your
-          finances. To secure your data, you'll need to set a password for your
-          server.
+          Choose a password for your server. It protects your budget.
         </Trans>
       </Paragraph>
 

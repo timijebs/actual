@@ -144,7 +144,7 @@ export function CurrencySettings() {
     <SettingsGroup
       title={t('Currency')}
       description={t(
-        'Currency settings affect how amounts are displayed throughout the application. Changing the currency also updates the number format, symbol position and whether decimal places are shown. These can be adjusted after the currency is set.',
+        'Sets the symbol, its place and the decimals everywhere. You can adjust those afterwards.',
       )}
     >
       <SettingsRow

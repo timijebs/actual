@@ -64,9 +64,7 @@ export function BackupBanner({ compact = false }: { compact?: boolean }) {
   let later = false;
 
   if (hasFolder && live.problem === 'folder-gone') {
-    message = t(
-      'GuapWise cannot reach your backup folder any more. Choose it again to keep the daily copies going.',
-    );
+    message = t('GuapWise cannot reach your backup folder. Choose it again.');
     action = { label: t('Choose folder'), run: () => chooseFolder(budget) };
   } else if (hasFolder && live.needsPermission) {
     message = t(

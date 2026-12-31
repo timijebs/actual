@@ -30,15 +30,15 @@ function useProblemText() {
     switch (problem) {
       case 'bad-token':
         return t(
-          'That token was not accepted. Copy it again (it is a long mix of letters and numbers, with nothing before or after it), or make a new one.',
+          'That token was not accepted. Copy it again, with nothing before or after it, or make a new one.',
         );
       case 'rate-limit':
         return t(
-          'The old app only allows a limited number of requests an hour. Wait about an hour, then try again.',
+          'The old app limits requests per hour. Try again in about an hour.',
         );
       case 'blocked':
         return t(
-          'GuapWise could not reach the old app from here. If you have your own GuapWise server, sign in to it and try again: it can make the call for you. Otherwise, import a file instead.',
+          'GuapWise could not reach the old app from here. Sign in to your own GuapWise server and try again, or import a file instead.',
         );
       case 'unavailable':
         return t(
@@ -170,7 +170,7 @@ export function ImportFromToken() {
               <>
                 <Text>
                   {t(
-                    'GuapWise can fetch your whole budget from your old app: accounts, categories, targets, scheduled payments and every transaction. All it needs is a personal access token, which works like a password for your old budget. GuapWise only reads with it and does not keep it. Delete the token in your old app once your budget is here.',
+                    'GuapWise fetches your accounts, categories, targets and every payment. It needs a token: a password for your old budget, which GuapWise only reads with and does not keep.',
                   )}
                 </Text>
                 <View style={{ gap: 6 }}>
@@ -222,7 +222,7 @@ export function ImportFromToken() {
                 />
                 <Text style={note}>
                   {t(
-                    'Your token is used once, to fetch your budget, and GuapWise does not keep it. When you are done, you can delete it in the same Developer Settings page so it stops working.',
+                    'Your token is used once and not kept. Delete it in Developer Settings when you are done.',
                   )}
                 </Text>
                 <View

@@ -179,9 +179,8 @@ export function Outlook({
         )}
         <span style={{ fontSize: 13, color: gw.muted }}>
           <Trans>
-            Counts your scheduled bills, Pay in N instalments and the money you
-            expect. Spending you haven't scheduled isn't in it, so the real
-            balances will be a little lower.
+            Only counts scheduled bills, instalments and expected money.
+            Everyday spending isn't in it.
           </Trans>
         </span>
       </Card>

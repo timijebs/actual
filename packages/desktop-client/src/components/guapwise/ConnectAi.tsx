@@ -29,7 +29,7 @@ function useProblemText() {
     switch (problem) {
       case 'no-server':
         return t(
-          'This needs your budget on your own GuapWise server, so your AI can reach it while the app is closed.',
+          'This needs your own GuapWise server, so your AI can reach your budget.',
         );
       case 'old-server':
         return t(
@@ -92,10 +92,8 @@ export function ConnectAi() {
         title={t('Link Claude or ChatGPT')}
         description={
           <Trans>
-            Ask your own AI about your money. It looks at this budget, and
-            changes it only if you allow that. It can read a receipt too: send
-            it a photo, and it adds the purchase or splits the one your bank
-            brought in.
+            Ask your own AI about your money, or send it a photo of a receipt.
+            It only changes things if you allow that.
           </Trans>
         }
       >
@@ -159,7 +157,7 @@ function SwitchRow({ status, save }: { status: Ready; save: Save }) {
       description={
         status.canSwitch
           ? t(
-              'What your AI looks up goes to the company behind it, under your agreement with them. Switching this off cuts every connection at once.',
+              'What your AI looks up goes to the company behind it. Switching this off cuts every connection at once.',
             )
           : t('Only an admin of this server can switch this.')
       }

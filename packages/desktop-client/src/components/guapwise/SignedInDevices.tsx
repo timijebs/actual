@@ -54,7 +54,7 @@ export function SignedInDevices() {
     <SettingsRow
       title={t('Signed-in devices')}
       description={t(
-        'Everything that can open your budget on your server. A sign-in stays until you end it, so sign out what you no longer use.',
+        'Everything signed in to your server. Sign out what you no longer use.',
       )}
       control={
         hasOthers && !problem ? (
@@ -209,9 +209,8 @@ function SignOutButton({
           <Text style={{ fontSize: 15, fontWeight: 600 }}>{title}</Text>
           <Text style={{ fontSize: 13, lineHeight: 1.45, color: gw.muted }}>
             <Trans>
-              It stops getting changes until someone signs in again with your
-              server password. A copy of the budget that is already on it stays
-              there. If you lost it, change your server password too.
+              It stops getting changes until someone signs in again. What is
+              already on it stays. Lost it? Change your server password too.
             </Trans>
           </Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>

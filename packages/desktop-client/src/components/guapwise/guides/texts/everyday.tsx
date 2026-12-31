@@ -3,7 +3,8 @@ import { Trans } from 'react-i18next';
 import {
   Example,
   GuideLink,
-  H,
+  More,
+  OnComputer,
   OnPhone,
   OutLink,
   P,
@@ -17,103 +18,108 @@ export function ImportFile() {
     <>
       <P>
         <Trans>
-          Every bank lets you download your payments as a file. GuapWise reads
-          that file and adds them all at once. It works with any bank and needs
-          no server.
+          Your bank&apos;s website lets you download your payments as a file.
+          Take <strong>OFX</strong> or <strong>QFX</strong> if you can, or else{' '}
+          <strong>CSV</strong>. Not a PDF.
         </Trans>
       </P>
-      <H>
-        <Trans>Get the file</Trans>
-      </H>
-      <P>
-        <Trans>
-          On your bank&apos;s website, open the account and look for Export or
-          Download near the list of payments. If you can choose, take{' '}
-          <strong>OFX</strong> or <strong>QFX</strong>: there is nothing to set
-          up. Otherwise take <strong>CSV</strong>. QIF works too. A PDF does
-          not.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Bring it in</Trans>
-      </H>
-      <Steps>
-        <li>
-          <Trans>
-            Open the same account in GuapWise and press <strong>Import</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Choose the file. You see its payments first. Nothing is saved yet.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Look at two or three of them: is the date right, is the name right,
-            does money you spent have a minus sign?
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Untick what you do not want, then press the <strong>Import</strong>{' '}
-            button at the bottom.
-          </Trans>
-        </li>
-      </Steps>
-      <H>
-        <Trans>If something looks wrong</Trans>
-      </H>
-      <Points>
-        <li>
-          <Trans>
-            <strong>Wrong dates:</strong> choose another{' '}
-            <strong>Date format</strong>. 05/12 is 5 December in Europe and 12
-            May in the United States.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Names or amounts are missing:</strong> under{' '}
-            <strong>CSV fields</strong>, say which column of the file holds
-            what.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Money in and money out are swapped:</strong> tick{' '}
-            <strong>Flip amount</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Everything sits in one column:</strong> choose another{' '}
-            <strong>Delimiter</strong>, often the semicolon.
-          </Trans>
-        </li>
-      </Points>
-      <P>
-        <Trans>
-          You only do this once: GuapWise remembers your choices for that
-          account.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Will anything count twice?</Trans>
-      </H>
-      <P>
-        <Trans>
-          Two files may overlap. GuapWise recognises payments it already has and
-          does not add them again. Is the file older than the account? Leave the
-          box about keeping your balance ticked.
-        </Trans>
-      </P>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              Open the account in GuapWise and press <strong>Import</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>Choose the file. Nothing is saved yet.</Trans>
+          </li>
+          <li>
+            <Trans>
+              Check two or three payments: date, name, and a minus for money you
+              spent.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Press the <strong>Import</strong> button at the bottom.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
       <OnPhone>
-        <Trans>
-          Save the file on your phone first. Then open the account, tap its name
-          at the top and choose <strong>Import a bank file</strong>.
-        </Trans>
+        <Steps>
+          <li>
+            <Trans>Save the file on your phone.</Trans>
+          </li>
+          <li>
+            <Trans>
+              Open the account, tap its name at the top and choose{' '}
+              <strong>Import a bank file</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Check two or three payments: date, name, and a minus for money you
+              spent.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Tap <strong>Import</strong> at the bottom.
+            </Trans>
+          </li>
+        </Steps>
       </OnPhone>
+      <More title={<Trans>Something looks wrong</Trans>}>
+        <OnPhone>
+          <P>
+            <Trans>
+              Tap <strong>Change</strong> beside{' '}
+              <strong>Something looks wrong?</strong>
+            </Trans>
+          </P>
+        </OnPhone>
+        <Points>
+          <li>
+            <Trans>
+              <strong>Dates:</strong> choose another{' '}
+              <strong>Date format</strong>. 05/12 is 5 December in Europe, 12
+              May in the United States.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Names or amounts missing:</strong> say which column holds
+              what, under <strong>CSV fields</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Money in and out swapped:</strong> tick{' '}
+              <strong>Flip amount</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>All in one column:</strong> choose another{' '}
+              <strong>Delimiter</strong>, often the semicolon.
+            </Trans>
+          </li>
+        </Points>
+        <P>
+          <Trans>
+            You do this once. GuapWise remembers it for that account.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>Will anything count twice?</Trans>}>
+        <P>
+          <Trans>
+            No. GuapWise skips payments it already has. Is the file older than
+            the account? Leave the box about keeping your balance ticked.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -123,85 +129,77 @@ export function ReconcileGuide() {
     <>
       <P>
         <Trans>
-          Reconciling is a short check: does GuapWise show the same balance as
-          your bank? If it does, you can trust every number in your budget.
+          A quick check: does GuapWise show the same balance as your bank?
         </Trans>
       </P>
-      <Steps>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              Open the account and press <strong>Reconcile</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
+      <OnPhone>
+        <Steps>
+          <li>
+            <Trans>
+              Open the account, tap its name at the top and choose{' '}
+              <strong>Reconcile</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnPhone>
+      <Steps from={2}>
         <li>
-          <Trans>
-            Open the account and press <strong>Reconcile</strong>.
-          </Trans>
+          <Trans>Type the balance your bank shows right now.</Trans>
         </li>
         <li>
           <Trans>
-            Type the balance your bank shows right now, then press{' '}
-            <strong>Reconcile</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            If it says <strong>All reconciled!</strong>, press{' '}
+            It says <strong>All reconciled!</strong> Press{' '}
             <strong>Lock transactions</strong>. Done.
           </Trans>
         </li>
       </Steps>
-      <H>
-        <Trans>If there is a difference</Trans>
-      </H>
       <P>
-        <Trans>GuapWise tells you how much. Look for the usual causes:</Trans>
+        <Trans>Once a week or once a month is plenty.</Trans>
       </P>
-      <Points>
-        <li>
+      <More title={<Trans>There is a difference</Trans>}>
+        <Points>
+          <li>
+            <Trans>
+              <strong>Not cleared yet:</strong> press the small circle on a
+              payment once your bank shows it too. Only cleared payments count
+              here.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Missing:</strong> add the payment.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>There twice, or wrong:</strong> delete or correct it.
+            </Trans>
+          </li>
+        </Points>
+        <P>
           <Trans>
-            <strong>Not cleared yet.</strong> The small circle at the end of a
-            row says whether your bank has the payment too. Click it once the
-            payment shows at your bank. Only cleared payments count here.
+            Cannot find it? <strong>Add the difference</strong> writes one
+            correction. For a small amount that is fine.
           </Trans>
-        </li>
-        <li>
+        </P>
+      </More>
+      <More title={<Trans>What does the lock do?</Trans>}>
+        <P>
           <Trans>
-            <strong>Missing.</strong> A payment at your bank that is not in
-            GuapWise. Add it.
+            It marks payments you checked against your bank. You can still
+            change them, but GuapWise asks first.
           </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>There twice, or a wrong amount.</strong> Delete one, or
-            correct it.
-          </Trans>
-        </li>
-      </Points>
-      <P>
-        <Trans>
-          Cannot find it? <strong>Add the difference</strong> writes one
-          correction, so that you can carry on. For a small amount that is a
-          perfectly good answer. <strong>Stop for now</strong> leaves everything
-          as it is.
-        </Trans>
-      </P>
-      <H>
-        <Trans>What a lock means</Trans>
-      </H>
-      <P>
-        <Trans>
-          A locked payment was checked against your bank. You can still change
-          it, but GuapWise asks first, because the balance may stop matching.
-        </Trans>
-      </P>
-      <P>
-        <Trans>
-          Once a week or once a month is plenty. The more often you do it, the
-          fewer payments there are to look through.
-        </Trans>
-      </P>
-      <OnPhone>
-        <Trans>
-          Open the account, tap its name at the top and choose{' '}
-          <strong>Reconcile</strong>.
-        </Trans>
-      </OnPhone>
+        </P>
+      </More>
     </>
   );
 }
@@ -211,66 +209,77 @@ export function MonthsAhead() {
     <>
       <P>
         <Trans>
-          All your bills for this month have their money, and there is still
-          some Unassigned? You can give it to next month already.
+          This month is covered and something is still Unassigned? Give it to
+          next month already.
         </Trans>
       </P>
-      <Steps>
-        <li>
-          <Trans>
-            On Budget, press the arrow to the right of the month&apos;s name.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Fill the <strong>Assigned</strong> column as usual, by hand or with{' '}
-            <strong>Quick fill</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Press <strong>Today</strong> to come back.
-          </Trans>
-        </li>
-      </Steps>
-      <P>
-        <Trans>
-          Unassigned goes down in this month too, because it is the same money.
-          What you gave to later months is listed under{' '}
-          <strong>Set aside for later months</strong>, on the right.
-        </Trans>
-      </P>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              On Budget, press the arrow to the right of the month&apos;s name.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Assign as usual, by hand or with <strong>Quick fill</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Press <strong>Today</strong> to come back.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
+      <OnPhone>
+        <Steps>
+          <li>
+            <Trans>
+              On Budget, tap the arrow to the next month at the top.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Assign as usual, by hand or with <strong>Quick fill</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnPhone>
       <Example>
         <Trans>
-          It is 28 December and your pay of 2,000 just came in. December is
-          done. Give January its rent, 700, and its food, 300. On 1 January you
-          start with both already covered.
+          Your pay of 2,000 comes in on 28 December. Give January its rent and
+          food now, and you start the year covered.
         </Trans>
       </Example>
-      <H>
-        <Trans>See two months at once</Trans>
-      </H>
-      <P>
-        <Trans>
-          The two small pictures at the top right of Budget show one month, or
-          two side by side.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Changed your mind?</Trans>
-      </H>
-      <P>
-        <Trans>
-          Go to that month and lower the amount. The money is Unassigned again.
-          Do this whenever this month turns out more expensive than you thought.
-        </Trans>
-      </P>
-      <P>
-        <Trans>
-          Want to plan with pay that has not arrived yet? That is what{' '}
-          <GuideLink to="forecast">Forecast</GuideLink> is for.
-        </Trans>
-      </P>
+      <More
+        title={
+          <Trans>Why does this month&apos;s Unassigned go down too?</Trans>
+        }
+      >
+        <P>
+          <Trans>
+            It is the same money. On a computer,{' '}
+            <strong>Set aside for later months</strong> lists what you gave
+            away.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>I need it back</Trans>}>
+        <P>
+          <Trans>
+            Go to that month and lower the amount. The money is Unassigned
+            again.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>Can I plan with pay that is still to come?</Trans>}>
+        <P>
+          <Trans>
+            That is what <GuideLink to="forecast">Forecast</GuideLink> is for.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -280,75 +289,62 @@ export function CreditCards() {
     <>
       <P>
         <Trans>
-          A card that takes the money from your current account, now or at the
-          end of the month, needs no account of its own. This guide is about a
-          real credit card, with its own balance that you pay back.
+          For a card with a balance you pay back. A card that takes the money
+          straight from your bank needs no account.
         </Trans>
       </P>
-      <H>
-        <Trans>Add the card</Trans>
-      </H>
+      <Steps>
+        <li>
+          <Trans>
+            <strong>Add it</strong> as an account of the type{' '}
+            <strong>Credit card</strong>. What you owe gets a minus sign.
+          </Trans>
+        </li>
+        <li>
+          <Trans>
+            <strong>Buy something:</strong> enter it in the card&apos;s account,
+            with its category.
+          </Trans>
+        </li>
+        <li>
+          <Trans>
+            <strong>Pay the card:</strong> a{' '}
+            <GuideLink to="transfers">transfer</GuideLink> from your current
+            account, without a category.
+          </Trans>
+        </li>
+      </Steps>
       <P>
         <Trans>
-          Add an account of the type <strong>Credit card</strong>. Type what you
-          owe with a minus sign.
-        </Trans>
-      </P>
-      <P>
-        <Trans>
-          Unassigned goes down by that amount. That is right: this money is no
-          longer yours to spend. It stays in your bank, waiting to pay the card.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Buy something with it</Trans>
-      </H>
-      <P>
-        <Trans>
-          Enter the purchase in the card&apos;s account, with its category, like
-          any other payment. The category goes down straight away, not when you
-          pay the card.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Pay the card</Trans>
-      </H>
-      <P>
-        <Trans>
-          Paying it is a <GuideLink to="transfers">transfer</GuideLink> from
-          your current account to the card, without a category. The purchases
-          were already counted, so nothing counts twice.
+          <strong>One habit:</strong> only buy what a category can pay for. Then
+          the money for the card is always there.
         </Trans>
       </P>
       <Example>
         <Trans>
-          Groceries holds 200. You buy food for 50 with the card: Groceries now
-          holds 150 and the card shows -50. At the end of the month you move 50
-          from your current account to the card. The card is back at 0 and
-          Groceries stays at 150.
+          Groceries holds 200. You buy food for 50 with the card: Groceries
+          holds 150, the card shows -50. You pay the card 50: it is back at 0,
+          and Groceries stays at 150.
         </Trans>
       </Example>
-      <H>
-        <Trans>The one habit that matters</Trans>
-      </H>
-      <P>
-        <Trans>
-          Only buy with the card what a category can pay for. Then the money to
-          pay the card is always there.
-        </Trans>
-      </P>
-      <H>
-        <Trans>An old debt you pay off slowly</Trans>
-      </H>
-      <P>
-        <Trans>
-          Is the debt more than you can set aside today? Add the card with a
-          balance of 0 for new purchases, and put the old debt in a second
-          account of the type <strong>Other debt</strong>. What you pay towards
-          it each month is a transfer with a category, such as Card debt. See{' '}
-          <GuideLink to="loans">Loans</GuideLink>.
-        </Trans>
-      </P>
+      <More title={<Trans>Why did Unassigned go down?</Trans>}>
+        <P>
+          <Trans>
+            What you owe on the card is no longer yours to spend. It waits in
+            your bank to pay the card.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>I have an old debt to pay off slowly</Trans>}>
+        <P>
+          <Trans>
+            Add the card at 0 for new purchases. Put the old debt in a second
+            account of the type <strong>Other debt</strong>. What you pay
+            towards it is a transfer with a category. See{' '}
+            <GuideLink to="loans">Loans</GuideLink>.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -358,129 +354,121 @@ export function Rules() {
     <>
       <P>
         <Trans>
-          A <strong>rule</strong> is an instruction GuapWise follows each time a
-          payment comes in: if it looks like this, do that. You can budget for
-          years without making one.
+          A <strong>rule</strong> sorts payments for you: if the payee is
+          Spotify, use Subscriptions. GuapWise makes most of them itself, once
+          you have <GuideLink to="sort-transactions">sorted a shop</GuideLink>{' '}
+          the same way about three times.
         </Trans>
       </P>
-      <Example>
-        <Trans>
-          If the payee is Spotify, set the category to Subscriptions.
-        </Trans>
-      </Example>
-      <H>
-        <Trans>Many rules make themselves</Trans>
-      </H>
-      <P>
-        <Trans>
-          When you have given the same shop the same category about three times,
-          GuapWise makes a rule for it. So for most shops, just{' '}
-          <GuideLink to="sort-transactions">sort your payments</GuideLink> and
-          leave the rest to it. Sort a shop differently from then on, and the
-          rule changes with you.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Make one yourself</Trans>
-      </H>
-      <Steps>
-        <li>
-          <Trans>
-            Open <strong>Settings</strong>, <strong>Rules</strong> and press{' '}
-            <strong>Add new rule</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Under <strong>The payee is</strong>, choose the shop.
-          </Trans>
-        </li>
-        <li>
-          <Trans>Choose the category its payments go to.</Trans>
-        </li>
-        <li>
-          <Trans>
-            Below that you see payments you already have that fit. GuapWise
-            leaves them alone, unless you ask it to fill in or change those too.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Press <strong>Save</strong>. New payments follow the rule from now
-            on.
-          </Trans>
-        </li>
-      </Steps>
-      <P>
-        <Trans>
-          <strong>Shorter:</strong> select a payment in its account, press{' '}
-          <strong>More</strong> and choose <strong>Create rule</strong>. The
-          shop and the category are filled in for you. On a phone, open the
-          payment: <strong>Create rule</strong> is at the bottom.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Good uses</Trans>
-      </H>
-      <Points>
-        <li>
-          <Trans>
-            <strong>One shop, two purposes:</strong> choose Amazon, press{' '}
-            <strong>Only for one amount</strong> and type 6.99. That one goes to
-            Subscriptions, and you sort everything else from Amazon yourself.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>A tidy name:</strong> choose{' '}
-            <strong>The bank&apos;s text has</strong> and type CARREFOUR. Then
-            choose the payee name to show, a category, or both. The bank&apos;s
-            text is the name exactly as your bank wrote it.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Something special:</strong> <strong>More options</strong>{' '}
-            opens the full editor, with other conditions such as the account or
-            the memo, and with splits. What you filled in comes along.
-          </Trans>
-        </li>
-      </Points>
-      <H>
-        <Trans>When it does the wrong thing</Trans>
-      </H>
-      <Points>
-        <li>
-          <Trans>
-            Search for the shop at the top of Rules, or look it up in the list,
-            which goes from A to Z. Press <strong>Edit</strong> and change it.
-            Or tick the rule and delete it. Payments that are already sorted
-            stay as they are, unless you say otherwise.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            When two rules fit the same payment, the more precise one wins:
-            GuapWise runs it last. To see that order, choose{' '}
-            <strong>As they run</strong> above the list. In the full editor,
-            leave <strong>Stage</strong> on Default.
-          </Trans>
-        </li>
-        <li>
+      <OnComputer>
+        <P>
+          <Trans>To make one yourself:</Trans>
+        </P>
+        <Steps>
+          <li>
+            <Trans>
+              Select a payment, press <strong>More</strong> and choose{' '}
+              <strong>Create rule</strong>. The shop and category are filled in.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Look at the past payments that fit, and choose whether to change
+              those too.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Press <strong>Save</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
+      <OnPhone>
+        <P>
+          <Trans>To make one yourself:</Trans>
+        </P>
+        <Steps>
+          <li>
+            <Trans>
+              Open a payment and tap <strong>Create rule</strong> at the bottom.
+              The shop and category are filled in.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Look at the past payments that fit, and choose whether to change
+              those too.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Tap <strong>Save</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnPhone>
+      <More title={<Trans>What else can a rule do?</Trans>}>
+        <Points>
+          <li>
+            <Trans>
+              <strong>One shop, two purposes:</strong> press{' '}
+              <strong>Only for one amount</strong> and type 6.99. Only that
+              payment becomes Subscriptions.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>A tidy name:</strong> choose{' '}
+              <strong>The bank&apos;s text has</strong>, type CARREFOUR, and
+              choose the name to show.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Something special:</strong> <strong>More options</strong>{' '}
+              opens the full editor.
+            </Trans>
+          </li>
+        </Points>
+      </More>
+      <More title={<Trans>It does the wrong thing</Trans>}>
+        <OnComputer>
+          <P>
+            <Trans>
+              Open <strong>Settings</strong>, <strong>Rules</strong> and search
+              for the shop. Press <strong>Edit</strong>, or tick it and delete
+              it.
+            </Trans>
+          </P>
+        </OnComputer>
+        <OnPhone>
+          <P>
+            <Trans>
+              Tap <strong>More</strong>, then <strong>Rules</strong>, and search
+              for the shop. Tap the rule to change it, or swipe it to the left
+              to delete it.
+            </Trans>
+          </P>
+        </OnPhone>
+        <P>
+          <Trans>Payments that are already sorted stay as they are.</Trans>
+        </P>
+      </More>
+      <More title={<Trans>Two rules fit the same payment</Trans>}>
+        <P>
+          <Trans>The more precise one wins.</Trans>
+        </P>
+      </More>
+      <More title={<Trans>What are the rules of my bills?</Trans>}>
+        <P>
           <Trans>
             Your <GuideLink to="scheduled-bills">scheduled bills</GuideLink>{' '}
-            have rules too, which recognise the payment when it arrives. They
-            are kept apart under <strong>Scheduled bills</strong>. Leave those
+            have rules that recognise the payment when it arrives. Leave those
             alone.
           </Trans>
-        </li>
-      </Points>
-      <OnPhone>
-        <Trans>
-          Tap <strong>More</strong>, then <strong>Rules</strong>, then + at the
-          top. Tap a rule to change it, or swipe it to the left to delete it.
-        </Trans>
-      </OnPhone>
+        </P>
+      </More>
     </>
   );
 }
@@ -491,86 +479,82 @@ export function Payees() {
       <P>
         <Trans>
           A <strong>payee</strong> is who you paid, or who paid you. Banks write
-          names like CARTE 1503 MONOPRIX TLSE. A few minutes of tidying makes
-          your lists easy to read, and helps GuapWise recognise the shop.
+          CARTE 1503 MONOPRIX TLSE. Tidy it once, and your lists are easy to
+          read.
         </Trans>
       </P>
-      <P>
-        <Trans>
-          You find them all under <strong>Settings</strong>,{' '}
-          <strong>Payees</strong>.
-        </Trans>
-      </P>
-      <Points>
-        <li>
+      <OnComputer>
+        <P>
           <Trans>
-            <strong>Rename:</strong> click the name and type a better one. It
-            changes in every payment.
+            Open <strong>Settings</strong>, <strong>Payees</strong>.
           </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Merge:</strong> the same shop under two names? Tick them,
-            open the menu that says how many payees are selected and choose{' '}
-            <strong>Merge</strong>. Then pick the name to keep. Undo brings the
-            other names back.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Delete:</strong> for names you do not need. The payments
-            stay, only without a name.
-          </Trans>
-        </li>
-      </Points>
-      <H>
-        <Trans>GuapWise points out names that look alike</Trans>
-      </H>
-      <P>
-        <Trans>
-          When two names could be the same shop, a line above the list says so.
-          Press <strong>Have a look</strong>. For each of them, choose{' '}
-          <strong>Merge</strong>, or <strong>Not the same</strong> and GuapWise
-          won&apos;t ask about them again. Nothing is ever merged without you.
-        </Trans>
-      </P>
-      <Example>
-        <Trans>
-          Monoprix, MONOPRIX TOULOUSE and CB MONOPRIX 12/11 become one Monoprix.
-        </Trans>
-      </Example>
-      <H>
-        <Trans>Next time, the right name straight away</Trans>
-      </H>
-      <P>
-        <Trans>
-          With a linked bank, GuapWise remembers the name you chose. With files,
-          the long name can come back in the next one. When you merge, keep the
-          box about your bank ticked and that is settled. You can also make a{' '}
-          <GuideLink to="rules">rule</GuideLink>: when the bank&apos;s text has
-          MONOPRIX, show the name Monoprix.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Stop it from guessing</Trans>
-      </H>
-      <P>
-        <Trans>
-          At some shops you buy a bit of everything, and no single category is
-          right. Right-click that payee and choose{' '}
-          <strong>Disable learning</strong>. To switch it off for all of them,
-          use the menu at the top (three dots),{' '}
-          <strong>Category learning settings</strong>.
-        </Trans>
-      </P>
+        </P>
+        <Points>
+          <li>
+            <Trans>
+              <strong>Rename:</strong> click the name and type a better one.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Merge:</strong> tick the names of one shop, open the menu
+              that says how many are selected, choose <strong>Merge</strong>,
+              and pick the name to keep.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Delete:</strong> the payments stay, only without a name.
+            </Trans>
+          </li>
+        </Points>
+      </OnComputer>
       <OnPhone>
-        <Trans>
-          Tap <strong>More</strong>, then <strong>Payees</strong>. Tap a name to
-          change it. To merge, tap <strong>Merge</strong> at the top, tap every
-          name of the same shop and then <strong>Merge these</strong>. The
-          search helps when the names are far apart.
-        </Trans>
+        <P>
+          <Trans>
+            Tap <strong>More</strong>, then <strong>Payees</strong>.
+          </Trans>
+        </P>
+        <Points>
+          <li>
+            <Trans>
+              <strong>Rename:</strong> tap the name.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Merge:</strong> tap <strong>Merge</strong> at the top, tap
+              every name of the same shop, then <strong>Merge these</strong>.
+            </Trans>
+          </li>
+        </Points>
       </OnPhone>
+      <More title={<Trans>GuapWise says two names look alike</Trans>}>
+        <P>
+          <Trans>
+            Press <strong>Have a look</strong>, then <strong>Merge</strong> or{' '}
+            <strong>Not the same</strong>. Nothing is ever merged without you.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>The long name comes back</Trans>}>
+        <P>
+          <Trans>
+            When you merge, keep the box about your bank ticked. Or make a{' '}
+            <GuideLink to="rules">rule</GuideLink>: when the bank&apos;s text
+            has MONOPRIX, show Monoprix.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>Stop GuapWise from guessing the category</Trans>}>
+        <P>
+          <Trans>
+            On a computer, right-click the payee and choose{' '}
+            <strong>Disable learning</strong>. For all of them: the three dots
+            at the top, <strong>Category learning settings</strong>.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -580,72 +564,89 @@ export function FindPayments() {
     <>
       <P>
         <Trans>
-          When did I last go to the dentist? What was that payment of 39.90? You
-          can find any payment in a few seconds.
+          When did I last go to the dentist? You can find any payment in
+          seconds.
         </Trans>
       </P>
-      <Steps>
-        <li>
-          <Trans>
-            Open <strong>All accounts</strong> in the sidebar, or one account if
-            you know which it was.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Type in <strong>Search</strong>: part of a shop&apos;s name, a
-            category, an amount, a date or a word from the memo.
-          </Trans>
-        </li>
-        <li>
-          <Trans>Empty the box to see everything again.</Trans>
-        </li>
-      </Steps>
-      <H>
-        <Trans>More precise: Filter</Trans>
-      </H>
-      <P>
-        <Trans>
-          <strong>Filter</strong>, above the list, combines conditions: category
-          is Eating out, amount is greater than 50. The total of what you see is
-          shown beside the balance. Use a filter often? Open{' '}
-          <strong>Unsaved filter</strong> and choose{' '}
-          <strong>Save new filter</strong>.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Only some months: View</Trans>
-      </H>
-      <P>
-        <Trans>
-          <strong>View</strong> chooses which dates the list shows. If payments
-          seem to have gone, look here first: it may be set to one month.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Jump to anything</Trans>
-      </H>
-      <P>
-        <Trans>
-          The magnifying glass at the top right finds a category, an account, a
-          screen or a guide from wherever you are. On a keyboard: Ctrl or Cmd
-          and K.
-        </Trans>
-      </P>
-      <H>
-        <Trans>From Budget</Trans>
-      </H>
-      <P>
-        <Trans>
-          Click an amount in the <strong>Spent</strong> column to see the
-          payments behind it.
-        </Trans>
-      </P>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              Open <strong>All accounts</strong> in the sidebar.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Type a shop, an amount, a date or a word in{' '}
+              <strong>Search</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
       <OnPhone>
-        <Trans>
-          Tap <strong>Accounts</strong>, then <strong>All accounts</strong>. The
-          magnifying glass beside the balance opens the search.
-        </Trans>
+        <Steps>
+          <li>
+            <Trans>
+              Tap <strong>Accounts</strong>, then <strong>All accounts</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Tap the magnifying glass and type a shop, an amount or a word.
+            </Trans>
+          </li>
+        </Steps>
+      </OnPhone>
+      <OnComputer>
+        <More title={<Trans>Combine conditions</Trans>}>
+          <P>
+            <Trans>
+              <strong>Filter</strong> does that: category is Eating out, amount
+              is greater than 50. The total shows beside the balance. To keep
+              one, open <strong>Unsaved filter</strong> and choose{' '}
+              <strong>Save new filter</strong>.
+            </Trans>
+          </P>
+        </More>
+        <More title={<Trans>Payments seem to be gone</Trans>}>
+          <P>
+            <Trans>
+              Look at <strong>View</strong> first. It chooses which dates the
+              list shows.
+            </Trans>
+          </P>
+        </More>
+        <More title={<Trans>What was behind that amount on Budget?</Trans>}>
+          <P>
+            <Trans>
+              Click it in the <strong>Spent</strong> column.
+            </Trans>
+          </P>
+        </More>
+        <More title={<Trans>Find a screen, a category or a guide</Trans>}>
+          <P>
+            <Trans>
+              Press the magnifying glass at the top right, or Ctrl or Cmd and K.
+            </Trans>
+          </P>
+        </More>
+      </OnComputer>
+      <OnPhone>
+        <More title={<Trans>What was behind that amount on Budget?</Trans>}>
+          <P>
+            <Trans>
+              Tap the category, then <strong>Payments</strong>.
+            </Trans>
+          </P>
+        </More>
+        <More title={<Trans>Can I combine conditions?</Trans>}>
+          <P>
+            <Trans>
+              On a computer, yes: <strong>Filter</strong> is above the list of
+              payments.
+            </Trans>
+          </P>
+        </More>
       </OnPhone>
     </>
   );
@@ -656,63 +657,66 @@ export function UsualAccounts() {
     <>
       <P>
         <Trans>
-          Categories say what money is for. Accounts say where it is. They do
-          not have to match, and you never need to move money between banks for
-          your budget to work.
+          Note on a category which card you use for it, or where you keep its
+          money.
         </Trans>
       </P>
-      <P>
-        <Trans>
-          Still, it helps to know which card to take out, or which savings
-          account a goal is kept in. You can note that on the category.
-        </Trans>
-      </P>
-      <Steps>
-        <li>
-          <Trans>
-            On Budget, click a category&apos;s row (not its name). Its details
-            open on the right.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Find <strong>Accounts</strong> and press <strong>Add</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Tick one or more accounts and press <strong>Save</strong>.
-          </Trans>
-        </li>
-      </Steps>
-      <P>
-        <Trans>
-          Their names now show beside the category. It is only a reminder: you
-          can still pay from any account.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Savings and investments</Trans>
-      </H>
-      <P>
-        <Trans>
-          With a savings or investment account, GuapWise also compares the two:
-          what the category has set aside, and what the account really holds.{' '}
-          <strong>Still to move</strong> is what you have planned but not yet
-          moved at your bank.
-        </Trans>
-      </P>
-      <Example>
-        <Trans>
-          Emergency fund has 900 set aside, and your savings account holds 750.
-          Still to move: 150. Move it at your bank when it suits you.
-        </Trans>
-      </Example>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              On Budget, click the category&apos;s row, beside its name.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Find <strong>Accounts</strong> and press <strong>Add</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Tick the accounts and press <strong>Save</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
       <OnPhone>
-        <Trans>
-          Tap the category on Budget. Accounts is in the sheet that opens.
-        </Trans>
+        <Steps>
+          <li>
+            <Trans>On Budget, tap the category.</Trans>
+          </li>
+          <li>
+            <Trans>
+              Find <strong>Accounts</strong> and tap <strong>Add</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Tick the accounts and tap <strong>Save</strong>.
+            </Trans>
+          </li>
+        </Steps>
       </OnPhone>
+      <P>
+        <Trans>
+          It is only a reminder. You can still pay from any account.
+        </Trans>
+      </P>
+      <More title={<Trans>What is Still to move?</Trans>}>
+        <P>
+          <Trans>
+            For savings and investments, GuapWise compares what the category has
+            with what the account holds.
+          </Trans>
+        </P>
+        <Example>
+          <Trans>
+            Emergency fund has 900, your savings account holds 750.{' '}
+            <strong>Still to move:</strong> 150. Move it at your bank when it
+            suits you.
+          </Trans>
+        </Example>
+      </More>
     </>
   );
 }
@@ -722,35 +726,26 @@ export function OwnServer() {
     <>
       <P>
         <Trans>
-          A few guides say that something needs your own GuapWise server. Here
-          is what that means, and whether you want one.
+          A <strong>server</strong> is a small computer that is always on and
+          keeps your budget. It is yours alone: nobody at GuapWise can see it.
         </Trans>
       </P>
       <P>
-        <Trans>
-          Without a server, your budget lives in the browser of one device. A{' '}
-          <strong>server</strong> is a small computer that is always on. It
-          keeps your budget, and all your devices open it from there. It is
-          yours alone: nobody at GuapWise can see it.
-        </Trans>
+        <Trans>You get:</Trans>
       </P>
-      <H>
-        <Trans>What you get</Trans>
-      </H>
       <Points>
         <li>
-          <Trans>The same budget on your computer and your phone.</Trans>
+          <Trans>The same budget on your computer and phone.</Trans>
         </li>
         <li>
           <Trans>
-            <GuideLink to="bring-transactions">Bank linking</GuideLink>: new
+            <GuideLink to="bring-transactions">Bank linking</GuideLink>, so
             payments arrive by themselves.
           </Trans>
         </li>
         <li>
           <Trans>
-            <GuideLink to="connect-ai">Your own AI</GuideLink> can look at your
-            budget, if you want it to.
+            <GuideLink to="connect-ai">Your own AI</GuideLink>, if you want it.
           </Trans>
         </li>
         <li>
@@ -760,45 +755,40 @@ export function OwnServer() {
           </Trans>
         </li>
       </Points>
-      <H>
-        <Trans>What it asks of you</Trans>
-      </H>
-      <Points>
-        <li>
-          <Trans>
-            One or two hours, once. You follow steps and copy commands. You do
-            not need to have done this before, but you should not mind it.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            No money, if you stay within the free offer the steps use. That
-            company does ask for a payment card, to check you are a real person.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            A little care: an update now and then, and a copy of your backups
-            somewhere else.
-          </Trans>
-        </li>
-      </Points>
-      <H>
-        <Trans>Do you need one?</Trans>
-      </H>
       <P>
         <Trans>
-          Not to budget. One device and{' '}
+          <strong>You do not need one to budget.</strong> One device and{' '}
           <GuideLink to="import-file">files from your bank</GuideLink> are
-          enough, with a <GuideLink to="backups">backup folder</GuideLink> to be
-          safe. You can start that way and move your budget to a server later.
+          enough. You can move later.
         </Trans>
       </P>
-      <P>
-        <OutLink to={OWN_SERVER_STEPS_URL}>
-          <Trans>Open the full steps (in a new tab)</Trans>
-        </OutLink>
-      </P>
+      <More title={<Trans>What does it take?</Trans>}>
+        <Points>
+          <li>
+            <Trans>
+              One or two hours, once. You follow steps and copy commands.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              No money, within the free offer the steps use. That company does
+              ask for a payment card, to check you are a real person.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              An update now and then, and a copy of your backups somewhere else.
+            </Trans>
+          </li>
+        </Points>
+      </More>
+      <More title={<Trans>I want one</Trans>}>
+        <P>
+          <OutLink to={OWN_SERVER_STEPS_URL}>
+            <Trans>Open the full steps (in a new tab)</Trans>
+          </OutLink>
+        </P>
+      </More>
     </>
   );
 }

@@ -27,17 +27,14 @@ export function CategoryLearning() {
           />
           <Paragraph>
             <Trans>
-              <strong>Category Learning</strong> will automatically determine
-              the best category for a transaction and create a rule that sets
-              the category for the payee.{' '}
-              <GuideLink to="rules">How rules work</GuideLink>
+              GuapWise learns which category a payee belongs to and makes a rule
+              for it. <GuideLink to="rules">How rules work</GuideLink>
             </Trans>
           </Paragraph>
           <Paragraph>
             <Trans>
-              Disabling Category Learning will not delete any existing rules but
-              will prevent new rules from being created automatically on a
-              global level.
+              If you switch this off, no new rules are made. The ones you have
+              stay.
             </Trans>
           </Paragraph>
           <Button

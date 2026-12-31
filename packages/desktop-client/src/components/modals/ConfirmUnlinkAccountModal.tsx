@@ -44,19 +44,18 @@ export function ConfirmUnlinkAccountModal({
             <Paragraph>
               {isViewBankSyncSettings
                 ? t(
-                    'Transactions will no longer be synchronized with this account and must be manually entered. You will not be able to edit the bank sync settings for this account and the settings will close.',
+                    'New payments no longer arrive by themselves. You add or import them. These bank settings close.',
                   )
                 : t(
-                    'Transactions will no longer be synchronized with this account and must be manually entered.',
+                    'New payments no longer arrive by themselves. You add or import them.',
                   )}
             </Paragraph>
 
             {endsPermission && (
               <Paragraph>
                 <Trans>
-                  When no other account uses this link, the permission you gave
-                  at your bank ends too. To link again, you approve it at your
-                  bank once more.
+                  If no other account uses this link, your permission at the
+                  bank ends too.
                 </Trans>
               </Paragraph>
             )}

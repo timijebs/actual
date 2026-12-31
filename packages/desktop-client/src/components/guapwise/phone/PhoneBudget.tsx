@@ -220,6 +220,14 @@ function UnassignedCard({ month }: { month: string }) {
   const available = useEnvelopeSheetValue(envelopeBudget.totalBalance) ?? 0;
   const open = (modal: Modal) => dispatch(pushModal({ modal }));
   const isOver = unassigned < 0;
+  // The whole card says how things stand: red for too much given out, green
+  // for money to give, and plain once everything has its purpose.
+  const look = isOver
+    ? { background: gw.overBg, line: gw.overButton }
+    : unassigned > 0
+      ? { background: gw.readyBg, line: gw.readyButton }
+      : null;
+  const words = look ? gw.white : gw.muted;
   const amount = format(unassigned, 'financial');
   const totals = [
     { label: t('Assigned'), amount: format(assigned, 'financial') },
@@ -233,7 +241,9 @@ function UnassignedCard({ month }: { month: string }) {
       style={{
         padding: 18,
         borderRadius: 24,
-        background: isOver ? gw.overBg : gw.surface,
+        background: look?.background ?? gw.surface,
+        color: look ? gw.white : gw.text,
+        transition: 'background 250ms',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -262,7 +272,7 @@ function UnassignedCard({ month }: { month: string }) {
               display: 'block',
               fontSize: 14,
               fontWeight: 500,
-              color: isOver ? gw.white : gw.muted,
+              color: words,
             }}
           >
             {isOver ? (
@@ -273,7 +283,7 @@ function UnassignedCard({ month }: { month: string }) {
           </span>{' '}
           <Money
             weight={700}
-            colour={isOver ? gw.white : unassigned > 0 ? gw.green : gw.text}
+            colour={look ? gw.white : gw.text}
             style={{
               // As big as fits beside the button, whatever the amount
               fontSize: `clamp(18px, calc((100vw - 215px) / ${amount.length * 0.56}), 36px)`,
@@ -328,14 +338,12 @@ function UnassignedCard({ month }: { month: string }) {
           gap: 8,
           margin: '14px 0 0',
           paddingTop: 12,
-          borderTop: `1px solid ${isOver ? gw.overButton : gw.surfaceRaised}`,
+          borderTop: `1px solid ${look?.line ?? gw.surfaceRaised}`,
         }}
       >
         {totals.map(({ label, amount: total }) => (
           <div key={label} style={{ flex: '1 1 auto', minWidth: 0 }}>
-            <dt style={{ fontSize: 13, color: isOver ? gw.white : gw.muted }}>
-              {label}
-            </dt>
+            <dt style={{ fontSize: 13, color: words }}>{label}</dt>
             <dd style={{ margin: '2px 0 0' }}>
               {/* All three in one size, small enough for the longest */}
               <Money

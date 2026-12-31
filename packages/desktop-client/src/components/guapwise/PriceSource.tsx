@@ -114,9 +114,8 @@ export function PriceSourceForm({ onBack }: { onBack: () => void }) {
           </strong>
           <span style={noteStyle}>
             <Trans>
-              Covers European and US shares, funds and crypto. It is an
-              unofficial source meant for personal use, so it suits a server
-              that is only yours.
+              European and US shares, funds and crypto. An unofficial source for
+              personal use, so only for a server that is yours alone.
             </Trans>
           </span>
         </span>
@@ -136,9 +135,8 @@ export function PriceSourceForm({ onBack }: { onBack: () => void }) {
           </strong>
           <span style={noteStyle}>
             <Trans>
-              Free for your own use. The free plan covers US shares and funds
-              and crypto, but not European exchanges, and allows 8 prices a
-              minute and 800 a day.
+              US shares, funds and crypto, no European exchanges. Free for your
+              own use: 8 prices a minute, 800 a day.
             </Trans>
           </span>
         </span>
@@ -162,10 +160,9 @@ export function PriceSourceForm({ onBack }: { onBack: () => void }) {
           </Field>
           <span style={noteStyle}>
             <Trans>
-              Make a free account at twelvedata.com and copy the key from its
-              dashboard. GuapWise has no key of its own. Yours is saved in your
-              budget, so your other devices get it too, and only your own server
-              passes it on to Twelve Data.
+              Make a free account at twelvedata.com and paste your key here. It
+              is saved in your budget, and only your own server passes it on to
+              Twelve Data.
             </Trans>
           </span>
         </>
@@ -173,10 +170,8 @@ export function PriceSourceForm({ onBack }: { onBack: () => void }) {
 
       <span style={noteStyle}>
         <Trans>
-          Changing the source clears the prices GuapWise remembered, and a
-          holding found with the other source may need picking again, because
-          tickers are written differently. The balance stays as it is until
-          every price is known.
+          You may need to pick some holdings again, because tickers are written
+          differently. The balance stays until every price is known.
         </Trans>
       </span>
 

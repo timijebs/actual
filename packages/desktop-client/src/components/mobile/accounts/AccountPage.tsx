@@ -7,6 +7,10 @@ import { send } from '@actual-app/core/platform/client/connection';
 import type { AccountEntity } from '@actual-app/core/types/models';
 
 import { useReopenAccountMutation, useUpdateAccountMutation } from '#accounts';
+import {
+  SwipingTitle,
+  useAccountSwipe,
+} from '#components/guapwise/phone/AccountSwipe';
 import { PhoneIcon } from '#components/guapwise/phone/icons';
 import { pressable } from '#components/guapwise/phone/ui';
 import { gw } from '#components/guapwise/tokens';
@@ -39,6 +43,8 @@ export function AccountPage() {
 
   const account = useAccount(accountIdParam || '');
 
+  const { swipe, ...swiping } = useAccountSwipe(accountIdParam);
+
   const nameFromId = useCallback(
     (id: string | undefined) => {
       switch (id) {
@@ -62,21 +68,25 @@ export function AccountPage() {
       header={
         <MobilePageHeader
           title={
-            account ? (
-              <AccountHeader account={account} />
-            ) : accountIdParam === 'all' ? (
-              <AllAccountsHeader />
-            ) : (
-              <TitleText>{nameFromId(accountIdParam)}</TitleText>
-            )
+            <SwipingTitle accountId={accountIdParam} {...swiping}>
+              {account ? (
+                <AccountHeader account={account} />
+              ) : accountIdParam === 'all' ? (
+                <AllAccountsHeader />
+              ) : (
+                <TitleText>{nameFromId(accountIdParam)}</TitleText>
+              )}
+            </SwipingTitle>
           }
+          swipe={swipe}
           leftContent={<MobileBackButton />}
         />
       }
       padding={0}
     >
-      {/* This key forces the whole table rerender when the number format changes */}
-      <Fragment key={numberFormat + hideFraction}>
+      {/* This key forces the whole table rerender when the number format
+          changes, and starts afresh (search, scroll) in another account */}
+      <Fragment key={`${accountIdParam}${numberFormat}${hideFraction}`}>
         {account ? (
           <AccountTransactions account={account} />
         ) : accountIdParam === 'onbudget' ? (

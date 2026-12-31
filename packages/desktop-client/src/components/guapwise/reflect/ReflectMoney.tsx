@@ -669,9 +669,8 @@ export function AgeOfMoney({
             }}
           >
             <Trans>
-              Buffer days count how long, on average, your money waits between
-              coming in and going out. More days means more breathing room:
-              around 30 means this month runs on last month's income.
+              How long your money waits before you spend it. Around 30 means
+              last month's income pays for this month.
             </Trans>
           </p>
           {data.graphData.length > 1 && (

@@ -45,6 +45,7 @@
     "#components/guapwise/useUpcoming": "./src/components/guapwise/useUpcoming.ts",
     "#components/guapwise/backupRunner": "./src/components/guapwise/backupRunner.ts",
     "#components/guapwise/accountTypes": "./src/components/guapwise/accountTypes.ts",
+    "#components/guapwise/phone/accountOrder": "./src/components/guapwise/phone/accountOrder.ts",
     "#components/guapwise/phone/keypadSum": "./src/components/guapwise/phone/keypadSum.ts",
     "#components/guapwise/phone/payeeHabits": "./src/components/guapwise/phone/payeeHabits.ts",
     "#components/guapwise/phone/phoneFields": "./src/components/guapwise/phone/phoneFields.ts",
