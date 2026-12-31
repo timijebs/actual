@@ -59,6 +59,12 @@ Any small always-on Linux server works (Ubuntu 22.04 or 24.04, 1 GB memory is en
 1. **Free servers can be out of stock in popular regions.** In the author's own sign-up, Paris (France Central) had no free Arm capacity at all, and the AMD one took a while too. Oracle shows "Out of host capacity". It is a shortage, not a mistake of yours. Choose a less crowded home region if you have a choice, and try again at different times of day. Waiting a few days is normal.
 2. **Oracle may delete idle free servers.** A free server counts as idle if over 7 days its CPU, and its network use, both stay below 20%. A budget app on its own can look idle. If Oracle reclaims it, you restore from a backup onto a new server (Part 6). So make backups and keep a copy off the server.
 
+### If Oracle has no free server for you
+
+This is common, so plan for it. Try again at different times of day for a few days. If it still fails and you do not want to wait, a small paid server does the same job. Example: Hetzner Cloud's cheapest plan starts at about 5.49 euros a month excluding VAT, with servers in Germany and Finland (check [hetzner.com/cloud](https://www.hetzner.com/cloud/) for today's price and plan sizes; 1 GB of memory is enough, 2 GB is more comfortable). Create it with Ubuntu 24.04 and an SSH key, then continue at Part 2; Part 1 step 6 (Oracle's ingress rules) does not apply, but if the provider has its own firewall, open ports 80 and 443 there.
+
+Managed hosts that only run the standard Actual Budget app (for example PikaPods, from about 2 dollars a month) are **not** a GuapWise server: they cannot run the GuapWise image, so you would lose GuapWise's own screens and features.
+
 ### Steps (Oracle sign-up; screens change, so follow the labels)
 
 1. Go to `cloud.oracle.com/free` and create an account. Oracle asks for a payment card to prove you are a real person. With the free tier it is not charged.
@@ -194,5 +200,6 @@ Then point your DuckDNS name at the new IP. The password is the one from the old
 
 - **Checked on 30 Dec 2026 against provider pages:** Oracle's Always Free limits and idle rule; Enable Banking's restricted production mode and redirect-URL rule (their page and Actual's setup page).
 - **Taken from the author's own working setup (Dec 2026):** the script's steps, the firewall and swap details, the nightly backup, the Enable Banking flow.
-- **Not tried from scratch by a new user:** Oracle sign-up screens, DuckDNS sign-up, and running `setup-own-server.sh` on a machine that is not the author's. Treat the first person to follow this as a tester.
+- **Tried on 31 Dec 2026 on a clean Ubuntu 24.04 machine** (not an Oracle one, and with the address check and the Docker install skipped because that machine already had Docker): spare memory, firewall rules, folders, download of the image, the password prompt (set once, then the server is closed to strangers), sign-in with that password, a backup, and a restore from that backup all worked. The `reset-password.js` script mentioned in Part 3 exists in the image.
+- **Still not tried from scratch by a new user:** Oracle sign-up screens, creating a server there, DuckDNS sign-up, the address check (step 1 of the script), the HTTPS certificate on a real address, Enable Banking sign-up and bank linking, and the Hetzner example above. Treat the first person to follow this as a tester.
 - **Checked on 31 Dec 2026:** the GuapWise server image the script downloads is public, so it can be pulled without signing in.
