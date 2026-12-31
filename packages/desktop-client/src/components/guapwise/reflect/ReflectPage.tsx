@@ -185,6 +185,7 @@ export function ReflectPage() {
             <OutlookMonths months={outlookMonths} onChange={setOutlookMonths} />
           ) : (
             <DateStepper
+              choice={rangeChoice}
               start={range.start}
               end={range.end}
               currentMonth={currentMonth}

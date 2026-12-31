@@ -5,7 +5,7 @@ import { repayLoanWithSavings } from './guapwise-loan';
 beforeEach(global.emptyDatabase());
 
 describe('GuapWise repay a loan with savings', () => {
-  test('moves the savings to the loan, spent from the savings category', async () => {
+  test('moves the savings of every account to the loan, spent from the category', async () => {
     await db.insertCategoryGroup({
       id: 'group',
       name: 'Savings',
@@ -19,14 +19,18 @@ describe('GuapWise repay a loan with savings', () => {
     });
     await db.insertAccount({ id: 'lep', name: 'LEP' });
     await db.insertAccount({ id: 'loan', name: 'Prêt', offbudget: 1 });
+    await db.insertAccount({ id: 'fund', name: 'Fund', offbudget: 1 });
     await db.insertPayee({ name: '', transfer_acct: 'lep' });
+    await db.insertPayee({ name: '', transfer_acct: 'fund' });
     await db.insertPayee({ name: '', transfer_acct: 'loan' });
 
     const result = await repayLoanWithSavings({
       loanId: 'loan',
-      fromAccountId: 'lep',
+      sources: [
+        { accountId: 'lep', amount: 40000 },
+        { accountId: 'fund', amount: 15000 },
+      ],
       categoryId: 'moat',
-      amount: 55000,
       date: '2027-09-15',
       settings: '{"repayChoice":"savings"}',
       notes: 'Repaid with savings',
@@ -41,8 +45,10 @@ describe('GuapWise repay a loan with savings', () => {
       'SELECT acct, amount, category FROM transactions WHERE tombstone = 0 ORDER BY amount',
     );
     expect(rows).toEqual([
-      { acct: 'lep', amount: -55000, category: 'moat' },
-      { acct: 'loan', amount: 55000, category: null },
+      { acct: 'lep', amount: -40000, category: 'moat' },
+      { acct: 'fund', amount: -15000, category: null },
+      { acct: 'loan', amount: 15000, category: null },
+      { acct: 'loan', amount: 40000, category: null },
     ]);
     const pref = await db.first<{ value: string }>(
       'SELECT value FROM preferences WHERE id = ?',
@@ -55,9 +61,8 @@ describe('GuapWise repay a loan with savings', () => {
     expect(
       await repayLoanWithSavings({
         loanId: 'loan',
-        fromAccountId: 'lep',
+        sources: [{ accountId: 'lep', amount: 0 }],
         categoryId: null,
-        amount: 0,
         date: '2027-09-15',
         settings: '{}',
         notes: '',

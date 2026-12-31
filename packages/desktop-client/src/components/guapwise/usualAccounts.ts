@@ -58,6 +58,37 @@ export type KeptSummary = {
 };
 
 /**
+ * What a category has moved into its off-budget accounts, less what left
+ * them again to repay a loan it was saved for. An account can repay more
+ * than the category ever put in; that part was not the category's.
+ */
+export function movedAndStillThere(
+  moved: ReadonlyArray<{ date: string; amount: number }>,
+  repaid: ReadonlyArray<{ date: string; amount: number }>,
+): number {
+  let left = 0;
+  let next = 0;
+  const byDate = (a: { date: string }, b: { date: string }) =>
+    a.date.localeCompare(b.date);
+  const repayments = [...repaid].sort(byDate);
+  const repayUntil = (date: string | null) => {
+    while (
+      next < repayments.length &&
+      (date == null || repayments[next].date < date)
+    ) {
+      left -= Math.min(repayments[next].amount, Math.max(0, left));
+      next += 1;
+    }
+  };
+  for (const { date, amount } of [...moved].sort(byDate)) {
+    repayUntil(date);
+    left += amount;
+  }
+  repayUntil(null);
+  return left;
+}
+
+/**
  * Set aside = what is still available in the category, plus what it has
  * already moved into its off-budget accounts (moving money to an
  * investment account spends it from the category, but it is still yours).

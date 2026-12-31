@@ -351,7 +351,8 @@ type Separators = { thousandsSeparator: string; decimalSeparator: string };
 /**
  * Reads a typed quantity or price with any number of decimals. A dot or a
  * comma both work as the decimal sign, whatever the number format; only
- * "1,000" with the format's own thousands sign is read as a thousand.
+ * "1,000" with the format's own thousands sign is read as a thousand (never
+ * "1234,567", which nobody groups that way).
  */
 export function parseDecimal(
   typed: string,
@@ -370,7 +371,7 @@ export function parseDecimal(
     // "1,000,000" (the same sign twice) or "1,000" in a 1,000.00 format.
     (signs.length > 1
       ? new Set(signs).size === 1
-      : value[last] === thousandsSeparator);
+      : value[last] === thousandsSeparator && whole.length <= 3);
   const number =
     last === -1
       ? Number(value)

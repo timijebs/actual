@@ -1,6 +1,7 @@
 import * as db from '#server/db';
 import { loadMappings } from '#server/db/mappings';
-import { runMutator } from '#server/mutators';
+import { handlers } from '#server/main';
+import { runHandler, runMutator } from '#server/mutators';
 import { clearUndo, undo, undoable } from '#server/undo';
 import {
   namesMatch,
@@ -315,5 +316,160 @@ describe('split off what others owe', () => {
     await expect(
       run(() => splitOffOwed({ transactionId: ids.purchase, owed: 100 })),
     ).rejects.toThrow();
+  });
+});
+
+describe('payments of a refund that change afterwards', () => {
+  const change = (args: {
+    updated?: Array<{ id: string; amount: number }>;
+    deleted?: Array<{ id: string }>;
+  }) => runHandler(handlers['transactions-batch-update'], args);
+
+  async function purchaseStatus(id: string) {
+    const info = await getRefundInfo({ transactionId: id });
+    if (info.kind !== 'purchase') throw new Error('Not a purchase');
+    const { isTracked, expected, refunded, left } = info.status;
+    return { isTracked, expected, refunded, left, note: await notesOf(id) };
+  }
+
+  it('waits for the refund again once it is deleted', async () => {
+    const ids = await setup();
+    await run(() => expectRefund({ transactionId: ids.purchase }));
+    await run(() =>
+      linkRefund({ purchaseId: ids.purchase, refundId: ids.refund }),
+    );
+    clearUndo();
+    await change({ deleted: [{ id: ids.refund }] });
+    expect(await purchaseStatus(ids.purchase)).toEqual({
+      isTracked: true,
+      expected: 1472,
+      refunded: 0,
+      left: 1472,
+      note: 'Refund due · headphones',
+    });
+
+    await runHandler(handlers['undo']);
+    expect(await purchaseStatus(ids.purchase)).toMatchObject({
+      refunded: 1472,
+      note: 'Refunded · headphones',
+    });
+  });
+
+  it('forgets a purchase nobody waited for with its only refund', async () => {
+    const ids = await setup();
+    await run(() =>
+      linkRefund({ purchaseId: ids.purchase, refundId: ids.refund }),
+    );
+    await change({ deleted: [{ id: ids.refund }] });
+    expect(await purchaseStatus(ids.purchase)).toMatchObject({
+      isTracked: false,
+      note: 'headphones',
+    });
+    expect((await listRefunds()).open).toEqual([]);
+  });
+
+  it('follows the amount of the refund', async () => {
+    const ids = await setup();
+    await run(() => expectRefund({ transactionId: ids.purchase }));
+    await run(() =>
+      linkRefund({ purchaseId: ids.purchase, refundId: ids.refund }),
+    );
+    await change({ updated: [{ id: ids.refund, amount: 1000 }] });
+    expect(await purchaseStatus(ids.purchase)).toMatchObject({
+      left: 472,
+      note: 'Part refunded · headphones',
+    });
+  });
+
+  it('frees the refund of a deleted purchase for another one', async () => {
+    const ids = await setup();
+    await run(() =>
+      linkRefund({ purchaseId: ids.purchase, refundId: ids.refund }),
+    );
+    const again = await db.insertTransaction({
+      account: ids.bank,
+      amount: -1472,
+      category: ids.fun,
+      date: '2026-11-11',
+    });
+    await change({ deleted: [{ id: ids.purchase }] });
+    expect(await notesOf(ids.refund)).toBe('');
+    await run(() => linkRefund({ purchaseId: again, refundId: ids.refund }));
+    expect(await purchaseStatus(again)).toMatchObject({ refunded: 1472 });
+  });
+
+  it('stays with the payment kept when two are merged', async () => {
+    const ids = await setup();
+    await run(() => expectRefund({ transactionId: ids.purchase }));
+    await run(() =>
+      linkRefund({ purchaseId: ids.purchase, refundId: ids.refund }),
+    );
+    const fromBank = async (amount: number, date: string) =>
+      db.insertTransaction({
+        account: ids.bank,
+        amount,
+        date,
+        notes: 'from the bank',
+        imported_id: `bank${amount}`,
+      });
+    const purchase = await fromBank(-1472, '2026-11-12');
+    const refund = await fromBank(1472, '2026-11-14');
+    const merge = (a: string, b: string) =>
+      runHandler(handlers['transactions-merge'], [{ id: a }, { id: b }]);
+    expect(await merge(ids.purchase, purchase)).toBe(purchase);
+    expect(await merge(ids.refund, refund)).toBe(refund);
+    expect(await purchaseStatus(purchase)).toEqual({
+      isTracked: true,
+      expected: 1472,
+      refunded: 1472,
+      left: 0,
+      note: 'Refunded · from the bank',
+    });
+    expect(await notesOf(refund)).toBe('Refund · from the bank');
+    expect((await listRefunds()).done).toHaveLength(1);
+  });
+
+  it('expects only what is left after unlinking one of two', async () => {
+    const ids = await setup();
+    await run(() =>
+      linkRefund({ purchaseId: ids.purchase, refundId: ids.refund }),
+    );
+    await run(() =>
+      linkRefund({ purchaseId: ids.purchase, refundId: ids.lookalike }),
+    );
+    expect(await purchaseStatus(ids.purchase)).toMatchObject({
+      expected: 2944,
+      left: 0,
+    });
+    await run(() =>
+      unlinkRefund({ purchaseId: ids.purchase, refundId: ids.lookalike }),
+    );
+    // Nobody marked this purchase as due, so nothing more is awaited
+    expect(await purchaseStatus(ids.purchase)).toMatchObject({
+      expected: 1472,
+      left: 0,
+      note: 'Refunded · headphones',
+    });
+  });
+
+  it('goes back to what was expected when more came than that', async () => {
+    const ids = await setup();
+    await run(() =>
+      expectRefund({ transactionId: ids.purchase, amount: 1000 }),
+    );
+    await run(() =>
+      linkRefund({ purchaseId: ids.purchase, refundId: ids.refund }),
+    );
+    expect(await purchaseStatus(ids.purchase)).toMatchObject({
+      expected: 1472,
+      left: 0,
+    });
+    await run(() =>
+      unlinkRefund({ purchaseId: ids.purchase, refundId: ids.refund }),
+    );
+    expect(await purchaseStatus(ids.purchase)).toMatchObject({
+      expected: 1000,
+      left: 1000,
+    });
   });
 });

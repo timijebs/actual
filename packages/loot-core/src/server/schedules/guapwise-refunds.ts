@@ -247,8 +247,9 @@ async function statusFor(
     .filter((row): row is Row => !!row)
     .map(toTransaction);
   const refunded = refunds.reduce((sum, r) => sum + r.amount, 0);
-  const expected = record?.amount ?? -purchase.amount;
-  const left = Math.max(0, expected - refunded);
+  // More back than expected (e.g. shipping too): it's all refunded.
+  const expected = Math.max(record?.amount ?? -purchase.amount, refunded);
+  const left = expected - refunded;
   const transaction = toTransaction(purchase);
   return {
     purchase: transaction,
@@ -447,7 +448,7 @@ export async function expectRefund({
   }
   const record: RefundRecord = {
     version: 1,
-    amount: Math.max(wanted, refunded),
+    amount: wanted,
     refundIds: existing?.refundIds ?? [],
     isExpected: true,
   };
@@ -558,19 +559,13 @@ export async function linkRefund({
   }
   const existing = records.get(purchase.id);
   const refunded = existing ? await refundedSoFar(existing) : 0;
-  const record: RefundRecord = existing
-    ? {
-        ...existing,
-        // More back than expected (e.g. shipping too): it's all refunded.
-        amount: Math.max(existing.amount, refunded + refund.amount),
-        refundIds: [...existing.refundIds, refund.id],
-      }
-    : {
-        version: 1,
-        amount: refund.amount,
-        refundIds: [refund.id],
-        isExpected: false,
-      };
+  const record: RefundRecord = {
+    version: 1,
+    // Not marked as due: nothing more is expected than what came back.
+    amount: existing?.isExpected ? existing.amount : refunded + refund.amount,
+    refundIds: [...(existing?.refundIds ?? []), refund.id],
+    isExpected: existing?.isExpected ?? false,
+  };
   await saveRecord(purchase.id, record);
 
   const getsCategory =
@@ -592,36 +587,107 @@ export async function unlinkRefund({
   purchaseId: string;
   refundId: string;
 }) {
-  const records = await loadRecords();
-  const record = records.get(purchaseId);
+  const record = (await loadRecords()).get(purchaseId);
   if (!record || !record.refundIds.includes(refundId)) {
     throw new Error('These are not linked');
   }
-  const next: RefundRecord = {
-    ...record,
-    refundIds: record.refundIds.filter(id => id !== refundId),
-  };
-  const isStillTracked = next.isExpected || next.refundIds.length > 0;
-  await saveRecord(purchaseId, isStillTracked ? next : null);
-  const [purchase, refund] = await Promise.all([
-    rowById(purchaseId),
-    rowById(refundId),
-  ]);
-  const updates: Array<Partial<TransactionEntity> & { id: string }> = [];
-  if (refund) {
-    updates.push(markUpdate(refund, null));
-  }
-  if (purchase) {
-    updates.push(
-      markUpdate(
-        purchase,
-        isStillTracked
-          ? purchaseMark(next.amount, await refundedSoFar(next))
-          : null,
-      ),
-    );
-  }
+  const refund = await rowById(refundId);
+  const updates = refund ? [markUpdate(refund, null)] : [];
+  updates.push(
+    ...(await saveRefundsLeft(
+      purchaseId,
+      record,
+      record.refundIds.filter(id => id !== refundId),
+    )),
+  );
   await applyUpdates(updates);
+}
+
+/**
+ * Saves a purchase's record with only these refunds left, and returns its
+ * new mark. A purchase that was only tracked because of them (not marked as
+ * due) expects no more than what is left, and nothing without any.
+ */
+async function saveRefundsLeft(
+  purchaseId: string,
+  record: RefundRecord,
+  refundIds: string[],
+) {
+  const refunded = await refundedSoFar({ ...record, refundIds });
+  const isStillTracked = record.isExpected || refundIds.length > 0;
+  const amount = record.isExpected ? record.amount : refunded;
+  await saveRecord(
+    purchaseId,
+    isStillTracked ? { ...record, amount, refundIds } : null,
+  );
+  const purchase = await rowById(purchaseId);
+  return purchase
+    ? [
+        markUpdate(
+          purchase,
+          isStillTracked ? purchaseMark(amount, refunded) : null,
+        ),
+      ]
+    : [];
+}
+
+/**
+ * Keeps refunds right after payments were deleted or changed by hand: a
+ * deleted refund no longer counts, a deleted purchase lets go of its refund
+ * (so it can be linked to another one), and the marks follow. Returns
+ * whether anything changed.
+ */
+export async function settleRefunds(changedIds: string[]): Promise<boolean> {
+  const records = await loadRecords();
+  if (records.size === 0) {
+    return false;
+  }
+  const rows = await rowsById([...records.keys(), ...linkedIds(records)]);
+  const changed = new Set(changedIds);
+  const updates: Array<Partial<TransactionEntity> & { id: string }> = [];
+  for (const [purchaseId, record] of records) {
+    const refunds = record.refundIds.filter(id => rows.has(id));
+    if (!rows.has(purchaseId)) {
+      await saveRecord(purchaseId, null);
+      updates.push(...refunds.map(id => markUpdate(rows.get(id) as Row, null)));
+    } else if (
+      refunds.length < record.refundIds.length ||
+      [purchaseId, ...refunds].some(id => changed.has(id))
+    ) {
+      updates.push(...(await saveRefundsLeft(purchaseId, record, refunds)));
+    }
+  }
+  const real = updates.filter(
+    update => (rows.get(update.id)?.notes ?? '') !== update.notes,
+  );
+  await applyUpdates(real);
+  return updates.length > 0;
+}
+
+/** When two payments are merged, the one that stays takes over the refund. */
+export async function moveRefund(fromId: string, toId: string) {
+  const records = await loadRecords();
+  for (const [purchaseId, record] of records) {
+    if (record.refundIds.includes(fromId)) {
+      const refundIds = [
+        ...new Set(record.refundIds.map(id => (id === fromId ? toId : id))),
+      ];
+      await saveRecord(purchaseId, { ...record, refundIds });
+      const refund = await rowById(toId);
+      await applyUpdates(refund ? [markUpdate(refund, 'refund')] : []);
+    }
+  }
+  const moved = records.get(fromId);
+  if (moved) {
+    const kept = records.get(toId);
+    await saveRecord(fromId, null);
+    await saveRecord(toId, {
+      ...moved,
+      refundIds: [...new Set([...(kept?.refundIds ?? []), ...moved.refundIds])],
+      isExpected: moved.isExpected || kept?.isExpected === true,
+    });
+  }
+  await settleRefunds([toId]);
 }
 
 /**

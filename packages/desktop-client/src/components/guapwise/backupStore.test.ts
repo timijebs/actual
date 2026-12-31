@@ -13,6 +13,7 @@ describe('what a device remembers about backups', () => {
       JSON.stringify({
         folderName: 'Backups',
         lastCopyAt: { a: 5, b: 'x' },
+        lastFile: { a: 'copy.zip', b: 5 },
         firstSeenAt: { a: 1 },
         snoozedAt: 9,
         remindersOff: true,
@@ -21,6 +22,7 @@ describe('what a device remembers about backups', () => {
     expect(state).toEqual({
       folderName: 'Backups',
       lastCopyAt: { a: 5 },
+      lastFile: { a: 'copy.zip' },
       firstSeenAt: { a: 1 },
       snoozedAt: 9,
       remindersOff: true,

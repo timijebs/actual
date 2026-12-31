@@ -17,8 +17,9 @@ import {
   readRangeChoice,
   resolveRange,
   shiftRange,
+  stepRange,
 } from './reflectData';
-import type { CategoryMeta, GroupMeta } from './reflectData';
+import type { CategoryMeta, GroupMeta, RangeChoice } from './reflectData';
 
 const categories = new Map<string, CategoryMeta>([
   ['food', { id: 'food', name: 'Food', group: 'g1', isIncome: false }],
@@ -242,6 +243,21 @@ describe('range choice', () => {
     expect(resolveRange({ preset: 'latest-3' }, '2026-12', '2025-01')).toEqual({
       start: '2026-10',
       end: '2026-12',
+    });
+  });
+
+  it('steps forward past this month and back to where it was', () => {
+    const step = (choice: RangeChoice, direction: 1 | -1) =>
+      stepRange(choice, direction, '2026-12', '2024-01');
+    const autumn = { start: '2026-09', end: '2026-11' };
+    const next = step(autumn, 1);
+    expect(resolveRange(next, '2026-12', '2024-01')).toEqual({
+      start: '2026-12',
+      end: '2026-12',
+    });
+    expect(step(next, -1)).toEqual(autumn);
+    expect(step(step({ preset: 'latest-6' }, -1), 1)).toEqual({
+      preset: 'latest-6',
     });
   });
 

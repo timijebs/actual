@@ -23,13 +23,14 @@ import {
 import type { AccountType } from './accountTypes';
 import { GwPopover } from './GwPopover';
 import { HoldingsButton } from './Holdings';
-import { readLoanSettings, simulate } from './loanPlan';
+import { firstPaymentMonth, readLoanSettings, simulate } from './loanPlan';
 import type { LoanRun, LoanSettings } from './loanPlan';
 import { PayInNPlansButton } from './PayInN';
 import { ChevronDownIcon } from './PlanTable';
 import { Divider, Line } from './SideCards';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw } from './tokens';
+import { formatIn, useFx } from './useCurrency';
 import { MonthPicker } from './ViewOptions';
 
 /**
@@ -238,6 +239,22 @@ export const smallButtonClass = css({
   '&:hover': { background: gw.tile, color: gw.text },
 });
 
+/** Amounts of a loan, in the loan's own currency. */
+export function useLoanMoney(accountId: string) {
+  const format = useFormat();
+  const code = useFx().currencyOf(accountId)?.code;
+  return (cents: number, isShort = false) => {
+    if (!code) {
+      return format(cents, isShort ? 'financial-no-decimals' : 'financial');
+    }
+    const text = formatIn(
+      isShort ? Math.round(cents / 100) * 100 : cents,
+      code,
+    );
+    return isShort ? text.replace(/[.,]00(?=\D*$)/, '') : text;
+  };
+}
+
 export function LoanPlannerButton({
   account,
   owed,
@@ -318,6 +335,7 @@ function LoanPlanner({
 }) {
   const { t } = useTranslation();
   const format = useFormat();
+  const money = useLoanMoney(account.id);
   const [savedValue, setSavedValue] = useSyncedPref(
     `guapwise-loan-${account.id}`,
   );
@@ -349,7 +367,7 @@ function LoanPlanner({
     ...common,
     extra: settings.extra,
     oneTime: settings.oneTime,
-    oneTimeMonth: settings.oneTimeMonth ?? settings.startMonth,
+    oneTimeMonth: settings.oneTimeMonth,
   });
   const hasExtras = settings.extra > 0 || settings.oneTime > 0;
   const monthName = (month: string | null) =>
@@ -393,7 +411,7 @@ function LoanPlanner({
         <span style={{ fontSize: 14, color: gw.muted }}>
           <PrivacyFilter>
             {t('Still owed: {{amount}}', {
-              amount: format(owed, 'financial'),
+              amount: money(owed),
             })}
           </PrivacyFilter>
         </span>
@@ -506,8 +524,7 @@ function LoanPlanner({
                 label={t('In')}
                 month={
                   settings.oneTimeMonth ??
-                  settings.startMonth ??
-                  monthUtils.addMonths(thisMonth, 1)
+                  firstPaymentMonth(settings.startMonth, thisMonth)
                 }
                 fromYear={Number(thisMonth.slice(0, 4))}
                 toYear={Number(thisMonth.slice(0, 4)) + 40}
@@ -556,6 +573,7 @@ function LoanPlanner({
         {settings.payment > 0 || settings.oneTime > 0 ? (
           <>
             <PayoffChart
+              accountId={account.id}
               base={base}
               plan={hasExtras ? plan : null}
               fromMonth={thisMonth}
@@ -607,22 +625,19 @@ function LoanPlanner({
                     value={
                       base.months == null
                         ? '—'
-                        : format(base.interest - plan.interest, 'financial')
+                        : money(base.interest - plan.interest)
                     }
                   />
                 </div>
               )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <Line
-                label={t('Left to repay')}
-                value={format(owed, 'financial')}
-              />
+              <Line label={t('Left to repay')} value={money(owed)} />
               <Line
                 label={t('Interest on the way')}
                 value={
                   (hasExtras ? plan : base).months == null
                     ? '—'
-                    : format((hasExtras ? plan : base).interest, 'financial')
+                    : money((hasExtras ? plan : base).interest)
                 }
               />
               <Divider />
@@ -631,10 +646,7 @@ function LoanPlanner({
                 value={
                   (hasExtras ? plan : base).months == null
                     ? '—'
-                    : format(
-                        owed + (hasExtras ? plan : base).interest,
-                        'financial',
-                      )
+                    : money(owed + (hasExtras ? plan : base).interest)
                 }
                 isBold
               />
@@ -747,13 +759,15 @@ export function PayoffChart({
   base,
   plan,
   fromMonth,
+  accountId,
 }: {
+  accountId: string;
   base: LoanRun;
   plan: LoanRun | null;
   fromMonth: string;
 }) {
   const { t } = useTranslation();
-  const format = useFormat();
+  const money = useLoanMoney(accountId);
   const runs = plan ? [base, plan] : [base];
   // Never-ending runs are drawn for 10 years, so the chart stays readable.
   const length = Math.min(
@@ -807,7 +821,7 @@ export function PayoffChart({
               fontSize="11"
               fill={gw.muted}
             >
-              {format(Math.round(top * share), 'financial-no-decimals')}
+              {money(Math.round(top * share), true)}
             </text>
           </g>
         ))}

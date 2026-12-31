@@ -86,23 +86,16 @@ export function targetDueDays(target: GwTarget, month: string): string[] {
  * already on the calendar.
  */
 function hasMatchingBill(
-  chipsByDay: Map<string, CalendarChip[]>,
+  bills: ReadonlyArray<{ date: string; amount: number }>,
   date: string,
   amount: number,
 ) {
-  for (const [day, chips] of chipsByDay) {
-    if (Math.abs(monthUtils.differenceInCalendarDays(day, date)) > 7) continue;
-    const close = Math.max(100, Math.abs(amount) * 0.05);
-    if (
-      chips.some(
-        chip =>
-          chip.kind === 'bill' && Math.abs(-chip.amount - amount) <= close,
-      )
-    ) {
-      return true;
-    }
-  }
-  return false;
+  const close = Math.max(100, Math.abs(amount) * 0.05);
+  return bills.some(
+    bill =>
+      Math.abs(monthUtils.differenceInCalendarDays(bill.date, date)) <= 7 &&
+      Math.abs(-bill.amount - amount) <= close,
+  );
 }
 
 /** The outlook's balances at the end of `date`, if it covers that day. */
@@ -156,8 +149,10 @@ export function buildCalendar({
     chipsByDay.set(date, list);
   };
 
+  // Bills of other months too: a target due on the 31st can save for a bill
+  // on the 1st.
+  const bills: Array<{ date: string; amount: number }> = [];
   for (const row of outlook.rows) {
-    if (monthUtils.monthFromDate(row.date) !== month) continue;
     // Moves of one schedule on one day, added up: a transfer between two
     // chosen accounts comes to zero.
     const bySchedule = new Map<
@@ -186,6 +181,8 @@ export function buildCalendar({
     });
     for (const [key, move] of bySchedule) {
       if (move.amount === 0) continue;
+      if (move.amount < 0) bills.push({ date: row.date, amount: move.amount });
+      if (monthUtils.monthFromDate(row.date) !== month) continue;
       add(row.date, {
         key: `${row.date}-${key}`,
         kind: move.amount < 0 ? 'bill' : 'income',
@@ -200,7 +197,7 @@ export function buildCalendar({
     const target = targetForMonth(category.targets, month);
     if (!target) continue;
     for (const date of targetDueDays(target, month)) {
-      if (hasMatchingBill(chipsByDay, date, target.amount)) continue;
+      if (hasMatchingBill(bills, date, target.amount)) continue;
       add(date, {
         key: `${date}-target-${category.categoryId}`,
         kind: 'target',

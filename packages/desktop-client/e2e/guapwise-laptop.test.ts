@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
@@ -88,6 +90,36 @@ test.describe('with a budget', () => {
     await page.getByRole('button', { name: 'Next month' }).click();
     await expect(available('Trips')).toHaveText('180.00');
     await expect(assigned('Trips')).toHaveText('0.00');
+  });
+
+  test('a saved copy opened on another device has the same numbers', async ({
+    browser,
+  }) => {
+    await assign('Trips', '180');
+    await expect(unassigned()).toContainText('1,800.00');
+    await page.goto('/settings/general');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export data' }).click();
+    const copy = readFileSync(await (await download).path());
+    await page.close();
+
+    ({ page, problems } = await openApp(browser, 'laptop'));
+    await page.getByRole('button', { name: 'Bring my budget over' }).click();
+    await page
+      .getByRole('button', { name: /A zip saved from GuapWise/ })
+      .click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: /^Select file/ }).click();
+    await (
+      await chooser
+    ).setFiles({ name: 'copy.zip', mimeType: 'application/zip', buffer: copy });
+
+    await expect(available('Trips')).toHaveText('180.00', { timeout: 30_000 });
+    await expect(available('Groceries')).toHaveText('269.50');
+    await expect(available('Fun')).toHaveText('-45.25');
+    await expect(unassigned()).toContainText('1,800.00');
+    await goTo('All accounts');
+    await expect(new AccountPage(page).accountBalance).toHaveText('2,904.25');
   });
 
   test('covering overspending from another category', async () => {

@@ -108,6 +108,7 @@ export async function getOutlook(
   for (const scheduleId of getScheduleLinks()) {
     toSkip.set(scheduleId, (toSkip.get(scheduleId) ?? 0) + 1);
   }
+  const skipped = new Set<object>();
   const adjustments: Array<{
     accountId: string;
     date: string;
@@ -121,6 +122,7 @@ export async function getOutlook(
       const left = toSkip.get(move.scheduleId) ?? 0;
       if (left > 0 && move.amount > 0 && !move.isTransfer) {
         toSkip.set(move.scheduleId, left - 1);
+        skipped.add(move);
         adjustments.push({
           accountId: point.accountId,
           date: point.date,
@@ -172,7 +174,7 @@ export async function getOutlook(
         account.firstBelowZero = date;
       }
       for (const move of point.transactions) {
-        if (move.isTransfer && move.amount === 0) {
+        if (skipped.has(move) || (move.isTransfer && move.amount === 0)) {
           continue;
         }
         moves.push({
@@ -191,9 +193,11 @@ export async function getOutlook(
         });
       }
     }
+    // A bill and money coming in can cancel out: still a day to show
     const changed =
       date === dates[0] ||
       date === dates[dates.length - 1] ||
+      moves.length > 0 ||
       Object.keys(balances).some(id => balances[id] !== previous[id]);
     if (changed) {
       rows.push({ date, balances, moves });

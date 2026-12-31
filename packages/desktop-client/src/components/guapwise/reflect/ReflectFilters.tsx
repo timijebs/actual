@@ -12,7 +12,7 @@ import { css } from '@emotion/css';
 import { splitEmoji } from '#components/guapwise/planUtils';
 import { gw } from '#components/guapwise/tokens';
 
-import { matchRange, REFLECT_RANGES, shiftRange } from './reflectData';
+import { matchRange, REFLECT_RANGES, stepRange } from './reflectData';
 import type { RangeChoice, ReflectRange } from './reflectData';
 import { FilterButton, MenuRow } from './ReflectParts';
 
@@ -42,12 +42,15 @@ export function rangeText(start: string, end: string) {
  * length; the label opens the presets.
  */
 export function DateStepper({
+  choice,
   start,
   end,
   currentMonth,
   earliestMonth,
   onChange,
 }: {
+  choice: RangeChoice;
+  /** The months the choice covers now. */
   start: string;
   end: string;
   currentMonth: string;
@@ -57,12 +60,14 @@ export function DateStepper({
 }) {
   const { t } = useTranslation();
   const labels = useRangeLabels();
-  const preset = matchRange(start, end, currentMonth, earliestMonth);
-  const step = (direction: 1 | -1) => {
-    const next = shiftRange(start, end, direction);
-    const match = matchRange(next.start, next.end, currentMonth, earliestMonth);
-    onChange(match ? { preset: match } : next);
-  };
+  // In December "This year" and "Latest 12 months" are the same months: tick
+  // the one that was picked.
+  const preset =
+    'preset' in choice
+      ? choice.preset
+      : matchRange(start, end, currentMonth, earliestMonth);
+  const step = (direction: 1 | -1) =>
+    onChange(stepRange(choice, direction, currentMonth, earliestMonth));
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>

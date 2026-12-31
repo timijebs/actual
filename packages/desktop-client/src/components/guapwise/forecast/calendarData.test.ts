@@ -157,6 +157,37 @@ describe('buildCalendar', () => {
     expect(day('2026-12-01').isPast).toBe(true);
   });
 
+  it('knows a target saves for a bill early next month', () => {
+    const next = outlook();
+    next.rows.push({
+      date: '2027-01-01',
+      balances: { a: -4000, b: -2000, e: 150000 },
+      moves: [
+        { name: 'Rent', amount: -42000, accountId: 'a', scheduleId: 's3' },
+      ],
+    });
+    const chipsOf = (amount: number) =>
+      buildCalendar({
+        outlook: next,
+        month: '2026-12',
+        accountIds: null,
+        targets: [
+          {
+            categoryId: 'c1',
+            name: 'Rent',
+            targets: [
+              { cadence: 'monthly', amount, mode: 'set-aside', day: 30 },
+            ],
+          },
+        ],
+        today: '2026-12-19',
+      })
+        .flat()
+        .find(day => day.date === '2026-12-30')!.chips;
+    expect(chipsOf(42000)).toEqual([]);
+    expect(chipsOf(30000)).toMatchObject([{ kind: 'target' }]);
+  });
+
   it('keeps a transfer that leaves the chosen accounts', () => {
     const days = buildCalendar({
       outlook: outlook(),

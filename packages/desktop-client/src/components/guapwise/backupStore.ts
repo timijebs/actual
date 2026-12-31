@@ -9,6 +9,8 @@ export type BackupState = {
   folderName: string | null;
   /** When the last copy was saved, by budget (milliseconds). */
   lastCopyAt: Record<string, number>;
+  /** The file each budget wrote last in the folder. */
+  lastFile: Record<string, string>;
   /** When this device first opened each budget. */
   firstSeenAt: Record<string, number>;
   /** When "Later" was last pressed on the reminder. */
@@ -21,18 +23,25 @@ const KEY = 'guapwise-backup';
 const EMPTY: BackupState = {
   folderName: null,
   lastCopyAt: {},
+  lastFile: {},
   firstSeenAt: {},
   remindersOff: false,
 };
 
-function numbers(value: unknown): Record<string, number> {
+function entriesOf<T>(
+  value: unknown,
+  fits: (item: unknown) => item is T,
+): Record<string, T> {
   if (typeof value !== 'object' || value === null) return {};
   return Object.fromEntries(
-    Object.entries(value).filter(
-      (entry): entry is [string, number] => typeof entry[1] === 'number',
+    Object.entries(value).filter((entry): entry is [string, T] =>
+      fits(entry[1]),
     ),
   );
 }
+
+const isNumber = (item: unknown) => typeof item === 'number';
+const isText = (item: unknown) => typeof item === 'string';
 
 /** Reads what was saved, forgiving anything that does not look right. */
 export function parseBackupState(raw: string | null): BackupState {
@@ -44,8 +53,9 @@ export function parseBackupState(raw: string | null): BackupState {
     return {
       folderName:
         typeof saved.folderName === 'string' ? saved.folderName : null,
-      lastCopyAt: numbers(saved.lastCopyAt),
-      firstSeenAt: numbers(saved.firstSeenAt),
+      lastCopyAt: entriesOf(saved.lastCopyAt, isNumber),
+      lastFile: entriesOf(saved.lastFile, isText),
+      firstSeenAt: entriesOf(saved.firstSeenAt, isNumber),
       snoozedAt:
         typeof saved.snoozedAt === 'number' ? saved.snoozedAt : undefined,
       remindersOff: saved.remindersOff === true,

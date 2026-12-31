@@ -1,5 +1,6 @@
 import {
   keptSummary,
+  movedAndStillThere,
   onlyCategoryFor,
   readAccountIds,
   serializeAccountIds,
@@ -51,5 +52,21 @@ describe('category accounts', () => {
     expect(
       keptSummary({ available: 0, moved: 100000, balances: [110000] }).gap,
     ).toBe(-10000);
+  });
+
+  test('money that repaid a loan is no longer set aside', () => {
+    const moved = [
+      { date: '2027-03-01', amount: 20000 },
+      { date: '2027-01-01', amount: 100000 },
+    ];
+    expect(movedAndStillThere(moved, [])).toBe(120000);
+    expect(
+      movedAndStillThere(moved, [{ date: '2027-03-01', amount: 50000 }]),
+    ).toBe(70000);
+    // The account held more than the category had put in: that part was not
+    // the category's, and what it moves in later counts in full.
+    expect(
+      movedAndStillThere(moved, [{ date: '2027-02-01', amount: 150000 }]),
+    ).toBe(20000);
   });
 });

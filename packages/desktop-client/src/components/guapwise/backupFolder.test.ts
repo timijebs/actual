@@ -3,6 +3,7 @@ import {
   COPY_EVERY_MS,
   copyFileName,
   dayOf,
+  freeCopyName,
   isCopyDue,
   KEEP_COPIES,
   REMIND_AFTER_MS,
@@ -28,6 +29,38 @@ describe('copy file names', () => {
     expect(safeBudgetName('')).toBe('budget');
     expect(safeBudgetName(undefined)).toBe('budget');
     expect(safeBudgetName('x'.repeat(100))).toHaveLength(60);
+  });
+});
+
+describe("the name of today's copy", () => {
+  const today = new Date(2027, 0, 5);
+  const first = 'GuapWise-Home-2027-01-05.zip';
+  const second = 'GuapWise-Home-2027-01-05 (2).zip';
+
+  it('replaces the file this budget wrote itself', () => {
+    expect(freeCopyName('Home', today, [first], first)).toBe(first);
+    expect(freeCopyName('Home', today, [first, second], second)).toBe(second);
+  });
+
+  it('never takes a file of today from another budget of that name', () => {
+    expect(freeCopyName('Home', today, [], undefined)).toBe(first);
+    expect(freeCopyName('Home', today, [first], undefined)).toBe(second);
+    expect(
+      freeCopyName(
+        'home',
+        today,
+        [first, second],
+        'GuapWise-home-2027-01-04.zip',
+      ),
+    ).toBe('GuapWise-home-2027-01-05 (3).zip');
+  });
+
+  it('is tidied away like the others', () => {
+    const old = 'GuapWise-Home-2027-01-04 (2).zip';
+    expect(copiesToRemove([old, first, second], 'Home', 1)).toEqual([
+      second,
+      old,
+    ]);
   });
 });
 
