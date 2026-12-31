@@ -24,6 +24,7 @@ import type {
 
 import { Modal } from '#components/common/Modal';
 import { Checkbox } from '#components/forms';
+import { phoneFieldsClass } from '#components/guapwise/phone/phoneFields';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useLocale } from '#hooks/useLocale';
 import { getRecurringDescription } from '#util/schedule';
@@ -424,7 +425,14 @@ function RecurringScheduleTooltip({
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 5,
+        }}
+      >
         <label htmlFor="start">
           <Trans>From</Trans>
         </label>
@@ -637,8 +645,14 @@ export function RecurringSchedulePicker({
           name="recurring-schedule-picker"
           isOpen={isOpen}
           onClose={() => setIsOpen(false)}
+          presentation="sheet"
         >
-          {tooltip}
+          <div
+            className={phoneFieldsClass}
+            style={{ padding: '4px 16px 16px' }}
+          >
+            {tooltip}
+          </div>
         </Modal>
       ) : (
         <Popover

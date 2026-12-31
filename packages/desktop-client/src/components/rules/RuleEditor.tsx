@@ -46,6 +46,14 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { TagMultiAutocomplete } from '#components/autocomplete/TagMultiAutocomplete';
 import { FinancialText } from '#components/FinancialText';
+import { PaymentPicks } from '#components/guapwise/phone/PaymentPicks';
+import { phoneFieldsClass } from '#components/guapwise/phone/phoneFields';
+import {
+  SectionLabel,
+  Segments,
+  WideButton,
+} from '#components/guapwise/phone/ui';
+import { gw } from '#components/guapwise/tokens';
 import { StatusBadge } from '#components/schedules/StatusBadge';
 import { SimpleTransactionsTable } from '#components/transactions/SimpleTransactionsTable';
 import { BetweenAmountInput } from '#components/util/AmountInput';
@@ -82,22 +90,13 @@ const narrowMethodSelectStyle: CSSProperties = {
   maxWidth: 'max-content',
 };
 
-// Minimum width of the transactions table on narrow screens, mirroring the
-// select, date and amount cell widths in SimpleTransactionsTable plus 200px per
-// flexible column. Fields the table does not render (e.g. `cleared`) are
-// ignored.
-const flexibleTableFields = [
-  'imported_payee',
-  'payee',
-  'category',
-  'account',
-  'notes',
-];
-
-function getNarrowTableMinWidth(fields: string[]) {
-  const flexCount = fields.filter(f => flexibleTableFields.includes(f)).length;
-  return 20 + 100 + 75 + flexCount * 200;
-}
+const phoneEditorStyle: CSSProperties = {
+  ...styles.editorPill,
+  padding: '8px 10px 10px 14px',
+  borderRadius: 18,
+  backgroundColor: gw.surface,
+  color: gw.text,
+};
 
 function updateValue(array, value, update) {
   return array.map(v => (v === value ? update() : v));
@@ -1420,44 +1419,101 @@ export function RuleEditor({
   // Enable editing existing split rules even if the feature has since been disabled.
   const showSplitButton = actionSplits.length > 0;
 
+  // GuapWise: on a phone the whole form scrolls, in the phone's own cards
+  const editorStyle = isNarrowWidth ? phoneEditorStyle : styles.editorPill;
+  const side = isNarrowWidth ? 16 : 20;
+
   return (
-    <View style={style}>
+    <View
+      className={isNarrowWidth ? phoneFieldsClass : undefined}
+      style={{ ...style, ...(isNarrowWidth && { overflow: 'auto' }) }}
+    >
       <View
         style={{
           flexDirection: 'row',
+          flexShrink: 0,
           alignItems: 'center',
           marginBottom: 15,
-          padding: '0 20px',
+          padding: `0 ${side}px`,
         }}
       >
-        <Text style={{ marginRight: 15 }}>
-          <Trans>Stage of rule:</Trans>
-        </Text>
-
-        <SpaceBetween gap={5} style={{ alignItems: 'center' }}>
-          <StageButton
-            selected={stage === 'pre'}
-            onSelect={() => onChangeStage('pre')}
+        {isNarrowWidth ? (
+          <div
+            style={{
+              flex: '1 0 100%',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
           >
-            <Trans>Pre</Trans>
-          </StageButton>
-          <StageButton
-            selected={stage === null}
-            onSelect={() => onChangeStage(null)}
-          >
-            <Trans>Default</Trans>
-          </StageButton>
-          <StageButton
-            selected={stage === 'post'}
-            onSelect={() => onChangeStage('post')}
-          >
-            <Trans>Post</Trans>
-          </StageButton>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                minHeight: 44,
+              }}
+            >
+              <SectionLabel>
+                <Trans>Among your rules, it runs</Trans>
+              </SectionLabel>
+              {canUseSimple && (
+                <Button
+                  variant="bare"
+                  style={{ color: theme.pageTextLink }}
+                  onPress={() => onUseSimple(currentRule)}
+                >
+                  <Trans>Simple form</Trans>
+                </Button>
+              )}
+            </div>
+            <div style={{ display: 'flex' }}>
+              <Segments
+                label={t('When the rule runs')}
+                options={[
+                  ['pre', t('First')],
+                  ['default', t('Normal')],
+                  ['post', t('Last')],
+                ]}
+                value={stage ?? 'default'}
+                onChange={value =>
+                  onChangeStage(value === 'default' ? null : value)
+                }
+              />
+            </div>
+          </div>
+        ) : (
+          <>
+            <Text style={{ marginRight: 15 }}>
+              <Trans>Stage of rule:</Trans>
+            </Text>
 
-          <StageInfo />
-        </SpaceBetween>
+            <SpaceBetween gap={5} style={{ alignItems: 'center' }}>
+              <StageButton
+                selected={stage === 'pre'}
+                onSelect={() => onChangeStage('pre')}
+              >
+                <Trans>Pre</Trans>
+              </StageButton>
+              <StageButton
+                selected={stage === null}
+                onSelect={() => onChangeStage(null)}
+              >
+                <Trans>Default</Trans>
+              </StageButton>
+              <StageButton
+                selected={stage === 'post'}
+                onSelect={() => onChangeStage('post')}
+              >
+                <Trans>Post</Trans>
+              </StageButton>
 
-        {canUseSimple && (
+              <StageInfo />
+            </SpaceBetween>
+          </>
+        )}
+
+        {canUseSimple && !isNarrowWidth && (
           <Button
             variant="bare"
             style={{ marginLeft: 'auto', color: theme.pageTextLink }}
@@ -1471,13 +1527,17 @@ export function RuleEditor({
       <View
         innerRef={scrollableEl}
         style={{
-          borderBottom: '1px solid ' + theme.tableBorder,
-          padding: '0 20px 20px 20px',
-          overflow: 'auto',
-          maxHeight: 'calc(100% - 300px)',
-          minHeight: 100,
+          padding: `0 ${side}px 20px`,
           position: 'relative',
           zIndex: 2,
+          ...(isNarrowWidth
+            ? { flexShrink: 0 }
+            : {
+                borderBottom: '1px solid ' + theme.tableBorder,
+                overflow: 'auto',
+                maxHeight: 'calc(100% - 300px)',
+                minHeight: 100,
+              }),
         }}
       >
         <View style={{ flexShrink: 0 }}>
@@ -1502,7 +1562,7 @@ export function RuleEditor({
             <ConditionsList
               conditionsOp={conditionsOp}
               conditions={conditions}
-              editorStyle={styles.editorPill}
+              editorStyle={editorStyle}
               isSchedule={isSchedule}
               onChangeConditions={conds => setConditions(conds)}
             />
@@ -1585,7 +1645,7 @@ export function RuleEditor({
                       <View key={actionIndex} style={{ width: '100%' }}>
                         <ActionEditor
                           action={action}
-                          editorStyle={styles.editorPill}
+                          editorStyle={editorStyle}
                           onChange={(name, value, extraOptions) =>
                             onChangeAction(action, name, value, extraOptions)
                           }
@@ -1629,8 +1689,8 @@ export function RuleEditor({
       <SelectedProvider instance={selectedInst}>
         <View
           style={{
-            padding: '20px',
-            flex: 1,
+            padding: side,
+            flex: isNarrowWidth ? 'none' : 1,
             position: 'relative',
             zIndex: 1,
           }}
@@ -1656,50 +1716,76 @@ export function RuleEditor({
             </Button>
           </SpaceBetween>
 
-          <View
-            style={{
-              flex: 1,
-              ...(isNarrowWidth && {
-                ...styles.horizontalScrollbar,
-                overflowX: 'auto',
-              }),
-            }}
-          >
-            {/* @ts-expect-error fix this */}
-            <SimpleTransactionsTable
-              transactions={transactions}
-              fields={transactionFields}
+          {isNarrowWidth ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <PaymentPicks
+                transactions={transactions}
+                selected={selectedInst}
+                empty={t('No payment fits these conditions.')}
+              />
+            </div>
+          ) : (
+            <View style={{ flex: 1 }}>
+              {/* @ts-expect-error fix this */}
+              <SimpleTransactionsTable
+                transactions={transactions}
+                fields={transactionFields}
+                style={{
+                  border: '1px solid ' + theme.tableBorder,
+                  borderRadius: '6px 6px 0 0',
+                }}
+              />
+            </View>
+          )}
+
+          {isNarrowWidth ? (
+            <div
               style={{
-                border: '1px solid ' + theme.tableBorder,
-                borderRadius: '6px 6px 0 0',
-                ...(isNarrowWidth && {
-                  minWidth: getNarrowTableMinWidth(transactionFields),
-                }),
+                position: 'sticky',
+                bottom: 0,
+                zIndex: 3,
+                display: 'flex',
+                gap: 10,
+                margin: '12px -16px -16px',
+                padding: '10px 16px calc(12px + env(safe-area-inset-bottom))',
+                background: gw.page,
               }}
-            />
-          </View>
-
-          <SpaceBetween
-            style={{
-              marginTop: 20,
-              justifyContent: onDelete ? 'space-between' : 'flex-end',
-            }}
-          >
-            {onDelete && (
-              <Button onPress={onDelete}>
-                <Trans>Delete</Trans>
-              </Button>
-            )}
-
-            <SpaceBetween>
-              <Button onPress={onCancel}>
+            >
+              {onDelete && (
+                <WideButton onClick={onDelete} style={{ color: gw.red }}>
+                  <Trans>Delete</Trans>
+                </WideButton>
+              )}
+              <WideButton onClick={onCancel}>
                 <Trans>Cancel</Trans>
-              </Button>
-              <Button variant="primary" onPress={onSave}>
+              </WideButton>
+              <WideButton isPrimary onClick={() => void onSave()}>
                 <Trans>Save</Trans>
-              </Button>
+              </WideButton>
+            </div>
+          ) : (
+            <SpaceBetween
+              style={{
+                marginTop: 20,
+                justifyContent: onDelete ? 'space-between' : 'flex-end',
+              }}
+            >
+              {onDelete && (
+                <Button onPress={onDelete}>
+                  <Trans>Delete</Trans>
+                </Button>
+              )}
+
+              <SpaceBetween>
+                <Button onPress={onCancel}>
+                  <Trans>Cancel</Trans>
+                </Button>
+                <Button variant="primary" onPress={onSave}>
+                  <Trans>Save</Trans>
+                </Button>
+              </SpaceBetween>
             </SpaceBetween>
-          </SpaceBetween>
+          )}
         </View>
       </SelectedProvider>
     </View>

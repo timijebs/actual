@@ -5,6 +5,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { SvgDelete } from '@actual-app/components/icons/v0';
+import { tokens } from '@actual-app/components/tokens';
 import { send } from '@actual-app/core/platform/client/connection';
 import type {
   RulePayments,
@@ -23,6 +24,7 @@ import type { TransObjectLiteral } from '@actual-app/core/types/util';
 import { css } from '@emotion/css';
 
 import { FinancialText } from '#components/FinancialText';
+import { Segments } from '#components/guapwise/phone/ui';
 import { gw } from '#components/guapwise/tokens';
 import { GenericInput } from '#components/util/GenericInput';
 import { useCategories } from '#hooks/useCategories';
@@ -249,28 +251,45 @@ export function SimpleRuleForm({
       }}
     >
       <Section title={t('When a payment comes in')}>
-        <div
-          role="radiogroup"
-          aria-label={t('What to look at')}
-          style={{
-            display: 'flex',
-            padding: 3,
-            borderRadius: 999,
-            background: gw.surfaceRaised,
-            border: `1px solid ${gw.line}`,
-          }}
-        >
-          <Toggle isOn={by === 'payee'} onPress={() => switchTo('payee')}>
-            <Trans>The payee is</Trans>
-          </Toggle>
-          <Toggle isOn={by === 'text'} onPress={() => switchTo('text')}>
-            {isWhole ? (
-              <Trans>The bank's text is</Trans>
-            ) : (
-              <Trans>The bank's text has</Trans>
-            )}
-          </Toggle>
-        </div>
+        {isNarrowWidth ? (
+          <div style={{ display: 'flex' }}>
+            <Segments
+              label={t('What to look at')}
+              options={[
+                ['payee', t('The payee is')],
+                [
+                  'text',
+                  isWhole ? t("The bank's text is") : t("The bank's text has"),
+                ],
+              ]}
+              value={by}
+              onChange={switchTo}
+            />
+          </div>
+        ) : (
+          <div
+            role="radiogroup"
+            aria-label={t('What to look at')}
+            style={{
+              display: 'flex',
+              padding: 3,
+              borderRadius: 999,
+              background: gw.surfaceRaised,
+              border: `1px solid ${gw.line}`,
+            }}
+          >
+            <Toggle isOn={by === 'payee'} onPress={() => switchTo('payee')}>
+              <Trans>The payee is</Trans>
+            </Toggle>
+            <Toggle isOn={by === 'text'} onPress={() => switchTo('text')}>
+              {isWhole ? (
+                <Trans>The bank's text is</Trans>
+              ) : (
+                <Trans>The bank's text has</Trans>
+              )}
+            </Toggle>
+          </div>
+        )}
 
         {by === 'payee' ? (
           <div
@@ -572,7 +591,13 @@ export function SimpleRuleForm({
           </LinkButton>
         )}
         <div style={{ flex: 1 }} />
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div
+          style={{
+            display: 'flex',
+            gap: 10,
+            ...(isNarrowWidth && { flexBasis: '100%' }),
+          }}
+        >
           <Button onPress={onCancel} style={buttonStyle(isNarrowWidth)}>
             <Trans>Cancel</Trans>
           </Button>
@@ -606,7 +631,7 @@ function PaymentList({
   return (
     <div
       style={{
-        borderRadius: 12,
+        borderRadius: 14,
         border: `1px solid ${gw.line}`,
         background: gw.surfaceRaised,
         overflow: 'hidden',
@@ -660,6 +685,8 @@ function PaymentList({
   );
 }
 
+const PHONE = `@media (max-width: ${tokens.breakpoint_small})`;
+
 const cutClass = css({
   minWidth: 0,
   overflow: 'hidden',
@@ -681,6 +708,7 @@ const inputClass = css({
   fontSize: 16,
   colorScheme: 'dark',
   '&::placeholder': { color: gw.muted },
+  [PHONE]: { minHeight: 48, borderRadius: 14, borderColor: 'transparent' },
 });
 
 /** The app's own pickers, as tall and round as the other fields here. */
@@ -694,12 +722,13 @@ const fieldClass = css({
     border: `1px solid ${gw.line}`,
     background: gw.surfaceRaised,
     fontSize: 16,
+    [PHONE]: { minHeight: 48, borderRadius: 14, borderColor: 'transparent' },
   },
 });
 
 function buttonStyle(isNarrowWidth: boolean): CSSProperties {
   return isNarrowWidth
-    ? { minHeight: 44, padding: '0 20px', fontSize: 15 }
+    ? { minHeight: 50, flex: 1, borderRadius: 16, fontSize: 16 }
     : { minHeight: 34, padding: '0 18px' };
 }
 

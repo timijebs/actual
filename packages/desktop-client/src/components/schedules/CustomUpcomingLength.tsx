@@ -31,8 +31,13 @@ export function CustomUpcomingLength({
   const [unit, setUnit] = useState(timePeriod[1] ?? 'day');
 
   useEffect(() => {
-    onChange(`${numValue}-${unit}`);
-  }, [numValue, onChange, unit]);
+    // Only what changed: a form that draws itself again on each answer would
+    // otherwise go round for ever
+    const value = `${numValue}-${unit}`;
+    if (value !== tempValue) {
+      onChange(value);
+    }
+  }, [numValue, onChange, tempValue, unit]);
 
   return (
     <div
@@ -43,7 +48,7 @@ export function CustomUpcomingLength({
         style={{ width: 40 }}
         type="number"
         min={1}
-        onChangeValue={value => setNumValue(parseInt(value))}
+        onChangeValue={value => setNumValue(Number.parseInt(value, 10) || 1)}
         defaultValue={numValue || 1}
       />
       <Select

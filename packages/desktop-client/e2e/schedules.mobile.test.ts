@@ -78,7 +78,7 @@ test.describe('Mobile Schedules', () => {
 
     // Wait for the edit page to load
     await expect(
-      page.getByRole('heading', { name: 'Edit Schedule' }),
+      page.getByRole('heading', { name: 'Edit bill' }),
     ).toBeVisible();
 
     // Check that the save button is present

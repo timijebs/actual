@@ -16,10 +16,11 @@ import type {
   ScheduleEntity,
 } from '@actual-app/core/types/models';
 
+import { PhoneBillForm } from '#components/guapwise/phone/PhoneBillForm';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import { MobilePageHeader, Page } from '#components/Page';
 import { updateScheduleConditions } from '#components/schedules/schedule-edit-utils';
-import { ScheduleEditForm } from '#components/schedules/ScheduleEditForm';
+import { normalizeAmountRange } from '#components/util/betweenRange';
 import { useNavigate } from '#hooks/useNavigate';
 import { useScheduleEdit } from '#hooks/useScheduleEdit';
 import { useSelected } from '#hooks/useSelected';
@@ -72,6 +73,20 @@ export function MobileScheduleEditPage() {
       return;
     }
 
+    // GuapWise: Save touched on a form that is still empty
+    if (
+      adding &&
+      !state.fields.name &&
+      !state.fields.payee &&
+      !normalizeAmountRange(state.fields.amount).num1
+    ) {
+      dispatch({
+        type: 'form-error',
+        error: t('Type an amount, or choose who it is paid to.'),
+      });
+      return;
+    }
+
     if (state.fields.name) {
       const { data: sameName } = await aqlQuery(
         q('schedules').filter({ name: state.fields.name }).select('id'),
@@ -79,7 +94,7 @@ export function MobileScheduleEditPage() {
       if (sameName.length > 0 && sameName[0].id !== state.schedule.id) {
         dispatch({
           type: 'form-error',
-          error: t('There is already a schedule with this name'),
+          error: t('There is already a bill with this name.'),
         });
         return;
       }
@@ -123,9 +138,7 @@ export function MobileScheduleEditPage() {
     }
 
     showUndoNotification({
-      message: adding
-        ? t('Schedule created successfully')
-        : t('Schedule saved successfully'),
+      message: t('Bill saved.'),
     });
 
     // Navigate back to schedules list
@@ -160,13 +173,7 @@ export function MobileScheduleEditPage() {
     selectedInst.dispatch({ type: 'select-none' });
   }
 
-  // This is derived from the date
-  const repeats =
-    state.fields.date && typeof state.fields.date !== 'string'
-      ? !!state.fields.date.frequency
-      : false;
-
-  const pageTitle = adding ? t('Create Schedule') : t('Edit Schedule');
+  const pageTitle = adding ? t('New bill') : t('Edit bill');
 
   // Show loading state while fetching schedule
   if (isLoading) {
@@ -174,7 +181,7 @@ export function MobileScheduleEditPage() {
       <Page
         header={
           <MobilePageHeader
-            title={t('Loading...')}
+            title={t('Loading…')}
             leftContent={<MobileBackButton onPress={() => navigate(-1)} />}
           />
         }
@@ -189,7 +196,7 @@ export function MobileScheduleEditPage() {
           }}
         >
           <Text>
-            <Trans>Loading schedule...</Trans>
+            <Trans>Loading…</Trans>
           </Text>
         </View>
       </Page>
@@ -201,7 +208,7 @@ export function MobileScheduleEditPage() {
       <Page
         header={
           <MobilePageHeader
-            title={t('Schedule not found')}
+            title={t('This bill is gone')}
             leftContent={
               <MobileBackButton onPress={() => navigate('/schedules')} />
             }
@@ -218,7 +225,7 @@ export function MobileScheduleEditPage() {
           }}
         >
           <Text>
-            <Trans>Schedule not found</Trans>
+            <Trans>It may have been deleted on another device.</Trans>
           </Text>
         </View>
       </Page>
@@ -240,15 +247,30 @@ export function MobileScheduleEditPage() {
             paddingRight: styles.mobileEditingPadding,
             paddingTop: 10,
             paddingBottom: 'calc(10px + env(safe-area-inset-bottom))',
-            backgroundColor: theme.tableHeaderBackground,
-            borderTopWidth: 1,
-            borderColor: theme.tableBorder,
+            backgroundColor: theme.mobilePageBackground,
           }}
         >
+          {state.error && (
+            <Text
+              role="alert"
+              style={{
+                color: theme.errorText,
+                textAlign: 'center',
+                marginBottom: 10,
+              }}
+            >
+              {state.error}
+            </Text>
+          )}
           <Button
             variant="primary"
             onPress={onSave}
-            style={{ height: 50, borderRadius: 16 }}
+            style={{
+              height: 50,
+              borderRadius: 16,
+              fontSize: 16,
+              fontWeight: 600,
+            }}
           >
             <Trans>Save</Trans>
           </Button>
@@ -256,19 +278,17 @@ export function MobileScheduleEditPage() {
       }
       padding={0}
     >
-      <ScheduleEditForm
+      <PhoneBillForm
         fields={state.fields}
         dispatch={dispatch}
         upcomingDates={state.upcomingDates}
-        repeats={repeats}
         schedule={schedule}
         adding={adding}
         isCustom={state.isCustom ?? false}
         onEditRule={onEditRule}
         transactions={state.transactions}
         transactionsMode={state.transactionsMode}
-        error={state.error}
-        selectedInst={selectedInst}
+        selected={selectedInst}
         onSwitchTransactions={onSwitchTransactions}
         onLinkTransactions={onLinkTransactions}
         onUnlinkTransactions={onUnlinkTransactions}

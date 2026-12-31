@@ -151,8 +151,8 @@ export function MobileRuleEditPage() {
   const pageTitle = location.state?.rule
     ? t('Rule')
     : isEditing
-      ? t('Edit Rule')
-      : t('Create Rule');
+      ? t('Edit rule')
+      : t('New rule');
 
   // Show loading state while fetching rule
   if (isLoading) {

@@ -11,8 +11,8 @@ import type {
 import { v4 as uuidv4 } from 'uuid';
 
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
+import { FieldRow } from '#components/guapwise/phone/FormRows';
 import { PhoneIcon } from '#components/guapwise/phone/icons';
-import type { PhoneIconName } from '#components/guapwise/phone/icons';
 import {
   Keypad,
   KeypadAmount,
@@ -33,7 +33,6 @@ import {
   PhoneCard,
   PhoneChip,
   phoneRowClass,
-  pressable,
   Segments,
   WideButton,
 } from '#components/guapwise/phone/ui';
@@ -512,57 +511,6 @@ function LeftAfter({
             name: label,
           })}
     </Money>
-  );
-}
-
-function FieldRow({
-  icon,
-  emoji,
-  label,
-  value,
-  placeholder,
-  onPress,
-}: {
-  icon: PhoneIconName;
-  emoji?: string | null;
-  label: string;
-  value?: string;
-  placeholder?: string;
-  onPress: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onPress}
-      className={`${pressable} ${phoneRowClass}`}
-      style={{ minHeight: 50, padding: '4px 0' }}
-    >
-      <span
-        aria-hidden="true"
-        style={{ width: 20, textAlign: 'center', color: gw.muted }}
-      >
-        {emoji ?? <PhoneIcon name={icon} size={19} />}
-      </span>
-      <span style={{ color: gw.muted, fontSize: 15 }}>{label}</span>{' '}
-      <span
-        style={{
-          flex: 1,
-          minWidth: 0,
-          textAlign: 'right',
-          fontSize: 16,
-          fontWeight: value ? 600 : 400,
-          color: value ? gw.text : gw.muted,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {value || placeholder}
-      </span>
-      <span style={{ color: gw.muted }}>
-        <PhoneIcon name="right" size={16} />
-      </span>
-    </button>
   );
 }
 

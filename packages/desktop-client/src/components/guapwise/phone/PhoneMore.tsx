@@ -14,6 +14,7 @@ import { useNavigate } from '#hooks/useNavigate';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useDispatch } from '#redux';
 
+import { Switch } from './FormRows';
 import {
   LinkRow,
   PAGE_SIDE,
@@ -144,35 +145,5 @@ export function PhoneMore() {
         </PhoneCard>
       </div>
     </Page>
-  );
-}
-
-function Switch({ isOn }: { isOn: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      style={{
-        position: 'relative',
-        width: 48,
-        height: 28,
-        flexShrink: 0,
-        borderRadius: 999,
-        background: isOn ? gw.gold : gw.tile,
-        transition: 'background 150ms',
-      }}
-    >
-      <span
-        style={{
-          position: 'absolute',
-          top: 4,
-          left: isOn ? 24 : 4,
-          width: 20,
-          height: 20,
-          borderRadius: 999,
-          background: isOn ? gw.onGold : gw.white,
-          transition: 'left 150ms',
-        }}
-      />
-    </span>
   );
 }
