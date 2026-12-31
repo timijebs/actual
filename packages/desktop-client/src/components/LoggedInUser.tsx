@@ -26,9 +26,15 @@ import { getUserData, signOut } from '#users/usersSlice';
 
 import { iconTileClass } from './guapwise/IconTile';
 import { PhoneIcon } from './guapwise/phone/icons';
+import { useSharedServer } from './guapwise/sync/sharedServer';
+import { useOpenSync } from './guapwise/sync/SyncSettings';
 import { gw } from './guapwise/tokens';
 import { PrivacyFilter } from './PrivacyFilter';
-import { useMultiuserEnabled, useServerURL } from './ServerContext';
+import {
+  useIsSharedServer,
+  useMultiuserEnabled,
+  useServerURL,
+} from './ServerContext';
 
 type LoggedInUserProps = {
   /** Just an icon, for the row of icons at the top of each screen. */
@@ -49,6 +55,9 @@ export function LoggedInUser({
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const serverUrl = useServerURL();
+  const isShared = useIsSharedServer();
+  const sharedServer = useSharedServer();
+  const openSync = useOpenSync();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [budgetId] = useMetadataPref('id');
   const [cloudFileId] = useMetadataPref('cloudFileId');
@@ -102,6 +111,15 @@ export function LoggedInUser({
         await onCloseBudget();
         void navigate('/login');
         break;
+      case 'shared-sign-in':
+        openSync();
+        break;
+      case 'shared-sign-out':
+        openSync('sign-out');
+        break;
+      case 'shared-settings':
+        void navigate('/settings/general');
+        break;
       case 'user-access':
         void navigate('/user-access');
         break;
@@ -124,6 +142,32 @@ export function LoggedInUser({
   };
 
   function getServerStatus() {
+    if (isShared) {
+      return userData?.offline
+        ? {
+            message: t('No connection'),
+            tooltip: (
+              <Trans>
+                Changes are saved on this device and go out once you are online
+                again.
+              </Trans>
+            ),
+          }
+        : {
+            message: t('Synced'),
+            tooltip: <Trans>The same budget on all your devices.</Trans>,
+          };
+    }
+
+    if (!serverUrl && sharedServer) {
+      return {
+        message: t('Only on this device'),
+        tooltip: (
+          <Trans>Sign in to see this budget on your phone or laptop too.</Trans>
+        ),
+      };
+    }
+
     if (!serverUrl) {
       return {
         message: t('No server'),
@@ -159,7 +203,7 @@ export function LoggedInUser({
     };
   }
 
-  if (hideIfNoServer && !serverUrl) return null;
+  if (hideIfNoServer && (!serverUrl || isShared)) return null;
 
   if (loading && serverUrl && !isTile) {
     return (
@@ -184,7 +228,22 @@ export function LoggedInUser({
   const getMenuItems = (): (MenuItem | typeof Menu.line)[] => {
     const isAdmin = hasPermission(Permissions.ADMINISTRATOR);
 
+    if (isShared) {
+      return [
+        ...(budgetId
+          ? [{ name: 'shared-settings', text: t('Laptop and phone') }]
+          : []),
+        { name: 'shared-sign-out', text: t('Sign out') },
+      ];
+    }
+
     const baseMenu: (MenuItem | typeof Menu.line)[] = [];
+    if (sharedServer && !serverUrl) {
+      baseMenu.push({
+        name: 'shared-sign-in',
+        text: t('Use it on laptop and phone'),
+      });
+    }
     if (
       serverUrl &&
       !userData?.offline &&
@@ -197,7 +256,11 @@ export function LoggedInUser({
     }
     baseMenu.push({
       name: 'config-server',
-      text: serverUrl ? t('Change server URL') : t('Start using a server'),
+      text: serverUrl
+        ? t('Change server URL')
+        : sharedServer
+          ? t('Use my own server')
+          : t('Start using a server'),
     });
 
     const adminMenu: (MenuItem | typeof Menu.line)[] = [];

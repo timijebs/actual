@@ -5,6 +5,7 @@ import * as encryption from '#server/encryption';
 import { PostError } from '#server/errors';
 import { get, post } from '#server/post';
 import { getServer, isValidBaseURL } from '#server/server-config';
+import type { SharedServerInfo } from '#shared/guapwise-shared-sync';
 import type { OpenIdConfig } from '#types/models';
 
 import { createApiKey, listApiKeys, revokeApiKey } from './api-keys';
@@ -93,6 +94,7 @@ async function needsBootstrap({ url }: { url?: string } = {}) {
         active: boolean;
       }>;
       multiuser: boolean;
+      shared?: SharedServerInfo;
     };
   };
 
@@ -108,6 +110,7 @@ async function needsBootstrap({ url }: { url?: string } = {}) {
       { method: 'password', active: true, displayName: 'Password' },
     ],
     multiuser: res.data.multiuser || false,
+    shared: res.data.shared ?? null,
     hasServer: true,
   };
 }

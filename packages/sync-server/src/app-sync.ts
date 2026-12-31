@@ -28,6 +28,9 @@ import {
 import { config } from './load-config';
 import { SecretName, secretsService } from './services/secrets-service';
 import * as UserService from './services/user-service';
+import { isSharedServer } from './shared-server/config';
+import { roomProblem } from './shared-server/room';
+import { removeBudget } from './shared-server/user-data';
 import * as simpleSync from './sync-simple';
 import { atomicWriteFile } from './util/atomic-write';
 import {
@@ -219,6 +222,14 @@ app.post('/sync', async (req, res): Promise<void> => {
     return;
   }
 
+  if (isSharedServer() && messages.length > 0) {
+    const problem = await roomProblem(res.locals.user_id, req.body.length);
+    if (problem) {
+      res.status(400).send(problem);
+      return;
+    }
+  }
+
   const result = simpleSync.sync(messages, since, groupId);
   if (result.error) {
     res.status(400).send(result.error);
@@ -399,11 +410,29 @@ app.post('/upload-user-file', async (req, res) => {
     return;
   }
 
+  if (isSharedServer()) {
+    const problem = await roomProblem(res.locals.user_id, req.body.length, {
+      replaces: currentFile,
+      isNewBudget: !currentFile,
+    });
+    if (problem) {
+      res.status(400).send({ status: 'error', reason: problem });
+      return;
+    }
+  }
+
   try {
     await atomicWriteFile(getPathForUserFile(fileId), req.body);
   } catch (err) {
     console.log('Error writing file', err);
     res.status(500).send({ status: 'error' });
+    return;
+  }
+
+  // The account was deleted while this was on its way
+  if (isSharedServer() && !UserService.getUserById(res.locals.user_id)) {
+    await fs.rm(getPathForUserFile(fileId), { force: true });
+    res.status(401).send({ status: 'error', reason: 'unauthorized' });
     return;
   }
 
@@ -586,7 +615,7 @@ app.get('/get-user-file-info', (req, res) => {
   });
 });
 
-app.post('/delete-user-file', (req, res) => {
+app.post('/delete-user-file', async (req, res) => {
   const { fileId } = req.body || {};
 
   if (!fileId) {
@@ -609,6 +638,13 @@ app.post('/delete-user-file', (req, res) => {
   if (fileAccessError) {
     res.status(403);
     res.send(fileAccessError);
+    return;
+  }
+
+  // On a shared server, deleted means gone from the disk too
+  if (isSharedServer()) {
+    await removeBudget(file);
+    res.send(OK_RESPONSE);
     return;
   }
 

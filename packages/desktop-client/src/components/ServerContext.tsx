@@ -24,6 +24,7 @@ type LoginMethod = {
 
 type ServerContextValue = {
   url: string | null;
+  isShared: boolean;
   version: string;
   multiuserEnabled: boolean;
   availableLoginMethods: LoginMethod[];
@@ -31,6 +32,7 @@ type ServerContextValue = {
     url: string,
     opts?: { validate?: boolean },
   ) => Promise<{ error?: string }>;
+  refreshServer: () => Promise<void>;
   refreshLoginMethods: () => Promise<void>;
   setMultiuserEnabled: (enabled: boolean) => void;
   setLoginMethods: (methods: LoginMethod[]) => void;
@@ -38,10 +40,13 @@ type ServerContextValue = {
 
 const ServerContext = createContext<ServerContextValue>({
   url: null,
+  isShared: false,
   version: '',
   multiuserEnabled: false,
   availableLoginMethods: [],
   setURL: () => Promise.reject(new Error('ServerContext not initialized')),
+  refreshServer: () =>
+    Promise.reject(new Error('ServerContext not initialized')),
   refreshLoginMethods: () =>
     Promise.reject(new Error('ServerContext not initialized')),
   setMultiuserEnabled: () => {
@@ -53,6 +58,13 @@ const ServerContext = createContext<ServerContextValue>({
 });
 
 export const useServerURL = () => useContext(ServerContext).url;
+/**
+ * GuapWise: whether the server is the one everybody shares. It only keeps
+ * budgets in step: it has no bank links, AI or live prices.
+ */
+export const useIsSharedServer = () => useContext(ServerContext).isShared;
+/** GuapWise: reads the server again after the engine changed it. */
+export const useRefreshServer = () => useContext(ServerContext).refreshServer;
 export const useServerVersion = () => useContext(ServerContext).version;
 export const useSetServerURL = () => useContext(ServerContext).setURL;
 export const useMultiuserEnabled = () => {
@@ -96,23 +108,23 @@ export const useSetLoginMethods = () =>
 export function ServerProvider({ children }: { children: ReactNode }) {
   const dispatch = useDispatch();
   const [serverURL, setServerURL] = useState('');
+  const [isShared, setIsShared] = useState(false);
   const [version, setVersion] = useState('');
   const [multiuserEnabled, setMultiuserEnabled] = useState(false);
   const [availableLoginMethods, setAvailableLoginMethods] = useState<
     LoginMethod[]
   >([]);
 
-  useEffect(() => {
-    async function run() {
-      const serverURL = await send('get-server-url');
-      if (!serverURL) {
-        return;
-      }
-      setServerURL(serverURL);
-      setVersion(await getServerVersion());
-    }
-    void run();
+  const refreshServer = useCallback(async () => {
+    const serverURL = await send('get-server-url');
+    setIsShared(await send('guapwise/sync-is-shared'));
+    setServerURL(serverURL ?? '');
+    setVersion(serverURL ? await getServerVersion() : '');
   }, []);
+
+  useEffect(() => {
+    void refreshServer();
+  }, [refreshServer]);
 
   useOnVisible(
     async () => {
@@ -164,23 +176,23 @@ export function ServerProvider({ children }: { children: ReactNode }) {
     async (url: string, opts: { validate?: boolean } = {}) => {
       const { error } = await send('set-server-url', { ...opts, url });
       if (!error) {
-        const serverURL = await send('get-server-url');
-        setServerURL(serverURL!);
-        setVersion(await getServerVersion());
+        await refreshServer();
       }
       return { error };
     },
-    [setServerURL],
+    [refreshServer],
   );
 
   return (
     <ServerContext.Provider
       value={{
         url: serverURL,
+        isShared,
         multiuserEnabled,
         availableLoginMethods,
         setURL,
         version: version ? `v${version}` : 'N/A',
+        refreshServer,
         refreshLoginMethods,
         setMultiuserEnabled,
         setLoginMethods: setAvailableLoginMethods,

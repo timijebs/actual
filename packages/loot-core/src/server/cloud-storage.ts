@@ -183,6 +183,7 @@ export async function exportBuffer() {
     );
 
     meta.resetClock = true;
+    delete meta.userId;
     const metaContent = Buffer.from(JSON.stringify(meta), 'utf8');
 
     const entries = {
@@ -295,6 +296,21 @@ export async function importBuffer(fileData, buffer, localId?: string) {
   return { id: meta.id };
 }
 
+/** GuapWise: what a shared server says when an account has no room left. */
+function uploadRefusal(error: unknown): string | null {
+  if (!(error instanceof HTTPError)) {
+    return 'network';
+  }
+  try {
+    const { reason } = JSON.parse(error.responseBody);
+    return ['too-many-budgets', 'storage-full'].includes(reason)
+      ? reason
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function upload() {
   const userToken = await asyncStorage.getItem('user-token');
   if (!userToken) {
@@ -369,7 +385,8 @@ export async function upload() {
       );
     }
 
-    throw FileUploadError('internal');
+    const refusal = uploadRefusal(err);
+    throw FileUploadError(refusal ?? 'internal');
   }
 
   if (res.status === 'ok') {

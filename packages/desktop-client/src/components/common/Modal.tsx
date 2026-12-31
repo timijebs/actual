@@ -53,6 +53,7 @@ const POP_UP_MODALS = new Set([
   'edit-field',
   'new-category',
   'new-category-group',
+  'guapwise-sync',
 ]);
 const POP_UP_WIDTH = 340;
 let lastPointer: { x: number; y: number } | null = null;

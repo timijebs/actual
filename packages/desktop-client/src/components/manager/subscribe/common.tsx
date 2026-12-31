@@ -7,6 +7,7 @@ import { send } from '@actual-app/core/platform/client/connection';
 import { isElectron } from '@actual-app/core/shared/environment';
 import type { Handlers } from '@actual-app/core/types/handlers';
 
+import { noteSharedServer } from '#components/guapwise/sync/sharedServer';
 import {
   useSetLoginMethods,
   useSetMultiuserEnabled,
@@ -65,8 +66,15 @@ export function useBootstrapped(redirect = true) {
           return;
         }
 
-        if ('error' in result || !result.hasServer) {
-          console.log('error' in result && result.error);
+        // GuapWise: on the shared server signing in is a choice, so the app
+        // opens as if there were no server
+        const shared = 'shared' in result ? result.shared : null;
+        if (shared) {
+          noteSharedServer(serverURL, shared);
+        }
+
+        if ('error' in result || !result.hasServer || shared) {
+          if ('error' in result) console.log(result.error);
 
           const isTransientFailure =
             'error' in result && result.error === 'network-failure';

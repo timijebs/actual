@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 
 import { send } from '@actual-app/core/platform/client/connection';
 
-import { useSyncServerStatus } from './useSyncServerStatus';
+import { useOwnServerStatus } from './useOwnServerStatus';
 
 export function useEnableBankingStatus() {
   const [configuredEnableBanking, setConfiguredEnableBanking] = useState<
     boolean | null
   >(null);
   const [isLoading, setIsLoading] = useState(true);
-  const status = useSyncServerStatus();
+  const status = useOwnServerStatus();
 
   useEffect(() => {
     async function fetch() {

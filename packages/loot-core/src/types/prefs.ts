@@ -228,6 +228,8 @@ export type GlobalPrefsJson = Partial<{
   readOnly?: string;
   'server-url'?: string;
   'did-bootstrap'?: boolean;
+  /** GuapWise: the server is the one everybody shares. */
+  'is-shared-server'?: boolean;
   'user-token'?: string;
   'floating-sidebar'?: string; // "true" or "false"
   'max-months'?: string; // e.g. "2" or "3"

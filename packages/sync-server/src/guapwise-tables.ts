@@ -29,8 +29,23 @@ const TABLES = `
   );
 `;
 
+// Sign-in codes of a shared server (src/shared-server)
+const SHARED_TABLES = `
+  CREATE TABLE IF NOT EXISTS guapwise_sign_in_codes (
+    ticket_hash TEXT PRIMARY KEY NOT NULL,
+    email TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0,
+    is_used INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS guapwise_sign_in_codes_email
+    ON guapwise_sign_in_codes (email, created_at);
+`;
+
 export function createGuapwiseTables() {
   const db = getAccountDb();
+  db.exec(SHARED_TABLES);
   if (
     db.first(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'guapwise_devices'",
@@ -49,6 +64,7 @@ export function createGuapwiseTables() {
 
 export function dropGuapwiseTables() {
   getAccountDb().exec(`
+    DROP TABLE IF EXISTS guapwise_sign_in_codes;
     DROP TABLE IF EXISTS guapwise_devices;
     DROP TABLE IF EXISTS guapwise_bank_sessions;
     DROP TABLE IF EXISTS guapwise_bank_uses;

@@ -26,6 +26,7 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 import { accountQueries } from '#accounts';
 import { resetApp, setAppState } from '#app/appSlice';
 import type { PendingBankLink } from '#components/guapwise/BankLinkModal';
+import type { SyncModalOptions } from '#components/guapwise/sync/SyncModal';
 import type { SelectLinkedAccountsModalProps } from '#components/modals/SelectLinkedAccountsModal';
 import type { TransactionTableColumn } from '#components/transactions/table/columns';
 import type { ReconnectBank } from '#enablebanking';
@@ -304,6 +305,11 @@ export type Modal =
     }
   | {
       name: 'import-token';
+    }
+  | {
+      // GuapWise: the same budget on laptop and phone, and signing out of it.
+      name: 'guapwise-sync';
+      options: SyncModalOptions;
     }
   | {
       name: 'import-actual';

@@ -27,7 +27,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { FinancialText } from '#components/FinancialText';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
-import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 
 import { GwPopover } from './GwPopover';
 import { ChevronDownIcon } from './PlanTable';
@@ -300,7 +300,7 @@ function HoldingsList({
   const { money, priced } = useMoney();
   const { write } = useDecimals();
   const fx = useFx();
-  const serverStatus = useSyncServerStatus();
+  const serverStatus = useOwnServerStatus();
   const { holdings, prices, currency, valuation } = data;
   const age = usePriceAge(data);
   const [refreshing, setRefreshing] = useState<'idle' | 'busy' | 'failed'>(
@@ -586,7 +586,7 @@ function AddHolding({
   const { priced } = useMoney();
   const { parse } = useDecimals();
   const worthOf = useWorth(accountId, currency);
-  const isOnline = useSyncServerStatus() === 'online';
+  const isOnline = useOwnServerStatus() === 'online';
   const [isManual, setIsManual] = useState(!isOnline);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<{

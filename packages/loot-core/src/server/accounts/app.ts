@@ -17,7 +17,7 @@ import { app as mainApp } from '#server/main-app';
 import { mutator } from '#server/mutators';
 import { del, get, post } from '#server/post';
 import { getPrefs } from '#server/prefs';
-import { getServer } from '#server/server-config';
+import { getOwnServer } from '#server/server-config';
 import { batchMessages } from '#server/sync';
 import * as transfer from '#server/transactions/transfer';
 import { undoable, withUndo } from '#server/undo';
@@ -874,7 +874,7 @@ async function setSecret({
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -915,7 +915,7 @@ async function checkSecret(name: string) {
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -960,7 +960,7 @@ async function pollGoCardlessWebToken({
       return;
     }
 
-    const serverConfig = getServer();
+    const serverConfig = getOwnServer();
     if (!serverConfig) {
       throw new Error('Failed to get server config.');
     }
@@ -1019,7 +1019,7 @@ async function goCardlessStatus() {
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1040,7 +1040,7 @@ async function simpleFinStatus(): Promise<BankSyncProviderStatus> {
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1063,7 +1063,7 @@ async function pluggyAiStatus(): Promise<BankSyncProviderStatus> {
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1086,7 +1086,7 @@ async function akahuStatus() {
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1107,7 +1107,7 @@ async function simpleFinAccounts() {
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1135,7 +1135,7 @@ async function pluggyAiAccounts() {
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1163,7 +1163,7 @@ async function akahuAccounts() {
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1189,7 +1189,7 @@ async function enableBankingStatus() {
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1210,7 +1210,7 @@ async function enableBankingAspsps(country: string) {
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1255,7 +1255,7 @@ async function enableBankingStartAuth({
     return { error: 'invalid_max_consent_validity' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1296,7 +1296,7 @@ async function enableBankingCompleteAuth({
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1326,7 +1326,7 @@ async function enableBankingPollAuth({
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1370,7 +1370,7 @@ async function enableBankingConfigure(config: {
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1387,7 +1387,7 @@ async function getGoCardlessBanks(country: string) {
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1416,7 +1416,7 @@ async function createGoCardlessWebToken({
     return { error: 'unauthorized' };
   }
 
-  const serverConfig = getServer();
+  const serverConfig = getOwnServer();
   if (!serverConfig) {
     throw new Error('Failed to get server config.');
   }
@@ -1993,7 +1993,7 @@ async function unlinkAccount({
       throw new Error(`Bank with ID ${bankId} not found.`);
     }
 
-    const serverConfig = getServer();
+    const serverConfig = getOwnServer();
     if (!serverConfig) {
       throw new Error('Failed to get server config.');
     }

@@ -155,9 +155,9 @@ export function useWords(): WordInfo[] {
     {
       word: t('Server'),
       meaning: t(
-        'A small computer that is always on and keeps your budget for all your devices.',
+        'A computer that is always on and keeps your budget for all your devices.',
       ),
-      guide: 'own-server',
+      guide: 'laptop-and-phone',
     },
     {
       word: t('Set aside for later months'),

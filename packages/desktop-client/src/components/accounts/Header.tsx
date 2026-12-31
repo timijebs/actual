@@ -57,9 +57,9 @@ import { useDateFormat } from '#hooks/useDateFormat';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useLocale } from '#hooks/useLocale';
 import { useLocalPref } from '#hooks/useLocalPref';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 import { useSplitsExpanded } from '#hooks/useSplitsExpanded';
 import { useSyncedPref } from '#hooks/useSyncedPref';
-import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 import { redo, undo } from '#undo';
 
 import type { TableRef } from './Account';
@@ -212,7 +212,7 @@ export function AccountHeader({
   const searchInput = useRef<HTMLInputElement>(null);
   const reconcileRef = useRef(null);
   const splitsExpanded = useSplitsExpanded();
-  const syncServerStatus = useSyncServerStatus();
+  const syncServerStatus = useOwnServerStatus();
   const isUsingServer = syncServerStatus !== 'no-server';
   const isServerOffline = syncServerStatus === 'offline';
   const [_, setExpandSplitsPref] = useLocalPref('expand-splits');
@@ -865,7 +865,7 @@ function AccountMenu({
   onMenuSelect,
 }: AccountMenuProps) {
   const { t } = useTranslation();
-  const syncServerStatus = useSyncServerStatus();
+  const syncServerStatus = useOwnServerStatus();
   const newSidebarUIEnabled = useFeatureFlag('newSidebarUI');
 
   return (

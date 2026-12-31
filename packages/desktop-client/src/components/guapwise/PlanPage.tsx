@@ -32,6 +32,7 @@ import { PlanTable, PlanToolbar } from './PlanTable';
 import { matchesFilter } from './planUtils';
 import type { PlanFilter } from './planUtils';
 import { SideCards } from './SideCards';
+import { AddressBanner } from './sync/AddressBanner';
 import { gw, noticesClass, SIDE_PANE_WIDTH } from './tokens';
 import { UnassignedCard } from './UnassignedCard';
 import { useSidebarOnOpen } from './useSidebarOnOpen';
@@ -274,6 +275,7 @@ function EnvelopePlan() {
 
           <div className={noticesClass}>
             <DemoNote />
+            <AddressBanner />
             <BankLinkBanner />
             <ImportCheckCard />
             <CarryOverCard />

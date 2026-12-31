@@ -30,7 +30,14 @@ export function isValidBaseURL(base: string): boolean {
   }
 }
 
-export function setServer(url: string): void {
+// GuapWise: the server that everybody shares only keeps budgets in step
+let isShared = false;
+
+export function setServer(
+  url: string | null,
+  { shared = false }: { shared?: boolean } = {},
+): void {
+  isShared = url != null && shared;
   if (url == null) {
     config = null;
   } else {
@@ -64,4 +71,16 @@ export function getServer(url?: string): ServerConfig | null {
     }
   }
   return config;
+}
+
+export function isSharedServer(): boolean {
+  return isShared;
+}
+
+/**
+ * GuapWise: the server when it is the user's own. Bank keys, tokens and what
+ * someone invests in are only ever sent to that one.
+ */
+export function getOwnServer(): ServerConfig | null {
+  return isShared ? null : config;
 }

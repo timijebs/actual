@@ -85,7 +85,7 @@ export const signedOutElsewhere = createAppAsyncThunk(
           sticky: true,
           title: t('This device was signed out'),
           message: t(
-            'Sign in with your server password to carry on. Changes you made here that were not sent yet are kept, and go out then.',
+            'Sign in again to carry on. Changes you made here that were not sent yet are kept, and go out then.',
           ),
         },
       }),

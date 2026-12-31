@@ -49,6 +49,7 @@ export const GUIDE_BODIES: Record<GuideId, ComponentType> = {
   forecast: features.Forecast,
   insights: features.InsightsGuide,
   'privacy-phone': features.PrivacyPhone,
+  'laptop-and-phone': everyday.LaptopAndPhone,
   'own-server': everyday.OwnServer,
   'bank-link-ends': features.BankLinkEnds,
   switching: switching.Switching,
@@ -267,6 +268,13 @@ export function useGuideInfo(): Record<GuideId, GuideInfo> {
       ),
       words: t(
         'privacy mobile iphone android install app eye device lost stolen sign out password',
+      ),
+    },
+    'laptop-and-phone': {
+      title: t('The same budget on laptop and phone'),
+      line: t('How your devices share one budget.'),
+      words: t(
+        'sync sign in email code account devices two both share delete account sign out',
       ),
     },
     'own-server': {

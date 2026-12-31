@@ -6,7 +6,7 @@ import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 
 import { useLoginMethod, useMultiuserEnabled } from '#components/ServerContext';
-import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
@@ -18,7 +18,7 @@ export function AuthSettings() {
   const multiuserEnabled = useMultiuserEnabled();
   const loginMethod = useLoginMethod();
   const dispatch = useDispatch();
-  const serverStatus = useSyncServerStatus();
+  const serverStatus = useOwnServerStatus();
 
   // Hide the OpenID block entirely when no server is configured
   if (serverStatus === 'no-server') {

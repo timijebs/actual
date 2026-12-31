@@ -171,8 +171,8 @@ export function BackupsGuide() {
     <>
       <P>
         <Trans>
-          Without your own server, your budget lives only in this browser. A
-          copy somewhere else keeps it safe.
+          Unless you sign in somewhere, your budget lives only in this browser.
+          A copy somewhere else keeps it safe.
         </Trans>
       </P>
       <OnComputer>
@@ -250,11 +250,11 @@ export function BackupsGuide() {
           </Trans>
         </P>
       </More>
-      <More title={<Trans>I have my own server</Trans>}>
+      <More title={<Trans>I am signed in</Trans>}>
         <P>
           <Trans>
-            Then the budget is not only on your device. Keep a copy anyway,
-            unless you know the server is backed up too.
+            Then the budget is on a server too. Keep a copy of your own anyway:
+            a mistake on one device reaches the others.
           </Trans>
         </P>
       </More>

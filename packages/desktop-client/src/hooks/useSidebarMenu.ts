@@ -13,8 +13,8 @@ import type {
   SidebarMenuItemId,
 } from '#components/sidebar/sidebarMenu';
 import { useIsTestEnv } from '#hooks/useIsTestEnv';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 import { useSyncedPref } from '#hooks/useSyncedPref';
-import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 import { mergeSyncedPrefs, saveSyncedPrefs } from '#prefs/prefsSlice';
 import { useDispatch } from '#redux';
 
@@ -22,7 +22,7 @@ export function useSidebarMenu() {
   const dispatch = useDispatch();
   const [itemsPref] = useSyncedPref('sidebar-menu-items');
   const [startPagePref] = useSyncedPref('sidebar-start-page');
-  const syncServerStatus = useSyncServerStatus();
+  const syncServerStatus = useOwnServerStatus();
   const isTestEnv = useIsTestEnv();
   const isUsingServer = syncServerStatus !== 'no-server' || isTestEnv;
 

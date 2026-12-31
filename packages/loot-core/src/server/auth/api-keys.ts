@@ -1,6 +1,6 @@
 import * as asyncStorage from '#platform/server/asyncStorage';
 import { fetch } from '#platform/server/fetch';
-import { getServer } from '#server/server-config';
+import { getOwnServer } from '#server/server-config';
 
 export type ApiKey = {
   id: string;
@@ -15,7 +15,7 @@ async function request<T>(
   path = '',
   body?: unknown,
 ): Promise<T> {
-  const server = getServer();
+  const server = getOwnServer();
   const token = await asyncStorage.getItem('user-token');
   if (!server || !token) {
     throw new Error('Not connected to a sync server');

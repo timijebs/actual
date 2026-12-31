@@ -13,6 +13,7 @@ import type {
   SignedInDevice,
 } from '@actual-app/core/server/auth/guapwise-devices';
 
+import { useIsSharedServer } from '#components/ServerContext';
 import { SettingsRow } from '#components/settings/SettingsRow';
 
 import { readDevice } from './deviceName';
@@ -24,6 +25,7 @@ import { gw } from './tokens';
 /** Settings: every device signed in to the server, to sign the others out. */
 export function SignedInDevices() {
   const { t } = useTranslation();
+  const isShared = useIsSharedServer();
   const [devices, setDevices] = useState<SignedInDevice[] | null>(null);
   const [problem, setProblem] = useState<DevicesProblem | null>(null);
   const [reload, setReload] = useState(0);
@@ -53,9 +55,13 @@ export function SignedInDevices() {
   return (
     <SettingsRow
       title={t('Signed-in devices')}
-      description={t(
-        'Everything signed in to your server. Sign out what you no longer use.',
-      )}
+      description={
+        isShared
+          ? t('Everything signed in as you. Sign out what you no longer use.')
+          : t(
+              'Everything signed in to your server. Sign out what you no longer use.',
+            )
+      }
       control={
         hasOthers && !problem ? (
           <SignOutButton
@@ -74,7 +80,7 @@ export function SignedInDevices() {
                   'Your server has an older version of GuapWise. Update it, then come back here.',
                 )
               : problem === 'offline'
-                ? t("Your server can't be reached right now.")
+                ? t("The server can't be reached right now.")
                 : t('Something went wrong. Please try again.')}
           </Text>
           <Button onPress={() => setReload(count => count + 1)}>
@@ -184,6 +190,7 @@ function SignOutButton({
   title: string;
   onConfirm: () => Promise<void>;
 }) {
+  const isShared = useIsSharedServer();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
@@ -210,8 +217,11 @@ function SignOutButton({
           <Text style={{ fontSize: 13, lineHeight: 1.45, color: gw.muted }}>
             <Trans>
               It stops getting changes until someone signs in again. What is
-              already on it stays. Lost it? Change your server password too.
-            </Trans>
+              already on it stays.
+            </Trans>{' '}
+            {!isShared && (
+              <Trans>Lost it? Change your server password too.</Trans>
+            )}
           </Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <EditorButton onPress={() => setIsOpen(false)}>

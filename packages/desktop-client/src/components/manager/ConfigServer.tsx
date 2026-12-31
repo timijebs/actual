@@ -9,6 +9,7 @@ import { Label } from '@actual-app/components/label';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
+import { send } from '@actual-app/core/platform/client/connection';
 import { isElectron } from '@actual-app/core/shared/environment';
 import * as Platform from '@actual-app/core/shared/platform';
 import { css } from '@emotion/css';
@@ -16,7 +17,11 @@ import { css } from '@emotion/css';
 import { Link } from '#components/common/Link';
 import { OWN_SERVER_STEPS_URL } from '#components/guapwise/guides/ownServerSteps';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
-import { useServerURL, useSetServerURL } from '#components/ServerContext';
+import {
+  useIsSharedServer,
+  useServerURL,
+  useSetServerURL,
+} from '#components/ServerContext';
 import { useGlobalPref } from '#hooks/useGlobalPref';
 import { useNavigate } from '#hooks/useNavigate';
 import { saveGlobalPrefs } from '#prefs/prefsSlice';
@@ -294,6 +299,7 @@ export function ConfigServer() {
   const location = useLocation();
   const userData = useSelector(state => state.user.data);
   const currentUrl = useServerURL();
+  const isShared = useIsSharedServer();
   const setServerUrl = useSetServerURL();
   const [url, setUrl] = useState(currentUrl);
   const [prevCurrentUrl, setPrevCurrentUrl] = useState(currentUrl);
@@ -374,6 +380,8 @@ export function ConfigServer() {
   }
 
   async function onSkip() {
+    // GuapWise: budgets that were shared become this device's own again
+    if (isShared) await send('guapwise/sync-stop');
     await setServerUrl(null);
     await dispatch(loggedIn());
     void navigate('/');

@@ -11,6 +11,8 @@ import {
   P,
   Points,
   Steps,
+  WithoutSync,
+  WithSync,
 } from '#components/guapwise/guides/GuideText';
 import { OWN_SERVER_STEPS_URL } from '#components/guapwise/guides/ownServerSteps';
 
@@ -746,6 +748,97 @@ export function UsualAccounts() {
   );
 }
 
+export function LaptopAndPhone() {
+  return (
+    <>
+      <WithSync>
+        <P>
+          <Trans>
+            Sign in with your email on both, and they share one budget. It is
+            free while GuapWise is in beta, and there is no password.
+          </Trans>
+        </P>
+        <Steps>
+          <li>
+            <Trans>
+              On the device that has your budget, open <strong>Settings</strong>
+              , <strong>General</strong>, and find{' '}
+              <strong>Laptop and phone</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Type your email, then the code you get. Your budget goes along.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              On the other device, open the same address, choose{' '}
+              <strong>I already use GuapWise</strong> and sign in with the same
+              email.
+            </Trans>
+          </li>
+        </Steps>
+        <P>
+          <Trans>
+            No connection? Carry on. Changes arrive once you are online.
+          </Trans>
+        </P>
+        <More title={<Trans>Who can see my budget?</Trans>}>
+          <P>
+            <Trans>
+              Other people who sign in cannot. It is kept on our server in
+              Paris. The person who runs GuapWise looks after that server and
+              could technically open it, but does not. If you do not want that,
+              do not sign in, or use{' '}
+              <GuideLink to="own-server">a server of your own</GuideLink>.
+            </Trans>
+          </P>
+        </More>
+        <More title={<Trans>How do I stop?</Trans>}>
+          <P>
+            <Trans>
+              In <strong>Settings</strong>, <strong>General</strong>: with{' '}
+              <strong>Sign out</strong> you choose whether the budget stays on
+              that device. <strong>Delete my account</strong> removes your email
+              and budgets from our server, and the copies on your devices stay.
+            </Trans>
+          </P>
+        </More>
+        <More title={<Trans>Does it link my bank?</Trans>}>
+          <P>
+            <Trans>
+              No. For that you need{' '}
+              <GuideLink to="own-server">a server of your own</GuideLink>.
+            </Trans>
+          </P>
+        </More>
+      </WithSync>
+      <WithoutSync>
+        <P>
+          <Trans>
+            Each device keeps its own budget, unless both are signed in to the
+            same server.
+          </Trans>
+        </P>
+        <P>
+          <Trans>
+            With <GuideLink to="own-server">your own GuapWise server</GuideLink>
+            , open its address on both and sign in. You then see the same budget
+            on each, and what you change on one shows up on the other.
+          </Trans>
+        </P>
+        <P>
+          <Trans>
+            Without one, choose the device you always have with you, and budget
+            there.
+          </Trans>
+        </P>
+      </WithoutSync>
+    </>
+  );
+}
+
 export function OwnServer() {
   return (
     <>
@@ -760,7 +853,10 @@ export function OwnServer() {
       </P>
       <Points>
         <li>
-          <Trans>The same budget on your computer and phone.</Trans>
+          <Trans>
+            <GuideLink to="laptop-and-phone">The same budget</GuideLink> on your
+            computer and phone.
+          </Trans>
         </li>
         <li>
           <Trans>
@@ -782,9 +878,10 @@ export function OwnServer() {
       </Points>
       <P>
         <Trans>
-          <strong>You do not need one to budget.</strong> One device and{' '}
-          <GuideLink to="import-file">files from your bank</GuideLink> are
-          enough. You can move later.
+          <strong>You do not need one to budget.</strong> You can type your
+          payments, or use{' '}
+          <GuideLink to="import-file">files from your bank</GuideLink>. You can
+          move later.
         </Trans>
       </P>
       <More title={<Trans>What does it take?</Trans>}>

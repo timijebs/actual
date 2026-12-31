@@ -7,9 +7,13 @@
 // Vercel runs --preview after each build, so a pull request shows the page at
 // /home/ with its demo buttons opening that same preview. It does nothing for
 // Vercel's production address: merging never makes the page public.
+// Beside it, /home-with-sync/ shows the lines that are waiting for the shared
+// server (home-page-with-sync.mjs).
 import { cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { withSync } from './home-page-with-sync.mjs';
 
 const source = join(dirname(fileURLToPath(import.meta.url)), '../../home-page');
 const APP = 'https://guapwise.vercel.app/';
@@ -41,8 +45,16 @@ if (unfinished.length > 0 && !preview) {
 const target = resolve(folder);
 cpSync(source, target, { recursive: true });
 if (preview) {
+  const toPreview = text =>
+    text.replaceAll(APP, '/').replaceAll('https://app.guapwise.eu/', '/');
+  const targetWithSync = `${target}-with-sync`;
+  cpSync(source, targetWithSync, { recursive: true });
   for (const name of pages) {
-    writeFileSync(join(target, name), read(name).replaceAll(APP, '/'));
+    writeFileSync(join(target, name), toPreview(read(name)));
+    writeFileSync(
+      join(targetWithSync, name),
+      toPreview(withSync(name, read(name))),
+    );
   }
 }
 console.log(`Home page: ready in ${target}`);

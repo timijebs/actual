@@ -12,6 +12,8 @@ import { css, keyframes } from '@emotion/css';
 
 import { createBudget } from '#budgetfiles/budgetfilesSlice';
 import { GuapwiseLogo } from '#components/guapwise/GuapwiseLogo';
+import { useSharedServer } from '#components/guapwise/sync/sharedServer';
+import { useOpenSync } from '#components/guapwise/sync/SyncSettings';
 import { useServerURL } from '#components/ServerContext';
 import { useNavigate } from '#hooks/useNavigate';
 import { useReducedMotion } from '#hooks/useReducedMotion';
@@ -37,6 +39,8 @@ export function WelcomeScreen() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const serverURL = useServerURL();
+  const sharedServer = useSharedServer();
+  const openSync = useOpenSync();
   const { isNarrowWidth } = useResponsive();
   const isReducedMotion = useReducedMotion();
 
@@ -129,7 +133,12 @@ export function WelcomeScreen() {
         >
           <Trans>Try the demo</Trans>
         </Button>
-        {!serverURL && (
+        {sharedServer && !serverURL && (
+          <Button style={buttonStyle} onPress={() => openSync()}>
+            <Trans>I already use GuapWise</Trans>
+          </Button>
+        )}
+        {!serverURL && !sharedServer && (
           <Button
             style={buttonStyle}
             onPress={() => navigate('/config-server')}

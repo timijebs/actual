@@ -13,6 +13,8 @@ import type { Device, InstallRoute } from './installDevice';
 import { promptInstall } from './installPrompt';
 import { PhoneIcon } from './phone/icons';
 import type { PhoneIconName } from './phone/icons';
+import { useSharedServer } from './sync/sharedServer';
+import { useOpenSync } from './sync/SyncSettings';
 import { gw } from './tokens';
 import { useInstall } from './useInstall';
 
@@ -384,10 +386,13 @@ export function InstallGuide() {
   const { device, route, installed, canPrompt } = useInstall();
   const title = useTitle(device);
   const serverURL = useServerURL();
+  const sharedServer = useSharedServer();
+  const openSync = useOpenSync();
+  const address = sharedServer?.url ?? window.location.origin;
   const [copied, setCopied] = useState(false);
 
   async function onCopy() {
-    await navigator.clipboard?.writeText(window.location.origin);
+    await navigator.clipboard?.writeText(address);
     setCopied(true);
   }
 
@@ -441,7 +446,11 @@ export function InstallGuide() {
             <Trans>On another device too?</Trans>
           </h2>
           <div style={{ color: gw.muted, fontSize: 14 }}>
-            {serverURL ? (
+            {sharedServer && !serverURL ? (
+              <Trans>
+                Sign in here once, then there. You get the same budget.
+              </Trans>
+            ) : serverURL ? (
               <Trans>
                 Open this address there and sign in. You get the same budget.
               </Trans>
@@ -454,6 +463,15 @@ export function InstallGuide() {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {sharedServer && !serverURL && (
+            <Button
+              variant="primary"
+              onPress={() => openSync()}
+              style={{ minHeight: 40, borderRadius: 12 }}
+            >
+              <Trans>Sign in</Trans>
+            </Button>
+          )}
           <Button onPress={onCopy} style={{ minHeight: 40, borderRadius: 12 }}>
             {copied ? <Trans>Copied</Trans> : <Trans>Copy the address</Trans>}
           </Button>
@@ -466,7 +484,7 @@ export function InstallGuide() {
               fontSize: 13.5,
             }}
           >
-            {window.location.host}
+            {new URL(address).host}
           </span>
         </div>
       </section>
