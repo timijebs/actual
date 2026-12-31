@@ -96,9 +96,17 @@ const SCREENS: [path: string, says: string | RegExp][] = [
 ];
 
 /** Goes through the screens with the demo budget: none may be broken. */
+/** Closes the welcome of the demo, which opens with it. */
+export async function lookAround(page: Page) {
+  await page
+    .getByRole('button', { name: 'Let me look around' })
+    .click({ timeout: 30_000 });
+}
+
 export async function openEveryScreen(page: Page) {
   await page.getByRole('button', { name: 'Try the demo' }).click();
   await page.waitForURL('**/budget', { timeout: 30_000 });
+  await lookAround(page);
   for (const [path, says] of SCREENS) {
     await page.evaluate(to => window.__navigate?.(to), path);
     await expect(

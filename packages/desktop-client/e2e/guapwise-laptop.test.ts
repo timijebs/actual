@@ -7,6 +7,7 @@ import {
   chooseBankFile,
   openApp,
   openBudget,
+  lookAround,
   openEveryScreen,
 } from './guapwise-app';
 import { AccountPage } from './page-models/account-page';
@@ -310,7 +311,7 @@ test('every screen opens', async ({ browser }) => {
 test('the home page leads into a demo, and out of it', async ({ browser }) => {
   ({ page, problems } = await openApp(browser, 'laptop'));
   await page.goto('/?demo');
-  const note = page.getByText('A made-up budget. Change anything you like.');
+  const note = page.getByRole('dialog', { name: 'This budget is made up' });
   await expect(note).toBeVisible({ timeout: 30_000 });
   await expect(unassigned()).toContainText('37.07');
   await expect(available('🏠 Rent')).toContainText('720.00');
@@ -318,6 +319,7 @@ test('the home page leads into a demo, and out of it', async ({ browser }) => {
   await page.reload();
   await expect(note).toBeVisible({ timeout: 30_000 });
 
+  await lookAround(page);
   await page.getByRole('button', { name: 'Start my own' }).click();
   await page.getByRole('button', { name: 'Start a new budget' }).click();
   await expect(unassigned()).toBeVisible({ timeout: 30_000 });
@@ -332,6 +334,7 @@ test('in Nigeria: a demo and a new budget in naira, with an Excel statement', as
   await expect(unassigned()).toContainText('12,500', { timeout: 30_000 });
   await expect(available('🏠 Rent')).toContainText('700,000');
 
+  await lookAround(page);
   await page.getByRole('button', { name: 'Start my own' }).click();
   await page.getByRole('button', { name: 'Start a new budget' }).click();
   await expect(assigned('🤝 Ajo')).toContainText('0.00', { timeout: 30_000 });
