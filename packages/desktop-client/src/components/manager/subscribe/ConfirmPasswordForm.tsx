@@ -9,6 +9,9 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { css } from '@emotion/css';
 
+/** A server is open to the whole internet; one word is guessed quickly. */
+export const MIN_PASSWORD_LENGTH = 10;
+
 type ConfirmPasswordFormProps = {
   buttons: ReactNode;
   onSetPassword: (password: string) => Promise<void>;
@@ -31,7 +34,9 @@ export function ConfirmPasswordForm({
       return;
     }
 
-    if (password1 === password2) {
+    if (password1.length < MIN_PASSWORD_LENGTH) {
+      onError('password-short');
+    } else if (password1 === password2) {
       setLoading(true);
       await onSetPassword(password1);
       setLoading(false);

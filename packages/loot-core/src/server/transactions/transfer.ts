@@ -4,6 +4,7 @@ import { tidyPayeeName } from '#shared/guapwise-smart-sync';
 import * as monthUtils from '#shared/months';
 
 import {
+  accountCurrency,
   isForeignAccount,
   transferAmountFor,
 } from './guapwise-transfer-currency';
@@ -15,7 +16,7 @@ async function getPayee(acct) {
   ]);
 }
 
-async function getTransferredAccount(transaction) {
+export async function getTransferredAccount(transaction) {
   if (transaction.payee) {
     const result = await db.first<Pick<db.DbViewPayee, 'transfer_acct'>>(
       'SELECT transfer_acct FROM v_payees WHERE id = ?',
@@ -138,6 +139,9 @@ export async function addTransfer(transaction, transferredAccount) {
   }
 
   const transferTransaction = {
+    // GuapWise: when two devices add the same payment, its other half is the
+    // same one too
+    id: await db.newTransactionId(['transfer', transaction.id]),
     account: transferredAccount,
     // GuapWise: in the other account's own currency when it has another.
     amount: otherAmount ?? -transaction.amount,
@@ -202,7 +206,7 @@ export async function removeTransfer(transaction) {
  * entry really happened, so it stays as an ordinary entry under the bank's
  * own name instead of being deleted with the link.
  */
-async function releaseBankHalf(transaction, stillWith?: string) {
+export async function releaseBankHalf(transaction, stillWith?: string) {
   const other = await db.getTransaction(transaction.transfer_id);
   if (
     !other ||
@@ -241,7 +245,8 @@ export async function onBankEntryRemoved(transaction) {
  * currencies. A change typed in the budget's currency (euros sent) moves
  * the other side to that day's rate; a change typed in the other currency
  * (naira received) is a correction of that side only, so the euros stay.
- * Other edits (a note, a date) leave both amounts alone. Undefined means
+ * Other edits (a note, a date) leave both amounts alone, unless the transfer
+ * now goes to an account in another currency than before. Undefined means
  * "leave it"; null means the accounts share a currency.
  */
 async function crossCurrencyAmount(transaction, transferredAccount, changed) {
@@ -252,6 +257,14 @@ async function crossCurrencyAmount(transaction, transferredAccount, changed) {
     transaction.date,
   );
   if (otherAmount == null) return null;
+  const other = await db.getTransaction(transaction.transfer_id);
+  if (other && other.account !== transferredAccount) {
+    const [before, after] = await Promise.all([
+      accountCurrency(other.account),
+      accountCurrency(transferredAccount),
+    ]);
+    if (before?.code !== after?.code) return otherAmount;
+  }
   const amountChanged = !changed || 'amount' in changed || 'account' in changed;
   if (!amountChanged || (await isForeignAccount(transaction.account))) {
     return undefined;

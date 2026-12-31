@@ -25,6 +25,7 @@ import type { AccountEntity } from '@actual-app/core/types/models';
 
 import { useAccountBalances } from '#hooks/useAccountBalances';
 import { useAccounts } from '#hooks/useAccounts';
+import { useFormat } from '#hooks/useFormat';
 import { useQuery } from '#hooks/useQuery';
 import { saveSyncedPrefs } from '#prefs/prefsSlice';
 import { aqlQuery } from '#queries/aqlQuery';
@@ -128,6 +129,16 @@ export function formatIn(amount: number, code: string): string {
   return currency.symbolFirst
     ? `${sign}${currency.symbol}${number}`
     : `${sign}${number}\u202F${currency.symbol}`;
+}
+
+/** Writes an account's amounts in the currency the account is kept in. */
+export function useAccountFormat(
+  accountId: string | null | undefined,
+): (amount: number) => string {
+  const format = useFormat();
+  const code = useFx().currencyOf(accountId)?.code;
+  return amount =>
+    code ? formatIn(amount, code) : format(amount, 'financial');
 }
 
 /**

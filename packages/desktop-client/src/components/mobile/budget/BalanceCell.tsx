@@ -9,20 +9,20 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { CategoryEntity } from '@actual-app/core/types/models';
 import { css, cx } from '@emotion/css';
-import { AutoTextSize } from 'auto-text-size';
 
 import { BalanceWithCarryover } from '#components/budget/BalanceWithCarryover';
 import {
   getGoalRingLabel,
   GoalProgressRing,
 } from '#components/budget/GoalProgressRing';
+import { FitText } from '#components/guapwise/FitText';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import type { Binding } from '#spreadsheet';
 import { envelopeBudget, trackingBudget } from '#spreadsheet/bindings';
 
-import { getColumnWidth, PILL_STYLE } from './BudgetTable';
+import { getColumnWidth, PILL_STYLE, rowTouchArea } from './BudgetTable';
 
 // Room for the goal progress ring, its gap and the pill padding
 const RING_RESERVE = 28;
@@ -91,12 +91,11 @@ export function BalanceCell({
         const hasRing = ringProgress != null;
         const amount = (
           <PrivacyFilter>
-            <AutoTextSize
+            <FitText
               key={value}
               as={Text}
               minFontSizePx={6}
               maxFontSizePx={12}
-              mode="oneline"
               className={cx(
                 defaultClassName,
                 css({
@@ -104,21 +103,22 @@ export function BalanceCell({
                   maxWidth: columnWidth,
                   textAlign: 'right',
                   fontSize: 12,
-                  // AutoTextSize rounds widths, so a fraction of a pixel can overflow
+                  // FitText rounds widths, so a fraction of a pixel can overflow
                   ...(hasRing && { textOverflow: 'clip' }),
                 }),
               )}
             >
               {format(value, type)}
-            </AutoTextSize>
+            </FitText>
           </PrivacyFilter>
         );
         return (
           <Button
             variant="bare"
+            className={rowTouchArea}
             style={{
               ...PILL_STYLE,
-              // AutoTextSize leaves alignItems on the button, so set it back
+              // FitText leaves alignItems on the button, so set it back
               ...(hasRing && { gap: 4, alignItems: 'center' }),
               maxWidth: columnWidth,
             }}
@@ -138,7 +138,7 @@ export function BalanceCell({
                   progress={ringProgress}
                   style={{ alignSelf: 'center' }}
                 />
-                {/* AutoTextSize sizes against its parent, so keep the ring out of it */}
+                {/* FitText sizes against its parent, so keep the ring out of it */}
                 <span
                   style={{
                     minWidth: 0,

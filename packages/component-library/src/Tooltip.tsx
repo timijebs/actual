@@ -31,6 +31,12 @@ export const Tooltip = ({
     if (closeTimeoutRef.current) {
       clearTimeout(closeTimeoutRef.current);
     }
+    // Entering can be reported twice without a leave in between, when the icon
+    // under the pointer is swapped by a click. A forgotten first timer would
+    // leave the tooltip open for good.
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+    }
 
     const timeout = setTimeout(() => {
       setIsHover(shouldOpen?.() ?? true);

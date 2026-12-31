@@ -6,7 +6,6 @@ import { amountToInteger, integerToAmount } from '@actual-app/core/shared/util';
 
 import { AmountInput as LegacyAmountInput } from '#components/util/AmountInput';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
-import { useSyncedPref } from '#hooks/useSyncedPref';
 
 import { CalculatorAmountInput } from './CalculatorAmountInput';
 
@@ -34,7 +33,6 @@ export const SplitAmountInput = memo(function SplitAmountInput({
   keyboardHeader,
 }: SplitAmountInputProps) {
   const mobileCalculatorEnabled = useFeatureFlag('mobileCalculator');
-  const [hideFraction] = useSyncedPref('hideFraction');
   const [focused, setFocused] = useState(autoFocus);
 
   useEffect(() => {
@@ -67,7 +65,6 @@ export const SplitAmountInput = memo(function SplitAmountInput({
 
   return (
     <LegacyAmountInput
-      autoDecimals={String(hideFraction) !== 'true'}
       disabled={disabled}
       focused={focused}
       inputStyle={{

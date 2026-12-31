@@ -50,8 +50,9 @@ export function BillsCalendar({ accountIds }: { accountIds: string[] | null }) {
   const thisMonth = monthUtils.currentMonth();
   const [month, setMonth] = useState(thisMonth);
   const monthsAhead = monthUtils.differenceInCalendarMonths(month, thisMonth);
-  // The outlook runs from today: far enough to cover the whole month.
-  const { data: outlook } = useOutlook(monthsAhead + 1, accountIds);
+  // The outlook runs from today: far enough to cover the whole month, and
+  // the first bills of the next one.
+  const { data: outlook } = useOutlook(monthsAhead + 2, accountIds);
   const targets = useCategoryTargets();
   const triggerRef = useRef<HTMLElement | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);

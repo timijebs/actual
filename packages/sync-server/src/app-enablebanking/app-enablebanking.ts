@@ -16,6 +16,13 @@ import { isBlockedIp } from '#util/ssrf';
 import { validateGlobalBankSyncSession } from '#util/validate-budget-session';
 
 import {
+  isId,
+  noteBankUse,
+  readBudget,
+  releaseBankAccount,
+  rememberBankSession,
+} from './bank-access';
+import {
   enableBankingService,
   isImportableTransaction,
   normalizeAccount,
@@ -92,6 +99,7 @@ async function buildSessionResult(
   session: EnableBankingSession,
   psuHeaders?: PsuHeaders,
 ) {
+  rememberBankSession(session);
   const accessHeaders = dataAccessPsuHeaders(session.aspsp?.name, psuHeaders);
   if (session.aspsp) {
     for (const account of session.accounts) {
@@ -145,6 +153,26 @@ async function buildSessionResult(
 // that can carry this through the bank redirect.
 const APP_STATE_SUFFIX = '-app';
 
+// GuapWise: the approvals this server started itself. The callback below is
+// open to the whole internet, so it only listens to one of these, once;
+// anything else is refused before it costs a call to Enable Banking or memory.
+const startedAuths = new Map<string, NodeJS.Timeout>();
+const STARTED_AUTH_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+function rememberStartedAuth(state: string) {
+  const timer = setTimeout(
+    () => startedAuths.delete(state),
+    STARTED_AUTH_TTL_MS,
+  );
+  timer.unref();
+  startedAuths.set(state, timer);
+}
+
+function takeStartedAuth(state: string): boolean {
+  clearTimeout(startedAuths.get(state));
+  return startedAuths.delete(state);
+}
+
 // The bank redirect callback does not require an Actual session,
 // since the bank redirects here directly (no auth token available)
 app.get('/auth_callback', async (req: Request, res: Response) => {
@@ -166,6 +194,15 @@ app.get('/auth_callback', async (req: Request, res: Response) => {
       .status(400)
       .send(
         '<html><body><p>Authorization failed: missing state parameter.</p></body></html>',
+      );
+    return;
+  }
+
+  if (!takeStartedAuth(state)) {
+    res
+      .status(400)
+      .send(
+        '<html><body><p>This bank approval was already used, or was not started here. Go back to GuapWise. If your bank is not linked, link it once more.</p></body></html>',
       );
     return;
   }
@@ -400,6 +437,7 @@ app.post(
         psuType === 'business' ? 'business' : 'personal',
         extractPsuHeaders(req),
       );
+      rememberStartedAuth(state);
 
       res.send({
         status: 'ok',
@@ -586,6 +624,34 @@ app.post(
   }),
 );
 
+// GuapWise: an account was unlinked. Ends the permission at the bank when no
+// budget uses it any more.
+app.post(
+  '/release-account',
+  handleError(async (req: Request, res: Response) => {
+    const { accountId, budgetId, localBudgetId, stillLinked, isReplaced } =
+      req.body || {};
+    const budget = readBudget(budgetId, localBudgetId);
+    if (
+      !isId(accountId) ||
+      !budget ||
+      !Array.isArray(stillLinked) ||
+      stillLinked.length > 1000 ||
+      !stillLinked.every(isId)
+    ) {
+      res.status(400).send({ status: 'error', reason: 'invalid-request' });
+      return;
+    }
+    const result = await releaseBankAccount({
+      accountUid: accountId,
+      budget,
+      stillLinked,
+      isReplaced: isReplaced === true,
+    });
+    res.send({ status: 'ok', data: { result } });
+  }),
+);
+
 bankSync.post(
   '/transactions',
   handleError(async (req: Request, res: Response) => {
@@ -597,6 +663,8 @@ bankSync.post(
       aspsp: aspspBody,
       country,
       importPending,
+      budgetId,
+      localBudgetId,
     } = req.body || {};
 
     if (!accountId || !startDate) {
@@ -609,6 +677,9 @@ bankSync.post(
       });
       return;
     }
+
+    const budget = readBudget(budgetId, localBudgetId);
+    if (budget && isId(accountId)) noteBankUse(accountId, budget);
 
     const cachedAspsp = sessionAspspsByAccountUid.get(accountId);
     const aspsp =

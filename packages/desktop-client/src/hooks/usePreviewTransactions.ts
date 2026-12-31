@@ -99,12 +99,10 @@ export function usePreviewTransactions({
 
     setIsLoading(true);
 
-    Promise.all(
-      scheduleTransactions.map(transaction =>
-        // Kick off an async rules application
-        send('rules-run', { transaction }),
-      ),
-    )
+    // Kick off an async rules application
+    send('guapwise/rules-run-many', {
+      transactions: [...scheduleTransactions],
+    })
       .then(newTrans => {
         if (!isUnmounted) {
           const scheduleById = new Map(schedules.map(s => [s.id, s]));

@@ -23,6 +23,7 @@ import { theme } from '@actual-app/components/theme';
 import { Tooltip } from '@actual-app/components/tooltip';
 import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
+import { toSimpleRule } from '@actual-app/core/shared/guapwise-simple-rules';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
 import {
@@ -1092,6 +1093,8 @@ type RuleEditorProps = {
   onSave?: (rule: RuleEntity) => void;
   onCancel?: () => void;
   onDelete?: () => void;
+  /** GuapWise: goes back to the plain form, offered while the rule fits it. */
+  onUseSimple?: (rule: RuleEntity | NewRuleEntity) => void;
   style?: CSSProperties;
 };
 
@@ -1100,6 +1103,7 @@ export function RuleEditor({
   onSave: originalOnSave,
   onDelete,
   onCancel,
+  onUseSimple,
   style,
 }: RuleEditorProps) {
   const { t } = useTranslation();
@@ -1404,6 +1408,15 @@ export function RuleEditor({
     }
   }
 
+  const currentRule = {
+    ...defaultRule,
+    stage,
+    conditionsOp,
+    conditions: conditions.map(unparse),
+    actions: getUnparsedActions(actionSplits),
+  } as RuleEntity;
+  const canUseSimple = onUseSimple != null && toSimpleRule(currentRule) != null;
+
   // Enable editing existing split rules even if the feature has since been disabled.
   const showSplitButton = actionSplits.length > 0;
 
@@ -1443,6 +1456,16 @@ export function RuleEditor({
 
           <StageInfo />
         </SpaceBetween>
+
+        {canUseSimple && (
+          <Button
+            variant="bare"
+            style={{ marginLeft: 'auto', color: theme.pageTextLink }}
+            onPress={() => onUseSimple(currentRule)}
+          >
+            <Trans>Simple form</Trans>
+          </Button>
+        )}
       </View>
 
       <View

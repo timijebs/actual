@@ -35,7 +35,7 @@ export function DateFormatSelect({
   }
 
   return (
-    <View style={{ width: 120 }}>
+    <View style={{ width: 150 }}>
       <SectionLabel title={t('Date format')} />
       <Select
         options={dateFormats.map(f => [

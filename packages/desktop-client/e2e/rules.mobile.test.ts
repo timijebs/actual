@@ -78,7 +78,7 @@ test.describe('Mobile Rules', () => {
     await rulesPage.searchFor('NonExistentRule123456789');
 
     // Check that empty message is shown
-    const emptyMessage = page.getByText(/No rules found/);
+    const emptyMessage = page.getByText(/No rule fits/);
     await expect(emptyMessage).toBeVisible();
 
     // Check that no rule items are visible

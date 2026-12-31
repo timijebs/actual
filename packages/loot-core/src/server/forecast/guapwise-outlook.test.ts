@@ -186,6 +186,45 @@ describe('outlook', () => {
   });
 });
 
+describe('days in the outlook', () => {
+  const scheduleOn = (date: string, amount: number) =>
+    createSchedule({
+      conditions: [
+        { op: 'is', field: 'account', value: bank },
+        { op: 'is', field: 'amount', value: amount },
+        { op: 'is', field: 'date', value: date },
+      ] satisfies RuleConditionEntity[],
+    });
+
+  it('keeps a day whose bill and money coming in cancel out', async () => {
+    const bill = await scheduleOn('2026-12-15', -5000);
+    const back = await scheduleOn('2026-12-15', 5000);
+    const outlook = await getOutlook({ months: 1 }, generateForecast);
+    const day = outlook.rows.find(row => row.date === '2026-12-15');
+    expect(day?.moves.map(move => move.scheduleId).sort()).toEqual(
+      [bill, back].sort(),
+    );
+  });
+
+  it('leaves out pay that is counted as expected money, not its day', async () => {
+    const bill = await scheduleOn('2026-12-27', -5000);
+    await startForecast();
+    await runMutator(() =>
+      addInflow({
+        amount: 310000,
+        date: '2026-12-27',
+        label: 'Adecco pay',
+        scheduleId: pay,
+      }),
+    );
+    const outlook = await getOutlook({ months: 1 }, generateForecast);
+    const day = outlook.rows.find(row => row.date === '2026-12-27');
+    expect(day?.moves.map(move => move.scheduleId)).toEqual([bill, undefined]);
+    expect(day?.moves.map(move => move.amount)).toEqual([-5000, 310000]);
+    await stopForecast();
+  });
+});
+
 describe('income suggestions', () => {
   it('offers the next scheduled inflow and a typical income', async () => {
     const ideas = await getIncomeSuggestions(generateForecast);

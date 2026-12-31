@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type { CSSProperties } from 'react';
+import type { ComponentProps, CSSProperties } from 'react';
 import {
   Collection,
   Header,
@@ -39,6 +39,8 @@ import type {
   TransactionEntity,
 } from '@actual-app/core/types/models';
 
+import { EmptyRegister } from '#components/guapwise/EmptyRegister';
+import { ruleForPayments } from '#components/guapwise/ruleFromPayment';
 import { FloatingActionBar } from '#components/mobile/FloatingActionBar';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategoriesById } from '#hooks/useCategories';
@@ -49,6 +51,7 @@ import { useScrollListener } from '#hooks/useScrollListener';
 import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
 import { useTransactionBatchActions } from '#hooks/useTransactionBatchActions';
 import { useUndo } from '#hooks/useUndo';
+import { pushModal } from '#modals/modalsSlice';
 import { setNotificationInset } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
 
@@ -91,6 +94,8 @@ type TransactionListProps = {
   showMakeTransfer?: boolean;
   isReconciling?: boolean;
   onToggleTransactionCleared?: (transaction: TransactionEntity) => void;
+  /** GuapWise: what the list says when there is nothing in it. */
+  emptyReason?: ComponentProps<typeof EmptyRegister>['reason'];
 };
 
 export function TransactionList({
@@ -104,6 +109,7 @@ export function TransactionList({
   showMakeTransfer = false,
   isReconciling = false,
   onToggleTransactionCleared,
+  emptyReason = 'phone',
 }: TransactionListProps) {
   const locale = useLocale();
   const { t } = useTranslation();
@@ -208,9 +214,7 @@ export function TransactionList({
                     backgroundColor: theme.mobilePageBackground,
                   }}
                 >
-                  <Text size="large">
-                    <Trans>No transactions</Trans>
-                  </Text>
+                  <EmptyRegister reason={emptyReason} />
                 </View>
               )
             }
@@ -402,6 +406,17 @@ function SelectedTransactionsFloatingActionBar({
     );
   }, [twoTransactions]);
 
+  // GuapWise: a rule starts from one payment, not from a transfer
+  const single =
+    selectedTransactionsArray.length === 1
+      ? transactions.find(({ id }) => id === selectedTransactionsArray[0])
+      : undefined;
+  const canHaveRule =
+    single != null &&
+    !accountsById[single.account]?.offbudget &&
+    !(single.payee && payeesById[single.payee]?.transfer_acct) &&
+    Boolean(single.payee || single.imported_payee);
+
   const moreOptionsMenuItems: MenuItem<string>[] = [
     {
       name: 'duplicate',
@@ -413,6 +428,7 @@ function SelectedTransactionsFloatingActionBar({
         ? t('Unlink schedule')
         : t('Link schedule'),
     },
+    ...(canHaveRule ? [{ name: 'create-rule', text: t('Create rule') }] : []),
     {
       name: 'delete',
       text: t('Delete'),
@@ -567,7 +583,7 @@ function SelectedTransactionsFloatingActionBar({
                 },
                 {
                   name: 'notes',
-                  text: t('Notes'),
+                  text: t('Memo'),
                 },
                 {
                   name: 'category',
@@ -650,6 +666,13 @@ function SelectedTransactionsFloatingActionBar({
                       });
                     },
                   });
+                } else if (type === 'create-rule') {
+                  void ruleForPayments(selectedTransactionsArray).then(
+                    options =>
+                      dispatch(
+                        pushModal({ modal: { name: 'edit-rule', options } }),
+                      ),
+                  );
                 } else if (type === 'delete') {
                   void onBatchDelete?.({
                     ids: selectedTransactionsArray,

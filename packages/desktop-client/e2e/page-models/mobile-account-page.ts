@@ -23,7 +23,7 @@ export class MobileAccountPage {
 
     this.heading = page.getByRole('heading');
     this.balance = page.getByTestId('transactions-balance');
-    this.noTransactionsMessage = page.getByText('No transactions');
+    this.noTransactionsMessage = page.getByText(/^No payment fits this search/);
     this.searchBox = page.getByPlaceholder(/^Search/);
     this.transactionList = page.getByLabel('Transaction list');
     this.transactions = this.transactionList.getByRole('button');
@@ -37,22 +37,11 @@ export class MobileAccountPage {
     this.reconcilingBannerAllReconciled =
       this.reconcilingBanner.getByText('All reconciled!');
     this.reconcilingBannerDifference =
-      this.reconcilingBanner.getByText('needs');
+      this.reconcilingBanner.getByText('The difference is');
   }
 
   async waitFor(...options: Parameters<Locator['waitFor']>) {
     await this.transactionList.waitFor(...options);
-  }
-
-  /**
-   * Retrieve the balance of the account as a number
-   */
-  async getBalance() {
-    const balanceText = await this.balance.textContent();
-    if (!balanceText) {
-      throw new Error('Failed to get balance.');
-    }
-    return parseInt(balanceText, 10);
   }
 
   /**
@@ -148,9 +137,7 @@ export class MobileAccountPage {
    * Create a reconciliation balance adjustment transaction
    */
   async createReconciliationTransaction() {
-    await this.page
-      .getByRole('button', { name: 'Create reconciliation transaction' })
-      .click();
+    await this.page.getByRole('button', { name: 'Add the difference' }).click();
   }
 
   /**

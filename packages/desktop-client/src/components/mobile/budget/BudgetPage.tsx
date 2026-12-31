@@ -29,7 +29,6 @@ import { send } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { groupById } from '@actual-app/core/shared/util';
 import type { CategoryEntity } from '@actual-app/core/types/models';
-import type { TransObjectLiteral } from '@actual-app/core/types/util';
 import { useQuery } from '@tanstack/react-query';
 
 import { sync } from '#app/appSlice';
@@ -51,6 +50,7 @@ import { FinancialText } from '#components/FinancialText';
 import { BackupBanner } from '#components/guapwise/BackupBanner';
 import { GuapwiseLogo } from '#components/guapwise/GuapwiseLogo';
 import { FirstMonthCard } from '#components/guapwise/guides/FirstMonthCard';
+import { ImportCheckCard } from '#components/guapwise/ImportCheckCard';
 import { InstallBanner } from '#components/guapwise/InstallBanner';
 import { UnassignedBanner } from '#components/guapwise/mobile/UnassignedBanner';
 import { useUnassigned } from '#components/guapwise/useUnassigned';
@@ -64,13 +64,16 @@ import { useLocalPref } from '#hooks/useLocalPref';
 import { useNavigate } from '#hooks/useNavigate';
 import { useOverspentCategories } from '#hooks/useOverspentCategories';
 import { SheetNameProvider } from '#hooks/useSheetName';
+import { useSheetValue } from '#hooks/useSheetValue';
 import { useSpreadsheet } from '#hooks/useSpreadsheet';
 import { useSyncedPref } from '#hooks/useSyncedPref';
-import { useTransactions } from '#hooks/useTransactions';
 import { useUndo } from '#hooks/useUndo';
 import { collapseModals, pushModal } from '#modals/modalsSlice';
-import { uncategorizedTransactions } from '#queries';
 import { useDispatch } from '#redux';
+import {
+  uncategorizedBalance,
+  uncategorizedCount,
+} from '#spreadsheet/bindings';
 
 import { BudgetTable, PILL_STYLE } from './BudgetTable';
 
@@ -611,10 +614,6 @@ export function BudgetPage() {
               {budgetType !== 'tracking' && (
                 <UnassignedBanner month={startMonth} />
               )}
-              <FirstMonthCard />
-              <BackupBanner compact />
-              <InstallBanner compact />
-              <Banners month={startMonth} onBudgetAction={onBudgetAction} />
               <BudgetTable
                 // This key forces the whole table rerender when the number
                 // format changes
@@ -624,6 +623,20 @@ export function BudgetPage() {
                 onShowBudgetSummary={onShowBudgetSummary}
                 onBudgetAction={onBudgetAction}
                 onRefresh={onRefresh}
+                banners={
+                  <>
+                    <Banners
+                      month={startMonth}
+                      onBudgetAction={onBudgetAction}
+                    />
+                    <View style={{ flexShrink: 0, gap: 12, padding: '0 14px' }}>
+                      <ImportCheckCard />
+                      <FirstMonthCard />
+                    </View>
+                    <BackupBanner compact />
+                    <InstallBanner compact />
+                  </>
+                }
                 onEditCategoryGroup={onOpenCategoryGroupMenuModal}
                 onEditCategory={
                   budgetType === 'tracking'
@@ -687,26 +700,13 @@ function UncategorizedTransactionsBanner(props) {
   const navigate = useNavigate();
   const format = useFormat();
 
-  const transactionsQuery = useMemo(
-    () => uncategorizedTransactions().select('*'),
-    [],
-  );
+  // GuapWise: counted by the engine, so a big bank file counts in full
+  const count = useSheetValue(uncategorizedCount());
+  const amount = useSheetValue(uncategorizedBalance());
 
-  const { transactions, isPending: isTransactionsLoading } = useTransactions({
-    query: transactionsQuery,
-    options: {
-      pageSize: 1000,
-    },
-  });
-
-  if (isTransactionsLoading || transactions.length === 0) {
+  if (!count) {
     return null;
   }
-
-  const totalUncategorizedAmount = transactions.reduce(
-    (sum, t) => sum + (t.amount ?? 0),
-    0,
-  );
 
   return (
     <GridListItem textValue="Uncategorized transactions banner" {...props}>
@@ -720,18 +720,12 @@ function UncategorizedTransactionsBanner(props) {
           }}
         >
           <Text>
-            <Trans count={transactions.length}>
-              You have {{ count: transactions.length }} uncategorized
-              transactions (
-              <FinancialText>
-                {
-                  {
-                    amount: format(totalUncategorizedAmount, 'financial'),
-                  } as TransObjectLiteral
-                }
-              </FinancialText>
-              )
-            </Trans>
+            {count === 1 ? (
+              <Trans>1 transaction has no category</Trans>
+            ) : (
+              <Trans>{{ number: count }} transactions have no category</Trans>
+            )}{' '}
+            (<FinancialText>{format(amount ?? 0, 'financial')}</FinancialText>)
           </Text>
           <Button
             onPress={() => navigate('/categories/uncategorized')}
@@ -960,18 +954,19 @@ function OverspendingBanner({ month, onBudgetAction, budgetType, ...props }) {
           }}
         >
           <Text>
-            <Trans count={numberOfOverspentCategories}>
-              You have {{ count: numberOfOverspentCategories }} overspent
-              categories (
-              <FinancialText>
-                {
-                  {
-                    amount: format(totalOverspending, 'financial'),
-                  } as TransObjectLiteral
-                }
-              </FinancialText>
-              )
-            </Trans>
+            {numberOfOverspentCategories === 1 ? (
+              <Trans>1 category is overspent</Trans>
+            ) : (
+              <Trans>
+                {{ number: numberOfOverspentCategories }} categories are
+                overspent
+              </Trans>
+            )}{' '}
+            (
+            <FinancialText>
+              {format(totalOverspending, 'financial')}
+            </FinancialText>
+            )
           </Text>
           <Button onPress={onOpenCategorySelectionModal} style={PILL_STYLE}>
             {budgetType === 'envelope' && <Trans>Cover</Trans>}

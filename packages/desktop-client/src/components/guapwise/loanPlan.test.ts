@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isRepayChoiceDue,
+  loansSavedForIn,
   readLoanSettings,
+  repaySources,
   savingsCoverage,
   savingsDueDate,
   simulate,
+  withKeptAccount,
 } from './loanPlan';
 
 const now = '2026-12';
@@ -112,6 +115,45 @@ describe('simulate', () => {
   });
 });
 
+describe('a one-off payment', () => {
+  const loan = {
+    owed: 350000,
+    annualRate: 0,
+    payment: 10000,
+    fromMonth: now,
+  };
+
+  it('counts next month when the loan has been running for a while', () => {
+    const run = simulate({ ...loan, startMonth: '2024-01', oneTime: 100000 });
+    expect(run.balances[1]).toBe(240000);
+    expect(run.months).toBe(25);
+  });
+
+  it('counts at once when it is paid this month', () => {
+    const paid = (oneTime: number) =>
+      simulate({ ...loan, oneTime, oneTimeMonth: now });
+    expect(paid(100000).months).toBe(25);
+    expect(paid(350000)).toMatchObject({ months: 0, payoffMonth: now });
+  });
+
+  it('can clear a loan with no payment, or one too small, on its own', () => {
+    expect(
+      simulate({
+        ...loan,
+        payment: 0,
+        oneTime: 350000,
+        oneTimeMonth: '2027-06',
+      }).payoffMonth,
+    ).toBe('2027-06');
+    // 1% a month on 3,500.00 is 35.00: 30.00 only covers it after the 1,000
+    const small = { ...loan, annualRate: 12, payment: 3000 };
+    expect(simulate(small).months).toBeNull();
+    expect(
+      simulate({ ...small, oneTime: 100000, oneTimeMonth: '2027-06' }).months,
+    ).not.toBeNull();
+  });
+});
+
 describe('readLoanSettings', () => {
   it('falls back to zeros for missing or broken values', () => {
     for (const value of [undefined, 'not json']) {
@@ -213,4 +255,79 @@ describe('savings kept for a loan', () => {
   it('wants the savings ready by the end of the month before', () => {
     expect(savingsDueDate('2027-10')).toBe('2027-09-30');
   });
+});
+
+describe('repaying with savings', () => {
+  const account = (id: string, balance: number, isOffBudget = false) => ({
+    id,
+    balance,
+    isOffBudget,
+  });
+
+  it('takes from every account the savings are kept in', () => {
+    expect(
+      repaySources({
+        amount: 55000,
+        available: 55000,
+        accounts: [account('lep', 30000), account('livret', 40000)],
+      }),
+    ).toEqual([
+      { accountId: 'lep', amount: 30000 },
+      { accountId: 'livret', amount: 25000 },
+    ]);
+  });
+
+  it('never spends more than the category has', () => {
+    // 200.00 still in the category, 300.00 already moved to investments
+    expect(
+      repaySources({
+        amount: 50000,
+        available: 20000,
+        accounts: [account('fund', 30000, true), account('lep', 50000)],
+      }),
+    ).toEqual([
+      { accountId: 'lep', amount: 20000 },
+      { accountId: 'fund', amount: 30000 },
+    ]);
+    expect(
+      repaySources({
+        amount: 50000,
+        available: -100,
+        accounts: [account('lep', 50000), account('empty', -5, true)],
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("the account a loan's savings are kept in", () => {
+  it('replaces the one shown, and leaves the others alone', () => {
+    expect(withKeptAccount(['bank', 'lep'], 'lep', 'livret')).toEqual([
+      'bank',
+      'livret',
+    ]);
+    expect(withKeptAccount(['lep', 'bank'], 'lep', 'livret')).toEqual([
+      'livret',
+      'bank',
+    ]);
+    expect(withKeptAccount(['bank'], null, 'lep')).toEqual(['bank', 'lep']);
+    expect(withKeptAccount(['lep', 'livret'], 'lep', 'livret')).toEqual([
+      'livret',
+    ]);
+    expect(withKeptAccount(['bank', 'lep'], 'lep', null)).toEqual(['bank']);
+    expect(withKeptAccount(['bank', 'lep'], 'lep', 'lep')).toEqual([
+      'bank',
+      'lep',
+    ]);
+  });
+});
+
+test('finds the loans a category is saving for', () => {
+  const prefs = {
+    'guapwise-loan-pret': '{"savingsCategoryId":"moat"}',
+    'guapwise-loan-car': '{"savingsCategoryId":"car"}',
+    'guapwise-loan-old': undefined,
+    'guapwise-target-moat': '{"savingsCategoryId":"moat"}',
+  };
+  expect(loansSavedForIn('moat', prefs)).toEqual(['pret']);
+  expect(loansSavedForIn('food', prefs)).toEqual([]);
 });

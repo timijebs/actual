@@ -115,15 +115,17 @@ function percent(part: number, whole: number) {
 /** The next due date on or after `month`, for a target that repeats. */
 export function nextDueDate(target: GwTarget, month: string): string | null {
   if (!target.due) return null;
-  let due = target.due;
+  const first = target.due;
+  let due = first;
   const step =
     target.cadence === 'yearly'
       ? { every: 1, unit: 'year' as const }
       : (target.repeat ?? null);
   if (!step) return due;
-  const every = Math.max(1, step.every);
-  for (let i = 0; i < 1200 && monthUtils.monthFromDate(due) < month; i++) {
-    due = addMonthsToDate(due, step.unit === 'year' ? every * 12 : every);
+  const every = Math.max(1, step.every) * (step.unit === 'year' ? 12 : 1);
+  for (let i = 1; i <= 1200 && monthUtils.monthFromDate(due) < month; i++) {
+    // Always from the first date: the 31st is back after a short month
+    due = addMonthsToDate(first, every * i);
   }
   return due;
 }

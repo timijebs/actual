@@ -23,29 +23,25 @@ export function ImportActualModal() {
 
   function getErrorMessage(error: string): string {
     switch (error) {
-      case 'parse-error':
-        return t(
-          'Unable to parse file. Please select a JSON file saved from the old app.',
-        );
-      case 'not-ynab5':
-        return t(
-          'This file is not valid. Please select a JSON file saved from the old app.',
-        );
       case 'not-zip-file':
         return t(
-          'This file is not valid. Please select an unencrypted archive of GuapWise or Actual data.',
+          'This is not a GuapWise backup. Choose the zip file you saved from GuapWise.',
         );
       case 'invalid-zip-file':
-        return t('This archive is not a valid GuapWise or Actual backup file.');
+        return t(
+          'This zip file does not hold a GuapWise backup. Choose the zip file you saved from GuapWise.',
+        );
       case 'invalid-metadata-file':
-        return t('The metadata file in the given archive is corrupted.');
+        return t(
+          'This backup is damaged and cannot be opened. Try an older one.',
+        );
       case 'zip-too-large':
         return t(
           'This file is too large to import, sorry! Email hello@guapwise.eu for support.',
         );
       default:
         return t(
-          'An unknown error occurred while importing. Please tell us at hello@guapwise.eu.',
+          'The import stopped halfway. Try again, or email hello@guapwise.eu if it keeps happening.',
         );
     }
   }
@@ -59,10 +55,16 @@ export function ImportActualModal() {
       setImporting(true);
       setError(null);
       try {
-        await dispatch(importBudget({ filepath: res[0], type: 'actual' }));
-        void navigate('/budget');
-      } catch (err) {
-        setError(err.message);
+        const result = await dispatch(
+          importBudget({ filepath: res[0], type: 'actual' }),
+        ).unwrap();
+        if (result.error) {
+          setError(result.message ?? getErrorMessage(result.error));
+        } else {
+          void navigate('/budget');
+        }
+      } catch {
+        setError(getErrorMessage('unknown'));
       } finally {
         setImporting(false);
       }
@@ -74,30 +76,22 @@ export function ImportActualModal() {
       {({ state }) => (
         <>
           <ModalHeader
-            title={t('Import from a GuapWise or Actual backup')}
+            title={t('Open a GuapWise backup')}
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
           <View style={{ ...styles.smallText, lineHeight: 1.5, marginTop: 20 }}>
             {error && (
               <Block style={{ color: theme.errorText, marginBottom: 15 }}>
-                {getErrorMessage(error)}
+                {error}
               </Block>
             )}
 
             <View style={{ '& > div': { lineHeight: '1.7em' } }}>
               <Paragraph>
                 <Trans>
-                  You can import data from another GuapWise or Actual budget.
-                  First export your data from a different account, and it will
-                  give you a compressed file. This file is a simple zip file
-                  that contains the <code>db.sqlite</code> and{' '}
-                  <code>metadata.json</code> files.
-                </Trans>
-              </Paragraph>
-
-              <Paragraph>
-                <Trans>
-                  Select one of these compressed files and import it here.
+                  Choose a backup you saved from GuapWise (Settings, then Export
+                  data) and it opens as a separate budget. It is one zip file:
+                  leave it zipped. Backups exported from Actual Budget work too.
                 </Trans>
               </Paragraph>
 

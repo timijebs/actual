@@ -18,6 +18,10 @@ import type { GuideTarget, ShowMeStep } from './showMe';
 const GIVE_UP_MS = 5000;
 /** The same on a screen that is already open: only a pop-up has to appear. */
 const GIVE_UP_SAME_SCREEN_MS = 1200;
+/** How long a screen that just opened may still move things around. */
+const LOADING_MS = 2000;
+/** How long a target may be gone before the last step counts as finished. */
+const FINISHED_MS = 500;
 const CAPTION_WIDTH = 310;
 /** Room the caption needs above or below what it points at. */
 const CAPTION_ROOM = 190;
@@ -123,20 +127,33 @@ function Spotlight({
   const onTargetClick = useEffectEvent((event: MouseEvent) => {
     if (
       step.isClick &&
-      event.target instanceof Node &&
-      findTarget(step.target)?.contains(event.target)
+      // Otherwise it moves on once that is really open (see below)
+      !step.opens &&
+      event.target instanceof Element &&
+      // Another row than the one pointed at does just as well
+      event.target.closest(GUIDE_TARGETS[step.target])
     ) {
       // The click does its own work first
       setTimeout(moveOn, 200);
     }
   });
 
+  // Open already, or opened by the click: a click that did something else,
+  // such as opening a list in the same row, leaves the step as it is.
   const passOverIfOpen = useEffectEvent(() => {
     if (step.isClick && step.opens && findTarget(step.opens)) {
       moveOn();
       return true;
     }
     return false;
+  });
+
+  // The last thing pointed at is gone after it was used, such as a form that
+  // was sent: there is nothing left to show.
+  const finishIfLast = useEffectEvent(() => {
+    if (!next) {
+      stop();
+    }
   });
 
   useEffect(() => {
@@ -148,18 +165,26 @@ function Spotlight({
     const startedAt = performance.now();
     let frame = 0;
     let isFound = false;
+    let lostAt: number | null = null;
     const giveUpMs = step.go ? GIVE_UP_MS : GIVE_UP_SAME_SCREEN_MS;
-    if (passOverIfOpen()) {
-      return;
-    }
     const follow = () => {
+      if (passOverIfOpen()) {
+        return;
+      }
       const element = findTarget(step.target);
       if (element) {
-        if (!isFound) {
+        lostAt = null;
+        const { top, left, width, height } = element.getBoundingClientRect();
+        // Again while the screen is still loading: what comes in above it can
+        // push it out of view
+        const isLoading = performance.now() - startedAt < LOADING_MS;
+        if (
+          !isFound ||
+          (isLoading && (top + height > window.innerHeight || top < 0))
+        ) {
           isFound = true;
           element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
-        const { top, left, width, height } = element.getBoundingClientRect();
         setIsMissing(false);
         setBox(old =>
           old?.top === top &&
@@ -171,6 +196,10 @@ function Spotlight({
         );
       } else {
         setBox(null);
+        lostAt ??= performance.now();
+        if (isFound && performance.now() - lostAt > FINISHED_MS) {
+          finishIfLast();
+        }
         if (isFound || performance.now() - startedAt > giveUpMs) {
           setIsMissing(true);
         }

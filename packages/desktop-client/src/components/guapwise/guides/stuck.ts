@@ -34,7 +34,7 @@ export function useStuck(): StuckInfo[] {
       answer: t(
         'Open the account, press Reconcile and type what your bank says. GuapWise shows the difference.',
       ),
-      guides: ['first-account'],
+      guides: ['reconcile'],
     },
     {
       problem: t('Transactions are missing'),
@@ -42,6 +42,41 @@ export function useStuck(): StuckInfo[] {
         'Press Sync now in the account. If the bank link has ended, reconnect it. Banks can be a day behind.',
       ),
       guides: ['bring-transactions', 'bank-link-ends'],
+    },
+    {
+      problem: t('I cannot find a payment'),
+      answer: t(
+        'Open All accounts and type the shop or the amount in Search. If a payment seems gone, check the dates under View.',
+      ),
+      guides: ['find-payments'],
+    },
+    {
+      problem: t('The file from my bank looks wrong'),
+      answer: t(
+        'Choose another date format, or say which column holds what. Nothing is saved until you press Import at the bottom.',
+      ),
+      guides: ['import-file'],
+    },
+    {
+      problem: t('GuapWise picks the wrong category'),
+      answer: t(
+        'Change it on the payment. If it keeps happening, look for the shop under Settings, Rules and change or delete its rule.',
+      ),
+      guides: ['rules'],
+    },
+    {
+      problem: t('One shop has several names'),
+      answer: t(
+        'Open Settings, Payees. GuapWise points out names that look alike. You can also tick the names and merge them. On a phone, press Merge at the top first.',
+      ),
+      guides: ['payees', 'rules'],
+    },
+    {
+      problem: t('Unassigned dropped when I added my credit card'),
+      answer: t(
+        'That is right. What you owe on the card is no longer free to spend: it is waiting to pay the card.',
+      ),
+      guides: ['credit-cards'],
     },
     {
       problem: t('A payment is there twice'),
@@ -101,6 +136,13 @@ export function useStuck(): StuckInfo[] {
       problem: t('My phone and my computer show different things'),
       answer: t(
         'Without your own GuapWise server each device keeps its own budget. With one, check that both are signed in to it.',
+      ),
+      guides: ['own-server', 'privacy-phone'],
+    },
+    {
+      problem: t('I lost a phone or laptop with my budget on it'),
+      answer: t(
+        'With your own server: on another device, open Settings, General, find Signed-in devices and sign the lost one out.',
       ),
       guides: ['privacy-phone'],
     },

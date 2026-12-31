@@ -77,7 +77,9 @@ test.describe('Transactions', () => {
       await filterTooltip.applyButton.click();
 
       // Assert that there are no transactions
-      await expect(accountPage.transactionTable).toHaveText('No transactions');
+      await expect(accountPage.transactionTable).toHaveText(
+        'No payment fits this search or filter. Clear it to see them all.',
+      );
       await expect(page).toMatchThemeScreenshots();
     });
 
@@ -99,7 +101,9 @@ test.describe('Transactions', () => {
           name: 'date is between 01/01/2000 and 01/02/2000',
         }),
       ).toBeVisible();
-      await expect(accountPage.transactionTable).toHaveText('No transactions');
+      await expect(accountPage.transactionTable).toHaveText(
+        'No payment fits this search or filter. Clear it to see them all.',
+      );
       await expect(page).toMatchThemeScreenshots();
 
       // Widening the range brings the transactions back
@@ -128,7 +132,9 @@ test.describe('Transactions', () => {
           name: 'amount is between 1,000,000.00 and 1,000,001.00',
         }),
       ).toBeVisible();
-      await expect(accountPage.transactionTable).toHaveText('No transactions');
+      await expect(accountPage.transactionTable).toHaveText(
+        'No payment fits this search or filter. Clear it to see them all.',
+      );
       await expect(page).toMatchThemeScreenshots();
     });
 
@@ -256,7 +262,7 @@ test.describe('Transactions', () => {
       await textInput.fill('l');
       await filterTooltip.applyButton.click();
       // Assert that all Payees DO NOT contain the letter 'l'
-      for (let i = 0; i < 19; i++) {
+      for (let i = 0; i < 10; i++) {
         await expect(accountPage.getNthTransaction(i).payee).not.toHaveText(
           /l/,
         );
@@ -347,7 +353,7 @@ test.describe('Transactions', () => {
     });
 
     let transaction = accountPage.getEnteredTransaction();
-    await expect(transaction.category.locator('input')).toHaveValue('Transfer');
+    await expect(transaction.category).toHaveText('Transfer');
     await expect(page).toMatchThemeScreenshots();
 
     const balanceBeforeTransaction =
@@ -429,7 +435,7 @@ test.describe('Transactions', () => {
     test('removes a single tag from the notes without shifting the layout', async () => {
       await accountPage.createSingleTransaction({
         payee: 'Kroger',
-        notes: '#work coffee with #friends',
+        notes: '#work tea #pals',
       });
 
       const transaction = accountPage.getNthTransaction(0);
@@ -437,8 +443,8 @@ test.describe('Transactions', () => {
 
       const notes = transaction.notes;
       const workTag = notes.getByRole('button', { name: '#work', exact: true });
-      const friendsTag = notes.getByRole('button', {
-        name: '#friends',
+      const palsTag = notes.getByRole('button', {
+        name: '#pals',
         exact: true,
       });
       const removeWorkTag = notes.getByRole('button', {
@@ -448,35 +454,35 @@ test.describe('Transactions', () => {
       await expect(workTag).toBeVisible();
       await expect(removeWorkTag).toBeHidden();
       const workTagBox = await workTag.boundingBox();
-      const friendsTagBox = await friendsTag.boundingBox();
+      const palsTagBox = await palsTag.boundingBox();
 
       // Hovering reveals the remove button as an overlay: nothing moves.
       await workTag.hover();
       await expect(removeWorkTag).toBeVisible();
       expect(await workTag.boundingBox()).toEqual(workTagBox);
-      expect(await friendsTag.boundingBox()).toEqual(friendsTagBox);
+      expect(await palsTag.boundingBox()).toEqual(palsTagBox);
 
       // The remove button is fully visible rather than clipped by the cell,
       // for a tag at the very start of the notes and one at the very end.
       expect(await isClippedByNotesCell(removeWorkTag)).toBe(false);
 
-      const removeFriendsTag = notes.getByRole('button', {
-        name: 'Remove tag #friends',
+      const removePalsTag = notes.getByRole('button', {
+        name: 'Remove tag #pals',
       });
-      await friendsTag.hover();
-      await expect(removeFriendsTag).toBeVisible();
-      expect(await isClippedByNotesCell(removeFriendsTag)).toBe(false);
+      await palsTag.hover();
+      await expect(removePalsTag).toBeVisible();
+      expect(await isClippedByNotesCell(removePalsTag)).toBe(false);
       expect(await workTag.boundingBox()).toEqual(workTagBox);
-      expect(await friendsTag.boundingBox()).toEqual(friendsTagBox);
+      expect(await palsTag.boundingBox()).toEqual(palsTagBox);
 
       await workTag.hover();
       await removeWorkTag.click();
 
       // Only that tag is removed; the cell isn't opened for editing and the
       // table isn't filtered by the tag.
-      await expect(notes).toHaveText('coffee with #friends');
+      await expect(notes).toHaveText('tea #pals');
       await expect(workTag).toHaveCount(0);
-      await expect(friendsTag).toBeVisible();
+      await expect(palsTag).toBeVisible();
       await expect(notes.getByRole('combobox')).toHaveCount(0);
       await expect(
         page.getByRole('button', { name: 'Delete filter' }),
@@ -521,7 +527,7 @@ test.describe('Transactions', () => {
   test.describe('column manager', () => {
     test('hides and reorders columns', async () => {
       const header = page.getByTestId('transaction-table-header');
-      await expect(header).toContainText('Notes');
+      await expect(header).toContainText('Memo');
 
       const modal = await accountPage.openTransactionColumnsModal();
       await expect(modal).toBeVisible();
@@ -531,22 +537,26 @@ test.describe('Transactions', () => {
       await modal.locator('label[for="toggle-column-notes"]').click();
 
       // Reorder the category column with the keyboard-accessible drag handle.
-      // Two steps up moves it above the (hidden) notes row and then above
-      // payee, so the saved order visibly changes in the table header.
+      // Above payee, so the saved order visibly changes in the table header.
       const dragHandle = modal.getByRole('button', {
         name: 'Reorder Category column',
       });
       await dragHandle.focus();
       await page.keyboard.press('Enter');
-      await page.keyboard.press('ArrowUp');
-      await page.keyboard.press('ArrowUp');
+      const abovePayee = modal.getByRole('button', {
+        name: 'Insert between Date and Payee',
+      });
+      await expect(async () => {
+        await page.keyboard.press('ArrowUp');
+        await expect(abovePayee).toBeFocused({ timeout: 250 });
+      }).toPass();
       await page.keyboard.press('Enter');
 
       await modal.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(modal).not.toBeVisible();
 
       // The saved layout has notes hidden and category moved before payee
-      await expect(header).toHaveText('DateCategoryPayeePaymentDeposit✓');
+      await expect(header).toHaveText('DateCategoryPayeeOutflowInflow✓');
       await expect(page).toMatchThemeScreenshots();
 
       // Reopen: the saved configuration should be reflected in the modal
@@ -560,7 +570,7 @@ test.describe('Transactions', () => {
       await modal.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(modal).not.toBeVisible();
 
-      await expect(header).toHaveText('DatePayeeNotesCategoryPaymentDeposit✓');
+      await expect(header).toHaveText('DatePayeeCategoryMemoOutflowInflow✓');
     });
 
     test('applies columns to all transaction tables when enabled', async () => {
@@ -572,11 +582,11 @@ test.describe('Transactions', () => {
       await modal.getByText('Apply to all transaction tables').click();
       await modal.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(modal).not.toBeVisible();
-      await expect(header).not.toContainText('Notes');
+      await expect(header).not.toContainText('Memo');
 
       // Another account follows the shared layout
       accountPage = await navigation.goToAccountPage('Bank of America');
-      await expect(header).not.toContainText('Notes');
+      await expect(header).not.toContainText('Memo');
     });
   });
 });

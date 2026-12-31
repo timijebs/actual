@@ -156,6 +156,7 @@ export function MobileSchedulesPage() {
       </View>
       <SchedulesList
         schedules={filteredSchedules}
+        isFiltered={filter !== ''}
         isLoading={isSchedulesLoading}
         statuses={statuses}
         onSchedulePress={handleSchedulePress}

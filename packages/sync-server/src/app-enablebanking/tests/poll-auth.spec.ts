@@ -227,6 +227,42 @@ describe('Enable Banking Express routes', () => {
       expect(res.status).toBe(200);
       expect(res.text).toContain('actualbudget://localhost');
     });
+
+    it('refuses an approval it did not start, without asking anyone', async () => {
+      const calls = mockFetch.mock.calls.length;
+      const state = 'made-up';
+      const res = await request(app)
+        .get('/auth_callback')
+        .query({ code: 'x', state });
+
+      expect(res.status).toBe(400);
+      expect(mockFetch.mock.calls.length).toBe(calls);
+      const poll = await request(app)
+        .post('/poll-auth')
+        .send({ state, peek: true });
+      expect(poll.body.data).toEqual({ pending: true });
+    });
+
+    it('keeps the finished approval when its page is loaded again', async () => {
+      mockFetchResponse({ url: 'https://enablebanking.com/auth/redirect' });
+      const start = await request(app)
+        .post('/start-auth')
+        .send({
+          aspsp: { name: 'Nordea', country: 'FI' },
+          redirectUrl: 'https://app.example.com/callback',
+        });
+      const { state } = start.body.data;
+      mockFetchResponse({ session_id: 'session-again', accounts: [] });
+      const open = () =>
+        request(app).get('/auth_callback').query({ code: 'code', state });
+
+      expect((await open()).status).toBe(200);
+      expect((await open()).status).toBe(400);
+      const poll = await request(app)
+        .post('/poll-auth')
+        .send({ state, peek: true });
+      expect(poll.body.data.session_id).toBe('session-again');
+    });
   });
 
   describe('POST /complete-auth', () => {

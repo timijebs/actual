@@ -4,7 +4,6 @@ import { AccountPage } from './account-page';
 import { BankSyncPage } from './bank-sync-page';
 import { BudgetPage } from './budget-page';
 import { PayeesPage } from './payees-page';
-import { ReportsPage } from './reports-page';
 import { RulesPage } from './rules-page';
 import { SchedulesPage } from './schedules-page';
 import { SettingsPage } from './settings-page';
@@ -71,18 +70,38 @@ export class Navigation {
     this.page = page;
   }
 
-  async goToAccountPage(accountName: string) {
-    await this.page
-      .getByRole('link', { name: new RegExp(`^${accountName}`) })
-      .click();
-
-    return new AccountPage(this.page);
+  /** The accounts are only in the sidebar while it is open. */
+  async openSidebar() {
+    const pin = this.page.getByRole('button', {
+      name: 'Pin sidebar',
+      exact: true,
+    });
+    const unpin = this.page.getByRole('button', {
+      name: 'Unpin sidebar',
+      exact: true,
+    });
+    await pin.or(unpin).waitFor();
+    if (await pin.isVisible()) {
+      await pin.click();
+      await unpin.waitFor();
+    }
   }
 
-  async goToReportsPage() {
-    await this.page.getByRole('link', { name: 'Reports' }).click();
+  /** An account's row, or the "All accounts" link above them. */
+  async accountInSidebar(accountName: string) {
+    await this.openSidebar();
+    const sidebar = this.page.getByRole('navigation', { name: 'Sidebar' });
+    const name = new RegExp(`^${accountName}`);
+    return sidebar
+      .getByRole('row', { name })
+      .or(sidebar.getByRole('link', { name }))
+      .first();
+  }
 
-    return new ReportsPage(this.page);
+  async goToAccountPage(accountName: string) {
+    await (await this.accountInSidebar(accountName)).click();
+
+    return new AccountPage(this.page);
   }
 
   async goToBudgetPage() {
@@ -94,7 +113,8 @@ export class Navigation {
   }
 
   async goToSchedulesPage() {
-    await this.page.getByRole('link', { name: 'Schedules' }).click();
+    const settingsPage = await this.goToSettingsPage();
+    await settingsPage.goToSection('Schedules');
 
     return new SchedulesPage(this.page);
   }
@@ -127,7 +147,10 @@ export class Navigation {
   }
 
   async createAccount(data: AccountEntry) {
-    await this.page.getByRole('button', { name: 'Add account' }).click();
+    await this.page
+      .getByRole('button', { name: 'Add account' })
+      .first()
+      .click();
 
     // Wait for the form heading to confirm it is fully mounted before
     // touching any fields.
@@ -135,11 +158,14 @@ export class Navigation {
       .getByRole('heading', { name: 'Add account' })
       .waitFor({ state: 'visible' });
 
-    await fillReactInput(this.page.getByLabel('Name'), data.name);
+    await fillReactInput(
+      this.page.getByRole('textbox', { name: 'Name:' }),
+      data.name,
+    );
     await fillReactInput(this.page.getByLabel('Balance'), String(data.balance));
 
     if (data.offBudget) {
-      await this.page.getByLabel('Off budget').click();
+      await this.page.getByLabel('Account type').selectOption('asset');
     }
 
     await clickReactAriaButton(
@@ -159,9 +185,7 @@ export class Navigation {
   }
 
   async rightClickAccount(accountName: string) {
-    await this.page
-      .getByRole('link', { name: new RegExp(`^${accountName}`) })
-      .click({ button: 'right' });
+    await (await this.accountInSidebar(accountName)).click({ button: 'right' });
   }
 
   async rightClickBudgetName() {

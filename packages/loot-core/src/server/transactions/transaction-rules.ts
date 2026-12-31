@@ -301,22 +301,6 @@ export async function getRuleIdFromScheduleId(
   return row?.rule || null;
 }
 
-export async function getAllRuleIdsFromSchedules(
-  excluding: string,
-): Promise<string[]> {
-  const rows = await db.all<Pick<db.DbSchedule, 'rule'>>(
-    'SELECT rule FROM schedules',
-  );
-
-  // map all rule ids, filter out null/undefined, and de-dupe if needed
-  const ruleIds = rows
-    .map(r => r.rule)
-    .filter((rule): rule is string => !!rule)
-    .filter(ruleId => ruleId !== excluding);
-
-  return ruleIds;
-}
-
 export async function getCompletedScheduleRuleIds(): Promise<Set<string>> {
   const rows = await db.all<Pick<db.DbSchedule, 'rule'>>(
     'SELECT rule FROM schedules WHERE completed = 1 AND tombstone = 0',
@@ -327,12 +311,67 @@ export async function getCompletedScheduleRuleIds(): Promise<Set<string>> {
   );
 }
 
+/**
+ * What rules look up while they run. Pass one set to every `runRules` call of
+ * a batch, so a payee, a category or the schedules are read once instead of
+ * for each transaction: in the browser every read costs milliseconds.
+ * Only for the length of a batch, as nothing refreshes it.
+ */
+export type RuleLookups = {
+  payees: Map<string, Promise<db.DbPayee | null>>;
+  categories: Map<string, Promise<db.DbCategory | null>>;
+  scheduleRules: Promise<{
+    ruleBySchedule: Map<string, string>;
+    all: Set<string>;
+    completed: Set<string>;
+  }> | null;
+};
+
+export function createRuleLookups(): RuleLookups {
+  return { payees: new Map(), categories: new Map(), scheduleRules: null };
+}
+
+function lookUp<T>(
+  known: Map<string, Promise<T>>,
+  id: string,
+  load: (id: string) => Promise<T>,
+): Promise<T> {
+  let found = known.get(id);
+  if (!found) {
+    found = load(id);
+    known.set(id, found);
+  }
+  return found;
+}
+
+function lookUpScheduleRules(lookups: RuleLookups) {
+  lookups.scheduleRules ??= loadScheduleRules();
+  return lookups.scheduleRules;
+}
+
+async function loadScheduleRules() {
+  const rows = await db.all<
+    Pick<db.DbSchedule, 'id' | 'rule' | 'completed' | 'tombstone'>
+  >('SELECT id, rule, completed, tombstone FROM schedules');
+  const linked = rows.filter(row => row.rule);
+  return {
+    ruleBySchedule: new Map(linked.map(row => [row.id, row.rule])),
+    all: new Set(linked.map(row => row.rule)),
+    completed: new Set(
+      linked
+        .filter(row => row.completed === 1 && row.tombstone === 0)
+        .map(row => row.rule),
+    ),
+  };
+}
+
 // Runner
 const NULLABLE_RULE_FIELDS = ['payee', 'category'] as const;
 
 export async function runRules(
   trans,
   accounts: Map<string, db.DbAccount> | null = null,
+  lookups: RuleLookups = createRuleLookups(),
 ) {
   await ensureFormulaPreferencesLoaded();
 
@@ -368,7 +407,7 @@ export async function runRules(
   let finalTrans = await prepareTransactionForRules(
     normalizedTrans,
     accountsMap,
-    { includeBalance: false },
+    { includeBalance: false, lookups },
   );
   let lastCategoryIdForGroup: string | null = finalTrans.category ?? null;
   let lastAccountIdForGroup: string | null = finalTrans.account ?? null;
@@ -388,21 +427,19 @@ export async function runRules(
     }
   }
 
+  const scheduleRules = await lookUpScheduleRules(lookups);
   let scheduleRuleID = '';
   // Check if a schedule is attached to this transaction and if so get the rule ID attached to that schedule.
   if (trans.schedule != null) {
-    const ruleId = await getRuleIdFromScheduleId(trans.schedule);
+    const ruleId = scheduleRules.ruleBySchedule.get(trans.schedule);
     if (ruleId != null) {
       scheduleRuleID = ruleId;
     }
   }
 
-  const RuleIdsLinkedToSchedules =
-    await getAllRuleIdsFromSchedules(scheduleRuleID);
-
   // Completed schedules are kept around for reference, so their rules must
   // not link new transactions that happen to match.
-  const completedScheduleRuleIds = await getCompletedScheduleRuleIds();
+  const completedScheduleRuleIds = scheduleRules.completed;
 
   const formulaStrings = rules.flatMap(rule =>
     collectFormulasFromActions(rule.actions),
@@ -425,13 +462,14 @@ export async function runRules(
         lastCategoryIdForGroup = await refreshCategoryGroupIfChanged(
           finalTrans,
           lastCategoryIdForGroup,
+          lookups,
         );
         lastAccountIdForGroup = await refreshAccountGroupIfChanged(
           finalTrans,
           lastAccountIdForGroup,
           accountsMap,
         );
-      } else if (RuleIdsLinkedToSchedules.includes(rules[i].id)) {
+      } else if (scheduleRules.all.has(rules[i].id)) {
         // skip all other rules that are linked to other schedules.
         continue;
       } else {
@@ -448,6 +486,7 @@ export async function runRules(
         lastCategoryIdForGroup = await refreshCategoryGroupIfChanged(
           finalTrans,
           lastCategoryIdForGroup,
+          lookups,
         );
         lastAccountIdForGroup = await refreshAccountGroupIfChanged(
           finalTrans,
@@ -472,6 +511,7 @@ export async function runRules(
       lastCategoryIdForGroup = await refreshCategoryGroupIfChanged(
         finalTrans,
         lastCategoryIdForGroup,
+        lookups,
       );
       lastAccountIdForGroup = await refreshAccountGroupIfChanged(
         finalTrans,
@@ -1222,11 +1262,14 @@ export function actionsReferenceBalance(
 export async function prepareTransactionForRules(
   trans: TransactionEntity,
   accounts: Map<string, db.DbAccount> | null = null,
-  { includeBalance = true }: { includeBalance?: boolean } = {},
+  {
+    includeBalance = true,
+    lookups = createRuleLookups(),
+  }: { includeBalance?: boolean; lookups?: RuleLookups } = {},
 ): Promise<TransactionForRules> {
   const r: TransactionForRules = { ...trans };
   if (trans.payee) {
-    const payee = await getPayee(trans.payee);
+    const payee = await lookUp(lookups.payees, trans.payee, getPayee);
     if (payee) {
       r.payee_name = payee.name;
     }
@@ -1252,7 +1295,11 @@ export async function prepareTransactionForRules(
   }
 
   if (trans.category) {
-    const category = await getCategory(trans.category);
+    const category = await lookUp(
+      lookups.categories,
+      trans.category,
+      getCategory,
+    );
     if (category) {
       r._category_name = category.name;
 
@@ -1305,6 +1352,7 @@ async function resolvePayeeNameForRules(
 async function refreshCategoryGroupIfChanged(
   trans: TransactionForRules,
   lastCategoryId: string | null,
+  lookups: RuleLookups,
 ): Promise<string | null> {
   const currentCategoryId = trans.category ?? null;
   if (currentCategoryId === lastCategoryId) {
@@ -1312,7 +1360,11 @@ async function refreshCategoryGroupIfChanged(
   }
 
   if (currentCategoryId) {
-    const category = await getCategory(currentCategoryId);
+    const category = await lookUp(
+      lookups.categories,
+      currentCategoryId,
+      getCategory,
+    );
     trans.category_group = category?.cat_group;
   } else {
     delete trans.category_group;

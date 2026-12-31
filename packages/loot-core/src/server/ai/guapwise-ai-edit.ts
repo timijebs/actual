@@ -298,11 +298,20 @@ export async function addTransactions(context: AiContext, args: AddArgs) {
         );
         continue;
       }
-      if (!transaction.category && !target && !account.offbudget) {
-        // The user's own rules know where this shop usually goes
+      if (!target) {
         const ruled = await runRules({ ...transaction }, accounts);
-        if (ruled && context.categories.has(ruled.category ?? '')) {
-          transaction.category = ruled.category;
+        // The user's own rules know where this shop usually goes
+        if (
+          !transaction.category &&
+          !account.offbudget &&
+          context.categories.has(ruled?.category ?? '')
+        ) {
+          transaction.category = ruled?.category;
+        }
+        // It pays a bill: without the link that bill would be paid again. A
+        // rule that also changes who was paid (Pay in N) does more than link.
+        if (ruled?.schedule && ruled.payee === transaction.payee) {
+          transaction.schedule = ruled.schedule;
         }
       }
       added.push(transaction);
@@ -818,7 +827,9 @@ export async function setTarget(context: AiContext, args: TargetArgs) {
   if (args.remove && !current) {
     throw new AiToolError(`"${category.name}" has no target this month.`);
   }
-  const next = args.remove ? null : makeTarget(args, current?.from ?? null);
+  const next = args.remove
+    ? null
+    : makeTarget(args, current ? (current.from ?? null) : month);
   const summary = next
     ? `Set a target of ${money(next.amount, context.currency)} for ${category.name}`
     : `Removed the target of ${category.name}`;

@@ -331,6 +331,7 @@ export function SelectedTransactionsButton({
     () =>
       !types.trans || linked ? onViewSchedule() : onLinkSchedule(selectedIds),
     {
+      enabled: selectedIds.length > 0,
       scopes: ['app'],
     },
     [onLinkSchedule, onViewSchedule, linked, selectedIds],
@@ -361,7 +362,11 @@ export function SelectedTransactionsButton({
     <>
       <SelectedItemsButton
         id="transactions"
-        name={count => t('{{count}} transactions', { count })}
+        name={count =>
+          count === 1
+            ? t('1 transaction')
+            : t('{{count}} transactions', { count })
+        }
         isBar={isBar}
         barRef={barRef}
         quickActions={[
@@ -468,9 +473,12 @@ export function SelectedTransactionsButton({
                   ? [
                       {
                         name: 'unsplit-transactions',
-                        text: t('Unsplit {{count}} transactions', {
-                          count: selectedIds.length,
-                        }),
+                        text:
+                          selectedIds.length === 1
+                            ? t('Unsplit transaction')
+                            : t('Unsplit {{count}} transactions', {
+                                count: selectedIds.length,
+                              }),
                       } as const,
                     ]
                   : []),
@@ -488,7 +496,7 @@ export function SelectedTransactionsButton({
                 { name: 'date', text: t('Date'), key: 'E' } as const,
                 { name: 'account', text: t('Account'), key: 'A' } as const,
                 { name: 'payee', text: t('Payee'), key: 'P' } as const,
-                { name: 'notes', text: t('Notes'), key: 'N' } as const,
+                { name: 'notes', text: t('Memo'), key: 'N' } as const,
                 { name: 'category', text: t('Category'), key: 'C' } as const,
                 { name: 'amount', text: t('Amount'), key: 'M' } as const,
                 { name: 'cleared', text: t('Cleared'), key: 'L' } as const,

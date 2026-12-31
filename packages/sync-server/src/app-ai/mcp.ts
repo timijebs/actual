@@ -20,6 +20,7 @@ import {
   findGrant,
   getAiSettings,
   getChange,
+  isAiEnabled,
   listChanges,
   markUndone,
   unmarkUndone,
@@ -40,9 +41,18 @@ function getAccess({ fileId, permission }: AiGrant): AiAccess {
   return { permission, ...getAiSettings(fileId) };
 }
 
+function checkMayChange({ permission }: AiAccess) {
+  if (permission !== 'change') {
+    throw new AiCallError(
+      'This connection can only look. The user can allow changes in GuapWise under Settings, Connect your AI.',
+    );
+  }
+}
+
 async function undoChange(
   grant: AiGrant,
   access: AiAccess,
+  getAccessNow: () => AiAccess,
   id: string,
 ): Promise<object> {
   const change = getChange(id, grant.fileId);
@@ -56,7 +66,7 @@ async function undoChange(
     throw new AiCallError('That change was undone already.');
   }
   try {
-    const { kept } = await undoInBudget(grant, change.cells);
+    const { kept } = await undoInBudget(grant, change.cells, getAccessNow);
     return {
       done: `Undone: ${change.summary}`,
       ...(kept > 0 ? { kept_because_edited_since: `${kept} value(s)` } : {}),
@@ -69,17 +79,22 @@ async function undoChange(
 
 async function callTool(
   grant: AiGrant,
+  accessToken: string,
   name: string,
   args: Record<string, unknown>,
 ): Promise<object> {
   const access = getAccess(grant);
   const tool = AI_TOOLS.find(each => each.name === name);
   if (!tool) throw new AiCallError(`There is no tool called ${name}.`);
-  if (tool.isChange && access.permission !== 'change') {
-    throw new AiCallError(
-      'This connection can only look. The user can allow changes in GuapWise under Settings, Connect your AI.',
-    );
-  }
+  if (tool.isChange) checkMayChange(access);
+  // Looked up again when a call that had to wait gets its turn
+  const getAccessNow = () => {
+    const current = isAiEnabled() ? findGrant(accessToken) : null;
+    if (!current) throw new AiCallError('This connection was ended.');
+    const now = getAccess(current);
+    if (tool.isChange) checkMayChange(now);
+    return now;
+  };
   const problem = checkToolArgs(tool, args);
   if (problem) throw new AiCallError(problem);
 
@@ -98,13 +113,13 @@ async function callTool(
     };
   }
   if (tool.name === 'undo_change') {
-    return undoChange(grant, access, String(args.change_id));
+    return undoChange(grant, access, getAccessNow, String(args.change_id));
   }
   const { result, change } = await callBudgetTool(
     grant,
     tool.name,
     args,
-    access,
+    getAccessNow,
     tool.isChange,
   );
   if (!change) return result;
@@ -113,7 +128,7 @@ async function callTool(
     : { ...result, note: 'Nothing had to change.' };
 }
 
-function makeServer(grant: AiGrant): Server {
+function makeServer(grant: AiGrant, accessToken: string): Server {
   const access = getAccess(grant);
   const server = new Server(
     { name: 'guapwise', title: 'GuapWise', version: '1.0.0' },
@@ -138,7 +153,7 @@ function makeServer(grant: AiGrant): Server {
     let isError = false;
     try {
       text = JSON.stringify(
-        await callTool(grant, params.name, params.arguments ?? {}),
+        await callTool(grant, accessToken, params.name, params.arguments ?? {}),
       );
       if (text.length > MAX_REPLY) {
         isError = true;
@@ -166,7 +181,7 @@ const handler = createMcpHandler(
   ({ authInfo }) => {
     const grant = authInfo && findGrant(authInfo.token);
     if (!grant) throw new Error('No connection');
-    return makeServer(grant);
+    return makeServer(grant, authInfo.token);
   },
   {
     onerror: error => console.log('MCP:', error.message),

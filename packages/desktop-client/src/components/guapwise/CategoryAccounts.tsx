@@ -15,9 +15,11 @@ import { useAccountBalances } from '#hooks/useAccountBalances';
 import { useAccounts } from '#hooks/useAccounts';
 import { useFormat } from '#hooks/useFormat';
 import { useQuery } from '#hooks/useQuery';
+import { useSelector } from '#redux';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { GwPopover } from './GwPopover';
+import { loansSavedForIn } from './loanPlan';
 import { Card, Divider, Line } from './SideCards';
 import { EditorButton } from './TargetEditor';
 import { gw, scrollAreaClass } from './tokens';
@@ -25,6 +27,7 @@ import { useFx } from './useCurrency';
 import {
   isKeepType,
   keptSummary,
+  movedAndStillThere,
   useAccountTypes,
   useCategoryAccounts,
   useSaveCategoryAccounts,
@@ -120,6 +123,7 @@ export function CategoryAccountsCard({
           type="button"
           aria-haspopup="dialog"
           aria-expanded={isPicking}
+          data-guide="usual-accounts"
           onClick={() => setIsPicking(true)}
           className={smallButtonClass}
         >
@@ -223,7 +227,7 @@ export function useKeptNumbers(
     .join(',');
   // Money moved from this category into its off-budget accounts left the
   // budget, but it is still what the category set aside.
-  const { data: transfers } = useQuery<{ amount: number }>(
+  const { data: transfers } = useQuery<{ date: string; amount: number }>(
     () =>
       offBudgetKey
         ? q('transactions')
@@ -232,11 +236,40 @@ export function useKeptNumbers(
               'payee.transfer_acct': { $oneof: offBudgetKey.split(',') },
               date: { $lte: `${month}-31` },
             })
-            .select(['amount'])
+            .select(['date', 'amount'])
         : null,
     [categoryId, month, offBudgetKey],
   );
-  const moved = -(transfers ?? []).reduce((sum, row) => sum + row.amount, 0);
+  // Until it repays the loan it was saved for: then it is gone.
+  const fx = useFx();
+  const loanKey = loansSavedForIn(
+    categoryId,
+    useSelector(state => state.prefs.synced),
+  ).join(',');
+  const { data: repayments } = useQuery<{
+    date: string;
+    amount: number;
+    account: string;
+  }>(
+    () =>
+      offBudgetKey && loanKey
+        ? q('transactions')
+            .filter({
+              account: { $oneof: offBudgetKey.split(',') },
+              'payee.transfer_acct': { $oneof: loanKey.split(',') },
+              date: { $lte: `${month}-31` },
+            })
+            .select(['date', 'amount', 'account'])
+        : null,
+    [month, offBudgetKey, loanKey],
+  );
+  const moved = movedAndStillThere(
+    (transfers ?? []).map(({ date, amount }) => ({ date, amount: -amount })),
+    (repayments ?? []).map(({ date, amount, account }) => ({
+      date,
+      amount: -fx.toBase(account, amount),
+    })),
+  );
   return {
     available,
     moved,

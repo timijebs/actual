@@ -29,6 +29,27 @@ describe('FocusableAmountInput', () => {
     expect(input.value).toBe('1,500');
   });
 
+  it('takes 60 as 60.00', () => {
+    mockPrefs.currencyCode = '';
+    setNumberFormat({ format: 'comma-dot', hideFraction: false });
+    const onUpdateAmount = vi.fn();
+    render(
+      <FocusableAmountInput
+        value={0}
+        focused
+        onUpdateAmount={onUpdateAmount}
+      />,
+    );
+
+    const input = screen.getByTestId<HTMLInputElement>('amount-input');
+    for (const digit of '60') {
+      fireEvent.change(input, { target: { value: input.value + digit } });
+    }
+    expect(input.value).toBe('60');
+    fireEvent.blur(input);
+    expect(onUpdateAmount).toHaveBeenCalledWith(60);
+  });
+
   it('shows the same amount in the input and the visible text', () => {
     setNumberFormat({ format: 'comma-dot', hideFraction: false });
     render(<FocusableAmountInput value={1234} focused />);

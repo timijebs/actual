@@ -120,8 +120,8 @@ export function ManagePayeesWithData({
           existing => applyChanges(changes, existing ?? []),
         );
       }}
-      onMerge={async ([targetId, ...mergeIds]) => {
-        await send('payees-merge', { targetId, mergeIds });
+      onMerge={async ({ targetId, mergeIds, rememberNames }) => {
+        await send('payees-merge', { targetId, mergeIds, rememberNames });
 
         const targetIdIsOrphan = orphanedPayees
           .map(o => o.id)

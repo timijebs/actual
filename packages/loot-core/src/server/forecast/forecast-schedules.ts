@@ -2,13 +2,18 @@ import { format } from 'date-fns';
 
 import { aqlQuery } from '#server/aql';
 import * as db from '#server/db';
-import { runRules } from '#server/transactions/transaction-rules';
+import { transferAmountFor } from '#server/transactions/guapwise-transfer-currency';
+import {
+  createRuleLookups,
+  runRules,
+} from '#server/transactions/transaction-rules';
 import * as monthUtils from '#shared/months';
 import { q } from '#shared/query';
 import {
   extractScheduleConds,
   getNextDate,
   getScheduledAmount,
+  getScheduleOccurrenceMatchStartDate,
   indexPostedScheduleTransactions,
   isScheduleOccurrencePosted,
 } from '#shared/schedules';
@@ -184,7 +189,9 @@ export function getFutureOccurrenceDates(
       break;
     }
 
-    if (seenDates.has(nextDate)) {
+    // A schedule can wait for a date its repeat does not have (moved by hand,
+    // or a short month): nothing before that date is still to come
+    if (seenDates.has(nextDate) || nextDate < schedule.next_date) {
       day = monthUtils.parseDate(monthUtils.addDays(day, 1));
       continue;
     }
@@ -203,6 +210,8 @@ export async function buildFutureScheduleOccurrences(
   accountsById: Map<string, AccountWithComputedBalance>,
   ruleAccountsById: Map<string, DbAccountForRules>,
   postedTransactions: PostedScheduleTransaction[],
+  /** GuapWise: a next date before this day that was not paid counts on it. */
+  lateCountsOn: string | null = null,
 ) {
   const postedByScheduleId =
     indexPostedScheduleTransactions(postedTransactions);
@@ -210,6 +219,7 @@ export async function buildFutureScheduleOccurrences(
     ...ruleAccountsById.keys(),
   ]);
   const payeesById = new Map<string, Awaited<ReturnType<typeof db.getPayee>>>();
+  const lookups = createRuleLookups();
   const simulatedTransactions: TransactionEntity[] = [];
   const occurrences: Array<{
     accountId: string;
@@ -223,13 +233,27 @@ export async function buildFutureScheduleOccurrences(
   for (const schedule of schedules) {
     const scheduleName = schedule.name ?? '';
 
+    const posted = postedByScheduleId.get(schedule.id) ?? [];
+    const matchStart = getScheduleOccurrenceMatchStartDate(
+      schedule,
+      schedule.next_date,
+    );
+
     for (const date of getFutureOccurrenceDates(schedule, endDateObj)) {
+      const isLate =
+        lateCountsOn != null &&
+        date === schedule.next_date &&
+        date < lateCountsOn;
+      // Paid after its date is paid too
+      if (isLate && posted.some(payment => payment.date >= matchStart)) {
+        continue;
+      }
       if (
         isScheduleOccurrencePosted({
           schedule,
           scheduleId: schedule.id,
           occurrenceDate: date,
-          postedTransactions: postedByScheduleId.get(schedule.id) ?? [],
+          postedTransactions: posted,
         })
       ) {
         continue;
@@ -247,7 +271,11 @@ export async function buildFutureScheduleOccurrences(
       const sourceTransaction = await runRules(
         baseTransaction,
         ruleAccountsById,
+        lookups,
       );
+      if (isLate) {
+        sourceTransaction.date = lateCountsOn;
+      }
       simulatedTransactions.push(sourceTransaction);
       occurrences.push({
         accountId: sourceTransaction.account,
@@ -283,11 +311,19 @@ export async function buildFutureScheduleOccurrences(
       const reverseTransferPayee = transferPayeesByAccountId.get(
         sourceTransaction.account,
       );
+      // GuapWise: an account in another currency sees its own amount
+      const transferAmount =
+        (await transferAmountFor(
+          sourceTransaction.account,
+          transferAccountId,
+          sourceTransaction.amount,
+          date,
+        )) ?? sourceTransaction.amount;
       const transferTransaction = await runRules(
         {
           id: `${sourceTransaction.id}-transfer`,
           account: transferAccountId,
-          amount: -sourceTransaction.amount,
+          amount: -transferAmount,
           payee: reverseTransferPayee?.id ?? null,
           date: sourceTransaction.date,
           transfer_id: sourceTransaction.id,
@@ -296,6 +332,7 @@ export async function buildFutureScheduleOccurrences(
           cleared: false,
         },
         ruleAccountsById,
+        lookups,
       );
 
       const sourceAccount = accountsById.get(sourceTransaction.account);

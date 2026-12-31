@@ -226,9 +226,10 @@ export function useTransactionRowContextActions({
     },
     {
       name: 'unsplit-transactions',
-      text: t('Unsplit {{count}} transactions', {
-        count: selectedIds.length,
-      }),
+      text:
+        selectedIds.length === 1
+          ? t('Unsplit transaction')
+          : t('Unsplit {{count}} transactions', { count: selectedIds.length }),
       onClick: () => onMakeAsNonSplitTransactions(selectedIds),
       hidden: !canUnsplitTransactions,
     },

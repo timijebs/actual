@@ -2,7 +2,10 @@ import { addMonths, format } from 'date-fns';
 
 import * as db from '#server/db';
 import * as monthUtils from '#shared/months';
-import type { ForecastResult } from '#types/models/forecast';
+import type {
+  ForecastResult,
+  ForecastTransaction,
+} from '#types/models/forecast';
 
 import type { ForecastRequestParams } from './app';
 import { getExpectedAccountId, getScheduleLinks } from './guapwise-forecast';
@@ -81,10 +84,53 @@ async function openOnBudgetAccounts(accountIds?: string[]) {
   );
 }
 
+const daysApart = (a: string, b: string) =>
+  Math.abs(monthUtils.differenceInCalendarDays(a, b));
+
+/**
+ * The scheduled inflows that are already in the forecast as expected money.
+ * Each is the occurrence it was added from, or the one closest to it when the
+ * schedule changed since. A pay that has come meanwhile matches none: the
+ * next one is still to come.
+ */
+function expectedElsewhere(
+  points: ForecastResult['dataPoints'],
+): Set<ForecastTransaction> {
+  const found = new Set<ForecastTransaction>();
+  for (const link of getScheduleLinks()) {
+    const occurrences = points
+      .flatMap(point =>
+        point.transactions
+          .filter(
+            move =>
+              move.scheduleId === link.scheduleId &&
+              move.amount > 0 &&
+              !move.isTransfer,
+          )
+          .map(move => ({ move, date: move.occurrenceDate ?? point.date })),
+      )
+      .sort((a, b) => a.date.localeCompare(b.date));
+    // Closer to this occurrence than to the one before or after it
+    const reach =
+      occurrences.length > 1
+        ? daysApart(occurrences[0].date, occurrences[1].date) / 2
+        : 15;
+    const closest = occurrences
+      .filter(({ move }) => !found.has(move))
+      .sort(
+        (a, b) => daysApart(a.date, link.date) - daysApart(b.date, link.date),
+      )[0];
+    if (closest && daysApart(closest.date, link.date) < reach) {
+      found.add(closest.move);
+    }
+  }
+  return found;
+}
+
 /**
  * Each on-budget account's balance, day by day, for the next few months:
- * what is recorded, the scheduled bills and Pay in N instalments, and the
- * money expected in a forecast. It builds on Actual's balance forecast.
+ * what is recorded, the scheduled bills and Pay in N instalments (one that is
+ * late counts today), and the money expected in a forecast. It builds on Actual's balance forecast.
  */
 export async function getOutlook(
   { months = 6, accountIds }: { months?: number; accountIds?: string[] },
@@ -100,27 +146,23 @@ export async function getOutlook(
     accountIds: accounts.map(account => account.id),
     startDate: start,
     endDate: end,
+    includeLate: true,
   });
 
   // A scheduled inflow that was added as expected money is counted there:
-  // leave its next occurrence out here, and the balances that follow it.
-  const toSkip = new Map<string, number>();
-  for (const scheduleId of getScheduleLinks()) {
-    toSkip.set(scheduleId, (toSkip.get(scheduleId) ?? 0) + 1);
-  }
+  // leave that occurrence out here, and the balances that follow it.
+  const points = [...result.dataPoints].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+  const skipped = expectedElsewhere(points);
   const adjustments: Array<{
     accountId: string;
     date: string;
     amount: number;
   }> = [];
-  const points = [...result.dataPoints].sort((a, b) =>
-    a.date.localeCompare(b.date),
-  );
   for (const point of points) {
     for (const move of point.transactions) {
-      const left = toSkip.get(move.scheduleId) ?? 0;
-      if (left > 0 && move.amount > 0 && !move.isTransfer) {
-        toSkip.set(move.scheduleId, left - 1);
+      if (skipped.has(move)) {
         adjustments.push({
           accountId: point.accountId,
           date: point.date,
@@ -172,7 +214,7 @@ export async function getOutlook(
         account.firstBelowZero = date;
       }
       for (const move of point.transactions) {
-        if (move.isTransfer && move.amount === 0) {
+        if (skipped.has(move) || (move.isTransfer && move.amount === 0)) {
           continue;
         }
         moves.push({
@@ -191,9 +233,11 @@ export async function getOutlook(
         });
       }
     }
+    // A bill and money coming in can cancel out: still a day to show
     const changed =
       date === dates[0] ||
       date === dates[dates.length - 1] ||
+      moves.length > 0 ||
       Object.keys(balances).some(id => balances[id] !== previous[id]);
     if (changed) {
       rows.push({ date, balances, moves });
@@ -232,29 +276,23 @@ export async function getIncomeSuggestions(
       accountIds: accounts.map(account => account.id),
       startDate: start,
       endDate: end,
+      includeLate: true,
     });
     const seen = new Set<string>();
-    // Occurrences already added as expected money are not offered again
-    const added = new Map<string, number>();
-    for (const scheduleId of getScheduleLinks()) {
-      added.set(scheduleId, (added.get(scheduleId) ?? 0) + 1);
-    }
     const points = [...result.dataPoints].sort((a, b) =>
       a.date.localeCompare(b.date),
     );
+    // Occurrences already added as expected money are not offered again
+    const added = expectedElsewhere(points);
     for (const point of points) {
       for (const move of point.transactions) {
         if (
           move.amount <= 0 ||
           move.isTransfer ||
           move.isAccountless ||
-          seen.has(move.scheduleId)
+          seen.has(move.scheduleId) ||
+          added.has(move)
         ) {
-          continue;
-        }
-        const left = added.get(move.scheduleId) ?? 0;
-        if (left > 0) {
-          added.set(move.scheduleId, left - 1);
           continue;
         }
         seen.add(move.scheduleId);

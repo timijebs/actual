@@ -60,12 +60,13 @@ type StructuredTransaction = {
 };
 
 /**
- * Decode raw CSV file bytes into a string. A user-provided encoding always
- * wins; otherwise the byte order mark selects UTF-16 LE/BE and everything
- * else decodes as UTF-8. Files in other encodings can be selected manually
- * in the import dialog.
+ * Decode the raw bytes of a CSV or QIF file into a string. A user-provided
+ * encoding always wins; otherwise the byte order mark selects UTF-16 LE/BE,
+ * and the rest is UTF-8 when it is valid UTF-8. When it is not, it is
+ * windows-1252: what many European banks still write, where a word such as
+ * "Café" would otherwise lose its accents.
  */
-function decodeCsvBytes(bytes: Uint8Array, encoding = 'auto'): string {
+function decodeBytes(bytes: Uint8Array, encoding = 'auto'): string {
   if (encoding !== 'auto') {
     // Per the WHATWG encoding spec, the iso-8859-1 label resolves to the
     // windows-1252 decoder; no browser provides a true ISO-8859-1 decoder,
@@ -81,7 +82,11 @@ function decodeCsvBytes(bytes: Uint8Array, encoding = 'auto'): string {
     return new TextDecoder('utf-16be').decode(bytes);
   }
 
-  return new TextDecoder('utf-8').decode(bytes);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
 }
 
 // CSV files return raw data that are not guaranteed to be StructuredTransactions
@@ -147,7 +152,7 @@ async function parseCSV(
 
   let contents: string;
   try {
-    contents = decodeCsvBytes(bytes, options.encoding);
+    contents = decodeBytes(bytes, options.encoding);
   } catch (err) {
     errors.push({
       message: 'Failed parsing: ' + err.message,
@@ -203,7 +208,7 @@ async function parseQIF(
   options: ParseFileOptions = {},
 ): Promise<ParseFileResult> {
   const errors = Array<ParseError>();
-  const contents = await fs.readFile(filepath);
+  const contents = decodeBytes(await fs.readFile(filepath, 'binary'));
 
   let data: ReturnType<typeof qif2json>;
   try {

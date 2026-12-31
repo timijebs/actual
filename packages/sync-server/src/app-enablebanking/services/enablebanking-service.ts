@@ -426,6 +426,14 @@ export const enableBankingService = {
     );
   },
 
+  /** Ends the permission; the bank's own consent is closed if it can be. */
+  async deleteSession(sessionId: string): Promise<void> {
+    await request<unknown>(
+      'DELETE',
+      `/sessions/${encodeURIComponent(sessionId)}`,
+    );
+  },
+
   async getBalances(
     accountUid: string,
     psuHeaders?: PsuHeaders,

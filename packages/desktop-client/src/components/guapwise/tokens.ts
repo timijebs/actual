@@ -140,6 +140,10 @@ export const guapwiseThemeCss = `${forecastPaletteCss}
 *::-webkit-scrollbar {
   display: none;
 }
+:where(:focus-visible) {
+  outline: 2px solid ${gw.lilac};
+  outline-offset: 1px;
+}
 :root {
   --color-accent: ${gw.gold};
   --color-accentContrast: ${gw.onGold};

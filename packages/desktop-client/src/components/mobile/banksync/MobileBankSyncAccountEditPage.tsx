@@ -64,6 +64,7 @@ export function MobileBankSyncAccountEditPage() {
           options: {
             accountName: account?.name || '',
             isViewBankSyncSettings: true,
+            endsPermission: account?.account_sync_source === 'enableBanking',
             onUnlink: () => {
               if (accountId) {
                 unlinkAccount.mutate(

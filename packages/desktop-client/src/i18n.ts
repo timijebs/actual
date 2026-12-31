@@ -62,11 +62,14 @@ const resolveLanguage = (language: string) => {
   return undefined;
 };
 
+/**
+ * GuapWise is written in English and has no translations of its own yet. The
+ * ones that come with Actual know only part of the texts, so following the
+ * browser's language would mix two languages on every screen. English it is,
+ * unless a language was chosen.
+ */
 export const setI18NextLanguage = (language: string | null) => {
-  const defaultLanguages = Array.isArray(navigator.languages)
-    ? navigator.languages
-    : [navigator.language || 'en'];
-  const languagesToTry = language ? [language] : defaultLanguages;
+  const languagesToTry = [language || 'en'];
 
   let resolved: string | undefined;
 
@@ -77,11 +80,7 @@ export const setI18NextLanguage = (language: string | null) => {
 
   if (!resolved) {
     // Fall back to English
-    console.info(
-      language
-        ? `Unknown locale ${language}, falling back to en`
-        : `Unknown locales [${languagesToTry.join(', ')}] falling back to en`,
-    );
+    console.info(`Unknown locale ${language}, falling back to en`);
     resolved = 'en';
   }
 

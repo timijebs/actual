@@ -37,7 +37,7 @@ export function mapField(field, opts?) {
 
   switch (field) {
     case 'imported_payee':
-      return t('imported payee');
+      return t("bank's text");
     case 'payee_name':
       return t('payee (name)');
     case 'amount':
@@ -62,7 +62,7 @@ export function mapField(field, opts?) {
     case 'category_group':
       return t('category group');
     case 'notes':
-      return t('notes');
+      return t('memo');
     case 'payee':
       return t('payee');
     case 'saved':
@@ -133,9 +133,9 @@ export function friendlyOp(op, type?) {
     case 'link-schedule':
       return t('link schedule');
     case 'prepend-notes':
-      return t('prepend to notes');
+      return t('add before the memo');
     case 'append-notes':
-      return t('append to notes');
+      return t('add after the memo');
     case 'and':
       return t('and');
     case 'or':
@@ -146,17 +146,6 @@ export function friendlyOp(op, type?) {
       return t('is off budget');
     case 'delete-transaction':
       return t('delete transaction');
-    default:
-      return '';
-  }
-}
-
-export function translateRuleStage(stage: string): string {
-  switch (stage) {
-    case 'pre':
-      return t('Pre');
-    case 'post':
-      return t('Post');
     default:
       return '';
   }

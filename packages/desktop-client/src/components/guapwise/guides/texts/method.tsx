@@ -158,7 +158,7 @@ export function Categories() {
         <Trans>
           A <strong>category</strong> is a purpose for money: Rent, Groceries,
           Holiday. Beginners often make 40 of them and give up. Aim for 10 to
-          15.
+          15. A new budget opens with these twelve:
         </Trans>
       </P>
       <Example>

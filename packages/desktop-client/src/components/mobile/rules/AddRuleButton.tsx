@@ -20,8 +20,8 @@ export function AddRuleButton() {
   return (
     <Button
       variant="bare"
+      data-guide="add-rule"
       aria-label={t('Add new rule')}
-      style={{ margin: 10 }}
       onPress={handleAddRule}
     >
       <SvgAdd width={20} height={20} />

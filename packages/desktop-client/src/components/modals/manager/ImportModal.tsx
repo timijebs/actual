@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { Block } from '@actual-app/components/block';
 import { Button } from '@actual-app/components/button';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
@@ -16,7 +15,6 @@ export function ImportModal() {
   const { t } = useTranslation();
 
   const dispatch = useDispatch();
-  const [error] = useState(false);
 
   function onSelectType(type: 'ynab4' | 'ynab5' | 'token' | 'actual') {
     switch (type) {
@@ -36,18 +34,6 @@ export function ImportModal() {
     }
   }
 
-  function getErrorMessage(error: 'not-ynab4' | boolean) {
-    switch (error) {
-      case 'not-ynab4':
-        return t(
-          'This file is not valid. Please select a zip of the old desktop app data folder',
-        );
-      default:
-        return t(
-          'An unknown error occurred while importing. Please tell us at hello@guapwise.eu.',
-        );
-    }
-  }
   const itemStyle = {
     padding: 10,
     border: '1px solid ' + theme.tableBorder,
@@ -61,16 +47,10 @@ export function ImportModal() {
       {({ state }) => (
         <>
           <ModalHeader
-            title={t('Import From')}
+            title={t('Bring your budget over')}
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
           <View style={{ ...styles.smallText, lineHeight: 1.5 }}>
-            {error && (
-              <Block style={{ color: theme.errorText, marginBottom: 15 }}>
-                {getErrorMessage(error)}
-              </Block>
-            )}
-
             <Text style={{ marginBottom: 15 }}>
               <Trans>
                 Choose where your budget is now, and we'll guide you through the

@@ -33,7 +33,7 @@ import {
   TokenImportError,
 } from '#server/importers/guapwise-old-app';
 import { app as mainApp } from '#server/main-app';
-import { mutator } from '#server/mutators';
+import { mutator, runMutator } from '#server/mutators';
 import * as prefs from '#server/prefs';
 import { getServer } from '#server/server-config';
 import * as sheet from '#server/sheet';
@@ -46,6 +46,7 @@ import {
 } from '#server/sync';
 import * as syncMigrations from '#server/sync/migrate';
 import { replayPendingMessages } from '#server/sync/replay';
+import * as halfTransfers from '#server/transactions/guapwise-half-transfers';
 import * as rules from '#server/transactions/transaction-rules';
 import { clearUndo } from '#server/undo';
 import { updateVersion } from '#server/update';
@@ -69,6 +70,8 @@ import {
   startBackupService,
   stopBackupService,
 } from './backups';
+import { applyStarterSetup } from './guapwise-starter';
+import type { StarterSetup } from './guapwise-starter';
 
 const DEMO_BUDGET_ID = '_demo-budget';
 const TEST_BUDGET_ID = '_test-budget';
@@ -511,11 +514,14 @@ async function createBudget({
   avoidUpload,
   testMode,
   testBudgetId,
+  starter,
 }: {
   budgetName?: Budget['name'];
   avoidUpload?: boolean;
   testMode?: boolean;
   testBudgetId?: Budget['name'];
+  /** GuapWise: the categories and formats a budget made by hand opens with. */
+  starter?: StarterSetup;
 } = {}) {
   let id;
   if (testMode) {
@@ -556,6 +562,10 @@ async function createBudget({
   if (error) {
     logger.log('Error creating budget: ' + error);
     return { error };
+  }
+
+  if (starter) {
+    await runMutator(() => applyStarterSetup(starter));
   }
 
   if (!avoidUpload && !testMode) {
@@ -853,6 +863,7 @@ async function _loadBudget(id: Budget['id']): Promise<{
   await mappings.loadMappings();
   await rules.loadRules();
   syncMigrations.listen();
+  halfTransfers.listen();
   mainApp.startServices();
 
   clearUndo();

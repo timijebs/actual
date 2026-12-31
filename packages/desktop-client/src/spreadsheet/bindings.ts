@@ -155,14 +155,19 @@ export function categoryBalanceUncleared(
 
 export function uncategorizedBalance<SheetName extends SheetNames>() {
   return {
-    name: 'uncategorized-balance',
+    // GuapWise: on the global sheet, like the count below
+    name: '__global!uncategorized-balance' as 'uncategorized-balance',
     query: uncategorizedTransactions().calculate({ $sum: '$amount' }),
   } satisfies Binding<SheetName, 'uncategorized-balance'>;
 }
 
+/**
+ * GuapWise: always on the global sheet, also inside a month's
+ * `SheetNameProvider`, or it would be counted again for every month looked at.
+ */
 export function uncategorizedCount<SheetName extends SheetNames>() {
   return {
-    name: 'uncategorized-amount',
+    name: '__global!uncategorized-amount' as 'uncategorized-amount',
     query: uncategorizedTransactions().calculate({ $count: '$id' }),
   } satisfies Binding<SheetName, 'uncategorized-amount'>;
 }

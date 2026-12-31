@@ -16,6 +16,7 @@ import type { GwTarget } from '#shared/guapwise-targets';
 import * as monthUtils from '#shared/months';
 
 import { setBudget } from './actions';
+import { cachedForPlan } from './guapwise-plan-cache';
 import {
   billsCost,
   billsNeed,
@@ -66,14 +67,16 @@ function num(sheetName: string, cell: string): number {
  * Visible expense categories, narrowed to `onlyIds` when a selection is given.
  */
 async function getExpenseCategoryIds(onlyIds?: string[]): Promise<string[]> {
-  const rows = await db.all<{ id: string }>(
-    `
+  const rows = await cachedForPlan('expense-categories', () =>
+    db.all<{ id: string }>(
+      `
     SELECT c.id
     FROM categories c
     LEFT JOIN category_groups g ON c.cat_group = g.id
     WHERE c.tombstone = 0 AND c.hidden = 0 AND c.is_income = 0
       AND (g.hidden IS NULL OR g.hidden = 0)
     `,
+    ),
   );
   const ids = rows.map(row => row.id);
   if (onlyIds && onlyIds.length > 0) {
@@ -85,9 +88,12 @@ async function getExpenseCategoryIds(onlyIds?: string[]): Promise<string[]> {
 
 /** Categories whose target is snoozed for the month (synced preference). */
 async function getSnoozedIds(month: string): Promise<Set<string>> {
-  const row = await db.first<Pick<db.DbPreference, 'value'>>(
-    `SELECT value FROM preferences WHERE id = ?`,
-    [`guapwise-snoozed-${month}`],
+  const id = `guapwise-snoozed-${month}`;
+  const row = await cachedForPlan(id, () =>
+    db.first<Pick<db.DbPreference, 'value'>>(
+      `SELECT value FROM preferences WHERE id = ?`,
+      [id],
+    ),
   );
   return new Set((row?.value ?? '').split(',').filter(Boolean));
 }
@@ -96,7 +102,11 @@ async function getSnoozedIds(month: string): Promise<Set<string>> {
  * Every category's GuapWise target: the saved one, or one read from the
  * Actual templates of budgets set up before GuapWise kept its own.
  */
-async function getTargets(): Promise<Map<string, GwTarget[]>> {
+function getTargets(): Promise<ReadonlyMap<string, GwTarget[]>> {
+  return cachedForPlan('targets', loadTargets);
+}
+
+async function loadTargets(): Promise<Map<string, GwTarget[]>> {
   const targets = new Map<string, GwTarget[]>();
   const categories = await db.all<{ id: string; goal_def: string | null }>(
     `SELECT id, goal_def FROM categories WHERE tombstone = 0 AND goal_def IS NOT NULL`,

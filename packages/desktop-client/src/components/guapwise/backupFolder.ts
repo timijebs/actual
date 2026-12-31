@@ -43,8 +43,30 @@ export function dayOf(date: Date): string {
 export function copyFileName(
   budgetName: string | undefined | null,
   date: Date,
+  number = 1,
 ) {
-  return `${PREFIX}-${safeBudgetName(budgetName)}-${dayOf(date)}.zip`;
+  const again = number > 1 ? ` (${number})` : '';
+  return `${PREFIX}-${safeBudgetName(budgetName)}-${dayOf(date)}${again}.zip`;
+}
+
+/**
+ * The name for today's copy. A file of today that this budget didn't write
+ * itself is never replaced: it can be the good copy of another budget with
+ * the same name, such as the one this budget was just restored from.
+ */
+export function freeCopyName(
+  budgetName: string | undefined | null,
+  date: Date,
+  fileNames: readonly string[],
+  /** The file this budget wrote last on this device, if any. */
+  lastFile: string | undefined,
+): string {
+  // Windows and macOS don't tell "Home" from "home"
+  const taken = new Set(fileNames.map(name => name.toLowerCase()));
+  for (let number = 1; ; number++) {
+    const name = copyFileName(budgetName, date, number);
+    if (name === lastFile || !taken.has(name.toLowerCase())) return name;
+  }
 }
 
 function escapeForPattern(text: string) {
@@ -62,7 +84,7 @@ export function copiesToRemove(
   keep = KEEP_COPIES,
 ): string[] {
   const pattern = new RegExp(
-    `^${PREFIX}-${escapeForPattern(safeBudgetName(budgetName))}-\\d{4}-\\d{2}-\\d{2}\\.zip$`,
+    `^${PREFIX}-${escapeForPattern(safeBudgetName(budgetName))}-\\d{4}-\\d{2}-\\d{2}(?: \\(\\d+\\))?\\.zip$`,
   );
   return fileNames
     .filter(name => pattern.test(name))

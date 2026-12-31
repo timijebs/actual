@@ -136,7 +136,7 @@ export function WelcomeScreen() {
             style={buttonStyle}
             onPress={() => navigate('/config-server')}
           >
-            <Trans>Connect to a sync server</Trans>
+            <Trans>Connect to my own server</Trans>
           </Button>
         )}
       </View>

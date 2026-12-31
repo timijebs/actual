@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
@@ -17,8 +17,9 @@ import type {
   CategoryEntity,
   CategoryGroupEntity,
 } from '@actual-app/core/types/models';
-import { AutoTextSize } from 'auto-text-size';
+import { css } from '@emotion/css';
 
+import { FitText } from '#components/guapwise/FitText';
 import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
@@ -41,6 +42,13 @@ export const PILL_STYLE: CSSProperties = {
   color: theme.pillText,
   backgroundColor: theme.pillBackgroundLight,
 };
+
+/** The small buttons in a budget row take taps over the row's full height. */
+export const rowTouchArea = css({
+  position: 'relative',
+  overflow: 'visible',
+  '&::after': { content: '""', position: 'absolute', inset: '-11px 0' },
+});
 
 export function getColumnWidth({
   show3Columns = false,
@@ -83,11 +91,10 @@ function ToBudget({ onPress, show3Columns }: ToBudgetProps) {
       <Button variant="bare" onPress={onPress}>
         <View>
           <View>
-            <AutoTextSize
+            <FitText
               as={Label}
               minFontSizePx={6}
               maxFontSizePx={12}
-              mode="oneline"
               title={amount < 0 ? t('Assigned too much') : t('Unassigned')}
               style={{
                 ...(amount < 0 ? styles.smallText : {}),
@@ -98,12 +105,11 @@ function ToBudget({ onPress, show3Columns }: ToBudgetProps) {
             />
           </View>
           <PrivacyFilter>
-            <AutoTextSize
+            <FitText
               key={amount}
               as={Text}
               minFontSizePx={6}
               maxFontSizePx={12}
-              mode="oneline"
               style={{
                 ...styles.tnum,
                 fontSize: 12,
@@ -117,7 +123,7 @@ function ToBudget({ onPress, show3Columns }: ToBudgetProps) {
               }}
             >
               {format(amount, 'financial')}
-            </AutoTextSize>
+            </FitText>
           </PrivacyFilter>
         </View>
         <SvgCheveronRight
@@ -164,11 +170,10 @@ function Saved({ projected, onPress, show3Columns }: SavedProps) {
         <View style={{ alignItems: 'flex-start' }}>
           {projected ? (
             <View>
-              <AutoTextSize
+              <FitText
                 as={Label}
                 minFontSizePx={6}
                 maxFontSizePx={12}
-                mode="oneline"
                 title={t('Projected savings')}
                 style={{
                   color: theme.formInputText,
@@ -194,12 +199,11 @@ function Saved({ projected, onPress, show3Columns }: SavedProps) {
             {({ type, value }) => (
               <View>
                 <PrivacyFilter>
-                  <AutoTextSize
+                  <FitText
                     key={value}
                     as={Text}
                     minFontSizePx={6}
                     maxFontSizePx={12}
-                    mode="oneline"
                     style={{
                       ...styles.tnum,
                       textAlign: 'left',
@@ -213,7 +217,7 @@ function Saved({ projected, onPress, show3Columns }: SavedProps) {
                     }}
                   >
                     {format(value, type)}
-                  </AutoTextSize>
+                  </FitText>
                 </PrivacyFilter>
               </View>
             )}
@@ -321,6 +325,8 @@ function BudgetGroups({
 }
 
 type BudgetTableProps = {
+  /** GuapWise: notices above the list. */
+  banners?: ReactNode;
   categoryGroups: CategoryGroupEntity[];
   month: string;
   onShowBudgetSummary: () => void;
@@ -338,6 +344,7 @@ export function BudgetTable({
   onRefresh,
   onEditCategoryGroup,
   onEditCategory,
+  banners,
 }: BudgetTableProps) {
   const { width } = useResponsive();
   const show3Columns = width >= 300;
@@ -361,39 +368,42 @@ export function BudgetTable({
   const schedulesQuery = useMemo(() => q('schedules').select('*'), []);
 
   return (
-    <>
-      <BudgetTableHeader
-        month={month}
-        show3Columns={show3Columns}
-        showSpentColumn={showSpentColumn}
-        toggleSpentColumn={toggleSpentColumn}
-        onShowBudgetSummary={onShowBudgetSummary}
-      />
-      <PullToRefresh onRefresh={onRefresh}>
-        <View
-          data-testid="budget-table"
-          style={{
-            backgroundColor: theme.pageBackground,
-            minHeight: '100vh',
-            paddingBottom: MOBILE_NAV_HEIGHT,
-          }}
-        >
-          <SchedulesProvider query={schedulesQuery}>
-            <BudgetGroups
-              type={budgetType}
-              categoryGroups={categoryGroups}
-              showBudgetedColumn={!showSpentColumn}
-              show3Columns={show3Columns}
-              showHiddenCategories={showHiddenCategories}
-              month={month}
-              onEditCategoryGroup={onEditCategoryGroup}
-              onEditCategory={onEditCategory}
-              onBudgetAction={onBudgetAction}
-            />
-          </SchedulesProvider>
+    <PullToRefresh onRefresh={onRefresh}>
+      <View
+        data-testid="budget-table"
+        style={{
+          backgroundColor: theme.pageBackground,
+          minHeight: '100vh',
+          paddingBottom: MOBILE_NAV_HEIGHT,
+        }}
+      >
+        {/* GuapWise: the notices scroll away with the list, so that a few of
+              them can't leave a small phone without room for the budget. */}
+        {banners}
+        <View style={{ position: 'sticky', top: 0, zIndex: 100 }}>
+          <BudgetTableHeader
+            month={month}
+            show3Columns={show3Columns}
+            showSpentColumn={showSpentColumn}
+            toggleSpentColumn={toggleSpentColumn}
+            onShowBudgetSummary={onShowBudgetSummary}
+          />
         </View>
-      </PullToRefresh>
-    </>
+        <SchedulesProvider query={schedulesQuery}>
+          <BudgetGroups
+            type={budgetType}
+            categoryGroups={categoryGroups}
+            showBudgetedColumn={!showSpentColumn}
+            show3Columns={show3Columns}
+            showHiddenCategories={showHiddenCategories}
+            month={month}
+            onEditCategoryGroup={onEditCategoryGroup}
+            onEditCategory={onEditCategory}
+            onBudgetAction={onBudgetAction}
+          />
+        </SchedulesProvider>
+      </View>
+    </PullToRefresh>
   );
 }
 
@@ -506,11 +516,10 @@ function BudgetTableHeader({
                       />
                     )}
                     <View>
-                      <AutoTextSize
+                      <FitText
                         as={Label}
                         minFontSizePx={8}
                         maxFontSizePx={12}
-                        mode="multiline"
                         title={t('Assigned')}
                         style={{ color: theme.formInputText, paddingRight: 4 }}
                       />
@@ -518,12 +527,11 @@ function BudgetTableHeader({
                   </View>
                   <View>
                     <PrivacyFilter>
-                      <AutoTextSize
+                      <FitText
                         key={value}
                         as={Text}
                         minFontSizePx={6}
                         maxFontSizePx={12}
-                        mode="oneline"
                         style={{
                           ...amountStyle,
                           paddingRight: 4,
@@ -533,7 +541,7 @@ function BudgetTableHeader({
                           budgetType === 'tracking' ? value : -value,
                           formatType,
                         )}
-                      </AutoTextSize>
+                      </FitText>
                     </PrivacyFilter>
                   </View>
                 </View>
@@ -574,11 +582,10 @@ function BudgetTableHeader({
                       />
                     )}
                     <View>
-                      <AutoTextSize
+                      <FitText
                         as={Label}
                         minFontSizePx={6}
                         maxFontSizePx={12}
-                        mode="oneline"
                         title={t('Activity')}
                         style={{ color: theme.formInputText, paddingRight: 4 }}
                       />
@@ -586,19 +593,18 @@ function BudgetTableHeader({
                   </View>
                   <View>
                     <PrivacyFilter>
-                      <AutoTextSize
+                      <FitText
                         key={value}
                         as={Text}
                         minFontSizePx={6}
                         maxFontSizePx={12}
-                        mode="oneline"
                         style={{
                           ...amountStyle,
                           paddingRight: 4,
                         }}
                       >
                         {format(value, type)}
-                      </AutoTextSize>
+                      </FitText>
                     </PrivacyFilter>
                   </View>
                 </View>
@@ -618,27 +624,25 @@ function BudgetTableHeader({
             <View style={{ width: columnWidth }}>
               <View style={{ flex: 1, alignItems: 'flex-end !important' }}>
                 <View>
-                  <AutoTextSize
+                  <FitText
                     as={Label}
                     minFontSizePx={6}
                     maxFontSizePx={12}
-                    mode="oneline"
                     title={t('Available')}
                     style={{ color: theme.formInputText }}
                   />
                 </View>
                 <View>
                   <PrivacyFilter>
-                    <AutoTextSize
+                    <FitText
                       key={value}
                       as={Text}
                       minFontSizePx={6}
                       maxFontSizePx={12}
-                      mode="oneline"
                       style={amountStyle}
                     >
                       {format(value, type)}
-                    </AutoTextSize>
+                    </FitText>
                   </PrivacyFilter>
                 </View>
               </View>

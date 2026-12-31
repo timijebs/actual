@@ -86,6 +86,7 @@ import type {
 } from '@actual-app/core/types/models';
 import { keyframes } from '@emotion/css';
 import { format as formatDate, parseISO } from 'date-fns';
+import type { TFunction } from 'i18next';
 
 import { getAccountsById } from '#accounts/accountsSlice';
 import { AccountAutocomplete } from '#components/autocomplete/AccountAutocomplete';
@@ -108,6 +109,7 @@ import {
 import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTransactionPopover';
 import { gw } from '#components/guapwise/tokens';
 import { askForTransfers } from '#components/guapwise/transferPick';
+import { transactionCategoryName } from '#components/guapwise/unassignedCategory';
 import { useFx } from '#components/guapwise/useCurrency';
 import { useHiddenMarketAccounts } from '#components/guapwise/useHoldings';
 import {
@@ -853,7 +855,7 @@ function PayeeCell({
                 content={
                   <View style={{ padding: 10 }}>
                     <Text style={{ fontWeight: 'bold' }}>
-                      <Trans>Imported Payee</Trans>
+                      <Trans>Bank's text</Trans>
                     </Text>
                     <Text style={{ fontWeight: 'normal' }}>
                       {importedPayee}
@@ -948,7 +950,7 @@ function PayeeCell({
                   content={
                     <View style={{ padding: 10 }}>
                       <Text style={{ fontWeight: 'bold' }}>
-                        <Trans>Imported Payee</Trans>
+                        <Trans>Bank's text</Trans>
                       </Text>
                       <Text style={{ fontWeight: 'normal' }}>
                         {importedPayee}
@@ -1808,7 +1810,24 @@ const Transaction = memo(function Transaction({
     const target = e.target;
     if (
       target instanceof Element &&
-      target.closest('[data-testid="select"], input, textarea')
+      // The small cross that takes a tag off a memo is a button of its own
+      target.closest(
+        '[data-testid="select"], input, textarea, [data-tag-remove]',
+      )
+    ) {
+      return;
+    }
+    // "Categorize" reads as a button, so one click opens the category list
+    const isPlainClick = !(e.shiftKey || e.metaKey || e.ctrlKey);
+    if (
+      isPlainClick &&
+      !isPreview &&
+      !isParent &&
+      !categoryId &&
+      !isBudgetTransfer &&
+      !isOffBudget &&
+      target instanceof Element &&
+      target.closest('[data-testid="category"]')
     ) {
       return;
     }
@@ -2129,9 +2148,12 @@ const Transaction = memo(function Transaction({
               {isBudgetTransfer
                 ? t('Transfer')
                 : transaction.previewCategory
-                  ? (getCategoriesById(categoryGroups)[
-                      transaction.previewCategory
-                    ]?.name ?? '')
+                  ? categoryLabel(
+                      getCategoriesById(categoryGroups)[
+                        transaction.previewCategory
+                      ],
+                      t,
+                    )
                   : t('No category')}
             </CellButton>
           </Cell>
@@ -2271,7 +2293,7 @@ const Transaction = memo(function Transaction({
             value={categoryId}
             formatter={value =>
               value ? (
-                (getCategoriesById(categoryGroups)[value]?.name ?? '')
+                categoryLabel(getCategoriesById(categoryGroups)[value], t)
               ) : isTemporaryId(transaction.id) ? (
                 <FieldPlaceholder>
                   <Trans>Category</Trans>
@@ -2681,7 +2703,7 @@ const Transaction = memo(function Transaction({
               {isParent ? (
                 <Trans>Split ({{ count: subtransactions?.length ?? 0 }})</Trans>
               ) : categoryId ? (
-                (getCategoriesById(categoryGroups)[categoryId]?.name ?? '')
+                categoryLabel(getCategoriesById(categoryGroups)[categoryId], t)
               ) : (
                 ''
               )}
@@ -4351,6 +4373,17 @@ export const TransactionTable = forwardRef(
               newNavigator.editingId === lastTransaction.id &&
               (!isSplit || !lastTransaction.error)
             ) {
+              if (
+                !isSplit &&
+                !lastTransaction.amount &&
+                newNavigator.focusedField !== 'debit' &&
+                newNavigator.focusedField !== 'credit'
+              ) {
+                // Nobody means to add 0.00 by accident: ask for the amount
+                // first. Enter in the empty amount still adds it.
+                newNavigator.onEdit(lastTransaction.id, 'debit');
+                return;
+              }
               onAddTemporary();
             }
           });
@@ -4825,6 +4858,11 @@ export const TransactionTable = forwardRef(
 );
 
 TransactionTable.displayName = 'TransactionTable';
+
+/** A category as the register shows it: money coming in says so. */
+function categoryLabel(category: CategoryEntity | undefined, t: TFunction) {
+  return category ? transactionCategoryName(category, t) : '';
+}
 
 const getCategoriesById = memoizeOne(
   (categoryGroups: CategoryGroupEntity[] | null | undefined) => {

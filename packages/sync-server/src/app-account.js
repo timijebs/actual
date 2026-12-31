@@ -19,6 +19,7 @@ import {
   isValidPassword,
   loginWithPassword,
 } from './accounts/password';
+import { noteDevice } from './util/devices';
 import { errorMiddleware, requestLoggerMiddleware } from './util/middlewares';
 import { validateBudgetSession } from './util/validate-budget-session';
 import { validateAuthHeader, validateSession } from './util/validate-user';
@@ -69,6 +70,7 @@ app.post('/bootstrap', authRateLimiter, async (req, res) => {
     res.status(400).send({ status: 'error', reason: boot?.error });
     return;
   }
+  if (boot?.token) noteDevice(boot.token, req);
   res.send({ status: 'ok', data: boot });
 });
 
@@ -131,6 +133,7 @@ app.post('/login', authRateLimiter, async (req, res) => {
     return;
   }
 
+  noteDevice(token, req);
   res.send({ status: 'ok', data: { token } });
 });
 

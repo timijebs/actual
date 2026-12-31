@@ -310,10 +310,15 @@ function SpendingAverage({
                 longCount: long,
               },
             )
-          : t('Spent on average: {{amount}} a month (last {{count}} months)', {
-              amount: money(shortAverage),
-              count: short,
-            })}
+          : short === 1
+            ? t('Spent last month: {{amount}}', { amount: money(shortAverage) })
+            : t(
+                'Spent on average: {{amount}} a month (last {{count}} months)',
+                {
+                  amount: money(shortAverage),
+                  count: short,
+                },
+              )}
       </PrivacyFilter>
     </span>
   );

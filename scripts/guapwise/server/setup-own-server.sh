@@ -34,7 +34,8 @@ echo 'vm.swappiness=20' > /etc/sysctl.d/99-swappiness.conf; sysctl -q -w vm.swap
 
 echo "== 3/7 Programs (Docker runs the app and Caddy; iptables-persistent keeps firewall rules after a reboot)"
 apt-get update -y -qq
-apt-get install -y -qq docker.io docker-compose-v2 curl ca-certificates iptables-persistent
+# unattended-upgrades installs Ubuntu's own security fixes by itself
+apt-get install -y -qq docker.io docker-compose-v2 curl ca-certificates iptables-persistent unattended-upgrades
 systemctl enable --now docker
 
 echo "== 4/7 Open web ports 80 and 443 on the machine itself"
@@ -49,9 +50,12 @@ netfilter-persistent save >/dev/null
 
 echo "== 5/7 App files in $APP_DIR"
 mkdir -p "$APP_DIR/data" "$APP_DIR/backups"
+# Your budget and bank keys are in here: nobody but root may look
+chmod 700 "$APP_DIR/data" "$APP_DIR/backups"
 cat > "$APP_DIR/Caddyfile" <<CADDY
 $DOMAIN {
 	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy actual:5006
 }
 CADDY
@@ -91,6 +95,7 @@ cat > /usr/local/bin/guapwise-backup <<'SCRIPT'
 #!/usr/bin/env bash
 # Stops the app for a few seconds so the database is not caught mid-write, packs the data, starts it again.
 set -euo pipefail
+umask 077
 cd /opt/guapwise
 name="guapwise-data-$(date -u +%Y-%m-%d_%H%M%S).tar.gz"
 trap 'docker compose start actual >/dev/null 2>&1 || true' EXIT
@@ -127,6 +132,42 @@ systemctl enable --now guapwise-backup.timer >/dev/null
 echo "== 7/7 Download and start (about 300 MB, can take a few minutes)"
 cd "$APP_DIR"
 docker compose pull
+# The app starts on its own first, out of reach of the internet. A new address
+# is noticed by strangers within minutes, and whoever opens a server without a
+# password first gets to choose it.
+echo "Starting the app (about a minute)"
+docker compose up -d --wait actual
+ask_app() { docker compose exec -T actual node -e "$1"; }
+needs_password() {
+  ask_app 'fetch("http://localhost:5006/account/needs-bootstrap").then(r=>r.json()).then(r=>console.log(r.data.bootstrapped?"no":"yes"))'
+}
+state=$(needs_password)
+if [ "$state" = yes ]; then
+  echo
+  echo "Choose the password for your server. Use at least 12 characters; a few random words is best."
+  echo "(Nothing shows while you type.)"
+  while :; do
+    IFS= read -rs -p "Password: " pw </dev/tty; echo
+    [ "${#pw}" -ge 12 ] || { echo "Too short, at least 12 characters."; continue; }
+    IFS= read -rs -p "Once more: " again </dev/tty; echo
+    [ "$pw" = "$again" ] || { echo "Not the same, try again."; continue; }
+    break
+  done
+  # Handed over on standard input, so it never shows in the list of programs
+  printf '%s' "$pw" | ask_app '
+    let password = "";
+    process.stdin.on("data", part => (password += part)).on("end", async () => {
+      const response = await fetch("http://localhost:5006/account/bootstrap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      process.exit(response.ok ? 0 : 1);
+    });'
+  unset pw again
+  state=$(needs_password)
+fi
+[ "$state" = no ] || { echo "The password could not be set, so the server stays closed. Run this script again."; exit 1; }
 docker compose up -d
 ok=0
 for _ in $(seq 1 24); do
@@ -136,7 +177,7 @@ done
 docker compose ps
 free -m
 if [ "$ok" = 1 ]; then
-  echo "SUCCESS: open https://$DOMAIN in your browser."
+  echo "SUCCESS: open https://$DOMAIN in your browser and sign in with your password."
 else
   echo "NOT YET: https://$DOMAIN/health did not answer. Caddy logs:"
   docker compose logs --tail 30 caddy

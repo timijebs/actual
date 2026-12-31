@@ -14,6 +14,7 @@ import { connectAi } from './app-ai/app-ai';
 import * as akahuApp from './app-akahu/app-akahu.js';
 import * as apiKeysApp from './app-api-keys';
 import * as corsApp from './app-cors-proxy';
+import * as devicesApp from './app-devices';
 import * as enableBankingApp from './app-enablebanking/app-enablebanking';
 import * as goCardlessApp from './app-gocardless/app-gocardless';
 import * as importProxyApp from './app-import-proxy';
@@ -45,6 +46,13 @@ if (process.env.NODE_ENV !== 'development') {
       max: 500,
       legacyHeaders: false,
       standardHeaders: true,
+      // GuapWise: one first visit loads over 200 of the app's own files, so
+      // counting them left a second device on the same wifi with a blank page
+      skip: req =>
+        req.method === 'GET' &&
+        /\.(js|css|woff2|png|svg|ico|wasm|sql|sqlite|json|txt|webmanifest)$/.test(
+          req.path,
+        ),
     }),
   );
 }
@@ -68,6 +76,7 @@ app.use(
 app.use('/sync', syncApp.handlers);
 app.use('/account', accountApp.handlers);
 app.use('/api-keys', apiKeysApp.handlers);
+app.use('/devices', devicesApp.handlers);
 app.use('/gocardless', goCardlessApp.handlers);
 app.use('/simplefin', simpleFinApp.handlers);
 app.use('/pluggyai', pluggai.handlers);
@@ -159,12 +168,17 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   `connect-src ${connectSrc}`,
+  // GuapWise: no other site may show the app inside its own page
+  "frame-ancestors 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
 ].join('; ');
 
 app.use((req, res, next) => {
   res.set('Cross-Origin-Opener-Policy', 'same-origin');
   res.set('Cross-Origin-Embedder-Policy', 'require-corp');
   res.set('Content-Security-Policy', csp);
+  res.set('X-Content-Type-Options', 'nosniff');
   next();
 });
 if (isDev) {

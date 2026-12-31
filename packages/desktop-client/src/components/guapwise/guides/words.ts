@@ -62,6 +62,11 @@ export function useWords(): WordInfo[] {
       guide: 'categories',
     },
     {
+      word: t('Cleared'),
+      meaning: t('Your bank has this payment too.'),
+      guide: 'reconcile',
+    },
+    {
       word: t('Cover'),
       meaning: t('Move money into a category that is in the red.'),
       guide: 'overspending',
@@ -82,6 +87,11 @@ export function useWords(): WordInfo[] {
       word: t('Inflow'),
       meaning: t('Money coming in. It lands in Unassigned.'),
       guide: 'sort-transactions',
+    },
+    {
+      word: t('Memo'),
+      meaning: t('Your own note on a payment.'),
+      guide: 'find-payments',
     },
     {
       word: t('Money moves'),
@@ -121,7 +131,7 @@ export function useWords(): WordInfo[] {
     {
       word: t('Payee'),
       meaning: t('Who you paid, or who paid you.'),
-      guide: 'sort-transactions',
+      guide: 'payees',
     },
     {
       word: t('Quick fill'),
@@ -133,12 +143,31 @@ export function useWords(): WordInfo[] {
     {
       word: t('Reconcile'),
       meaning: t('Check that an account shows the same balance as your bank.'),
-      guide: 'first-account',
+      guide: 'reconcile',
+    },
+    {
+      word: t('Rule'),
+      meaning: t(
+        'An instruction such as: if the payee is Spotify, use Subscriptions.',
+      ),
+      guide: 'rules',
     },
     {
       word: t('Scheduled transaction'),
       meaning: t('A payment you know is coming, once or again and again.'),
       guide: 'scheduled-bills',
+    },
+    {
+      word: t('Server'),
+      meaning: t(
+        'A small computer that is always on and keeps your budget for all your devices.',
+      ),
+      guide: 'own-server',
+    },
+    {
+      word: t('Set aside for later months'),
+      meaning: t('Money you already gave to a month that is still to come.'),
+      guide: 'months-ahead',
     },
     {
       word: t('Target'),

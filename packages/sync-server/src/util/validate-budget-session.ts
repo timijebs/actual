@@ -22,6 +22,7 @@ export function validateBudgetSession(req: Request, res: Response) {
       user_id: access.userId,
       apiKeyFileIds: [access.fileId],
       allowGlobalBankSync: false,
+      isReadOnly: !access.canWrite,
     };
   }
   if (typeof token !== 'string' || !token.startsWith('actual_')) {

@@ -531,6 +531,39 @@ export function resolveRange(
 }
 
 /**
+ * Steps a range back or forward by its own length. A range that runs past
+ * this month keeps its whole length, so going forward and back again ends
+ * where it began.
+ */
+export function stepRange(
+  choice: RangeChoice,
+  direction: 1 | -1,
+  currentMonth: string,
+  earliestMonth: string,
+): RangeChoice {
+  const { start, end } =
+    'preset' in choice
+      ? rangeMonths(choice.preset, currentMonth, earliestMonth)
+      : choice;
+  const next = shiftRange(start, end, direction);
+  const preset = matchRange(next.start, next.end, currentMonth, earliestMonth);
+  return preset ? { preset } : next;
+}
+
+/**
+ * The part of a range the budget existed in. "Latest 6 months" in a budget of
+ * 2 months would otherwise divide every average by 6.
+ */
+export function monthsWithData(
+  { start, end }: { start: string; end: string },
+  earliestMonth: string,
+): { start: string; end: string } {
+  return start < earliestMonth && earliestMonth <= end
+    ? { start: earliestMonth, end }
+    : { start, end };
+}
+
+/**
  * The months to compare a range with: the 12 before it, or fewer when the
  * budget's history is shorter. Empty when the range starts at the beginning.
  */

@@ -99,8 +99,10 @@ Browsers and Enable Banking need a name with HTTPS, not a bare number.
 
    It does seven things, and prints each: checks your name points at this server, adds spare memory (small servers run short), installs Docker, opens ports 80 and 443 on the server's own firewall, writes the app's settings to `/opt/guapwise`, sets up a nightly backup, and starts everything. The first download is about 300 MB, so give it a few minutes.
 
-3. At the end it says `SUCCESS`. Open `https://mybudget.duckdns.org` in your browser. You should see the GuapWise start page with the padlock.
-4. The first time, GuapWise asks you to **choose a server password**. Pick a long one and store it in a password manager. There is no email reset: if you lose it, the data stays but you must reset it on the server by following the app's own instructions.
+   Near the end it asks you to **choose the server password** (at least 12 characters; a few random words is best). Store it in a password manager. Why here and not in the browser: a new address is noticed by strangers within minutes, and an open server without a password belongs to whoever gets there first.
+
+3. At the end it says `SUCCESS`. Open `https://mybudget.duckdns.org` in your browser. You should see the GuapWise sign-in page with the padlock. Sign in with the password you chose.
+4. There is no email reset. If you lose the password, set a new one on the server: `cd /opt/guapwise && sudo docker compose exec actual node build/scripts/reset-password.js`. Your data stays; every device and connected AI has to sign in again.
 
 **If it does not say SUCCESS**
 
@@ -140,9 +142,19 @@ Enable Banking is a regulated company that connects apps to European banks. In i
 
 **Backups.** The script makes one backup every night at about 02:30 UTC in `/opt/guapwise/backups` (the last 14 are kept). That protects against a mistake, **not** against losing the server. Copy a backup to your own computer now and then (or set a reminder monthly):
 
+On the server, put the newest one where you can fetch it (only the administrator can open the backups folder, because your whole budget is in it):
+
 ```
-scp -i path/to/your-private-key.key ubuntu@YOUR_SERVER_IP:/opt/guapwise/backups/guapwise-data-*.tar.gz .
+sudo sh -c 'cp "$(ls -1t /opt/guapwise/backups/*.tar.gz | head -1)" /home/ubuntu/ && chown ubuntu /home/ubuntu/guapwise-data-*.tar.gz && chmod 600 /home/ubuntu/guapwise-data-*.tar.gz'
 ```
+
+On your own computer:
+
+```
+scp -i path/to/your-private-key.key ubuntu@YOUR_SERVER_IP:guapwise-data-*.tar.gz .
+```
+
+Then remove that extra copy on the server: `rm ~/guapwise-data-*.tar.gz`.
 
 (Newer GuapWise versions can also write copies of your budget to a folder on your own computer; that is a good second copy.)
 
@@ -164,13 +176,16 @@ sudo tar -xzf ~/guapwise-data-YYYY-MM-DD_HHMMSS.tar.gz -C /opt/guapwise
 sudo docker compose start actual
 ```
 
-Then point your DuckDNS name at the new IP. Bank links come back with the data. If your bank asks, reconnect it.
+Then point your DuckDNS name at the new IP. The password is the one from the old server again. Bank links come back with the data. If your bank asks, reconnect it.
 
 **Check it is healthy:** `https://your-address/health` should show `{"status":"UP"}`.
 
 ## Part 7. Keeping it safe and free
 
 - Keep the Oracle SSH key and the Enable Banking .pem in a password manager or a private folder, not in email.
+- The backups in `/opt/guapwise/backups` hold your whole budget and your bank key, and are not encrypted. Keep the copies you download somewhere only you can open.
+- Update about once a month (Part 6). It also updates Caddy, the program that faces the internet.
+- If a phone or laptop is lost, sign it out from another device: Settings, General, **Signed-in devices**. If someone may know the password, change it too: click **Server online** at the top, then **Change password**. That signs out every device and every connected AI at once.
 - Do not share your server address and password. This server is for you; bank access is yours alone.
 - Free-tier warning signs: an email from Oracle about an idle server, or the Oracle console showing the server stopped. Log in once a month.
 - Cost watch: in Oracle's billing page set a **budget alert** of 1 euro, so you hear about any charge. A pure free-tier setup should show 0.
@@ -180,4 +195,4 @@ Then point your DuckDNS name at the new IP. Bank links come back with the data. 
 - **Checked on 30 Dec 2026 against provider pages:** Oracle's Always Free limits and idle rule; Enable Banking's restricted production mode and redirect-URL rule (their page and Actual's setup page).
 - **Taken from the author's own working setup (Dec 2026):** the script's steps, the firewall and swap details, the nightly backup, the Enable Banking flow.
 - **Not tried from scratch by a new user:** Oracle sign-up screens, DuckDNS sign-up, and running `setup-own-server.sh` on a machine that is not the author's. Treat the first person to follow this as a tester.
-- **Needs to be settled before it is shared:** the GuapWise server image the script downloads must be public. Until then the script fails to pull it on other people's servers.
+- **Checked on 31 Dec 2026:** the GuapWise server image the script downloads is public, so it can be pulled without signing in.

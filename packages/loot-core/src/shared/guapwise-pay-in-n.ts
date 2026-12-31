@@ -139,8 +139,16 @@ export function laterInstalmentsRecurrence(
     endOccurrences: count - paidCount,
   };
   switch (every) {
-    case 'month':
-      return { ...base, frequency: 'monthly', interval: 1 };
+    case 'month': {
+      // Bought on the 31st: February is paid on the 28th, March on the 31st
+      const day = monthUtils.getDay(firstDate);
+      return {
+        ...base,
+        patterns: day > 28 ? [{ type: 'day', value: day }] : [],
+        frequency: 'monthly',
+        interval: 1,
+      };
+    }
     case '2-weeks':
       return { ...base, frequency: 'weekly', interval: 2 };
     case '30-days':

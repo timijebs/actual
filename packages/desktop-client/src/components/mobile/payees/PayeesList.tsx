@@ -16,6 +16,8 @@ type PayeesListProps = {
   ruleCounts: Map<string, number>;
   isRuleCountsLoading?: boolean;
   isLoading?: boolean;
+  /** GuapWise: the payees ticked to merge; undefined outside of that. */
+  tickedIds?: ReadonlySet<string>;
   onPayeePress: (payee: PayeeEntity) => void;
   onPayeeDelete: (payee: PayeeEntity) => void;
   onPayeeRuleAction: (payee: PayeeEntity) => void;
@@ -26,6 +28,7 @@ export function PayeesList({
   ruleCounts,
   isRuleCountsLoading = false,
   isLoading = false,
+  tickedIds,
   onPayeePress,
   onPayeeDelete,
   onPayeeRuleAction,
@@ -64,7 +67,10 @@ export function PayeesList({
             textAlign: 'center',
           }}
         >
-          <Trans>No payees found.</Trans>
+          <Trans>
+            No payees here. A payee is a shop, person or company you pay, and
+            appears once you use it.
+          </Trans>
         </Text>
       </View>
     );
@@ -82,13 +88,19 @@ export function PayeesList({
             paddingBottom: MOBILE_NAV_HEIGHT,
             overflow: 'auto',
           }}
-          dependencies={[ruleCounts, isRuleCountsLoading]}
+          dependencies={[
+            ruleCounts,
+            isRuleCountsLoading,
+            tickedIds,
+            onPayeePress,
+          ]}
         >
           {payee => (
             <PayeesListItem
               value={payee}
               ruleCount={ruleCounts.get(payee.id) ?? 0}
               isRuleCountLoading={isRuleCountsLoading}
+              isTicked={tickedIds?.has(payee.id)}
               onAction={() => onPayeePress(payee)}
               onDelete={() => onPayeeDelete(payee)}
               onViewRules={() => onPayeeRuleAction(payee)}

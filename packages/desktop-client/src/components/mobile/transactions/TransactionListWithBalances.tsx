@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -60,6 +60,8 @@ type TransactionListWithBalancesProps = {
   isReconciling?: boolean;
   onToggleTransactionCleared?: (transaction: TransactionEntity) => void;
   filtered?: boolean;
+  /** GuapWise: what an empty list says when no search is on. */
+  emptyReason?: ComponentProps<typeof TransactionList>['emptyReason'];
   /** GuapWise: the one account listed, which may hold another currency. */
   accountId?: AccountEntity['id'];
   /** GuapWise: for a total, which accounts it adds up. */
@@ -84,10 +86,12 @@ export function TransactionListWithBalances({
   isReconciling = false,
   onToggleTransactionCleared,
   filtered = false,
+  emptyReason,
   accountId,
   includes,
 }: TransactionListWithBalancesProps) {
   const currencyCode = useFx().currencyOf(accountId)?.code;
+  const [isSearching, setIsSearching] = useState(false);
   const selectedInst = useSelected('transactions', [...transactions], []);
 
   return (
@@ -137,7 +141,10 @@ export function TransactionListWithBalances({
           </View>
           <TransactionSearchInput
             placeholder={searchPlaceholder}
-            onSearch={onSearch}
+            onSearch={text => {
+              setIsSearching(text !== '');
+              onSearch(text);
+            }}
           />
         </View>
         <PullToRefresh
@@ -157,6 +164,7 @@ export function TransactionListWithBalances({
             isLoadingMore={isLoadingMore}
             onLoadMore={onLoadMore}
             onOpenTransaction={onOpenTransaction}
+            emptyReason={isSearching || filtered ? 'filtered' : emptyReason}
             showMakeTransfer={showMakeTransfer}
             isReconciling={isReconciling}
             onToggleTransactionCleared={onToggleTransactionCleared}
@@ -323,7 +331,11 @@ function Balance({ balance, accountId, currencyCode, includes }: BalanceProps) {
                 {...props}
                 value={value}
                 formatter={
-                  currencyCode ? () => formatIn(value, currencyCode) : undefined
+                  props.value == null
+                    ? () => '…' // Still being added up: 0.00 would be wrong
+                    : currencyCode
+                      ? () => formatIn(value, currencyCode)
+                      : undefined
                 }
                 style={{
                   fontSize: 18,

@@ -349,6 +349,23 @@ describe('File import', () => {
     });
   });
 
+  test('csv and qif files without UTF-8 keep their accents', async () => {
+    const csv = await parseFile(
+      __dirname + '/../../../mocks/files/windows-1252.csv',
+      { hasHeaderRow: true },
+    );
+    expect(csv.errors).toHaveLength(0);
+    expect(csv.transactions[0]).toMatchObject({ Payee: 'Café Rémy' });
+
+    const qif = await parseFile(
+      __dirname + '/../../../mocks/files/windows-1252.qif',
+    );
+    expect(qif.errors).toHaveLength(0);
+    expect(qif.transactions).toEqual([
+      expect.objectContaining({ payee_name: 'Café Rémy', amount: -4.5 }),
+    ]);
+  });
+
   test('csv import accepts iso-8859-1 as a windows-1252 alias', async () => {
     // TextDecoder resolves the iso-8859-1 label to windows-1252 per the
     // WHATWG encoding spec. The € byte (0x80) proves it: windows-1252 decodes

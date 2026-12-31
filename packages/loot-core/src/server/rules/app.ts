@@ -1,6 +1,7 @@
 // @ts-strict-ignore
 import { logger } from '#platform/server/log';
 import { createApp } from '#server/app';
+import * as db from '#server/db';
 import { RuleError } from '#server/errors';
 import { mutator } from '#server/mutators';
 import { batchMessages } from '#server/sync';
@@ -11,6 +12,12 @@ import type {
   RuleEntity,
   TransactionEntity,
 } from '#types/models';
+
+import {
+  applyRuleToPayments,
+  findRulePayments,
+} from './guapwise-rule-payments';
+import type { RulePayments, RuleReach } from './guapwise-rule-payments';
 
 import { Action, Condition, rankRules } from '.';
 
@@ -79,6 +86,9 @@ export type RulesHandlers = {
   'rules-get': typeof getRules;
   'rule-get': typeof getRule;
   'rules-run': typeof runRules;
+  'guapwise/rules-run-many': typeof runRulesForMany;
+  'guapwise/rule-payments': typeof getRulePayments;
+  'guapwise/rule-save': typeof saveRule;
 };
 
 // Expose functions to the client
@@ -94,6 +104,9 @@ app.method('rule-add-payee-rename', mutator(addRulePayeeRename));
 app.method('rules-get', getRules);
 app.method('rule-get', getRule);
 app.method('rules-run', runRules);
+app.method('guapwise/rules-run-many', runRulesForMany);
+app.method('guapwise/rule-payments', getRulePayments);
+app.method('guapwise/rule-save', mutator(undoable(saveRule)));
 
 async function ruleValidate(
   rule: Partial<RuleEntity>,
@@ -190,4 +203,68 @@ async function runRules({
   transaction: TransactionEntity;
 }): Promise<TransactionEntity> {
   return rules.runRules(transaction);
+}
+
+/**
+ * GuapWise: the rules for a list of transactions, such as a screen's upcoming
+ * ones, in one call. What the rules look up is read once for all of them.
+ */
+async function runRulesForMany({
+  transactions,
+}: {
+  transactions: TransactionEntity[];
+}): Promise<TransactionEntity[]> {
+  const accounts = new Map(
+    (await db.getAccounts()).map(account => [account.id, account]),
+  );
+  const lookups = rules.createRuleLookups();
+  const results: TransactionEntity[] = [];
+  for (const transaction of transactions) {
+    results.push(await rules.runRules(transaction, accounts, lookups));
+  }
+  return results;
+}
+
+/** GuapWise: the payments already there that a plain rule fits. */
+async function getRulePayments({
+  rule,
+}: {
+  rule: Pick<RuleEntity, 'conditions' | 'actions'>;
+}): Promise<RulePayments> {
+  return findRulePayments(rule);
+}
+
+/**
+ * GuapWise: saves a rule from the plain form, takes away the rules it
+ * replaces and changes past payments if asked, all as one step to undo.
+ */
+async function saveRule({
+  rule,
+  replaces = [],
+  reach = 'new',
+}: {
+  rule: Omit<RuleEntity, 'id'> & { id?: string };
+  replaces?: Array<RuleEntity['id']>;
+  reach?: RuleReach;
+}): Promise<
+  { error: ValidationError } | { rule: RuleEntity; changed: number }
+> {
+  const error = validateRule(rule);
+  if (error) {
+    return { error };
+  }
+
+  let id = rule.id;
+  if (id) {
+    await rules.updateRule(rule);
+  } else {
+    id = await rules.insertRule(rule);
+  }
+  for (const other of replaces) {
+    if (other !== id) {
+      await rules.deleteRule(other);
+    }
+  }
+  const changed = await applyRuleToPayments(rule, reach);
+  return { rule: { ...rule, id }, changed };
 }

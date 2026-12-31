@@ -18,6 +18,7 @@ import type { TransObjectLiteral } from '@actual-app/core/types/util';
 import { format as formatDate } from 'date-fns';
 import { t } from 'i18next';
 
+import { useAccountFormat, useFx } from '#components/guapwise/useCurrency';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
@@ -43,13 +44,12 @@ export function ReconcilingMessage({
     useSheetValue<'account', 'balanceCleared'>(
       bindings.accountBalanceCleared(accountId),
     ) ?? 0;
-  const format = useFormat();
+  const format = useAccountFormat(accountId);
   const targetDiff = targetBalance - cleared;
 
-  const clearedBalance = format(cleared, 'financial');
-  const bankBalance = format(targetBalance, 'financial');
-  const difference =
-    (targetDiff > 0 ? '+' : '') + format(targetDiff, 'financial');
+  const clearedBalance = format(cleared);
+  const bankBalance = format(targetBalance);
+  const difference = (targetDiff > 0 ? '+' : '') + format(targetDiff);
 
   return (
     <View
@@ -87,16 +87,21 @@ export function ReconcilingMessage({
           </View>
         ) : (
           <View style={{ color: theme.tableText }}>
-            <Text style={{ fontStyle: 'italic', textAlign: 'center' }}>
+            <Text
+              style={{
+                fontStyle: 'italic',
+                textAlign: 'center',
+                maxWidth: 420,
+              }}
+            >
               <Trans>
-                Your cleared balance{' '}
+                Your bank says{' '}
+                <strong>{{ bankBalance } as TransObjectLiteral}</strong>,
+                GuapWise has{' '}
                 <strong>{{ clearedBalance } as TransObjectLiteral}</strong>{' '}
-                needs <strong>{{ difference } as TransObjectLiteral}</strong> to
-                match
-                <br /> your bank&apos;s balance of{' '}
-                <Text style={{ fontWeight: 700 }}>
-                  {{ bankBalance } as TransObjectLiteral}
-                </Text>
+                cleared. The difference is{' '}
+                <strong>{{ difference } as TransObjectLiteral}</strong>: look
+                for a payment that is missing, wrong or not cleared yet.
               </Trans>
             </Text>
           </View>
@@ -106,15 +111,13 @@ export function ReconcilingMessage({
             variant="primary"
             onPress={targetDiff === 0 ? onDone : onExit}
           >
-            {targetDiff === 0
-              ? t('Lock transactions')
-              : t('Exit reconciliation')}
+            {targetDiff === 0 ? t('Lock transactions') : t('Stop for now')}
           </Button>
         </View>
         {targetDiff !== 0 && (
           <View style={{ marginLeft: 15 }}>
             <Button onPress={() => onCreateTransaction(targetDiff)}>
-              <Trans>Create reconciliation transaction</Trans>
+              <Trans>Add the difference</Trans>
             </Button>
           </View>
         )}
@@ -142,6 +145,8 @@ export function ReconcileMenu({
   });
   const lastSyncedBalance = account.balance_current;
   const format = useFormat();
+  const inAccountCurrency = useAccountFormat(account.id);
+  const isForeign = useFx().currencyOf(account.id) != null;
   const dateFormat = useDateFormat() || 'MM/dd/yyyy';
   const locale = useLocale();
 
@@ -154,9 +159,13 @@ export function ReconcileMenu({
   useEffect(() => {
     if (clearedBalance != null) {
       exactAmount.current = clearedBalance;
-      setInputValue(format(clearedBalance, 'financial'));
+      setInputValue(
+        isForeign
+          ? format.forEdit(clearedBalance)
+          : format(clearedBalance, 'financial'),
+      );
     }
-  }, [clearedBalance, format]);
+  }, [clearedBalance, format, isForeign]);
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -179,8 +188,7 @@ export function ReconcileMenu({
       <View style={{ padding: '5px 8px' }}>
         <Text>
           <Trans>
-            Enter the current balance of your bank account that you want to
-            reconcile with:
+            How much does your bank say is in this account right now?
           </Trans>
         </Text>
         {inputValue != null && (
@@ -199,12 +207,16 @@ export function ReconcileMenu({
           <View>
             <Text style={{ margin: '0 6px 8px 0', textAlign: 'right' }}>
               <Trans>Last Balance from Bank: </Trans>
-              {format(lastSyncedBalance, 'financial')}
+              {inAccountCurrency(lastSyncedBalance)}
             </Text>
             <Button
               onPress={() => {
                 exactAmount.current = lastSyncedBalance;
-                setInputValue(format(lastSyncedBalance, 'financial'));
+                setInputValue(
+                  isForeign
+                    ? format.forEdit(lastSyncedBalance)
+                    : format(lastSyncedBalance, 'financial'),
+                );
               }}
               style={{ marginBottom: 7 }}
             >

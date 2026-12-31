@@ -21,6 +21,23 @@ import type { FirstMonthStepId } from './firstMonth';
 import { useFirstMonth } from './useFirstMonth';
 import { parseGuidesRead } from './useGuidesRead';
 
+/**
+ * The date of the first transaction, null without any, undefined while it
+ * loads.
+ */
+function useOldestTransaction(): string | null | undefined {
+  const { data: oldest } = useQuery<{ date: string }>(
+    () =>
+      q('transactions')
+        .select('date')
+        .orderBy({ date: 'asc' })
+        .limit(1)
+        .options({ splits: 'none' }),
+    [],
+  );
+  return oldest ? (oldest[0]?.date ?? null) : undefined;
+}
+
 /** Counts what is in the budget, for the steps that tick themselves. */
 function useFacts() {
   const month = monthUtils.currentMonth();
@@ -43,15 +60,6 @@ function useFacts() {
     () => q('schedules').select([{ count: { $count: '$id' } }]),
     [],
   );
-  const { data: oldest } = useQuery<{ date: string }>(
-    () =>
-      q('transactions')
-        .select('date')
-        .orderBy({ date: 'asc' })
-        .limit(1)
-        .options({ splits: 'none' }),
-    [],
-  );
   // Null while they load, which must not read as zero
   const uncategorised = useSheetValue(uncategorizedCount());
   const unassigned = useUnassigned();
@@ -62,11 +70,10 @@ function useFacts() {
     .filter(([key, value]) => key.startsWith('guapwise-target-') && value)
     .flatMap(([, value]) => readTargets(value ?? ''));
 
-  if (!accounts || !transactions || !categorised || !schedules || !oldest) {
+  if (!accounts || !transactions || !categorised || !schedules) {
     return null;
   }
   return {
-    oldestTransaction: oldest[0]?.date ?? null,
     accounts: accounts.filter(account => !account.closed).length,
     transactions: transactions[0]?.count ?? 0,
     categorised: categorised[0]?.count ?? 0,
@@ -82,49 +89,42 @@ function useFacts() {
 
 /**
  * Offers the guided month to a new budget and ticks the steps that are
- * done. Mounted once, next to the screens.
+ * done. Mounted once, next to the screens. Counting everything in the budget
+ * takes a while with years of data, so only a budget that is on its first
+ * month does it.
  */
 export function FirstMonthKeeper() {
   const { isForecast, state } = useFirstMonth();
   if (isForecast || state?.isFinished) {
     return null;
   }
+  if (!state) {
+    return <Offer />;
+  }
+  if (!state.path) {
+    return null;
+  }
   return (
     <SheetNameProvider
       name={monthUtils.sheetForMonth(monthUtils.currentMonth())}
     >
-      <Keeper />
+      <Ticker />
     </SheetNameProvider>
   );
 }
 
-function Keeper() {
-  const { state, update } = useFirstMonth();
-  const facts = useFacts();
+function Offer() {
+  const { update } = useFirstMonth();
+  const oldestTransaction = useOldestTransaction();
   const [importCheck] = useSyncedPref('guapwise-import-check');
-  const [readPref] = useSyncedPref('guapwise-guide-read');
-  const { pathname } = useLocation();
 
   const shouldOffer =
-    !state &&
-    facts !== null &&
+    oldestTransaction !== undefined &&
     shouldOfferFirstMonth({
-      oldestTransaction: facts.oldestTransaction,
+      oldestTransaction,
       today: monthUtils.currentDay(),
       wasJustImported: Boolean(importCheck),
     });
-
-  const seen: FirstMonthStepId[] =
-    state?.path && facts
-      ? [
-          ...doneByFacts({ ...facts, read: parseGuidesRead(readPref) }),
-          ...(pathname.startsWith('/reports') ? (['insights'] as const) : []),
-        ]
-      : [];
-  const newlyDone = seen
-    .filter(id => !state?.done.includes(id))
-    .sort()
-    .join(',');
 
   const offer = useEffectEvent(() => update({}));
   useEffect(() => {
@@ -132,6 +132,26 @@ function Keeper() {
       offer();
     }
   }, [shouldOffer]);
+
+  return null;
+}
+
+function Ticker() {
+  const { state, update } = useFirstMonth();
+  const facts = useFacts();
+  const [readPref] = useSyncedPref('guapwise-guide-read');
+  const { pathname } = useLocation();
+
+  const seen: FirstMonthStepId[] = facts
+    ? [
+        ...doneByFacts({ ...facts, read: parseGuidesRead(readPref) }),
+        ...(pathname.startsWith('/reports') ? (['insights'] as const) : []),
+      ]
+    : [];
+  const newlyDone = seen
+    .filter(id => !state?.done.includes(id))
+    .sort()
+    .join(',');
 
   // Once done, always done: Unassigned at zero counts even after new pay
   const tick = useEffectEvent(() =>

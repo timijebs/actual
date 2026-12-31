@@ -19,20 +19,24 @@ export function useNavigate(): NavigateFunction {
       if (typeof to === 'number') {
         void navigate(to);
       } else {
-        const optionsWithPrevLocation: NavigateOptions = {
-          replace:
-            options.replace || isSamePath(to, location) ? true : undefined,
-          ...options,
-          state: {
-            ...options?.state,
-            previousLocation: location,
-          },
-        };
-
         const { previousLocation, ...previousOriginalState } =
           location.state || {};
 
+        // Opening the screen you are already on keeps where you came from.
+        // Counting it as the previous screen would send the next press back
+        // a page, and out of the app when there is no earlier page.
+        const isHere = isSamePath(to, location);
+        const optionsWithPrevLocation: NavigateOptions = {
+          replace: options.replace || isHere ? true : undefined,
+          ...options,
+          state: {
+            ...options?.state,
+            previousLocation: isHere ? previousLocation : location,
+          },
+        };
+
         if (
+          isHere ||
           previousLocation == null ||
           !isSamePath(to, previousLocation) ||
           JSON.stringify(options?.state || {}) !==

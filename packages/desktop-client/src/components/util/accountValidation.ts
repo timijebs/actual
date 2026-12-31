@@ -12,11 +12,13 @@ export function validateAccountName(
       account => account.name === newAccountName && account.id !== accountId,
     );
     if (duplicateNamedAccounts.length) {
-      return t('Name {{ newAccountName }} already exists.', { newAccountName });
+      return t('You already have an account called {{name}}.', {
+        name: newAccountName,
+      });
     } else {
       return '';
     }
   } else {
-    return t('Name cannot be blank.');
+    return t('Give the account a name.');
   }
 }

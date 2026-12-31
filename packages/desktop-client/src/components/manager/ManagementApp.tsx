@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Trans } from 'react-i18next';
 import { Navigate, Route, Routes } from 'react-router';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { tokens } from '@actual-app/components/tokens';
@@ -77,6 +78,7 @@ export function ManagementApp() {
     state => state.app.managerHasInitialized,
   );
 
+  const { isNarrowWidth } = useResponsive();
   const dispatch = useDispatch();
 
   // runs on mount only
@@ -107,6 +109,9 @@ export function ManagementApp() {
           position: 'absolute',
           bottom: 40,
           right: 15,
+          // On a phone the note is as wide as the screen; without a left edge
+          // it has no width at all and sits outside it
+          left: isNarrowWidth ? 15 : undefined,
         }}
       >
         <Notifications

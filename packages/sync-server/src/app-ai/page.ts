@@ -84,7 +84,7 @@ export type AskingApp = {
 
 function warning(app: AskingApp): string {
   return app.isKnown
-    ? ''
+    ? `<p>Only go on if you just started this yourself in ${escapeHtml(app.name)}.</p>`
     : `<p class="warn">GuapWise does not know this app. It calls itself "${escapeHtml(app.name)}" and sends you to <b>${escapeHtml(app.host)}</b>. Only go on if you just started this yourself.</p>`;
 }
 

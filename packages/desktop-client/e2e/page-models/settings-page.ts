@@ -2,12 +2,12 @@ import type { Locator, Page } from '@playwright/test';
 
 type SettingsSection =
   | 'General'
+  | 'Schedules'
   | 'Payees'
   | 'Rules'
   | 'Bank Sync'
   | 'Tags'
-  | 'Advanced'
-  | 'Experimental';
+  | 'Advanced';
 
 export class SettingsPage {
   readonly page: Page;
@@ -15,7 +15,6 @@ export class SettingsPage {
   readonly settingsNav: Locator;
   readonly backButton: Locator;
   readonly exportDataButton: Locator;
-  readonly switchBudgetTypeButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -25,13 +24,15 @@ export class SettingsPage {
     this.exportDataButton = this.settings.getByRole('button', {
       name: 'Export data',
     });
-    this.switchBudgetTypeButton = this.settings.getByRole('button', {
-      name: /^Switch to (envelope|tracking) budgeting$/i,
-    });
   }
 
   async waitFor(...options: Parameters<Locator['waitFor']>) {
     await this.settings.waitFor(...options);
+  }
+
+  private isNarrow() {
+    const viewport = this.page.viewportSize();
+    return viewport != null && viewport.width < 512;
   }
 
   async goToSection(name: SettingsSection) {
@@ -41,9 +42,7 @@ export class SettingsPage {
     });
 
     // Narrow layouts only show the settings nav on the settings landing page
-    const viewport = this.page.viewportSize();
-    const isNarrow = viewport != null && viewport.width < 512;
-    if (isNarrow && !(await sectionLink.isVisible())) {
+    if (this.isNarrow() && !(await sectionLink.isVisible())) {
       await this.backButton.click();
     }
 
@@ -55,18 +54,20 @@ export class SettingsPage {
     await this.exportDataButton.click();
   }
 
-  async useBudgetType(budgetType: 'Envelope' | 'Tracking') {
-    await this.goToSection('General');
-    await this.switchBudgetTypeButton.waitFor();
-
-    const buttonText = await this.switchBudgetTypeButton.textContent();
-    if (buttonText?.includes(budgetType.toLowerCase())) {
-      await this.switchBudgetTypeButton.click();
-    }
+  /** Not in GuapWise's own list of settings, so by its address. */
+  async goToExperimental() {
+    // Settings first settles by itself: on its list on a phone, on the
+    // opening section on a laptop
+    await this.page.waitForURL(
+      this.isNarrow() ? /\/settings/ : /\/settings\/\w+/,
+    );
+    await this.page.evaluate(() =>
+      window.__navigate?.('/settings/experimental'),
+    );
   }
 
   async enableExperimentalFeature(featureName: string) {
-    await this.goToSection('Experimental');
+    await this.goToExperimental();
 
     const featureCheckbox = this.page.getByRole('checkbox', {
       name: featureName,

@@ -3,6 +3,7 @@ import { send } from '@actual-app/core/platform/client/connection';
 import {
   copiesToRemove,
   copyFileName,
+  freeCopyName,
   isCopyDue,
   statusFromPermission,
 } from './backupFolder';
@@ -126,9 +127,15 @@ export async function saveCopy(
     }
 
     const now = new Date();
-    const file = await folder.getFileHandle(copyFileName(budget.name, now), {
-      create: true,
-    });
+    const namesBefore: string[] = [];
+    for await (const name of folder.keys()) namesBefore.push(name);
+    const fileName = freeCopyName(
+      budget.name,
+      now,
+      namesBefore,
+      getBackupState().lastFile[budget.id],
+    );
+    const file = await folder.getFileHandle(fileName, { create: true });
     const writable = await file.createWritable();
     try {
       await writable.write(response.data);
@@ -140,9 +147,8 @@ export async function saveCopy(
       throw error;
     }
 
-    const names: string[] = [];
-    for await (const name of folder.keys()) names.push(name);
-    for (const name of copiesToRemove(names, budget.name)) {
+    const names = new Set([...namesBefore, fileName]);
+    for (const name of copiesToRemove([...names], budget.name)) {
       await folder.removeEntry(name).catch(() => undefined);
     }
 
@@ -150,6 +156,7 @@ export async function saveCopy(
       ...state,
       folderName: folder.name,
       lastCopyAt: { ...state.lastCopyAt, [budget.id]: now.getTime() },
+      lastFile: { ...state.lastFile, [budget.id]: fileName },
     }));
     setBackupLive({ needsPermission: false, problem: null });
     return 'saved';
@@ -190,7 +197,12 @@ export async function chooseFolder(
     return 'failed';
   }
   await saveFolderHandle(folder);
-  updateBackupState(state => ({ ...state, folderName: folder.name }));
+  updateBackupState(state => ({
+    ...state,
+    folderName: folder.name,
+    // Files of the same name in another folder are someone else's
+    lastFile: {},
+  }));
   setBackupLive({ needsPermission: false, problem: null });
   return saveCopy(budget, { isTap: true });
 }

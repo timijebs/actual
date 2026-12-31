@@ -8,12 +8,16 @@ import { aqlQuery } from '#server/aql';
 import * as db from '#server/db';
 import { TRANSACTION_SORT_INCREMENT } from '#server/db/sort';
 import { TransactionError } from '#server/errors';
+import { sharedId } from '#server/guapwise-shared-id';
 import { runMutator } from '#server/mutators';
 import { post } from '#server/post';
 import { getServer } from '#server/server-config';
 import { batchMessages } from '#server/sync';
 import { batchUpdateTransactions } from '#server/transactions';
-import { runRules } from '#server/transactions/transaction-rules';
+import {
+  createRuleLookups,
+  runRules,
+} from '#server/transactions/transaction-rules';
 import {
   defaultMappings,
   mappingsFromString,
@@ -36,6 +40,8 @@ import type {
   TransactionEntity,
 } from '#types/models';
 
+import { askingBudget } from './guapwise-bank-access';
+import { readMatchCandidates } from './guapwise-match-candidates';
 import { createPayeeFinder, settleBankEntries } from './guapwise-smart-sync';
 import type { SmartSyncResult } from './guapwise-smart-sync';
 import { getStartingBalancePayee } from './payees';
@@ -52,6 +58,8 @@ function makeSplitTransaction(trans, subtransactions) {
     is_parent: true,
     subtransactions: subtransactions.map((transaction, idx) =>
       makeChildTransaction(trans, {
+        // GuapWise: the parts of a shared id's split are shared as well
+        id: sharedId('split', trans.id, idx),
         ...transaction,
         sort_order: 0 - idx,
       }),
@@ -407,6 +415,7 @@ async function downloadEnableBankingTransactions(
       startDate: since,
       aspspName,
       importPending,
+      ...askingBudget(),
     },
     {
       'X-ACTUAL-TOKEN': userToken,
@@ -433,19 +442,24 @@ async function downloadEnableBankingTransactions(
   };
 }
 
-async function resolvePayee(trans, payeeName, payeesToCreate) {
+async function resolvePayee(trans, payeeName, payeesToCreate, knownPayees) {
   if (trans.payee == null && payeeName) {
     // First check our registry of new payees (to avoid a db access)
     // then check the db for existing payees
-    let payee = payeesToCreate.get(payeeName.toLowerCase());
+    const key = payeeName.toLowerCase();
+    let payee = payeesToCreate.get(key) ?? knownPayees.get(key);
     payee = payee || (await db.getPayeeByName(payeeName));
 
     if (payee != null) {
+      if (!payeesToCreate.has(key)) knownPayees.set(key, payee);
       return payee.id;
     } else {
       // Otherwise we're going to create a new one
-      const newPayee = { id: uuidv4(), name: payeeName };
-      payeesToCreate.set(payeeName.toLowerCase(), newPayee);
+      const newPayee = {
+        id: await db.newPayeeId(payeeName),
+        name: payeeName,
+      };
+      payeesToCreate.set(key, newPayee);
       return newPayee.id;
     }
   }
@@ -483,6 +497,7 @@ async function normalizeTransactions(
   } = {},
 ) {
   const payeesToCreate = new Map();
+  const knownPayees = new Map();
 
   const normalized = [];
   for (let trans of transactions) {
@@ -531,7 +546,12 @@ async function normalizeTransactions(
     // when rules are run, they have the right data. Resolving payees
     // also simplifies the payee creation process
     trans.account = acctId;
-    trans.payee = await resolvePayee(trans, payee_name, payeesToCreate);
+    trans.payee = await resolvePayee(
+      trans,
+      payee_name,
+      payeesToCreate,
+      knownPayees,
+    );
 
     trans.category = trans.category ?? null;
 
@@ -549,6 +569,7 @@ async function normalizeTransactions(
 
 async function normalizeBankSyncTransactions(transactions, acctId) {
   const payeesToCreate = new Map();
+  const knownPayees = new Map();
 
   const [customMappingsRaw, importPending, importNotes] = await Promise.all([
     aqlQuery(
@@ -621,6 +642,7 @@ async function normalizeBankSyncTransactions(transactions, acctId) {
       trans,
       tidyPayeeName(payeeName),
       payeesToCreate,
+      knownPayees,
     );
 
     normalized.push({
@@ -680,7 +702,38 @@ export type ReconcileTransactionsResult = {
   }>;
 };
 
+/**
+ * GuapWise: two devices that ask the bank at the same moment add the same
+ * payment under the same id. Leaving out what is empty keeps the later copy
+ * from wiping what was filled in on the other device meanwhile.
+ */
+function withoutEmptyFields<T extends object>(row: T): T {
+  return Object.fromEntries(
+    Object.entries(row).filter(([, value]) => value != null),
+  ) as T;
+}
+
+/**
+ * GuapWise: matching and adding run several queries for each transaction, and
+ * in the browser every one outside a transaction locks the stored file by
+ * itself. A bank file with thousands of lines took minutes that way.
+ */
 export async function reconcileTransactions(
+  acctId,
+  transactions,
+  options: ReconcileTransactionsOptions = {},
+): Promise<ReconcileTransactionsResult> {
+  let result: ReconcileTransactionsResult;
+  await db.asyncTransaction(
+    async () => {
+      result = await matchAndAddTransactions(acctId, transactions, options);
+    },
+    { immediate: !options.isPreview },
+  );
+  return result;
+}
+
+async function matchAndAddTransactions(
   acctId,
   transactions,
   {
@@ -691,7 +744,7 @@ export async function reconcileTransactions(
     updateDates = false,
     reimportDeleted,
     payeeNameNormalization,
-  }: ReconcileTransactionsOptions = {},
+  }: ReconcileTransactionsOptions,
 ): Promise<ReconcileTransactionsResult> {
   logger.log('Performing transaction reconciliation');
 
@@ -699,6 +752,8 @@ export async function reconcileTransactions(
   const added = [];
   const updatedPreview = [];
   const existingPayeeMap = new Map<string, string>();
+  const addedIds = new Set<string>();
+  const fileCounts = new Map<string, number>();
 
   const {
     payeesToCreate,
@@ -809,10 +864,30 @@ export async function reconcileTransactions(
       const { forceAddTransaction: _forceAddTransaction, ...newTrans } = trans;
       const finalTransaction = {
         ...newTrans,
-        id: uuidv4(),
+        id:
+          isBankSyncAccount && trans.imported_id
+            ? await db.newTransactionId(
+                ['bank', acctId, trans.imported_id],
+                addedIds,
+              )
+            : isPreview || isBankSyncAccount
+              ? uuidv4()
+              : await db.newFileTransactionId(
+                  [
+                    acctId,
+                    trans.date,
+                    trans.amount,
+                    trans.imported_id ?? '',
+                    trans.imported_payee ?? '',
+                    trans.notes ?? '',
+                  ],
+                  fileCounts,
+                ),
         category: trans.category || null,
         cleared: trans.cleared ?? defaultCleared,
       };
+
+      addedIds.add(finalTransaction.id);
 
       if (subtransactions && subtransactions.length > 0) {
         added.push(...makeSplitTransaction(finalTransaction, subtransactions));
@@ -830,7 +905,10 @@ export async function reconcileTransactions(
 
   if (!isPreview) {
     await createNewPayees(payeesToCreate, [...added, ...updated]);
-    await batchUpdateTransactions({ added, updated });
+    await batchUpdateTransactions({
+      added: added.map(withoutEmptyFields),
+      updated,
+    });
   }
 
   logger.log('Debug data for the operations:', {
@@ -914,6 +992,9 @@ export async function matchTransactions(
   // The first pass runs the rules, and preps data for fuzzy matching
   const accounts: db.DbAccount[] = await db.getAccounts();
   const accountsMap = new Map(accounts.map(account => [account.id, account]));
+  const lookups = createRuleLookups();
+
+  const candidates = await readMatchCandidates(acctId);
 
   const transactionsStep1 = [];
   for (const {
@@ -922,7 +1003,7 @@ export async function matchTransactions(
     subtransactions,
   } of normalized) {
     // Run the rules
-    const trans = await runRules(originalTrans, accountsMap);
+    const trans = await runRules(originalTrans, accountsMap, lookups);
 
     let match: db.DbViewTransaction | null = null;
     let fuzzyDataset:
@@ -950,12 +1031,17 @@ export async function matchTransactions(
       const table = reimportDeleted
         ? 'v_transactions'
         : 'v_transactions_internal';
-      match = await db.first<db.DbViewTransaction>(
-        // One that is still there goes before a deleted one with the same id
-        `SELECT * FROM ${table} WHERE imported_id = ? AND account = ?
-         ORDER BY IFNULL(tombstone, 0)`,
-        [trans.imported_id, acctId],
-      );
+      const ids = candidates.withImportedId(trans.imported_id);
+      if (ids.length > 0) {
+        match = await db.first<db.DbViewTransaction>(
+          // One that is still there goes before a deleted one with the same id
+          `SELECT * FROM ${table}
+           WHERE id IN (${ids.map(() => '?').join(', ')})
+             AND imported_id = ? AND account = ?
+           ORDER BY IFNULL(tombstone, 0)`,
+          [...ids, trans.imported_id, acctId],
+        );
+      }
 
       if (match) {
         hasMatched.add(match.id);
@@ -976,7 +1062,15 @@ export async function matchTransactions(
       const sevenDaysAfter = db.toDateRepr(monthUtils.addDays(trans.date, 7));
       // strictIdChecking has the added behaviour of only matching on transactions with no import ID
       // if the transaction being imported has an import ID.
-      if (strictIdChecking) {
+      const ids = candidates.withAmount(
+        trans.amount || 0,
+        sevenDaysBefore,
+        sevenDaysAfter,
+      );
+      const isOneOfThem = `id IN (${ids.map(() => '?').join(', ')})`;
+      if (ids.length === 0) {
+        fuzzyDataset = [];
+      } else if (strictIdChecking) {
         fuzzyDataset = await db.all<
           Pick<
             db.DbViewTransaction,
@@ -996,12 +1090,13 @@ export async function matchTransactions(
         >(
           `SELECT id, is_parent, parent_id, date, imported_id, payee, imported_payee, category, notes, reconciled, cleared, amount
           FROM v_transactions
-          WHERE
+          WHERE ${isOneOfThem}
             -- If both ids are set, and we didn't match earlier then skip dedup
-            (imported_id IS NULL OR ? IS NULL)
+            AND (imported_id IS NULL OR ? IS NULL)
             AND date >= ? AND date <= ? AND amount = ?
             AND account = ?`,
           [
+            ...ids,
             trans.imported_id || null,
             sevenDaysBefore,
             sevenDaysAfter,
@@ -1029,8 +1124,9 @@ export async function matchTransactions(
         >(
           `SELECT id, is_parent, parent_id, date, imported_id, payee, imported_payee, category, notes, reconciled, cleared, amount
           FROM v_transactions
-          WHERE date >= ? AND date <= ? AND amount = ? AND account = ?`,
-          [sevenDaysBefore, sevenDaysAfter, trans.amount || 0, acctId],
+          WHERE ${isOneOfThem}
+            AND date >= ? AND date <= ? AND amount = ? AND account = ?`,
+          [...ids, sevenDaysBefore, sevenDaysAfter, trans.amount || 0, acctId],
         );
       }
 
@@ -1118,10 +1214,11 @@ export async function addTransactions(
 
   const accounts: db.DbAccount[] = await db.getAccounts();
   const accountsMap = new Map(accounts.map(account => [account.id, account]));
+  const lookups = createRuleLookups();
 
   for (const { trans: originalTrans, subtransactions } of normalized) {
     // Run the rules
-    const trans = await runRules(originalTrans, accountsMap);
+    const trans = await runRules(originalTrans, accountsMap, lookups);
 
     const finalTransaction = {
       id: uuidv4(),

@@ -171,7 +171,8 @@ function FilteredBalance({
 
 type BalanceTileProps = {
   label: string;
-  amount: number;
+  /** Null while it is being added up. */
+  amount: number | null;
   isMain?: boolean;
   /** GuapWise: the account's own currency, when not the budget's. */
   currencyCode?: string;
@@ -200,16 +201,18 @@ function BalanceTile({
             fontSize: isMain ? 20 : 17,
             fontWeight: 800,
             color:
-              amount < 0
+              (amount ?? 0) < 0
                 ? theme.numberNegative
-                : amount > 0
+                : (amount ?? 0) > 0
                   ? theme.numberPositive
                   : theme.pageTextSubdued,
           }}
         >
-          {currencyCode
-            ? formatIn(amount, currencyCode)
-            : format(amount, 'financial')}
+          {amount == null
+            ? '…'
+            : currencyCode
+              ? formatIn(amount, currencyCode)
+              : format(amount, 'financial')}
         </FinancialText>
       </PrivacyFilter>
       <Text
@@ -288,24 +291,28 @@ function BalanceStrip({ balanceQuery, account }: BalanceStripProps) {
     >
       <BalanceTile
         label={t('Cleared balance')}
-        amount={(cleared ?? 0) + clearedAdjustment}
+        amount={cleared == null ? null : cleared + clearedAdjustment}
         currencyCode={currencyCode}
       />
       {operator('+')}
       <BalanceTile
         label={t('Uncleared balance')}
-        amount={(uncleared ?? 0) + workingAdjustment - clearedAdjustment}
+        amount={
+          uncleared == null
+            ? null
+            : uncleared + workingAdjustment - clearedAdjustment
+        }
         currencyCode={currencyCode}
       />
       {operator('=')}
       <BalanceTile
         label={t('Working balance')}
-        amount={(working ?? 0) + workingAdjustment}
+        amount={working == null ? null : working + workingAdjustment}
         isMain
         currencyCode={currencyCode}
         inBudgetCurrency={
-          currencyCode && account
-            ? fx.toBase(account.id, working ?? 0)
+          currencyCode && account && working != null
+            ? fx.toBase(account.id, working)
             : undefined
         }
       />

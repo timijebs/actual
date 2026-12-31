@@ -20,6 +20,7 @@ import {
   schema,
   schemaConfig,
 } from '#server/aql';
+import { sharedId, unusedSharedId } from '#server/guapwise-shared-id';
 import {
   accountGroupModel,
   accountModel,
@@ -178,8 +179,11 @@ export function transaction(
   return sqlite.transaction(db, fn, options);
 }
 
-export function asyncTransaction(fn: () => Promise<void>) {
-  return sqlite.asyncTransaction(db, fn);
+export function asyncTransaction(
+  fn: () => Promise<void>,
+  options?: sqlite.TransactionOptions,
+) {
+  return sqlite.asyncTransaction(db, fn, options);
 }
 
 // This function is marked as async because `runQuery` is no longer
@@ -582,10 +586,68 @@ export async function getCategory(id: DbCategory['id']) {
   return first<DbCategory>(`SELECT * FROM categories WHERE id = ?`, [id]);
 }
 
+/**
+ * GuapWise: the id for a transaction the app adds by itself, the same on
+ * every device (see `sharedId`). `taken` holds ids that are about to be added.
+ */
+export async function newTransactionId(
+  parts: Array<string | number>,
+  taken?: ReadonlySet<string>,
+): Promise<string> {
+  return unusedSharedId(
+    async id =>
+      Boolean(taken?.has(id)) ||
+      (await first('SELECT id FROM transactions WHERE id = ?', [id])) != null,
+    ...parts,
+  );
+}
+
+/**
+ * GuapWise: the id for a payment from a bank file, so that the same file
+ * brought in on two devices gives each payment once. A file can hold the same
+ * payment twice (two coffees), so these are numbered: the first number that
+ * is still free here. `counts` remembers the numbers given in this import.
+ */
+export async function newFileTransactionId(
+  parts: Array<string | number>,
+  counts: Map<string, number>,
+): Promise<string> {
+  const key = JSON.stringify(parts);
+  for (let number = counts.get(key) ?? 0; ; number++) {
+    const id = sharedId('file', ...parts, number);
+    const isUsed = await first('SELECT id FROM transactions WHERE id = ?', [
+      id,
+    ]);
+    if (isUsed == null) {
+      counts.set(key, number + 1);
+      return id;
+    }
+  }
+}
+
+/**
+ * GuapWise: the id for a new payee. The same new shop turning up on two
+ * devices gives one payee once they sync, not two with the same name.
+ */
+export async function newPayeeId(name: string): Promise<DbPayee['id']> {
+  if (!name) {
+    return uuidv4();
+  }
+  return unusedSharedId(
+    async id =>
+      (await first('SELECT id FROM payees WHERE id = ?', [id])) != null,
+    'payee',
+    name.toLowerCase(),
+  );
+}
+
 export async function insertPayee(
   payee: WithRequired<Partial<DbPayee>, 'name'>,
 ) {
   payee = payeeModel.validate(payee);
+  if (!payee.id) {
+    payee = { ...payee, id: await newPayeeId(payee.name) };
+  }
   let id: DbPayee['id'];
   await batchMessages(async () => {
     id = await insertWithUUID('payees', payee);

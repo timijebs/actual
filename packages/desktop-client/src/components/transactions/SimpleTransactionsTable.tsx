@@ -234,7 +234,7 @@ export function SimpleTransactionsTable({
               case 'imported_payee':
                 return (
                   <Field key={i} width="flex">
-                    <Trans>Imported payee</Trans>
+                    <Trans>Bank's text</Trans>
                   </Field>
                 );
               case 'payee':

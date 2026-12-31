@@ -172,7 +172,7 @@ export function MovingMoney() {
       <OnPhone>
         <Trans>
           Tap the Available amount, then{' '}
-          <strong>Transfer to another category</strong>.
+          <strong>Move money to another category</strong>.
         </Trans>
       </OnPhone>
     </>
@@ -467,7 +467,8 @@ export function Investments() {
         <Trans>
           GuapWise looks up the prices and records the difference as one{' '}
           <strong>Market change</strong> a day. Live prices for shares and funds
-          need your own GuapWise server. Without it, type the price yourself.
+          need your <GuideLink to="own-server">own GuapWise server</GuideLink>.
+          Without it, type the price yourself.
         </Trans>
       </P>
       <P>
@@ -536,7 +537,8 @@ export function Forecast() {
       <P>
         <Trans>
           It only knows what you tell it, so add your{' '}
-          <GuideLink to="scheduled-bills">scheduled bills</GuideLink> first.
+          <GuideLink to="scheduled-bills">scheduled bills</GuideLink> first. A
+          bill that is late counts today, until it is paid.
         </Trans>
       </P>
     </>
@@ -623,8 +625,9 @@ export function PrivacyPhone() {
       </P>
       <P>
         <Trans>
-          To see the same budget on two devices you need your own GuapWise
-          server. Without one, each device keeps its own.
+          To see the same budget on two devices you need your{' '}
+          <GuideLink to="own-server">own GuapWise server</GuideLink>. Without
+          one, each device keeps its own.
         </Trans>
       </P>
       <H>
@@ -635,6 +638,26 @@ export function PrivacyPhone() {
           The gold <strong>+</strong> in the middle of the bottom bar adds a
           payment in a few seconds, while you are still at the till: the amount,
           who you paid, done. GuapWise suggests the category you used last time.
+        </Trans>
+      </P>
+      <H>
+        <Trans>Lost a phone or a laptop?</Trans>
+      </H>
+      <P>
+        <Trans>
+          With your own server, open <strong>Settings</strong>,{' '}
+          <strong>General</strong> on another device and find{' '}
+          <strong>Signed-in devices</strong>. Sign the lost one out there, and
+          it stops getting anything new. What was already on it stays on it, so
+          a lock on the phone itself still matters.
+        </Trans>
+      </P>
+      <P>
+        <Trans>
+          Could someone know your server password? Then change it: on a
+          computer, click <strong>Server online</strong> at the top and choose{' '}
+          <strong>Change password</strong>. That signs out every device and
+          every connected AI at once.
         </Trans>
       </P>
     </>
@@ -670,6 +693,13 @@ export function BankLinkEnds() {
           Not now? Only the syncing stops. Everything you already have stays,
           and once you reconnect GuapWise fetches what you missed, as far back
           as your bank allows.
+        </Trans>
+      </P>
+      <P>
+        <Trans>
+          Want to end it yourself? Open the account&apos;s menu and choose{' '}
+          <strong>Unlink account</strong>. Once no account uses that bank any
+          more, your permission there ends too.
         </Trans>
       </P>
     </>

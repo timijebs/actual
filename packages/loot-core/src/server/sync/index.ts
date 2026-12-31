@@ -257,6 +257,22 @@ export function addSyncListener(func: SyncListener) {
   };
 }
 
+/**
+ * GuapWise: called with what another device changed, once it is in here, to
+ * put right what neither device could see by itself. May change more.
+ */
+type ReceivedListener = (messages: Message[]) => Promise<void>;
+let _receivedListeners: ReceivedListener[] = [];
+let areReceivedListenersRunning = false;
+
+export function addReceivedListener(func: ReceivedListener) {
+  _receivedListeners.push(func);
+
+  return () => {
+    _receivedListeners = _receivedListeners.filter(f => f !== func);
+  };
+}
+
 // Cells per `messages_crdt` lookup in `compareMessages`. The last chunk
 // is padded up to one of these sizes so only a handful of distinct
 // prepared statements ever live in `db.cache`. 100 terms is well inside
@@ -690,7 +706,16 @@ function receiveInTransaction(
 
 export async function receiveMessages(messages: Message[]): Promise<Message[]> {
   try {
-    return await runMutator(() => applyMessages(messages, true));
+    const received = await runMutator(() => applyMessages(messages, true));
+    areReceivedListenersRunning = true;
+    try {
+      for (const listener of _receivedListeners) {
+        await runMutator(() => listener(received));
+      }
+    } finally {
+      areReceivedListenersRunning = false;
+    }
+    return received;
   } catch (e) {
     if (e instanceof Timestamp.ClockDriftError) {
       throw new SyncError('clock-drift');
@@ -828,7 +853,9 @@ export function scheduleFullSync(): Promise<
   clearFullSyncTimeout();
 
   if (checkSyncingMode('enabled') && !checkSyncingMode('offline')) {
-    if (process.env.NODE_ENV === 'test') {
+    // Tests sync at once, except what a listener changes in the middle of a
+    // sync: that one goes on until everything has been sent
+    if (process.env.NODE_ENV === 'test' && !areReceivedListenersRunning) {
       return fullSync().then(res => {
         if (isError(res)) {
           throw res.error;

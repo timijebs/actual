@@ -23,7 +23,11 @@ import express from 'express';
 
 import { handlers as syncApp } from '#app-sync';
 import { config } from '#load-config';
-import { createWorkerToken, dropWorkerToken } from '#util/ai-worker-token';
+import {
+  createWorkerToken,
+  dropWorkerToken,
+  setWorkerCanWrite,
+} from '#util/ai-worker-token';
 
 const debug = createDebug('actual:ai');
 
@@ -161,6 +165,16 @@ class BudgetWorker {
     );
   }
 
+  /** Only while a change is asked for can anything reach the real budget. */
+  async askToChange(request: RequestBody): Promise<unknown> {
+    setWorkerCanWrite(this.token, true);
+    try {
+      return await this.ask(request);
+    } finally {
+      setWorkerCanWrite(this.token, false);
+    }
+  }
+
   async ask(request: RequestBody, limit = CALL_MS): Promise<unknown> {
     const id = this.nextId++;
     const reply = await new Promise<AiWorkerReply | null>(answer => {
@@ -255,7 +269,9 @@ async function run(
     try {
       const running = await getWorker(budget);
       isOpen = true;
-      return await running.ask(request);
+      return await (isChange
+        ? running.askToChange(request)
+        : running.ask(request));
     } catch (error) {
       if (!(error instanceof BrokenWorkerError)) throw error;
       debug('The AI worker broke: %s', error.message);
@@ -295,25 +311,39 @@ async function inTurn<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * `getAccess` is asked when it is this call's turn, so a connection that was
+ * ended or limited while it waited does not get through; it throws then.
+ */
 export function callBudgetTool(
   budget: Budget,
   name: AiToolName,
   args: object,
-  access: AiAccess,
+  getAccess: () => AiAccess,
   isChange: boolean,
 ) {
   return inTurn(
-    () =>
-      run(budget, { type: 'call', name, args, access }, isChange) as Promise<{
+    async () =>
+      run(
+        budget,
+        { type: 'call', name, args, access: getAccess() },
+        isChange,
+      ) as Promise<{
         result: object;
         change: AiChange | null;
       }>,
   );
 }
 
-export function undoInBudget(budget: Budget, cells: AiChangeCell[]) {
-  return inTurn(
-    () =>
-      run(budget, { type: 'undo', cells }, true) as Promise<{ kept: number }>,
-  );
+export function undoInBudget(
+  budget: Budget,
+  cells: AiChangeCell[],
+  getAccess: () => AiAccess,
+) {
+  return inTurn(async () => {
+    getAccess();
+    return run(budget, { type: 'undo', cells }, true) as Promise<{
+      kept: number;
+    }>;
+  });
 }

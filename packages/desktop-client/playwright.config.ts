@@ -20,6 +20,9 @@ export default defineConfig({
     baseURL: process.env.E2E_START_URL ?? `http://localhost:${e2ePort}`,
     trace: 'on-first-retry',
     ignoreHTTPSErrors: true,
+    // Where Playwright's own browser is not installed (the cloud container):
+    // E2E_CHROMIUM=/opt/pw-browsers/chromium
+    launchOptions: { executablePath: process.env.E2E_CHROMIUM || undefined },
   },
   expect: {
     // Default expect timeout (5s) is too tight for initial render of the

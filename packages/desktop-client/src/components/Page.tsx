@@ -72,6 +72,8 @@ export function MobilePageHeader({
         '& *': {
           color: theme.mobileHeaderText,
         },
+        // Big enough for a thumb
+        '& button': { minWidth: 44, minHeight: 44 },
         '& button[data-pressed]': {
           // oxlint-disable-next-line actual/theme-token-roles
           backgroundColor: theme.mobileHeaderTextHover,

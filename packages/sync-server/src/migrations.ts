@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import { load } from 'migrate';
 
+import { createGuapwiseTables, dropGuapwiseTables } from './guapwise-tables';
 import { config } from './load-config';
 
 type MigrationCallback = (err?: Error) => void;
@@ -46,6 +47,7 @@ export async function run(direction: 'up' | 'down' = 'up'): Promise<void> {
   );
 
   try {
+    if (direction === 'down') dropGuapwiseTables();
     const migrationsModules = await loadMigrationModules(migrationsLoaders);
 
     return new Promise<void>((resolve, reject) => {
@@ -59,6 +61,12 @@ export async function run(direction: 'up' | 'down' = 'up'): Promise<void> {
 
           set[direction](err => {
             if (err) return reject(err);
+
+            try {
+              if (direction === 'up') createGuapwiseTables();
+            } catch (error) {
+              return reject(error);
+            }
 
             console.log('Migrations: DONE');
             resolve();

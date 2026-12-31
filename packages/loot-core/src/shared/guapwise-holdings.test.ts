@@ -143,6 +143,7 @@ describe('typed quantities', () => {
     ['0.125', german, 0.125],
     ['1.000', german, 1000],
     ['1,000', english, 1000],
+    ['1234,567', english, 1234.567],
     ['1,000', french, 1],
     ['1,234.5', english, 1234.5],
     ['1.234,5', english, 1234.5],

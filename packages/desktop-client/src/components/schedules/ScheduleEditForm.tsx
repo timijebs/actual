@@ -537,7 +537,11 @@ export function ScheduleEditForm({
               <View style={{ flex: 1 }} />
               <SelectedItemsButton
                 id="transactions"
-                name={count => t('{{count}} transactions', { count })}
+                name={count =>
+                  count === 1
+                    ? t('1 transaction')
+                    : t('{{count}} transactions', { count })
+                }
                 items={
                   transactionsMode === 'linked'
                     ? [{ name: 'unlink', text: t('Unlink from schedule') }]

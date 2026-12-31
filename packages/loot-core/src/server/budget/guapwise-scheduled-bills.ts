@@ -12,16 +12,23 @@ import {
   getPayInNMonth,
   getPayInNPlanIds,
 } from '#server/schedules/guapwise-pay-in-n';
-import { runRules } from '#server/transactions/transaction-rules';
+import {
+  createRuleLookups,
+  runRules,
+} from '#server/transactions/transaction-rules';
+import type { PayInNMonth } from '#shared/guapwise-pay-in-n';
 import * as monthUtils from '#shared/months';
 import { q } from '#shared/query';
 import {
   extractScheduleConds,
+  getHasTransactionsQuery,
   getOccurrencesBetween,
   getScheduledAmount,
   scheduleIsRecurring,
 } from '#shared/schedules';
 import type { ScheduleEntity } from '#types/models';
+
+import { cachedForPlan } from './guapwise-plan-cache';
 
 export type ScheduledBills = {
   /**
@@ -32,6 +39,19 @@ export type ScheduledBills = {
   /** Every scheduled date in the month, paid or not. Spending is negative. */
   month: number;
 };
+
+/**
+ * The schedules whose next date is already paid. That date stays the next
+ * one until it has passed, also for a bill paid today or a day or two early.
+ */
+export async function getPaidScheduleIds(
+  schedules: readonly ScheduleEntity[],
+): Promise<Set<string>> {
+  const { data } = await aqlQuery(getHasTransactionsQuery(schedules));
+  return new Set(
+    (data as Array<{ schedule: string }>).map(({ schedule }) => schedule),
+  );
+}
 
 /**
  * Each category's scheduled transactions in `month`, by the category they
@@ -57,6 +77,9 @@ export async function getScheduledBills(
   const accounts = new Map(
     (await db.getAccounts()).map(account => [account.id, account]),
   );
+
+  const lookups = createRuleLookups();
+  const paid = await getPaidScheduleIds(schedules);
 
   for (const schedule of schedules) {
     const dates = new Set<string>();
@@ -84,6 +107,7 @@ export async function getScheduledBills(
           schedule: schedule.id,
         },
         accounts,
+        lookups,
       );
       const category: unknown = transaction?.category;
       const amount: unknown = transaction?.amount;
@@ -91,8 +115,13 @@ export async function getScheduledBills(
       const entry = bills.get(category) ?? { upcoming: 0, month: 0 };
       entry.month += amount;
       // Like the Budget's rows: nothing before today, or before the
-      // schedule's next date, is still to come.
-      if (date >= upcomingFrom && date >= schedule.next_date) {
+      // schedule's next date, is still to come, nor that date once paid.
+      if (
+        date >= upcomingFrom &&
+        (paid.has(schedule.id)
+          ? date > schedule.next_date
+          : date >= schedule.next_date)
+      ) {
         entry.upcoming += amount;
       }
       bills.set(category, entry);
@@ -106,7 +135,14 @@ export async function getScheduledBills(
  * Pay in N instalments added in, and the instalments on their own (a
  * category with a target adds them on top of it).
  */
-export async function getBillsAndPayInN(month: string) {
+export function getBillsAndPayInN(month: string): Promise<{
+  bills: ReadonlyMap<string, ScheduledBills>;
+  payInN: ReadonlyMap<string, PayInNMonth>;
+}> {
+  return cachedForPlan(`bills-${month}`, () => loadBillsAndPayInN(month));
+}
+
+async function loadBillsAndPayInN(month: string) {
   const bills = await getScheduledBills(month);
   const { byCategory } = await getPayInNMonth({ month });
   const payInN = new Map(Object.entries(byCategory));

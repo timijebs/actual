@@ -10,7 +10,7 @@ import { View } from '@actual-app/components/view';
 import type { AccountEntity } from '@actual-app/core/types/models';
 import type { TransObjectLiteral } from '@actual-app/core/types/util';
 
-import { useFormat } from '#hooks/useFormat';
+import { useAccountFormat } from '#components/guapwise/useCurrency';
 import { useSheetValue } from '#hooks/useSheetValue';
 import * as bindings from '#spreadsheet/bindings';
 
@@ -29,7 +29,7 @@ export function ReconcilingBanner({
   onExit,
   onCreateTransaction,
 }: ReconcilingBannerProps) {
-  const format = useFormat();
+  const format = useAccountFormat(account.id);
   const cleared = useSheetValue<'account', 'balanceCleared'>(
     bindings.accountBalanceCleared(account.id),
   );
@@ -50,10 +50,9 @@ export function ReconcilingBanner({
 
   const targetDiff = targetBalance - cleared;
 
-  const clearedBalance = format(cleared, 'financial');
-  const bankBalance = format(targetBalance, 'financial');
-  const difference =
-    (targetDiff > 0 ? '+' : '') + format(targetDiff, 'financial');
+  const clearedBalance = format(cleared);
+  const bankBalance = format(targetBalance);
+  const difference = (targetDiff > 0 ? '+' : '') + format(targetDiff);
 
   const isBalanced = targetDiff === 0;
 
@@ -122,13 +121,12 @@ export function ReconcilingBanner({
           }}
         >
           <Trans>
-            Your cleared balance{' '}
-            <strong>{{ clearedBalance } as TransObjectLiteral}</strong> needs{' '}
-            <strong>{{ difference } as TransObjectLiteral}</strong> to match
-            your bank&apos;s balance of{' '}
-            <Text style={{ fontWeight: 700 }}>
-              {{ bankBalance } as TransObjectLiteral}
-            </Text>
+            Your bank says{' '}
+            <strong>{{ bankBalance } as TransObjectLiteral}</strong>, GuapWise
+            has <strong>{{ clearedBalance } as TransObjectLiteral}</strong>{' '}
+            cleared. The difference is{' '}
+            <strong>{{ difference } as TransObjectLiteral}</strong>: look for a
+            payment that is missing, wrong or not cleared yet.
           </Trans>
         </Text>
         <View
@@ -143,7 +141,7 @@ export function ReconcilingBanner({
             style={{ flex: 1, minHeight: styles.mobileMinHeight }}
             onPress={() => runAction(() => onCreateTransaction(targetDiff))}
           >
-            <Trans>Create reconciliation transaction</Trans>
+            <Trans>Add the difference</Trans>
           </Button>
           <Button
             variant="primary"
@@ -151,7 +149,7 @@ export function ReconcilingBanner({
             style={{ flex: 1, minHeight: styles.mobileMinHeight }}
             onPress={onExit}
           >
-            <Trans>Exit reconciliation</Trans>
+            <Trans>Stop for now</Trans>
           </Button>
         </View>
       </View>

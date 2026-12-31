@@ -1,7 +1,10 @@
+import * as connection from '#platform/server/connection';
 import { createApp } from '#server/app';
 import { aqlQuery } from '#server/aql';
 import * as db from '#server/db';
 import { mutator } from '#server/mutators';
+import { movePayInNPayment } from '#server/schedules/guapwise-pay-in-n';
+import { moveRefund, settleRefunds } from '#server/schedules/guapwise-refunds';
 import { undoable } from '#server/undo';
 import { q, Query } from '#shared/query';
 import type { QueryState } from '#shared/query';
@@ -28,7 +31,7 @@ export type TransactionHandlers = {
   'transactions-parse-file': typeof parseTransactionsFile;
   'transactions-export': typeof exportTransactions;
   'transactions-export-query': typeof exportTransactionsQuery;
-  'transactions-merge': typeof mergeTransactions;
+  'transactions-merge': typeof handleMergeTransactions;
   'get-earliest-transaction': typeof getEarliestTransaction;
   'get-latest-transaction': typeof getLatestTransaction;
 };
@@ -48,7 +51,33 @@ async function handleBatchUpdateTransactions({
     runTransfers,
   });
 
+  // GuapWise: a refund follows the payments it was made of
+  const changedIds = (updated ?? []).flatMap(({ id, amount }) =>
+    id && amount != null ? [id] : [],
+  );
+  if (
+    (changedIds.length > 0 || (deleted?.length ?? 0) > 0) &&
+    (await settleRefunds(changedIds))
+  ) {
+    connection.send('sync-event', {
+      type: 'success',
+      tables: ['transactions', 'preferences'],
+    });
+  }
+
   return result;
+}
+
+async function handleMergeTransactions(
+  transactions: Parameters<typeof mergeTransactions>[0],
+) {
+  const kept = await mergeTransactions(transactions);
+  const dropped = transactions.find(({ id }) => id !== kept);
+  if (dropped) {
+    await moveRefund(dropped.id, kept);
+    await movePayInNPayment(dropped.id, kept);
+  }
+  return kept;
 }
 
 async function addTransaction(transaction: TransactionEntity) {
@@ -156,7 +185,7 @@ app.method(
   'transactions-batch-update',
   mutator(undoable(handleBatchUpdateTransactions)),
 );
-app.method('transactions-merge', mutator(undoable(mergeTransactions)));
+app.method('transactions-merge', mutator(undoable(handleMergeTransactions)));
 
 app.method('transaction-add', mutator(addTransaction));
 app.method('transaction-update', mutator(updateTransaction));

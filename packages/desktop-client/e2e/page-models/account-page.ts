@@ -34,7 +34,10 @@ export class AccountPage {
     this.page = page;
 
     this.accountName = this.page.getByTestId('account-name');
-    this.accountBalance = this.page.getByTestId('account-balance');
+    // Cleared + Uncleared = Working balance: the amount of the last one
+    this.accountBalance = this.page
+      .getByTestId('account-balance')
+      .locator('> :last-child > :first-child');
     this.addNewTransactionButton = this.page.getByRole('button', {
       name: 'Add transaction',
     });
@@ -132,6 +135,12 @@ export class AccountPage {
     await this.cancelTransactionButton.click();
   }
 
+  /** The first click on a transaction selects it, the next one edits it. */
+  async selectRow(row: Locator) {
+    await row.getByTestId('date').click();
+    await this.selectButton.waitFor();
+  }
+
   async selectNthTransaction(index: number) {
     const row = this.transactionTableRow.nth(index);
     await row.getByTestId('select').click();
@@ -215,7 +224,7 @@ export class AccountPage {
    * Filter to a specific note
    */
   async filterByNote(note: string) {
-    const filterTooltip = await this.filterBy('Note');
+    const filterTooltip = await this.filterBy('Memo');
     await this.page.keyboard.type(note);
     await filterTooltip.applyButton.click();
   }
@@ -273,7 +282,7 @@ export class AccountPage {
     if (transaction.notes) {
       const notesCell = transactionRow.getByTestId('notes');
       await notesCell.click();
-      const notesInput = notesCell.getByRole('combobox');
+      const notesInput = notesCell.locator('input');
       await notesInput.fill(transaction.notes);
       await this.page.keyboard.press('Tab');
     }

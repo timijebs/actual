@@ -8,8 +8,10 @@ import { sync } from '#app/appSlice';
 import { useForecast } from '#components/guapwise/forecast/forecastStore';
 import { useAccounts } from '#hooks/useAccounts';
 import { useLocalPref } from '#hooks/useLocalPref';
+import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
+import { syncQuietly } from '#hooks/useSyncStatus';
 import { useDispatch } from '#redux';
 import { getUserData } from '#users/usersSlice';
 
@@ -55,6 +57,12 @@ const STUCK_CHECK_MS = 3 * MINUTE_MS;
  * as by the user's AI in the tab next to it. One return fires several events.
  */
 const RETURN_BUDGET_SYNC_GAP_MS = 1000;
+
+/**
+ * GuapWise: with the app open on two devices, what is typed on one shows up
+ * on the other within this long, without anyone touching it.
+ */
+const BUDGET_SYNC_INTERVAL_MS = 30 * 1000;
 
 /** Moments when someone is back at the app, or the connection is. */
 function onReturn(callback: () => void) {
@@ -102,22 +110,56 @@ function useServerRecovery(
 }
 
 /** Keeps the budget in step with other devices, and with the user's AI. */
-function useBudgetSyncOnReturn(isOnline: boolean) {
+function useBudgetSync(isOnline: boolean) {
   const dispatch = useDispatch();
+  const [cloudFileId] = useMetadataPref('cloudFileId');
+  const wasOffline = useRef(false);
 
   useEffect(() => {
     if (!isOnline) {
+      wasOffline.current = true;
       return;
     }
     let lastRun = 0;
-    return onReturn(() => {
+    // A problem that needs an answer (sync was reset on another device, say)
+    // is shown once, not every half minute
+    let hasProblem = false;
+    function run() {
       const now = Date.now();
       if (now - lastRun >= RETURN_BUDGET_SYNC_GAP_MS) {
         lastRun = now;
+        hasProblem = false;
         void dispatch(sync());
       }
-    });
-  }, [isOnline, dispatch]);
+    }
+    async function runQuietly() {
+      const { error } = await syncQuietly(() => dispatch(sync()).unwrap());
+      hasProblem = Boolean(error);
+    }
+
+    // What was changed without a connection goes out as soon as it is back
+    if (wasOffline.current) {
+      wasOffline.current = false;
+      run();
+    }
+
+    const timer = setInterval(() => {
+      if (
+        cloudFileId &&
+        !hasProblem &&
+        document.visibilityState === 'visible'
+      ) {
+        runQuietly().catch(() => {
+          hasProblem = true;
+        });
+      }
+    }, BUDGET_SYNC_INTERVAL_MS);
+    const stopListening = onReturn(run);
+    return () => {
+      clearInterval(timer);
+      stopListening();
+    };
+  }, [isOnline, cloudFileId, dispatch]);
 }
 
 /** Converts the `bank-sync-interval` preference (in minutes) to milliseconds. */
@@ -217,7 +259,7 @@ export function useAutomaticBankSync() {
   const checkStartedAt = useRef<number | null>(null);
   const isForecast = useForecast().status.active;
   useServerRecovery(serverStatus);
-  useBudgetSyncOnReturn(serverStatus === 'online' && !isForecast);
+  useBudgetSync(serverStatus === 'online' && !isForecast);
 
   const maybeSync = useEffectEvent(async (gapMs: number = intervalMs) => {
     const now = Date.now();

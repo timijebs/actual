@@ -19,6 +19,7 @@ type SchedulesListEntry = ScheduleEntity | CompletedSchedulesItem;
 type SchedulesListProps = {
   schedules: readonly ScheduleEntity[];
   isLoading: boolean;
+  isFiltered?: boolean;
   statuses: Map<ScheduleEntity['id'], ScheduleStatusType>;
   onSchedulePress: (schedule: ScheduleEntity) => void;
   onScheduleDelete: (schedule: ScheduleEntity) => void;
@@ -30,6 +31,7 @@ type SchedulesListProps = {
 export function SchedulesList({
   schedules,
   isLoading,
+  isFiltered = false,
   statuses,
   onSchedulePress,
   onScheduleDelete,
@@ -79,7 +81,11 @@ export function SchedulesList({
             paddingRight: 10,
           }}
         >
-          {t('No schedules found. Create your first schedule to get started!')}
+          {isFiltered
+            ? t('No matching schedules')
+            : t(
+                'Nothing repeats yet. Add your rent, a subscription or your salary, and GuapWise tells you what is coming.',
+              )}
         </Text>
       </View>
     );

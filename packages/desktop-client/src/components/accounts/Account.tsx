@@ -7,11 +7,9 @@ import React, {
 } from 'react';
 import type { ReactElement, RefObject } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { Trans } from 'react-i18next';
 import { Navigate, useLocation, useParams } from 'react-router';
 
 import { styles } from '@actual-app/components/styles';
-import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { listen, send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
@@ -29,9 +27,7 @@ import type { IntegerAmount } from '@actual-app/core/shared/util';
 import type {
   AccountEntity,
   CategoryGroupEntity,
-  NewRuleEntity,
   PayeeEntity,
-  RuleActionEntity,
   RuleConditionEntity,
   TransactionEntity,
   TransactionFilterEntity,
@@ -50,6 +46,8 @@ import { markAccountRead } from '#accounts/accountsSlice';
 import * as reconciliation from '#accounts/reconciliation';
 import { FeatureErrorFallback } from '#components/FeatureErrorFallback';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
+import { EmptyRegister } from '#components/guapwise/EmptyRegister';
+import { ruleForPayments } from '#components/guapwise/ruleFromPayment';
 import { useHiddenMarketAccounts } from '#components/guapwise/useHoldings';
 import { usePayInNPlans } from '#components/guapwise/usePayInNMonth';
 import { useSidebarOnOpen } from '#components/guapwise/useSidebarOnOpen';
@@ -971,6 +969,7 @@ class AccountInternal extends PureComponent<
               options: {
                 accountName: account.name,
                 isViewBankSyncSettings: false,
+                endsPermission: account.account_sync_source === 'enableBanking',
                 onUnlink: removeImported => {
                   this.props.onUnlinkAccount(accountId, removeImported);
                 },
@@ -1472,81 +1471,10 @@ class AccountInternal extends PureComponent<
   };
 
   onCreateRule = async (ids: string[]) => {
-    const { data } = await aqlQuery(
-      q('transactions')
-        .filter({ id: { $oneof: ids } })
-        .select('*')
-        .options({ splits: 'grouped' }),
-    );
-
-    const transactions = ungroupTransactions(data);
-    const ruleTransaction = transactions[0];
-    const childTransactions = transactions.filter(
-      t => t.parent_id === ruleTransaction.id,
-    );
-
-    const payeeCondition = ruleTransaction.imported_payee
-      ? ({
-          field: 'imported_payee',
-          op: 'is',
-          value: ruleTransaction.imported_payee,
-          type: 'string',
-        } satisfies RuleConditionEntity)
-      : ({
-          field: 'payee',
-          op: 'is',
-          value: ruleTransaction.payee!,
-          type: 'id',
-        } satisfies RuleConditionEntity);
-    const amountCondition = {
-      field: 'amount',
-      op: 'isapprox',
-      value: ruleTransaction.amount,
-      type: 'number',
-    } satisfies RuleConditionEntity;
-
-    const rule = {
-      stage: null,
-      conditionsOp: 'and',
-      conditions: [payeeCondition, amountCondition],
-      actions: [
-        ...(childTransactions.length === 0
-          ? [
-              {
-                op: 'set',
-                field: 'category',
-                value: ruleTransaction.category,
-                type: 'id',
-                options: {
-                  splitIndex: 0,
-                },
-              } satisfies RuleActionEntity,
-            ]
-          : []),
-        ...childTransactions.flatMap((sub, index) => [
-          {
-            op: 'set-split-amount',
-            value: sub.amount,
-            options: {
-              splitIndex: index + 1,
-              method: 'fixed-amount',
-            },
-          } satisfies RuleActionEntity,
-          {
-            op: 'set',
-            field: 'category',
-            value: sub.category,
-            type: 'id',
-            options: {
-              splitIndex: index + 1,
-            },
-          } satisfies RuleActionEntity,
-        ]),
-      ],
-    } satisfies NewRuleEntity;
-
     this.props.dispatch(
-      pushModal({ modal: { name: 'edit-rule', options: { rule } } }),
+      pushModal({
+        modal: { name: 'edit-rule', options: await ruleForPayments(ids) },
+      }),
     );
   };
 
@@ -2163,16 +2091,17 @@ class AccountInternal extends PureComponent<
                         }
                       />
                     ) : !loading ? (
-                      <View
-                        style={{
-                          color: theme.tableText,
-                          marginTop: 20,
-                          textAlign: 'center',
-                          fontStyle: 'italic',
-                        }}
-                      >
-                        <Trans>No transactions</Trans>
-                      </View>
+                      <EmptyRegister
+                        reason={
+                          transactionsFiltered || this.state.search !== ''
+                            ? 'filtered'
+                            : accountId === 'uncategorized'
+                              ? 'uncategorized'
+                              : account
+                                ? 'account'
+                                : 'other'
+                        }
+                      />
                     ) : null
                   }
                   onSort={this.onSort}

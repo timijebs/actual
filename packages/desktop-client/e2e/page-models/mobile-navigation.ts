@@ -6,7 +6,6 @@ import { MobileAccountsPage } from './mobile-accounts-page';
 import { MobileBankSyncPage } from './mobile-bank-sync-page';
 import { MobileBudgetPage } from './mobile-budget-page';
 import { MobilePayeesPage } from './mobile-payees-page';
-import { MobileReportsPage } from './mobile-reports-page';
 import { MobileRulesPage } from './mobile-rules-page';
 import { MobileSchedulesPage } from './mobile-schedules-page';
 import { MobileTagsPage } from './mobile-tags-page';
@@ -14,12 +13,10 @@ import { MobileTransactionEntryPage } from './mobile-transaction-entry-page';
 import { SettingsPage } from './settings-page';
 
 const NAVBAR_ROWS = 2;
-const NAV_LINKS_HIDDEN_BY_DEFAULT = ['Reports', 'Schedules', 'Settings'];
+const NAV_LINKS_HIDDEN_BY_DEFAULT = ['Schedules', 'Settings'];
 const ROUTES_BY_PAGE = {
   Budget: '/budget',
   Accounts: '/accounts',
-  Transaction: '/transactions/new',
-  Reports: '/reports',
   Schedules: '/schedules',
   Settings: '/settings',
 };
@@ -155,18 +152,13 @@ export class MobileNavigation {
     return new MobileAccountPage(this.page);
   }
 
+  /** From the gold + to the full form. */
   async goToTransactionEntryPage() {
-    return await this.navigateToPage(
-      'Transaction',
-      () => new MobileTransactionEntryPage(this.page),
-    );
-  }
-
-  async goToReportsPage() {
-    return await this.navigateToPage(
-      'Reports',
-      () => new MobileReportsPage(this.page),
-    );
+    await this.page.getByRole('button', { name: 'Add a transaction' }).click();
+    await this.page.getByRole('button', { name: /Open the full form/ }).click();
+    const entryPage = new MobileTransactionEntryPage(this.page);
+    await entryPage.waitFor();
+    return entryPage;
   }
 
   async goToPayeesPage() {
@@ -179,8 +171,8 @@ export class MobileNavigation {
   }
 
   async goToTagsPage() {
-    const settingsPage = await this.goToSettingsPage();
-    await settingsPage.goToSection('Tags');
+    // Not in GuapWise's own list of settings
+    await this.page.evaluate(() => window.__navigate?.('/settings/tags'));
 
     const tagsPage = new MobileTagsPage(this.page);
     await tagsPage.waitFor();

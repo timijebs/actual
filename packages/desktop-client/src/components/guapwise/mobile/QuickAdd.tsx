@@ -14,6 +14,7 @@ import { css } from '@emotion/css';
 import { v4 as uuidv4 } from 'uuid';
 
 import { gw } from '#components/guapwise/tokens';
+import { isUnassignedCategory } from '#components/guapwise/unassignedCategory';
 import { MobileSheet } from '#components/mobile/MobileSheet';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategories } from '#hooks/useCategories';
@@ -67,10 +68,14 @@ export function suggestPayees(
   const needle = text.trim().toLowerCase();
   if (!needle) {
     const byId = new Map(usable.map(payee => [payee.id, payee]));
-    return recentIds
-      .map(id => byId.get(id))
-      .filter((payee): payee is PayeeEntity => payee != null)
-      .slice(0, limit);
+    return (
+      recentIds
+        .map(id => byId.get(id))
+        .filter((payee): payee is PayeeEntity => payee != null)
+        // Made by the app when an account is added, never a shop
+        .filter(payee => payee.name !== 'Starting Balance')
+        .slice(0, limit)
+    );
   }
   const rank = new Map(recentIds.map((id, index) => [id, index]));
   return usable
@@ -300,13 +305,21 @@ export function QuickAddSheet() {
                 </option>
                 {groups
                   .filter(group => !group.hidden)
+                  .sort((a, b) =>
+                    isIncome ? Number(!a.is_income) - Number(!b.is_income) : 0,
+                  )
                   .map(group => (
-                    <optgroup key={group.id} label={group.name}>
+                    <optgroup
+                      key={group.id}
+                      label={group.is_income ? t('Inflow') : group.name}
+                    >
                       {(group.categories ?? [])
                         .filter(category => !category.hidden)
                         .map(category => (
                           <option key={category.id} value={category.id}>
-                            {category.name}
+                            {isUnassignedCategory(category)
+                              ? t('Unassigned')
+                              : category.name}
                           </option>
                         ))}
                     </optgroup>
@@ -366,7 +379,7 @@ export function QuickAddSheet() {
           <input
             type="text"
             value={notes}
-            placeholder={t('Note (optional)')}
+            placeholder={t('Memo (optional)')}
             aria-label={t('Note')}
             onChange={event => setNotes(event.target.value)}
             style={fieldStyle}

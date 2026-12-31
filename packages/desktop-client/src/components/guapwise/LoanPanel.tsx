@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { send } from '@actual-app/core/platform/client/connection';
+import { fromBase } from '@actual-app/core/shared/guapwise-currency';
 import type { GwTarget } from '@actual-app/core/shared/guapwise-targets';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { AccountEntity } from '@actual-app/core/types/models';
@@ -25,20 +26,24 @@ import { GwPopover } from './GwPopover';
 import {
   isRepayChoiceDue,
   readLoanSettings,
+  repaySources,
   savingsCoverage,
   savingsDueDate,
   simulate,
+  withKeptAccount,
 } from './loanPlan';
 import type { LoanSettings } from './loanPlan';
 import {
   LoanPlannerButton,
   PayoffChart,
   smallButtonClass,
+  useLoanMoney,
 } from './LoanPlanner';
 import { splitEmoji } from './planUtils';
 import { Card, Divider, Line } from './SideCards';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw } from './tokens';
+import { useFx } from './useCurrency';
 import { useSaveTarget, useTargets } from './useTarget';
 import {
   isKeepType,
@@ -142,7 +147,7 @@ function LoanCards({
   owed: number;
 }) {
   const { t } = useTranslation();
-  const format = useFormat();
+  const money = useLoanMoney(account.id);
   const [settings, saveSettings] = useLoanSettings(account.id);
   const thisMonth = monthUtils.currentMonth();
   const run = simulate({
@@ -191,7 +196,7 @@ function LoanCards({
           </button>
         }
       >
-        <Line label={t('Still owed')} value={format(owed, 'financial')} />
+        <Line label={t('Still owed')} value={money(owed)} />
         <Line
           label={t('Interest rate')}
           value={t('{{rate}}% a year', {
@@ -202,11 +207,7 @@ function LoanCards({
         />
         <Line
           label={t('Monthly payment')}
-          value={
-            settings.payment > 0
-              ? format(settings.payment, 'financial')
-              : t('Not set')
-          }
+          value={settings.payment > 0 ? money(settings.payment) : t('Not set')}
         />
         <Line
           label={t('Repayments')}
@@ -252,11 +253,16 @@ function LoanCards({
                 <Line label={t('Time left')} value={timeLeft(run.months)} />
                 <Line
                   label={t('Interest to come')}
-                  value={format(run.interest, 'financial')}
+                  value={money(run.interest)}
                 />
               </>
             )}
-            <PayoffChart base={run} plan={null} fromMonth={thisMonth} />
+            <PayoffChart
+              accountId={account.id}
+              base={run}
+              plan={null}
+              fromMonth={thisMonth}
+            />
           </>
         ) : (
           <p style={{ margin: 0, fontSize: 14, color: gw.muted }}>
@@ -487,13 +493,14 @@ function SavingsCard({
 
 function LinkedSavings({
   account,
-  owed,
+  owed: owedInLoan,
   settings,
   categoryId,
   categoryName,
   onSave,
 }: {
   account: AccountEntity;
+  /** In the loan's own currency. */
   owed: number;
   settings: LoanSettings;
   categoryId: string;
@@ -504,13 +511,22 @@ function LinkedSavings({
   const format = useFormat();
   const thisMonth = monthUtils.currentMonth();
   const usual = useCategoryAccounts(categoryId);
-  const balances = useAccountBalances(usual.map(each => each.id));
+  const stored = useAccountBalances(usual.map(each => each.id));
+  // Savings and debt are compared in the budget's currency.
+  const fx = useFx();
+  const owed = fx.toBase(account.id, owedInLoan);
+  const balances: Record<string, number | null> = Object.fromEntries(
+    Object.entries(stored).map(([id, balance]) => [
+      id,
+      balance == null ? null : fx.toBase(id, balance),
+    ]),
+  );
   const types = useAccountTypes(usual, balances);
   const kept = usual.filter(each => {
     const type = types.get(each.id);
     return type != null && isKeepType(type);
   });
-  const { setAside, held, gap } = useKeptNumbers(
+  const { available, setAside, gap } = useKeptNumbers(
     categoryId,
     thisMonth,
     kept,
@@ -554,18 +570,32 @@ function LinkedSavings({
     settings.startMonth != null &&
     settings.startMonth > monthUtils.addMonths(thisMonth, 1) &&
     settings.repayChoice == null;
-  const from = kept.find(each => (balances[each.id] ?? 0) > 0) ?? null;
-  const repayAmount = Math.min(owed, setAside, held);
+  const sources = repaySources({
+    amount: Math.min(owed, setAside),
+    available,
+    accounts: kept.map(each => ({
+      id: each.id,
+      isOffBudget: Boolean(each.offbudget),
+      balance: balances[each.id] ?? 0,
+    })),
+  });
+  const repayAmount = sources.reduce((sum, each) => sum + each.amount, 0);
   const [isRepaying, setIsRepaying] = useState(false);
 
   const repay = async () => {
-    if (!from || repayAmount <= 0) return;
+    if (repayAmount <= 0) return;
     setIsRepaying(true);
     await send('guapwise/loan-repay-with-savings', {
       loanId: account.id,
-      fromAccountId: from.id,
+      // Each account gives in its own currency.
+      sources: sources.map(({ accountId, amount }) => ({
+        accountId,
+        amount: Math.min(
+          stored[accountId] ?? 0,
+          fromBase(amount, fx.rateOn(accountId) ?? 1),
+        ),
+      })),
       categoryId,
-      amount: repayAmount,
       date: monthUtils.currentDay(),
       settings: JSON.stringify({ ...settings, repayChoice: 'savings' }),
       notes: t('Repaid with savings from {{name}}', { name }),
@@ -599,7 +629,7 @@ function LinkedSavings({
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <EditorButton
               isPrimary
-              isDisabled={!from || repayAmount <= 0 || isRepaying}
+              isDisabled={repayAmount <= 0 || isRepaying}
               onPress={() => void repay()}
             >
               {t('Repay {{amount}} with savings', {
@@ -804,8 +834,9 @@ function LinkSavingsForm({
   const usualIds = categoryId
     ? readIds(prefs[`guapwise-category-accounts-${categoryId}`])
     : [];
-  const keptId = usualIds.find(id => keepAccounts.some(each => each.id === id));
-  const [accountId, setAccountId] = useState(keptId ?? '');
+  const keptId =
+    usualIds.find(id => keepAccounts.some(each => each.id === id)) ?? '';
+  const [accountId, setAccountId] = useState(keptId);
   const groups = (categories?.grouped ?? []).filter(group => !group.is_income);
 
   return (
@@ -815,8 +846,11 @@ function LinkSavingsForm({
         if (!categoryId) return;
         // The account the money is kept in becomes one of the category's
         // usual accounts, which is where GuapWise looks for it.
-        if (accountId && !usualIds.includes(accountId)) {
-          void saveAccounts([categoryId], [...usualIds, accountId]);
+        if (accountId !== keptId) {
+          void saveAccounts(
+            [categoryId],
+            withKeptAccount(usualIds, keptId || null, accountId || null),
+          );
         }
         onDone(categoryId);
       }}

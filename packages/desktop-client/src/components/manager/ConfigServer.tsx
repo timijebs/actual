@@ -14,6 +14,7 @@ import * as Platform from '@actual-app/core/shared/platform';
 import { css } from '@emotion/css';
 
 import { Link } from '#components/common/Link';
+import { OWN_SERVER_STEPS_URL } from '#components/guapwise/guides/ownServerSteps';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import { useServerURL, useSetServerURL } from '#components/ServerContext';
 import { useGlobalPref } from '#hooks/useGlobalPref';
@@ -451,7 +452,7 @@ export function ConfigServer() {
                 can{' '}
                 <Link
                   variant="external"
-                  to="https://actualbudget.org/docs/install/"
+                  to={OWN_SERVER_STEPS_URL}
                   linkColor="purple"
                 >
                   learn how to set one up

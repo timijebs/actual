@@ -77,6 +77,20 @@ type OrphanedPayeesEvent = {
   updatedPayeeIds: string[];
 };
 
+/** GuapWise: what became of the permission at the bank after unlinking. */
+export type BankAccessEvent = {
+  /**
+   * - ended: the bank no longer shares anything.
+   * - in-use: another linked account still needs it.
+   * - unknown: linked before the server kept track.
+   * - failed: could not be ended.
+   */
+  result: 'ended' | 'in-use' | 'unknown' | 'failed';
+  bank: string | null;
+  /** When it runs out by itself. */
+  validUntil: string | null;
+};
+
 export type ImportStep =
   | 'accounts'
   | 'categories'
@@ -133,6 +147,7 @@ export type ServerEvents = {
   'start-import': StartImportEvent;
   'start-load': StartLoadEvent;
   'storage-migration': StorageMigrationEvent;
+  'guapwise-bank-access': BankAccessEvent;
   'sync-event': SyncEvent;
   'undo-event': UndoState;
   'api-fetch-redirected': ApiFetchRedirectedEvent;

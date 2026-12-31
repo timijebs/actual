@@ -28,18 +28,18 @@ function setup(prefs: Parameters<typeof mergeSyncedPrefs>[0] = {}) {
 }
 
 describe('CalculatorAmountInput', () => {
-  it('enters amounts cents-first but leaves a multiplier as typed', () => {
+  it('enters amounts as typed, in an expression too', () => {
     const { input, press } = setup();
     press('123+2.5*2');
-    expect(input).toHaveValue('1.23+0.25*2');
+    expect(input).toHaveValue('123+2.5*2');
     press('=');
-    expect(input).toHaveValue('1.73');
+    expect(input).toHaveValue('128.00');
   });
 
   it('backspaces one digit at a time down to empty', () => {
     const { input, press } = setup();
     press('12<');
-    expect(input).toHaveValue('0.01');
+    expect(input).toHaveValue('1');
     press('<');
     expect(input).toHaveValue('');
   });
@@ -56,9 +56,9 @@ describe('CalculatorAmountInput', () => {
   it('replaces a selected operand with zero', () => {
     const { input, press } = setup();
     press('123+45');
-    input.setSelectionRange(5, input.value.length);
+    input.setSelectionRange(4, input.value.length);
     press('0=');
-    expect(input).toHaveValue('1.23');
+    expect(input).toHaveValue('123.00');
   });
 
   it('takes digits as typed when fractions are hidden', () => {
@@ -85,7 +85,7 @@ describe('CalculatorAmountInput', () => {
     fireEvent.pointerDown(screen.getByText('5'));
     fireEvent.click(screen.getByText('5'));
     fireEvent.blur(input, { relatedTarget: screen.getByText('Create') });
-    expect(onChange).toHaveBeenCalledWith(0.05);
+    expect(onChange).toHaveBeenCalledWith(5);
   });
 
   it('applies an unchanged zero, but does not on dismiss', () => {
