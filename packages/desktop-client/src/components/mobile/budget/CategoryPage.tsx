@@ -7,7 +7,6 @@ import { View } from '@actual-app/components/view';
 import * as monthUtils from '@actual-app/core/shared/months';
 
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
-import { AddTransactionButton } from '#components/mobile/transactions/AddTransactionButton';
 import { MobilePageHeader, Page } from '#components/Page';
 import { useCategory } from '#hooks/useCategory';
 import { useLocale } from '#hooks/useLocale';
@@ -46,7 +45,6 @@ export function CategoryPage() {
             )
           }
           leftContent={<MobileBackButton />}
-          rightContent={<AddTransactionButton categoryId={category?.id} />}
         />
       }
       padding={0}

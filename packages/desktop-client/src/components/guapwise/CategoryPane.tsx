@@ -269,7 +269,7 @@ function BalanceCard({
  * What the category usually spends a month, over the last 3 and 12 full
  * months: a help when setting a target.
  */
-function SpendingAverage({
+export function SpendingAverage({
   categoryId,
   month,
 }: {
@@ -324,7 +324,7 @@ function SpendingAverage({
   );
 }
 
-function TargetCard({
+export function TargetCard({
   category,
   month,
   label,
@@ -634,7 +634,7 @@ function TargetCard({
  * The category's lasting description (its YNAB note), shown quietly under
  * its name. A click edits it.
  */
-function Description({ category }: { category: CategoryEntity }) {
+export function Description({ category }: { category: CategoryEntity }) {
   const { t } = useTranslation();
   const description = useNotes(category.id);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -681,7 +681,7 @@ function Description({ category }: { category: CategoryEntity }) {
  * like YNAB's: how many there are (a click lists them) and what's left
  * once they've gone out.
  */
-function UpcomingBox({
+export function UpcomingBox({
   category,
   items,
   total,
@@ -830,7 +830,7 @@ export function monthNoteId(categoryId: string, month: string) {
   return `gw-month-note:${categoryId}:${month}`;
 }
 
-function NotesCard({
+export function NotesCard({
   id,
   modalName,
   title,

@@ -3,16 +3,14 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
 import { Button } from '@actual-app/components/button';
-import { styles } from '@actual-app/components/styles';
-import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import { getNormalisedString } from '@actual-app/core/shared/normalisation';
 import type { PayeeEntity, RuleEntity } from '@actual-app/core/types/models';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { Search } from '#components/common/Search';
 import { DuplicatePayeesBar } from '#components/guapwise/DuplicatePayees';
+import { PhoneSearch } from '#components/guapwise/phone/PhoneSearch';
 import { gw } from '#components/guapwise/tokens';
 import { withFilterParam } from '#components/mobile/utils';
 import { MobilePageHeader, Page } from '#components/Page';
@@ -199,30 +197,12 @@ export function MobilePayeesPage() {
       }
       padding={0}
     >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: theme.mobilePageBackground,
-          padding: 10,
-          width: '100%',
-          borderBottomWidth: 2,
-          borderBottomStyle: 'solid',
-          borderBottomColor: theme.tableBorder,
-        }}
-      >
-        <Search
-          placeholder={t('Filter payees…')}
-          value={filter}
-          onChange={onSearchChange}
-          width="100%"
-          height={styles.mobileMinHeight}
-          style={{
-            backgroundColor: theme.tableBackground,
-            borderColor: theme.formInputBorder,
-          }}
-        />
-      </View>
+      <PhoneSearch
+        isOnPage
+        placeholder={t('Filter payees…')}
+        value={filter}
+        onChange={onSearchChange}
+      />
       {!isMerging && !filter && <DuplicatePayeesBar />}
       {ticked && (
         <View
@@ -232,7 +212,9 @@ export function MobilePayeesPage() {
             gap: 12,
             padding: '10px 12px',
             backgroundColor: gw.surfaceRaised,
-            borderBottom: `1px solid ${gw.line}`,
+            borderRadius: 18,
+            margin: '0 16px 12px',
+            flexShrink: 0,
           }}
         >
           <span style={{ flex: 1, fontSize: 14, lineHeight: 1.4 }}>

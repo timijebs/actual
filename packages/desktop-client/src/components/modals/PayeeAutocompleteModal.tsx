@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { Trans } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
@@ -7,12 +7,8 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 
 import { PayeeAutocomplete } from '#components/autocomplete/PayeeAutocomplete';
-import {
-  Modal,
-  ModalCloseButton,
-  ModalHeader,
-  ModalTitle,
-} from '#components/common/Modal';
+import { Modal } from '#components/common/Modal';
+import { PickPayeeSheet } from '#components/guapwise/phone/PickSheets';
 import { useAccounts } from '#hooks/useAccounts';
 import { useNavigate } from '#hooks/useNavigate';
 import { usePayees } from '#hooks/usePayees';
@@ -23,19 +19,26 @@ type PayeeAutocompleteModalProps = Extract<
   { name: 'payee-autocomplete' }
 >['options'];
 
-export function PayeeAutocompleteModal({
+export function PayeeAutocompleteModal(props: PayeeAutocompleteModalProps) {
+  const { isNarrowWidth } = useResponsive();
+  return isNarrowWidth ? (
+    <PickPayeeSheet {...props} />
+  ) : (
+    <PayeePopUp {...props} />
+  );
+}
+
+function PayeePopUp({
   onSelect,
   showNoneOption,
   onClose,
 }: PayeeAutocompleteModalProps) {
-  const { t } = useTranslation();
   const { data: payees = [] } = usePayees();
   const { data: accounts = [] } = useAccounts();
   const navigate = useNavigate();
 
-  const { isNarrowWidth } = useResponsive();
   const defaultAutocompleteProps = {
-    containerProps: { style: { height: isNarrowWidth ? '90vh' : 275 } },
+    containerProps: { style: { height: 275 } },
   };
 
   const onManagePayees = () => navigate('/settings/payees');
@@ -43,67 +46,47 @@ export function PayeeAutocompleteModal({
   return (
     <Modal
       name="payee-autocomplete"
-      noAnimation={!isNarrowWidth}
+      noAnimation
       onClose={onClose}
       containerProps={{
         style: {
-          height: isNarrowWidth
-            ? 'calc(var(--visual-viewport-height) * 0.85)'
-            : 275,
+          height: 275,
           backgroundColor: theme.menuAutoCompleteBackground,
         },
       }}
     >
       {({ state }) => (
-        <>
-          {isNarrowWidth && (
-            <ModalHeader
-              title={
-                <ModalTitle
-                  title={t('Payee')}
-                  getStyle={() => ({ color: theme.menuAutoCompleteText })}
-                />
-              }
-              rightContent={
-                <ModalCloseButton
-                  onPress={() => state.close()}
-                  style={{ color: theme.menuAutoCompleteText }}
-                />
-              }
+        <View>
+          <View style={{ flex: 1 }}>
+            <PayeeAutocomplete
+              payees={payees}
+              accounts={accounts}
+              focused
+              embedded
+              closeOnBlur={false}
+              onClose={() => state.close()}
+              onManagePayees={onManagePayees}
+              showManagePayees
+              showMakeTransfer
+              {...defaultAutocompleteProps}
+              onSelect={onSelect}
+              value={null}
             />
-          )}
-          <View>
-            <View style={{ flex: 1 }}>
-              <PayeeAutocomplete
-                payees={payees}
-                accounts={accounts}
-                focused
-                embedded
-                closeOnBlur={false}
-                onClose={() => state.close()}
-                onManagePayees={onManagePayees}
-                showManagePayees={!isNarrowWidth}
-                showMakeTransfer={!isNarrowWidth}
-                {...defaultAutocompleteProps}
-                onSelect={onSelect}
-                value={null}
-              />
-            </View>
-            {showNoneOption && (
-              <View style={{ flexShrink: 0, padding: 5 }}>
-                <Button
-                  variant="menu"
-                  onPress={() => {
-                    onSelect(null);
-                    state.close();
-                  }}
-                >
-                  <Trans>No payee</Trans>
-                </Button>
-              </View>
-            )}
           </View>
-        </>
+          {showNoneOption && (
+            <View style={{ flexShrink: 0, padding: 5 }}>
+              <Button
+                variant="menu"
+                onPress={() => {
+                  onSelect(null);
+                  state.close();
+                }}
+              >
+                <Trans>No payee</Trans>
+              </Button>
+            </View>
+          )}
+        </View>
       )}
     </Modal>
   );

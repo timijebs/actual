@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import * as monthUtils from '@actual-app/core/shared/months';
 
 import { BillsCalendar } from '#components/guapwise/forecast/BillsCalendar';
@@ -58,6 +59,7 @@ export function Outlook({
   // The same outlook, day by day as a calendar: bills on their days with
   // the money left each evening.
   const [shape, setShape] = useOutlookShape();
+  const { isNarrowWidth } = useResponsive();
   const { data: outlook } = useOutlook(months, accountIds);
 
   if (!outlook) {
@@ -97,9 +99,9 @@ export function Outlook({
         <div
           style={{
             display: 'flex',
-            gap: 40,
+            gap: isNarrowWidth ? '14px 26px' : 40,
             flexWrap: 'wrap',
-            alignItems: 'flex-end',
+            alignItems: isNarrowWidth ? 'flex-start' : 'flex-end',
           }}
         >
           <OutlookHeadline summary={summarizeOutlook(outlook, accountIds)} />
@@ -113,6 +115,7 @@ export function Outlook({
           <div
             style={{
               marginLeft: 'auto',
+              width: isNarrowWidth ? '100%' : undefined,
               display: 'flex',
               gap: 10,
               flexWrap: 'wrap',
@@ -148,7 +151,7 @@ export function Outlook({
               outlook={outlook}
               accountIds={accountIds}
               view={view}
-              height={400}
+              height={isNarrowWidth ? 260 : 400}
             />
             <LegendChips
               items={
@@ -192,6 +195,7 @@ export function Outlook({
             t('Lowest on'),
             t('On {{date}}', { date: endText }),
           ]}
+          phone={{ main: 3, notes: [0, 1] }}
           lines={outlook.accounts
             .filter(account => !accountIds || accountIds.includes(account.id))
             .map(account => ({

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { readTargets } from '@actual-app/core/shared/guapwise-targets';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
@@ -66,6 +67,12 @@ export function BillsCalendar({ accountIds }: { accountIds: string[] | null }) {
         today: monthUtils.currentDay(),
       })
     : [];
+  const { isNarrowWidth } = useResponsive();
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
+  const open = (id: string, element: HTMLElement) => {
+    triggerRef.current = element;
+    setOpenId(id);
+  };
   const weekdays = weeks[0]?.map(day => monthUtils.format(day.date, 'EEE'));
 
   return (
@@ -80,7 +87,8 @@ export function BillsCalendar({ accountIds }: { accountIds: string[] | null }) {
         <h3
           style={{
             margin: 0,
-            minWidth: 150,
+            minWidth: isNarrowWidth ? 0 : 150,
+            flex: isNarrowWidth ? 1 : undefined,
             textAlign: 'center',
             fontSize: 17,
             fontWeight: 700,
@@ -94,7 +102,7 @@ export function BillsCalendar({ accountIds }: { accountIds: string[] | null }) {
           onPress={() => setMonth(monthUtils.addMonths(month, 1))}
           direction="right"
         />
-        {month !== thisMonth && (
+        {month !== thisMonth && !isNarrowWidth && (
           <button
             type="button"
             onClick={() => setMonth(thisMonth)}
@@ -103,7 +111,7 @@ export function BillsCalendar({ accountIds }: { accountIds: string[] | null }) {
             <Trans>This month</Trans>
           </button>
         )}
-        <CalendarLegend />
+        {!isNarrowWidth && <CalendarLegend />}
       </div>
 
       <div
@@ -120,8 +128,9 @@ export function BillsCalendar({ accountIds }: { accountIds: string[] | null }) {
             key={name}
             role="columnheader"
             style={{
-              padding: '0 8px 4px',
-              fontSize: 12,
+              padding: isNarrowWidth ? '0 0 2px' : '0 8px 4px',
+              textAlign: isNarrowWidth ? 'center' : undefined,
+              fontSize: isNarrowWidth ? 11 : 12,
               fontWeight: 600,
               color: gw.muted,
               textTransform: 'uppercase',
@@ -131,17 +140,35 @@ export function BillsCalendar({ accountIds }: { accountIds: string[] | null }) {
             {name}
           </div>
         ))}
-        {weeks.flat().map(day => (
-          <DayCell
-            key={day.date}
-            day={day}
-            onOpen={(id, element) => {
-              triggerRef.current = element;
-              setOpenId(id);
-            }}
-          />
-        ))}
+        {weeks
+          .flat()
+          .map(day =>
+            isNarrowWidth ? (
+              <PhoneDay
+                key={day.date}
+                day={day}
+                isPicked={day.date === pickedDate}
+                onPick={() =>
+                  setPickedDate(day.date === pickedDate ? null : day.date)
+                }
+              />
+            ) : (
+              <DayCell key={day.date} day={day} onOpen={open} />
+            ),
+          )}
       </div>
+      {isNarrowWidth && outlook && (
+        <PhoneDayList
+          days={weeks
+            .flat()
+            .filter(day =>
+              pickedDate && weeks.flat().some(each => each.date === pickedDate)
+                ? day.date === pickedDate
+                : day.isInMonth && !day.isPast && day.chips.length > 0,
+            )}
+          onOpen={open}
+        />
+      )}
       {!outlook && (
         <span style={{ fontSize: 13, color: gw.muted }}>
           <Trans>Loading…</Trans>
@@ -160,6 +187,168 @@ export function BillsCalendar({ accountIds }: { accountIds: string[] | null }) {
       )}
     </div>
   );
+}
+
+const DOT = { bill: gw.lilac, income: gw.green, target: gw.gold } as const;
+
+/** A day on a phone: its number, and a dot for each thing that day. */
+function PhoneDay({
+  day,
+  isPicked,
+  onPick,
+}: {
+  day: CalendarDay;
+  isPicked: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <div role="gridcell">
+      <button
+        type="button"
+        aria-label={monthUtils.format(day.date, 'EEEE d MMMM')}
+        aria-pressed={isPicked}
+        onClick={onPick}
+        style={{
+          width: '100%',
+          height: 46,
+          padding: 0,
+          borderRadius: 13,
+          border: `1.5px solid ${isPicked ? gw.gold : 'transparent'}`,
+          background: day.isToday
+            ? gw.goldSoft
+            : day.isInMonth
+              ? gw.surfaceRaised
+              : 'transparent',
+          color:
+            day.short.length > 0 ? gw.red : day.isToday ? gw.gold : gw.text,
+          opacity: day.isInMonth ? (day.isPast ? 0.5 : 1) : 0.3,
+          font: 'inherit',
+          fontSize: 14,
+          fontWeight: 600,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 4,
+        }}
+      >
+        {monthUtils.getDay(day.date)}
+        <span style={{ display: 'flex', gap: 3, height: 5 }}>
+          {day.chips.slice(0, 3).map(chip => (
+            <span
+              key={chip.key}
+              style={{
+                width: 5,
+                height: 5,
+                borderRadius: 999,
+                background: DOT[chip.kind],
+              }}
+            />
+          ))}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/** Under the calendar on a phone: what is on the day tapped, or still to come. */
+function PhoneDayList({
+  days,
+  onOpen,
+}: {
+  days: CalendarDay[];
+  onOpen: (scheduleId: string, element: HTMLElement) => void;
+}) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  if (days.length === 0) {
+    return (
+      <span style={{ color: gw.muted, fontSize: 14 }}>
+        <Trans>Nothing more planned this month.</Trans>
+      </span>
+    );
+  }
+  return days.map(day => (
+    <div key={day.date} style={{ display: 'flex', flexDirection: 'column' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          gap: 12,
+          padding: '4px 0',
+          fontSize: 13,
+          fontWeight: 600,
+          color: gw.muted,
+        }}
+      >
+        <span>{monthUtils.format(day.date, 'EEE d MMMM')}</span>
+        {day.evening != null && (
+          <span style={{ color: day.evening < 0 ? gw.red : gw.muted }}>
+            <PrivacyFilter>
+              {t('{{amount}} left', {
+                amount: format(day.evening, 'financial-no-decimals'),
+              })}
+            </PrivacyFilter>
+          </span>
+        )}
+      </div>
+      {day.chips.map(chip => {
+        const { scheduleId } = chip;
+        return (
+          <button
+            key={chip.key}
+            type="button"
+            disabled={!scheduleId}
+            onClick={event =>
+              scheduleId && onOpen(scheduleId, event.currentTarget)
+            }
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              minHeight: 44,
+              padding: 0,
+              border: 0,
+              background: 'transparent',
+              color: gw.text,
+              font: 'inherit',
+              fontSize: 15,
+              fontWeight: 600,
+              textAlign: 'left',
+            }}
+          >
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                flexShrink: 0,
+                borderRadius: 999,
+                background: DOT[chip.kind],
+              }}
+            />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              {chip.kind === 'target'
+                ? t('Target due: {{name}}', { name: chip.name })
+                : chip.name || t('Expected money')}
+            </span>
+            <span
+              style={{
+                color: chip.kind === 'income' ? gw.green : undefined,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              <PrivacyFilter>{format(chip.amount, 'financial')}</PrivacyFilter>
+            </span>
+          </button>
+        );
+      })}
+      {day.short.length > 0 && (
+        <span style={{ fontSize: 13, fontWeight: 600, color: gw.red }}>
+          {t('{{accounts}} below zero', { accounts: day.short.join(', ') })}
+        </span>
+      )}
+    </div>
+  ));
 }
 
 function DayCell({

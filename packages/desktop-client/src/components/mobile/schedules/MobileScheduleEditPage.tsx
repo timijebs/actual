@@ -248,7 +248,7 @@ export function MobileScheduleEditPage() {
           <Button
             variant="primary"
             onPress={onSave}
-            style={{ height: styles.mobileMinHeight }}
+            style={{ height: 50, borderRadius: 16 }}
           >
             <Trans>Save</Trans>
           </Button>

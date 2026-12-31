@@ -21,7 +21,7 @@ import { css } from '@emotion/css';
 
 import { FitText } from '#components/guapwise/FitText';
 import { useUnassigned } from '#components/guapwise/useUnassigned';
-import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
+import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { CellValue } from '#components/spreadsheet/CellValue';
@@ -374,7 +374,7 @@ export function BudgetTable({
         style={{
           backgroundColor: theme.pageBackground,
           minHeight: '100vh',
-          paddingBottom: MOBILE_NAV_HEIGHT,
+          paddingBottom: MOBILE_NAV_SPACE,
         }}
       >
         {/* GuapWise: the notices scroll away with the list, so that a few of

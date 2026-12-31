@@ -427,8 +427,8 @@ export function ScheduledBills() {
       </Points>
       <OnPhone>
         <Trans>
-          Tap <strong>More</strong>, then <strong>Schedules</strong>, to add and
-          see them.
+          Tap <strong>More</strong>, then <strong>Bills and repeats</strong>, to
+          add and see them.
         </Trans>
       </OnPhone>
     </>

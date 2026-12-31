@@ -1,9 +1,7 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '@actual-app/components/button';
-import { SvgAdd } from '@actual-app/components/icons/v1';
-
+import { IconButton } from '#components/guapwise/phone/ui';
 import { useNavigate } from '#hooks/useNavigate';
 
 export function AddScheduleButton() {
@@ -15,12 +13,10 @@ export function AddScheduleButton() {
   }, [navigate]);
 
   return (
-    <Button
-      variant="bare"
-      aria-label={t('Add new schedule')}
-      onPress={handleAddSchedule}
-    >
-      <SvgAdd width={20} height={20} />
-    </Button>
+    <IconButton
+      icon="plus"
+      label={t('Add new schedule')}
+      onClick={handleAddSchedule}
+    />
   );
 }

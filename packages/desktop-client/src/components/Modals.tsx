@@ -8,11 +8,15 @@ import * as monthUtils from '@actual-app/core/shared/months';
 import { BankLinkModal } from '#components/guapwise/BankLinkModal';
 import { DuplicatePayeesModal } from '#components/guapwise/DuplicatePayees';
 import { ImportFromToken } from '#components/guapwise/ImportFromToken';
-import {
-  MobileCategorySheet,
-  MobileQuickFillSheet,
-} from '#components/guapwise/mobile/MobileBudgetSheets';
+import { MobileQuickFillSheet } from '#components/guapwise/mobile/MobileBudgetSheets';
 import { QuickAddSheet } from '#components/guapwise/mobile/QuickAdd';
+import { AssignSheet } from '#components/guapwise/phone/AssignSheet';
+import {
+  CategorySheet,
+  TargetSheet,
+} from '#components/guapwise/phone/CategorySheet';
+import { MonthSheet } from '#components/guapwise/phone/MonthSheet';
+import { MoveSheet } from '#components/guapwise/phone/MoveSheet';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useModalState } from '#hooks/useModalState';
 import { SheetNameProvider } from '#hooks/useSheetName';
@@ -235,7 +239,47 @@ export function Modals() {
               key={key}
               name={monthUtils.sheetForMonth(modal.options.month)}
             >
-              <MobileCategorySheet {...modal.options} />
+              <CategorySheet {...modal.options} />
+            </SheetNameProvider>
+          );
+
+        case 'guapwise-phone-assign':
+          return (
+            <SheetNameProvider
+              key={key}
+              name={monthUtils.sheetForMonth(modal.options.month)}
+            >
+              <AssignSheet {...modal.options} />
+            </SheetNameProvider>
+          );
+
+        case 'guapwise-phone-move':
+          return (
+            <SheetNameProvider
+              key={key}
+              name={monthUtils.sheetForMonth(modal.options.month)}
+            >
+              <MoveSheet {...modal.options} />
+            </SheetNameProvider>
+          );
+
+        case 'guapwise-phone-target':
+          return (
+            <SheetNameProvider
+              key={key}
+              name={monthUtils.sheetForMonth(modal.options.month)}
+            >
+              <TargetSheet {...modal.options} />
+            </SheetNameProvider>
+          );
+
+        case 'guapwise-phone-month':
+          return (
+            <SheetNameProvider
+              key={key}
+              name={monthUtils.sheetForMonth(modal.options.month)}
+            >
+              <MonthSheet {...modal.options} />
             </SheetNameProvider>
           );
 
@@ -250,7 +294,7 @@ export function Modals() {
           );
 
         case 'guapwise-quick-add':
-          return <QuickAddSheet key={key} />;
+          return <QuickAddSheet key={key} {...modal.options} />;
 
         case 'enablebanking-external-msg':
           return <EnableBankingExternalMsgModal key={key} {...modal.options} />;

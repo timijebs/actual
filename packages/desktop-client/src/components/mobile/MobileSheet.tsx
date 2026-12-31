@@ -29,6 +29,15 @@ const titleStyle: CSSProperties = {
   textAlign: 'center',
 };
 
+const visuallyHidden: CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+};
+
 type MobileSheetChildArgs = {
   close: () => void;
   editTitle: () => void;
@@ -41,6 +50,10 @@ type MobileSheetProps = {
   onTitleUpdate?: (newTitle: string) => string | undefined;
   isLoading?: boolean;
   wrapperStyle?: CSSProperties;
+  /** GuapWise: the sheet's own style, such as a taller one or its colour. */
+  sheetStyle?: CSSProperties;
+  /** GuapWise: the title is only read out; the sheet draws its own. */
+  isTitleHidden?: boolean;
   onClose?: () => void;
   children: ReactNode | ((args: MobileSheetChildArgs) => ReactNode);
 };
@@ -51,6 +64,8 @@ export function MobileSheet({
   onTitleUpdate,
   isLoading,
   wrapperStyle,
+  sheetStyle,
+  isTitleHidden = false,
   onClose,
   children,
 }: MobileSheetProps) {
@@ -132,6 +147,7 @@ export function MobileSheet({
           padding: 0,
           paddingBottom: 'env(safe-area-inset-bottom)',
           maxHeight: SHEET_MAX_HEIGHT,
+          ...sheetStyle,
         },
       }}
     >
@@ -142,6 +158,7 @@ export function MobileSheet({
               alignItems: 'center',
               padding: `${spacing.xs}px ${spacing.lg}px ${spacing.sm}px`,
               flexShrink: 0,
+              ...(isTitleHidden && visuallyHidden),
             }}
           >
             {isEditingTitle ? (

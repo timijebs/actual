@@ -43,6 +43,12 @@ export type ConfirmTransactionEditReason =
   | 'unlockReconciled'
   | 'deleteReconciled';
 
+/** A category in one month, for GuapWise's phone sheets. */
+export type PhoneCategoryOptions = {
+  categoryId: CategoryEntity['id'];
+  month: string;
+};
+
 export type Modal =
   | {
       name: 'api-key';
@@ -200,11 +206,31 @@ export type Modal =
   | {
       // GuapWise phone layout: one category's details in a sheet.
       name: 'guapwise-mobile-category';
-      options: {
-        categoryId: CategoryEntity['id'];
-        month: string;
-        onEditCategory: (categoryId: CategoryEntity['id']) => void;
+      options: PhoneCategoryOptions;
+    }
+  | {
+      // GuapWise phone layout: type what a category gets, then the next one.
+      name: 'guapwise-phone-assign';
+      options: PhoneCategoryOptions & {
+        /** The categories Next goes through, in the order of the Budget. */
+        order?: Array<CategoryEntity['id']>;
       };
+    }
+  | {
+      // GuapWise phone layout: move money, cover overspending, or (without
+      // a category) take back what was assigned too much.
+      name: 'guapwise-phone-move';
+      options: { categoryId: CategoryEntity['id'] | null; month: string };
+    }
+  | {
+      // GuapWise phone layout: a category's target.
+      name: 'guapwise-phone-target';
+      options: PhoneCategoryOptions;
+    }
+  | {
+      // GuapWise phone layout: pick a month, and what belongs to it.
+      name: 'guapwise-phone-month';
+      options: { month: string; onEditOrder: () => void };
     }
   | {
       // GuapWise phone layout: Quick fill for the whole month.
@@ -214,7 +240,7 @@ export type Modal =
   | {
       // GuapWise phone layout: add a transaction in a few taps.
       name: 'guapwise-quick-add';
-      options: Record<string, never>;
+      options: { accountId?: AccountEntity['id'] };
     }
   | {
       name: 'gocardless-external-msg';

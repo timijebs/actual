@@ -2,15 +2,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
-import { styles } from '@actual-app/components/styles';
-import { theme } from '@actual-app/components/theme';
-import { View } from '@actual-app/components/view';
 import { listen, send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
 import { q } from '@actual-app/core/shared/query';
 import type { RuleEntity } from '@actual-app/core/types/models';
 
-import { Search } from '#components/common/Search';
+import { PhoneSearch } from '#components/guapwise/phone/PhoneSearch';
 import { arrangeRules } from '#components/guapwise/rulesList';
 import { RulesViewBar } from '#components/guapwise/RulesView';
 import { withFilterParam } from '#components/mobile/utils';
@@ -194,30 +191,12 @@ export function MobileRulesPage() {
       }
       padding={0}
     >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: theme.mobilePageBackground,
-          padding: 10,
-          width: '100%',
-          borderBottomWidth: 2,
-          borderBottomStyle: 'solid',
-          borderBottomColor: theme.tableBorder,
-        }}
-      >
-        <Search
-          placeholder={t('Filter rules…')}
-          value={filter}
-          onChange={onSearchChange}
-          width="100%"
-          height={styles.mobileMinHeight}
-          style={{
-            backgroundColor: theme.tableBackground,
-            borderColor: theme.formInputBorder,
-          }}
-        />
-      </View>
+      <PhoneSearch
+        isOnPage
+        placeholder={t('Filter rules…')}
+        value={filter}
+        onChange={onSearchChange}
+      />
       {visibleRules.length > 0 && (
         <RulesViewBar
           shown={view.shown}

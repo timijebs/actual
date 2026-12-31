@@ -1,5 +1,6 @@
 import { Trans, useTranslation } from 'react-i18next';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { css } from '@emotion/css';
 
 import { useLocalPref } from '#hooks/useLocalPref';
@@ -28,6 +29,7 @@ const button = css({
  */
 export function BankLinkBanner() {
   const { t } = useTranslation();
+  const { isNarrowWidth } = useResponsive();
   const alerts = useBankAlerts();
   const bankText = useBankText();
   const reconnect = useReconnectBank();
@@ -54,8 +56,9 @@ export function BankLinkBanner() {
         alignItems: 'center',
         gap: 12,
         flexShrink: 0,
-        padding: '8px 14px',
-        borderRadius: 8,
+        padding: isNarrowWidth ? '12px 16px' : '8px 14px',
+        borderRadius: isNarrowWidth ? 22 : 8,
+        flexWrap: isNarrowWidth ? 'wrap' : undefined,
         border: `1px solid ${accent}`,
         background: gw.surface,
         color: gw.text,
@@ -72,7 +75,7 @@ export function BankLinkBanner() {
           flexShrink: 0,
         }}
       />
-      <span style={{ flex: 1, minWidth: 0 }}>
+      <span style={{ flex: isNarrowWidth ? '1 1 80%' : 1, minWidth: 0 }}>
         {isStopped
           ? t('{{bank}} stopped syncing. Reconnect to get new transactions.', {
               bank: first.bank,

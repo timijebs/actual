@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import * as monthUtils from '@actual-app/core/shared/months';
 import {
   Area,
@@ -39,8 +40,10 @@ import {
   shortMonth,
   Stat,
   StatGrid,
+  StatRow,
   TooltipBox,
   useAxisMoney,
+  useChartSize,
 } from './ReflectParts';
 import { ReflectTable } from './ReflectTable';
 import type { TableLine } from './ReflectTable';
@@ -72,8 +75,6 @@ function Signed({ value }: { value: number }) {
   );
 }
 
-const CHART_HEIGHT = 400;
-
 export function NetWorth({
   filters,
   months,
@@ -84,6 +85,7 @@ export function NetWorth({
 }) {
   const { t } = useTranslation();
   const animation = useRechartsAnimation();
+  const chart = useChartSize();
   const axisMoney = useAxisMoney();
   const rows = useAccountRows(filters);
   const fx = useFx();
@@ -102,7 +104,7 @@ export function NetWorth({
   return (
     <>
       <Card>
-        <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap' }}>
+        <StatRow>
           <Stat
             label={t('Net worth')}
             value={<Money value={last?.netWorth ?? 0} />}
@@ -128,13 +130,13 @@ export function NetWorth({
             value={<Money value={last?.debts ?? 0} />}
             tone={(last?.debts ?? 0) < 0 ? 'bad' : 'plain'}
           />
-        </div>
-        <div style={{ height: CHART_HEIGHT }}>
+        </StatRow>
+        <div style={{ height: chart.height }}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart
               data={points}
               stackOffset="sign"
-              margin={{ top: 10, right: 8, left: 8, bottom: 0 }}
+              margin={chart.margin}
             >
               <CartesianGrid vertical={false} stroke={gw.line} />
               <XAxis
@@ -149,7 +151,7 @@ export function NetWorth({
                 tick={axisTick}
                 axisLine={false}
                 tickLine={false}
-                width={90}
+                width={chart.axisWidth}
               />
               <ReferenceLine y={0} stroke={gw.tileHover} />
               <Tooltip
@@ -228,6 +230,7 @@ export function NetWorth({
             t('Net worth'),
             t('Change'),
           ]}
+          phone={{ main: 2, under: 3, notes: [0, 1] }}
           lines={points
             .map((point, index) => {
               const previous = points[index - 1];
@@ -290,12 +293,14 @@ export function IncomeExpense({
 }) {
   const { t } = useTranslation();
   const animation = useRechartsAnimation();
+  const chart = useChartSize();
   const axisMoney = useAxisMoney();
   const rows = useCategoryRows(filters);
   const payeeRows = useIncomePayeeRows(filters, incomeCategoryIds);
   const { data: payeesById } = usePayeesById();
   const { categories, grouped } = useCategoryMeta();
-  const [closed, setClosed] = useState<string[]>([]);
+  const { isNarrowWidth } = useResponsive();
+  const [flipped, setFlipped] = useState<string[]>([]);
 
   if (!rows || !payeeRows) return <Loading />;
 
@@ -320,9 +325,11 @@ export function IncomeExpense({
     payeeName: id => (id && payeesById?.[id]?.name) || t('No payee'),
   });
 
-  const isOpen = (key: string) => !closed.includes(key);
+  // A phone starts with the totals; a tap opens what is in them
+  const isOpen = (key: string) =>
+    (!isNarrowWidth || key === 'expense') !== flipped.includes(key);
   const toggle = (key: string) =>
-    setClosed(current =>
+    setFlipped(current =>
       current.includes(key)
         ? current.filter(other => other !== key)
         : [...current, key],
@@ -421,7 +428,7 @@ export function IncomeExpense({
   return (
     <>
       <Card>
-        <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap' }}>
+        <StatRow>
           <Stat
             label={t('Net income')}
             value={<Signed value={net} />}
@@ -447,14 +454,10 @@ export function IncomeExpense({
               value={<Money value={average(totals.map(entry => entry.net))} />}
             />
           )}
-        </div>
-        <div style={{ height: CHART_HEIGHT }}>
+        </StatRow>
+        <div style={{ height: chart.height }}>
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart
-              data={totals}
-              barGap={4}
-              margin={{ top: 10, right: 8, left: 8, bottom: 0 }}
-            >
+            <ComposedChart data={totals} barGap={4} margin={chart.margin}>
               <CartesianGrid vertical={false} stroke={gw.line} />
               <XAxis
                 dataKey="month"
@@ -468,7 +471,7 @@ export function IncomeExpense({
                 tick={axisTick}
                 axisLine={false}
                 tickLine={false}
-                width={80}
+                width={chart.axisWidth}
               />
               <ReferenceLine y={0} stroke={gw.tileHover} />
               <Tooltip
@@ -540,6 +543,11 @@ export function IncomeExpense({
             t('Average'),
             t('Total'),
           ]}
+          phone={
+            months.length > 1
+              ? { main: months.length + 1, notes: [months.length] }
+              : { main: months.length + 1 }
+          }
           lines={lines}
         />
       </Card>
@@ -555,6 +563,7 @@ export function AgeOfMoney({
 }) {
   const { t } = useTranslation();
   const animation = useRechartsAnimation();
+  const chart = useChartSize();
   const data = useAgeOfMoney(filters);
 
   if (!data) return <Loading />;
@@ -584,12 +593,9 @@ export function AgeOfMoney({
             <Trans>Not enough history yet.</Trans>
           </ChartMessage>
         ) : (
-          <div style={{ height: CHART_HEIGHT }}>
+          <div style={{ height: chart.height }}>
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={data.graphData}
-                margin={{ top: 10, right: 16, left: 8, bottom: 0 }}
-              >
+              <AreaChart data={data.graphData} margin={chart.margin}>
                 <defs>
                   <linearGradient id="gw-aom" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={gw.gold} stopOpacity={0.35} />
@@ -608,7 +614,7 @@ export function AgeOfMoney({
                   tick={axisTick}
                   axisLine={false}
                   tickLine={false}
-                  width={56}
+                  width={chart.axisWidth}
                   allowDecimals={false}
                 />
                 <Tooltip
@@ -653,7 +659,7 @@ export function AgeOfMoney({
       </Card>
 
       <Card>
-        <StatGrid>
+        <StatGrid columns={1}>
           <p
             style={{
               margin: 0,

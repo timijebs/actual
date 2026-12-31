@@ -7,7 +7,7 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { PayeeEntity } from '@actual-app/core/types/models';
 
-import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
+import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 
 import { PayeesListItem } from './PayeesListItem';
 
@@ -77,15 +77,15 @@ export function PayeesList({
   }
 
   return (
-    <View style={{ flex: 1 }}>
-      <Virtualizer layout={ListLayout}>
+    <View style={{ flex: 1, padding: '0 16px' }}>
+      <Virtualizer layout={ListLayout} layoutOptions={{ gap: 8 }}>
         <GridList
           aria-label={t('Payees')}
           aria-busy={isLoading || undefined}
           items={payees}
           style={{
             flex: 1,
-            paddingBottom: MOBILE_NAV_HEIGHT,
+            paddingBottom: MOBILE_NAV_SPACE,
             overflow: 'auto',
           }}
           dependencies={[

@@ -1,7 +1,8 @@
 import { forwardRef, useCallback, useRef } from 'react';
-import type { ComponentPropsWithoutRef, CSSProperties } from 'react';
+import type { ComponentPropsWithoutRef } from 'react';
 import type { DragItem } from 'react-aria';
 import {
+  Button as AriaButton,
   DropIndicator,
   ListBox,
   ListBoxItem,
@@ -10,323 +11,368 @@ import {
 import { Trans, useTranslation } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router';
 
-import { Button } from '@actual-app/components/button';
-import {
-  SvgAdd,
-  SvgCheveronDown,
-  SvgCheveronRight,
-  SvgPiggyBank,
-} from '@actual-app/components/icons/v1';
-import { styles } from '@actual-app/components/styles';
-import { Text } from '@actual-app/components/text';
-import { TextOneLine } from '@actual-app/components/text-one-line';
-import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { AccountEntity } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
 
 import { useMoveAccountMutation, useSyncAndDownloadMutation } from '#accounts';
-import { isAccountFailedSync } from '#accounts/syncStatus';
-import { makeAmountFullStyle } from '#components/budget/util';
+import {
+  accountTypeOf,
+  familyOf,
+  useAccountTypeLabels,
+} from '#components/guapwise/accountTypes';
+import type { AccountType } from '#components/guapwise/accountTypes';
+import { PhoneIcon } from '#components/guapwise/phone/icons';
+import type { PhoneIconName } from '#components/guapwise/phone/icons';
+import {
+  IconButton,
+  Money,
+  PAGE_SIDE,
+  PhoneCard,
+  pressable,
+  RowText,
+  RowTile,
+  SectionLabel,
+  WideButton,
+} from '#components/guapwise/phone/ui';
 import { gw } from '#components/guapwise/tokens';
-import { useFx, useFxAdjustment } from '#components/guapwise/useCurrency';
-import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
+import { useBankAccountStatus } from '#components/guapwise/useBankStatus';
+import {
+  formatIn,
+  useFx,
+  useFxAdjustment,
+} from '#components/guapwise/useCurrency';
+import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
 import { MobilePageHeader, Page } from '#components/Page';
-import { CellValue, CellValueText } from '#components/spreadsheet/CellValue';
 import { useAccounts } from '#hooks/useAccounts';
+import { useFormat } from '#hooks/useFormat';
 import { useLocalPref } from '#hooks/useLocalPref';
 import { useNavigate } from '#hooks/useNavigate';
+import { useSheetValue } from '#hooks/useSheetValue';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { replaceModal } from '#modals/modalsSlice';
 import { useDispatch, useSelector } from '#redux';
 import type { Binding, SheetFields } from '#spreadsheet';
 import * as bindings from '#spreadsheet/bindings';
 
-const ROW_HEIGHT = 60;
-
 // Virtual account id for the all-accounts transaction list (/accounts/all)
 export const ALL_ACCOUNTS_ID = 'all';
 
-type AccountHeaderProps<SheetFieldName extends SheetFields<'account'>> = {
-  id: string;
-  name: string;
-  amount: Binding<'account', SheetFieldName>;
-  /** GuapWise: which accounts the total adds up. */
-  includes: (account: AccountEntity) => boolean;
-  style?: CSSProperties;
-  showCheveronDown?: boolean;
-  onPress?: () => void;
-};
+const isOpenBudget = (account: AccountEntity) =>
+  !account.offbudget && !account.closed;
+const isOpenOther = (account: AccountEntity) =>
+  !!account.offbudget && !account.closed;
+const isOpen = (account: AccountEntity) => !account.closed;
+const isClosed = (account: AccountEntity) => !!account.closed;
 
-function AccountHeader<SheetFieldName extends SheetFields<'account'>>({
-  id,
-  name,
-  amount,
-  includes,
-  style = {},
-  showCheveronDown = false,
-  onPress,
-}: AccountHeaderProps<SheetFieldName>) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-
-  // Accounts in another currency count in the budget's currency.
+/** A total of several accounts, all counted in the budget's currency. */
+function useTotal<Field extends SheetFields<'account'>>(
+  binding: Binding<'account', Field>,
+  includes: (account: AccountEntity) => boolean,
+): number {
   const adjustment = useFxAdjustment(includes);
+  const value = useSheetValue<'account', Field>(binding);
+  return Number(value ?? 0) + adjustment;
+}
 
-  const Cheveron = showCheveronDown ? SvgCheveronDown : SvgCheveronRight;
+/** Everything together, and how it splits between the budget and the rest. */
+function TotalCard({ hasBoth }: { hasBoth: boolean }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const navigate = useNavigate();
+  const total = useTotal(bindings.allAccountBalance(), isOpen);
+  const inside = useTotal(bindings.onBudgetAccountBalance(), isOpenBudget);
+  const outside = useTotal(bindings.offBudgetAccountBalance(), isOpenOther);
+  const share =
+    inside > 0 && outside > 0 ? (inside / (inside + outside)) * 100 : null;
+
+  const part = (path: string, label: string, amount: number, dot: string) => (
+    <button
+      type="button"
+      onClick={() => navigate(path)}
+      className={pressable}
+      style={{ flex: 1, minWidth: 0, padding: '4px 0' }}
+    >
+      <span
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          fontSize: 13,
+          color: gw.muted,
+        }}
+      >
+        <span
+          style={{ width: 8, height: 8, borderRadius: 3, background: dot }}
+        />
+        {label}
+      </span>{' '}
+      <Money size={16} colour={amount < 0 ? gw.red : gw.text}>
+        {format(amount, 'financial')}
+      </Money>
+    </button>
+  );
 
   return (
-    <Button
-      variant="bare"
-      aria-label={t('View {{name}} transactions', { name })}
-      onPress={onPress ? onPress : () => navigate(`/accounts/${id}`)}
-      style={{
-        height: ROW_HEIGHT,
-        width: '100%',
-        padding: '0 18px',
-        color: theme.pageTextLight,
-        ...style,
-      }}
-      // to match the feel of the other account buttons
-      className={css([
-        {
-          '&[data-pressed], &[data-hovered]': {
-            backgroundColor: 'transparent',
-            transform: 'translateY(1px)',
-          },
-        },
-      ])}
-    >
-      <View style={{ flex: 1, alignItems: 'center', flexDirection: 'row' }}>
-        <Text size="extra-large" data-testid="name">
-          {name}
-        </Text>
-        <Cheveron
-          style={{
-            flexShrink: 0,
-            color: theme.pageTextLight,
-            marginLeft: 5,
-          }}
-          width={styles.text.fontSize}
-          height={styles.text.fontSize}
-        />
-      </View>
-      <CellValue binding={amount} type="financial">
-        {props => (
-          <CellValueText<'account', SheetFieldName>
-            {...props}
-            value={
-              (typeof props.value === 'number'
-                ? props.value + adjustment
-                : props.value) as typeof props.value
-            }
-            style={{ ...styles.text }}
-          />
-        )}
-      </CellValue>
-    </Button>
+    <PhoneCard style={{ padding: 18, borderRadius: 24 }}>
+      <button
+        type="button"
+        onClick={() => navigate(`/accounts/${ALL_ACCOUNTS_ID}`)}
+        className={pressable}
+        style={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+        }}
+      >
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span
+            style={{
+              display: 'block',
+              fontSize: 14,
+              fontWeight: 500,
+              color: gw.muted,
+            }}
+          >
+            <Trans>All accounts</Trans>
+          </span>{' '}
+          <Money
+            size={36}
+            weight={700}
+            colour={total < 0 ? gw.red : gw.text}
+            style={{ letterSpacing: '-0.02em', lineHeight: 1.2 }}
+          >
+            {format(total, 'financial')}
+          </Money>
+        </span>
+        <span style={{ color: gw.muted }}>
+          <PhoneIcon name="right" size={20} />
+        </span>
+      </button>
+      {hasBoth && (
+        <>
+          {share != null && (
+            <div
+              aria-hidden="true"
+              style={{
+                display: 'flex',
+                gap: 3,
+                height: 8,
+                margin: '14px 0 4px',
+              }}
+            >
+              <span
+                style={{
+                  width: `${share}%`,
+                  borderRadius: 4,
+                  background: gw.gold,
+                }}
+              />
+              <span
+                style={{ flex: 1, borderRadius: 4, background: gw.lilac }}
+              />
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
+            {part('/accounts/onbudget', t('In the budget'), inside, gw.gold)}
+            {part('/accounts/offbudget', t('Outside'), outside, gw.lilac)}
+          </div>
+        </>
+      )}
+    </PhoneCard>
   );
 }
+
+const typeIcons: Partial<Record<AccountType, PhoneIconName>> = {
+  checking: 'accounts',
+  savings: 'lock',
+  cash: 'cash',
+  'credit-card': 'card',
+  'line-of-credit': 'card',
+  mortgage: 'home',
+  'pay-later': 'clock',
+  asset: 'insights',
+};
 
 type AccountListItemProps = ComponentPropsWithoutRef<
   typeof ListBoxItem<AccountEntity>
 > & {
   isUpdated: boolean;
-  isConnected: boolean;
-  isPending: boolean;
-  isFailed: boolean;
-  getBalanceQuery: (
-    accountId: AccountEntity['id'],
-  ) => Binding<'account', 'balance'>;
   onSelect: (account: AccountEntity) => void;
 };
 
 function AccountListItem({
   isUpdated,
-  isConnected,
-  isPending,
-  isFailed,
-  getBalanceQuery,
   onSelect,
   ...props
 }: AccountListItemProps) {
   const { value: account } = props;
-  const fx = useFx();
-  const currency = fx.currencyOf(account?.id);
-
   if (!account) {
     return null;
   }
-
   return (
     <ListBoxItem
       textValue={account.name}
       className={css({
-        borderBottom: `1px solid ${theme.tableBorder}`,
-        '&:last-child': {
-          borderBottom: 'none',
-        },
+        outline: 'none',
+        '&:not(:last-child)': { borderBottom: `1px solid ${gw.surfaceRaised}` },
       })}
       {...props}
     >
-      {itemProps => (
-        <Button
-          {...itemProps}
-          style={{
-            height: ROW_HEIGHT,
-            width: '100%',
-            backgroundColor: theme.tableBackground,
-            border: 'none',
-            borderRadius: 0,
-            paddingLeft: 8,
-          }}
-          data-testid="account-list-item"
-          onPress={() => onSelect(account)}
-        >
-          <View
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              flexDirection: 'row',
-            }}
-          >
-            <View
-              style={{
-                backgroundColor: isPending
-                  ? theme.sidebarItemBackgroundPending
-                  : isFailed
-                    ? theme.sidebarItemBackgroundFailed
-                    : theme.sidebarItemBackgroundPositive,
-                marginRight: '6px',
-                width: 8,
-                flexShrink: 0,
-                height: 8,
-                borderRadius: 8,
-                opacity: isConnected ? 1 : 0,
-              }}
-            />
-            <TextOneLine
-              style={{
-                ...styles.text,
-                fontSize: 17,
-                fontWeight: 600,
-                color: isUpdated ? theme.mobileAccountText : theme.pillText,
-              }}
-              data-testid="account-name"
-            >
-              {account.name}
-            </TextOneLine>
-          </View>
-          {/* GuapWise: a small tag says the account itself holds another
-              currency; the balance counts in the budget's. */}
-          {currency && (
-            <Text
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                padding: '1px 5px',
-                marginRight: 6,
-                borderRadius: 4,
-                color: gw.gold,
-                backgroundColor: gw.goldSoft,
-                flexShrink: 0,
-              }}
-            >
-              {currency.code}
-            </Text>
-          )}
-          <CellValue binding={getBalanceQuery(account.id)} type="financial">
-            {props => (
-              <CellValueText<'account', 'balance'>
-                {...props}
-                value={
-                  (props.value == null
-                    ? props.value
-                    : fx.toBase(account.id, props.value)) as typeof props.value
-                }
+      <AccountRow
+        account={account}
+        isUpdated={isUpdated}
+        onPress={() => onSelect(account)}
+      />
+    </ListBoxItem>
+  );
+}
+
+function AccountRow({
+  account,
+  isUpdated,
+  onPress,
+}: {
+  account: AccountEntity;
+  /** New payments just came in. */
+  isUpdated: boolean;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const { types: labels } = useAccountTypeLabels();
+  const fx = useFx();
+  const currency = fx.currencyOf(account.id);
+  const stored = useSheetValue<'account', 'balance'>(
+    bindings.accountBalance(account.id),
+  );
+  const [savedType] = useSyncedPref(`guapwise-account-type-${account.id}`);
+  const type = accountTypeOf(account, savedType, stored ?? 0);
+  const { status } = useBankAccountStatus(account);
+  const isDebt = familyOf(type) === 'loan';
+  const balance = stored == null ? null : fx.toBase(account.id, stored);
+
+  const sync = {
+    none: null,
+    synced: null,
+    syncing: { text: t('Syncing…'), colour: gw.lilac },
+    soon: { text: t('Bank link ends soon'), colour: gw.gold },
+    stopped: { text: t('Reconnect the bank'), colour: gw.red },
+    error: { text: t("Couldn't sync"), colour: gw.red },
+  }[status.kind];
+
+  return (
+    <AriaButton
+      data-testid="account-list-item"
+      onPress={onPress}
+      className={pressable}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        width: '100%',
+        minHeight: 68,
+        padding: '10px 0',
+      }}
+    >
+      <RowTile icon={typeIcons[type] ?? 'card'} />
+      <RowText
+        title={
+          <>
+            <span data-testid="account-name">{account.name}</span>
+            {isUpdated && (
+              <span
+                aria-hidden="true"
                 style={{
-                  fontSize: 16,
-                  ...makeAmountFullStyle(props.value, {
-                    positiveColor: theme.numberPositive,
-                    negativeColor: theme.numberNegative,
-                    zeroColor: theme.numberNeutral,
-                  }),
+                  display: 'inline-block',
+                  width: 8,
+                  height: 8,
+                  marginLeft: 8,
+                  borderRadius: 999,
+                  verticalAlign: 'middle',
+                  background: gw.gold,
                 }}
-                data-testid="account-balance"
               />
             )}
-          </CellValue>
-        </Button>
-      )}
-    </ListBoxItem>
+          </>
+        }
+        note={sync ? sync.text : labels[type]}
+        noteColour={sync?.colour}
+      />
+      <span style={{ textAlign: 'right' }}>
+        <Money
+          data-testid="account-balance"
+          colour={
+            balance == null || balance === 0
+              ? gw.muted
+              : balance < 0 && !isDebt
+                ? gw.red
+                : gw.text
+          }
+        >
+          {balance == null ? '…' : format(balance, 'financial')}
+        </Money>
+        {/* What an account in another currency really holds */}
+        {currency && stored != null && (
+          <span style={{ display: 'block', marginTop: 2 }}>
+            <Money size={13} weight={400} colour={gw.muted}>
+              {formatIn(stored, currency.code)}
+            </Money>
+          </span>
+        )}
+      </span>
+    </AriaButton>
   );
 }
 
 function EmptyMessage({ onAddAccount }: { onAddAccount: () => void }) {
   return (
-    <View
+    <div
       style={{
-        minHeight: `calc(100vh - ${MOBILE_NAV_HEIGHT}px - 140px)`,
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 30,
-        gap: 15,
+        gap: 14,
+        padding: `30px 30px ${MOBILE_NAV_SPACE}`,
+        color: gw.text,
+        textAlign: 'center',
       }}
     >
-      <SvgPiggyBank
-        width={70}
-        height={70}
-        style={{ color: theme.pageTextSubdued }}
-      />
-      <Text
-        style={{
-          ...styles.largeText,
-          fontWeight: 600,
-          textAlign: 'center',
-        }}
-      >
+      <RowTile icon="accounts" size={72} />
+      <div style={{ fontSize: 21, fontWeight: 700 }}>
         <Trans>Add your first account</Trans>
-      </Text>
-      <Text
+      </div>
+      <p
         style={{
-          ...styles.text,
-          textAlign: 'center',
-          color: theme.pageTextLight,
+          margin: 0,
+          maxWidth: 320,
+          fontSize: 15,
           lineHeight: 1.5,
-          maxWidth: 340,
+          color: gw.muted,
         }}
       >
         <Trans>
           Accounts hold your transactions, like everyday spending, savings,
           credit cards, or cash. Add one to start tracking your money.
         </Trans>
-      </Text>
-      <Button
-        variant="primary"
-        style={{
-          padding: '12px 20px',
-          fontSize: 15,
-          minHeight: styles.mobileMinHeight,
-          marginTop: 10,
-        }}
-        onPress={onAddAccount}
+      </p>
+      <WideButton
+        isPrimary
+        onClick={onAddAccount}
+        style={{ flex: 'none', padding: '0 28px' }}
       >
         <Trans>Add account</Trans>
-      </Button>
-    </View>
+      </WideButton>
+    </div>
   );
 }
 
 type AllAccountListProps = {
   accounts: AccountEntity[];
-  getAccountBalance: (
-    accountId: AccountEntity['id'],
-  ) => Binding<'account', 'balance'>;
-  getAllAccountsBalance: () => Binding<'account', 'accounts-balance'>;
-  getOnBudgetBalance: () => Binding<'account', 'onbudget-accounts-balance'>;
-  getOffBudgetBalance: () => Binding<'account', 'offbudget-accounts-balance'>;
-  getClosedAccountsBalance: () => Binding<'account', 'closed-accounts-balance'>;
   onAddAccount: () => void;
   onOpenAccount: (account: AccountEntity) => void;
   onSync: () => Promise<void>;
@@ -334,23 +380,16 @@ type AllAccountListProps = {
 
 function AllAccountList({
   accounts,
-  getAccountBalance,
-  getAllAccountsBalance,
-  getOnBudgetBalance,
-  getOffBudgetBalance,
-  getClosedAccountsBalance,
   onAddAccount,
   onOpenAccount,
   onSync,
 }: AllAccountListProps) {
   const { t } = useTranslation();
-  const onBudgetAccounts = accounts.filter(
-    account => account.offbudget === 0 && account.closed === 0,
-  );
-  const offBudgetAccounts = accounts.filter(
-    account => account.offbudget === 1 && account.closed === 0,
-  );
-  const closedAccounts = accounts.filter(account => account.closed === 1);
+  const format = useFormat();
+  const onBudgetAccounts = accounts.filter(isOpenBudget);
+  const offBudgetAccounts = accounts.filter(isOpenOther);
+  const closedAccounts = accounts.filter(isClosed);
+  const closedTotal = useTotal(bindings.closedAccountBalance(), isClosed);
 
   const closedAccountsRef = useRef<HTMLDivElement | null>(null);
   const [showClosedAccounts, setShowClosedAccountsPref] = useLocalPref(
@@ -361,10 +400,7 @@ function AllAccountList({
     const toggledState = !showClosedAccounts;
     setShowClosedAccountsPref(toggledState);
     if (toggledState) {
-      // Make sure to scroll to the closed accounts when the user presses
-      // on the account header, otherwise it's not clear that the accounts are there.
-      // Delay the scroll until the component is rendered, otherwise the scroll
-      // won't work.
+      // Scroll there once they are on the page, or nothing seems to happen
       setTimeout(() => {
         closedAccountsRef.current?.scrollIntoView({ behavior: 'smooth' });
       });
@@ -377,14 +413,12 @@ function AllAccountList({
         <MobilePageHeader
           title={t('Accounts')}
           rightContent={
-            <Button
-              variant="bare"
-              aria-label={t('Add account')}
+            <IconButton
+              icon="plus"
+              label={t('Add account')}
               data-guide="add-account"
-              onPress={onAddAccount}
-            >
-              <SvgAdd width={20} height={20} />
-            </Button>
+              onClick={onAddAccount}
+            />
           }
         />
       }
@@ -394,67 +428,95 @@ function AllAccountList({
         <EmptyMessage onAddAccount={onAddAccount} />
       ) : (
         <PullToRefresh onRefresh={onSync}>
-          <View
+          <div
             aria-label={t('Account list')}
-            style={{ paddingBottom: MOBILE_NAV_HEIGHT }}
+            role="group"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+              minHeight: '100vh',
+              boxSizing: 'border-box',
+              padding: `4px ${PAGE_SIDE}px ${MOBILE_NAV_SPACE}`,
+              color: gw.text,
+              fontFamily: gw.font,
+            }}
           >
-            <AccountHeader
-              id={ALL_ACCOUNTS_ID}
-              name={t('All accounts')}
-              amount={getAllAccountsBalance()}
-              includes={account => !account.closed}
+            <TotalCard
+              hasBoth={
+                onBudgetAccounts.length > 0 && offBudgetAccounts.length > 0
+              }
             />
             {onBudgetAccounts.length > 0 && (
-              <AccountHeader
-                id="onbudget"
-                name={t('On budget')}
-                amount={getOnBudgetBalance()}
-                includes={account => !account.offbudget && !account.closed}
-              />
+              <>
+                <SectionLabel style={{ marginTop: 8 }}>
+                  <Trans>In the budget</Trans>
+                </SectionLabel>
+                <AccountList
+                  aria-label={t('On budget accounts')}
+                  accounts={onBudgetAccounts}
+                  onOpenAccount={onOpenAccount}
+                />
+              </>
             )}
-            <AccountList
-              aria-label={t('On budget accounts')}
-              accounts={onBudgetAccounts}
-              getAccountBalance={getAccountBalance}
-              onOpenAccount={onOpenAccount}
-            />
             {offBudgetAccounts.length > 0 && (
-              <AccountHeader
-                id="offbudget"
-                name={t('Off budget')}
-                amount={getOffBudgetBalance()}
-                includes={account => !!account.offbudget && !account.closed}
-              />
+              <>
+                <SectionLabel style={{ marginTop: 8 }}>
+                  <Trans>Outside the budget</Trans>
+                </SectionLabel>
+                <AccountList
+                  aria-label={t('Off budget accounts')}
+                  accounts={offBudgetAccounts}
+                  onOpenAccount={onOpenAccount}
+                />
+              </>
             )}
-            <AccountList
-              aria-label={t('Off budget accounts')}
-              accounts={offBudgetAccounts}
-              getAccountBalance={getAccountBalance}
-              onOpenAccount={onOpenAccount}
-            />
             {closedAccounts.length > 0 && (
-              <AccountHeader
-                id="closed"
-                name={t('Closed')}
-                onPress={onToggleClosedAccounts}
-                amount={getClosedAccountsBalance()}
-                includes={account => !!account.closed}
-                style={{ marginTop: 30 }}
-                showCheveronDown={showClosedAccounts}
-              />
+              <>
+                <button
+                  type="button"
+                  aria-expanded={!!showClosedAccounts}
+                  onClick={onToggleClosedAccounts}
+                  className={pressable}
+                  style={{ minHeight: 44, marginTop: 4 }}
+                >
+                  <SectionLabel
+                    end={
+                      <Money size={14} weight={500} colour={gw.muted}>
+                        {format(closedTotal, 'financial')}
+                      </Money>
+                    }
+                  >
+                    <span
+                      style={{
+                        flex: 1,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <Trans>Closed accounts</Trans>
+                      <PhoneIcon
+                        name={showClosedAccounts ? 'up' : 'down'}
+                        size={15}
+                        weight={2.4}
+                      />
+                    </span>
+                  </SectionLabel>
+                </button>
+                {showClosedAccounts && (
+                  <AccountList
+                    aria-label={t('Closed accounts')}
+                    accounts={closedAccounts}
+                    onOpenAccount={onOpenAccount}
+                    ref={el => {
+                      if (el) closedAccountsRef.current = el;
+                    }}
+                  />
+                )}
+              </>
             )}
-            {showClosedAccounts && (
-              <AccountList
-                aria-label={t('Closed accounts')}
-                accounts={closedAccounts}
-                getAccountBalance={getAccountBalance}
-                onOpenAccount={onOpenAccount}
-                ref={el => {
-                  if (el) closedAccountsRef.current = el;
-                }}
-              />
-            )}
-          </View>
+          </div>
         </PullToRefresh>
       )}
     </Page>
@@ -464,25 +526,14 @@ function AllAccountList({
 type AccountListProps = {
   'aria-label': string;
   accounts: AccountEntity[];
-  getAccountBalance: (
-    accountId: AccountEntity['id'],
-  ) => Binding<'account', 'balance'>;
   onOpenAccount: (account: AccountEntity) => void;
 };
 
 const AccountList = forwardRef<HTMLDivElement, AccountListProps>(
   (
-    {
-      'aria-label': ariaLabel,
-      accounts,
-      getAccountBalance: getBalanceBinding,
-      onOpenAccount,
-    }: AccountListProps,
+    { 'aria-label': ariaLabel, accounts, onOpenAccount }: AccountListProps,
     ref,
   ) => {
-    const syncingAccountIds = useSelector(
-      state => state.account.accountsSyncing,
-    );
     const updatedAccounts = useSelector(state => state.account.updatedAccounts);
 
     const moveAccount = useMoveAccountMutation();
@@ -502,7 +553,7 @@ const AccountList = forwardRef<HTMLDivElement, AccountListProps>(
             className={css({
               '&[data-drop-target]': {
                 height: 4,
-                backgroundColor: theme.tableBorderSeparator,
+                backgroundColor: gw.gold,
                 opacity: 1,
                 borderRadius: 4,
               },
@@ -548,16 +599,16 @@ const AccountList = forwardRef<HTMLDivElement, AccountListProps>(
       <ListBox
         aria-label={ariaLabel}
         items={accounts}
-        dependencies={[syncingAccountIds, updatedAccounts]}
+        dependencies={[updatedAccounts]}
         dragAndDropHooks={dragAndDropHooks}
         ref={ref}
         style={{
           display: 'flex',
           flexDirection: 'column',
-          margin: '0 8px',
-          border: `1px solid ${theme.tableBorder}`,
-          borderRadius: 8,
-          overflow: 'hidden',
+          flexShrink: 0,
+          padding: '2px 14px',
+          borderRadius: 22,
+          background: gw.surface,
         }}
       >
         {account => (
@@ -566,10 +617,6 @@ const AccountList = forwardRef<HTMLDivElement, AccountListProps>(
             id={account.id}
             value={account}
             isUpdated={updatedAccounts && updatedAccounts.includes(account.id)}
-            isConnected={!!account.bank}
-            isPending={syncingAccountIds.includes(account.id)}
-            isFailed={isAccountFailedSync(account)}
-            getBalanceQuery={getBalanceBinding}
             onSelect={onOpenAccount}
           />
         )}
@@ -626,11 +673,6 @@ export function AccountsPage() {
         // format changes
         key={numberFormat + hideFraction}
         accounts={accounts}
-        getAccountBalance={bindings.accountBalance}
-        getAllAccountsBalance={bindings.allAccountBalance}
-        getOnBudgetBalance={bindings.onBudgetAccountBalance}
-        getOffBudgetBalance={bindings.offBudgetAccountBalance}
-        getClosedAccountsBalance={bindings.closedAccountBalance}
         onAddAccount={onAddAccount}
         onOpenAccount={onOpenAccount}
         onSync={onSync}

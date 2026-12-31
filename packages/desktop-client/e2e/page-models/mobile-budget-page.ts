@@ -2,272 +2,124 @@ import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
 import { MobileAccountPage } from './mobile-account-page';
-import { BalanceMenuModal } from './mobile-balance-menu-modal';
-import { BudgetMenuModal } from './mobile-budget-menu-modal';
-import { CategoryGroupMenuModal } from './mobile-category-group-menu-modal';
-import { CategoryMenuModal } from './mobile-category-menu-modal';
-import { EnvelopeBudgetSummaryModal } from './mobile-envelope-budget-summary-modal';
 
+/** Budget on a phone: a list of categories, and a sheet for each of them. */
 export class MobileBudgetPage {
-  readonly MONTH_HEADER_DATE_FORMAT = "MMMM ''yy";
-
   readonly page: Page;
   readonly heading: Locator;
+  readonly monthButton: Locator;
   readonly previousMonthButton: Locator;
-  readonly selectedBudgetMonthButton: Locator;
   readonly nextMonthButton: Locator;
-  readonly budgetPageMenuButton: Locator;
-  readonly budgetTableHeader: Locator;
   readonly unassignedButton: Locator;
-  readonly budgetedHeaderButton: Locator;
-  readonly spentHeaderButton: Locator;
   readonly budgetTable: Locator;
   readonly categoryRows: Locator;
-  readonly categoryNames: Locator;
-  readonly categoryGroupRows: Locator;
-  readonly categoryGroupNames: Locator;
+  readonly sheet: Locator;
 
   constructor(page: Page) {
     this.page = page;
-
-    // Page header locators
-
-    this.heading = page.getByRole('heading');
-    this.previousMonthButton = this.heading.getByRole('button', {
+    this.heading = page.getByRole('heading').first();
+    this.monthButton = page.locator('button[data-month]');
+    this.previousMonthButton = page.getByRole('button', {
       name: 'Previous month',
     });
-    this.selectedBudgetMonthButton = this.heading.locator('button[data-month]');
-    this.nextMonthButton = this.heading.getByRole('button', {
-      name: 'Next month',
-    });
-    this.budgetPageMenuButton = page.getByRole('button', {
-      name: 'Budget page menu',
-    });
-
-    // Budget table locators
-
-    this.budgetTableHeader = page.getByTestId('budget-table-header');
-
-    // GuapWise says "Unassigned", or "Assigned too much"
-    this.unassignedButton = this.budgetTableHeader.getByRole('button', {
+    this.nextMonthButton = page.getByRole('button', { name: 'Next month' });
+    this.budgetTable = page.getByTestId('budget-table');
+    this.unassignedButton = this.budgetTable.getByRole('button', {
       name: /^(Unassigned|Assigned too much)/,
     });
-
-    this.budgetedHeaderButton = this.budgetTableHeader.getByRole('button', {
-      name: /^(Budgeted|Assigned)/,
-    });
-    this.spentHeaderButton = this.budgetTableHeader.getByRole('button', {
-      name: /^(Spent|Activity)/,
-    });
-
-    this.budgetTable = page.getByTestId('budget-table');
-
-    this.categoryRows = this.budgetTable
-      .getByTestId('budget-groups')
-      .getByTestId('category-row');
-
-    this.categoryNames = this.categoryRows.getByTestId('category-name');
-
-    this.categoryGroupRows = this.budgetTable
-      .getByTestId('budget-groups')
-      .getByTestId('category-group-row');
-
-    this.categoryGroupNames = this.categoryGroupRows.getByTestId(
-      'category-group-name',
-    );
+    this.categoryRows = this.budgetTable.getByTestId('category-row');
+    this.sheet = page.getByRole('dialog');
   }
 
   async waitFor(...options: Parameters<Locator['waitFor']>) {
     await this.budgetTable.waitFor(...options);
   }
 
-  async toggleVisibleColumns({
-    maxAttempts = 3,
-  }: { maxAttempts?: number } = {}) {
-    for (let i = 0; i < maxAttempts; i++) {
-      if (await this.budgetedHeaderButton.isVisible()) {
-        await this.budgetedHeaderButton.click();
-        return;
-      }
-      if (await this.spentHeaderButton.isVisible()) {
-        await this.spentHeaderButton.click();
-        return;
-      }
-      await this.page.waitForTimeout(1000);
-    }
-
-    throw new Error('Budgeted/Spent columns could not be located on the page.');
+  /** The names in the list, from top to bottom. */
+  async getCategoryNames() {
+    const labels = await this.categoryRows
+      .getByRole('button', { name: /^Open / })
+      .evaluateAll(buttons =>
+        buttons.map(button => button.getAttribute('aria-label') ?? ''),
+      );
+    return labels.map(label => label.replace(/^Open /, ''));
   }
 
   async getSelectedMonth() {
-    const selectedMonth = await this.heading
-      .locator('[data-month]')
-      .getAttribute('data-month');
-
-    if (!selectedMonth) {
-      throw new Error('Failed to get the selected month.');
-    }
-
-    return selectedMonth;
-  }
-
-  async openBudgetPageMenu() {
-    await this.budgetPageMenuButton.click();
-  }
-
-  async getCategoryGroupNameForRow(idx: number) {
-    const groupNameText = await this.categoryGroupNames.nth(idx).textContent();
-    if (!groupNameText) {
-      throw new Error(`Failed to get category group name for row ${idx}.`);
-    }
-    return groupNameText;
-  }
-
-  async #getButtonForCategoryGroup(categoryGroupName: string | RegExp) {
-    return this.categoryGroupRows.getByRole('button', {
-      name: categoryGroupName,
-      exact: true,
-    });
-  }
-
-  async openCategoryGroupMenu(categoryGroupName: string | RegExp) {
-    const categoryGroupButton =
-      await this.#getButtonForCategoryGroup(categoryGroupName);
-    await categoryGroupButton.click();
-
-    return new CategoryGroupMenuModal(this.page.getByRole('dialog'));
-  }
-
-  async getCategoryNameForRow(idx: number) {
-    const categoryNameText = await this.categoryNames.nth(idx).textContent();
-    if (!categoryNameText) {
-      throw new Error(`Failed to get category name for row ${idx}.`);
-    }
-    return categoryNameText;
-  }
-
-  async #getButtonForCategory(categoryName: string | RegExp) {
-    return this.categoryRows.getByRole('button', {
-      name: categoryName,
-      exact: true,
-    });
-  }
-
-  async openCategoryMenu(categoryName: string | RegExp) {
-    const categoryButton = await this.#getButtonForCategory(categoryName);
-    await categoryButton.click();
-
-    return new CategoryMenuModal(this.page.getByRole('dialog'));
-  }
-
-  async #getButtonForCell(
-    buttonType: 'Budgeted' | 'Spent',
-    categoryName: string,
-  ) {
-    const buttonSelector =
-      buttonType === 'Budgeted'
-        ? `Open budget menu for ${categoryName} category`
-        : `Show transactions for ${categoryName} category`;
-
-    let button = this.budgetTable.getByRole('button', { name: buttonSelector });
-
-    if (await button.isVisible()) {
-      return button;
-    }
-
-    await this.toggleVisibleColumns();
-    button = this.budgetTable.getByRole('button', { name: buttonSelector });
-
-    if (await button.isVisible()) {
-      return button;
-    }
-
-    throw new Error(
-      `${buttonType} button for category ${categoryName} could not be located on the page.`,
-    );
-  }
-
-  async getButtonForBudgeted(categoryName: string) {
-    return await this.#getButtonForCell('Budgeted', categoryName);
-  }
-
-  async getButtonForSpent(categoryName: string) {
-    return await this.#getButtonForCell('Spent', categoryName);
-  }
-
-  async openBudgetMenu(categoryName: string) {
-    const budgetedButton = await this.getButtonForBudgeted(categoryName);
-    await budgetedButton.click();
-
-    return new BudgetMenuModal(this.page.getByRole('dialog'));
-  }
-
-  async openSpentPage(categoryName: string) {
-    const spentButton = await this.getButtonForSpent(categoryName);
-    await spentButton.click();
-
-    return new MobileAccountPage(this.page);
-  }
-
-  async openBalanceMenu(categoryName: string) {
-    const balanceButton = this.budgetTable.getByRole('button', {
-      name: `Open balance menu for ${categoryName} category`,
-    });
-
-    if (await balanceButton.isVisible()) {
-      await balanceButton.click();
-      return new BalanceMenuModal(this.page.getByRole('dialog'));
-    } else {
-      throw new Error(
-        `Balance button for category ${categoryName} not found or not visible.`,
-      );
-    }
-  }
-
-  async #waitForNewMonthToLoad({
-    currentMonth,
-    errorMessage,
-  }: {
-    currentMonth: string;
-    errorMessage: string;
-  }) {
-    await expect(
-      this.heading.locator('[data-month]'),
-      errorMessage,
-    ).not.toHaveAttribute('data-month', currentMonth);
-
-    return this.getSelectedMonth();
+    return (await this.monthButton.getAttribute('data-month')) ?? '';
   }
 
   async goToPreviousMonth() {
-    const currentMonth = await this.getSelectedMonth();
-
-    await this.previousMonthButton.click();
-
-    return await this.#waitForNewMonthToLoad({
-      currentMonth,
-      errorMessage: 'Failed to navigate to the previous month.',
-    });
-  }
-
-  async openMonthMenu() {
-    await this.selectedBudgetMonthButton.click();
+    return this.#goToMonth(this.previousMonthButton);
   }
 
   async goToNextMonth() {
-    const currentMonth = await this.getSelectedMonth();
+    return this.#goToMonth(this.nextMonthButton);
+  }
 
-    await this.nextMonthButton.click();
+  async #goToMonth(button: Locator) {
+    const month = await this.getSelectedMonth();
+    await button.click();
+    await expect(this.monthButton).not.toHaveAttribute('data-month', month);
+    return this.getSelectedMonth();
+  }
 
-    return await this.#waitForNewMonthToLoad({
-      currentMonth,
-      errorMessage: 'Failed to navigate to the next month.',
+  /** What is left in a category; a tap on it opens the keypad. */
+  available(name: string) {
+    return this.budgetTable.getByRole('button', {
+      name: new RegExp(`^${name}: .* available`),
     });
   }
 
-  async openEnvelopeBudgetSummary() {
-    await this.unassignedButton.click();
+  async openCategory(name: string) {
+    await this.budgetTable
+      .getByRole('button', { name: `Open ${name}`, exact: true })
+      .click();
+    const sheet = this.page.getByRole('dialog', { name });
+    await sheet.waitFor();
+    return sheet;
+  }
 
-    return new EnvelopeBudgetSummaryModal(this.page.getByRole('dialog'));
+  async openAssign(name: string) {
+    await this.available(name).click();
+    const sheet = this.page.getByRole('dialog', { name: `Assign to ${name}` });
+    await sheet.waitFor();
+    return sheet;
+  }
+
+  /** What a category got this month, as its sheet says it. */
+  async getAssigned(name: string) {
+    const sheet = await this.openCategory(name);
+    const text = await sheet.getByText(/^Assigned/).textContent();
+    await this.page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'hidden' });
+    return (text ?? '').replace('Assigned', '').trim();
+  }
+
+  async openActivity(name: string) {
+    const sheet = await this.openCategory(name);
+    await sheet.getByRole('button', { name: 'Activity' }).click();
+    return new MobileAccountPage(this.page);
+  }
+
+  async openMonthSheet() {
+    await this.monthButton.click();
+    const sheet = this.page.getByRole('dialog', { name: 'Choose a month' });
+    await sheet.waitFor();
+    return sheet;
+  }
+
+  async startEditing() {
+    const sheet = await this.openMonthSheet();
+    await sheet.getByRole('button', { name: /^Edit categories/ }).click();
+    await this.page.getByRole('button', { name: 'Done' }).waitFor();
+  }
+}
+
+/** Types an amount on the app's own keypad. */
+export async function pressKeys(sheet: Locator, keys: string) {
+  for (const key of keys) {
+    const name = key === '.' ? 'Decimal point' : key;
+    await sheet.getByRole('button', { name, exact: true }).click();
   }
 }

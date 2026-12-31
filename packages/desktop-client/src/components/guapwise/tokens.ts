@@ -242,7 +242,7 @@ export const guapwiseThemeCss = `${forecastPaletteCss}
   --color-budgetHeaderCurrentMonth: ${gw.surfaceRaised};
   --color-budgetHeaderOtherMonth: ${gw.surface};
   --color-mobilePageBackground: ${gw.page};
-  --color-mobileHeaderBackground: ${gw.sidebar};
+  --color-mobileHeaderBackground: ${gw.page};
   --color-mobileNavBackground: ${gw.sidebar};
   --color-mobileNavItemSelected: ${gw.gold};
   --color-mobileNavItem: ${gw.muted};

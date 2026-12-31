@@ -14,6 +14,9 @@ import { TransactionListWithBalances } from './TransactionListWithBalances';
 vi.mock('#hooks/useAccountBalances', () => ({
   useAccountBalances: () => ({}),
 }));
+vi.mock('#hooks/useSheetValue', () => ({
+  useSheetValue: () => 0,
+}));
 vi.mock('#components/spreadsheet/CellValue', () => ({
   CellValue: () => null,
   CellValueText: () => null,
@@ -89,6 +92,13 @@ function LocationDisplay() {
   );
 }
 
+// The search sits behind an icon next to the balance.
+function openSearch(user: ReturnType<typeof userEvent.setup>) {
+  return user.click(
+    screen.getByRole('button', { name: 'Search All Accounts' }),
+  );
+}
+
 describe('TransactionListWithBalances', () => {
   const renderPage = (
     initialEntry: string | { pathname: string; state: unknown } = '/accounts',
@@ -111,6 +121,7 @@ describe('TransactionListWithBalances', () => {
     const user = userEvent.setup();
     renderPage();
 
+    await openSearch(user);
     await user.type(
       screen.getByPlaceholderText('Search All Accounts'),
       '#food',
@@ -147,14 +158,29 @@ describe('TransactionListWithBalances', () => {
     expect(screen.getByText('Groceries #food')).toBeInTheDocument();
   });
 
+  it('shows everything again when the search is closed', async () => {
+    const user = userEvent.setup();
+    renderPage('/accounts?search=Fuel');
+    expect(screen.queryByText('Groceries #food')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Close search' }));
+
+    expect(
+      screen.queryByPlaceholderText('Search All Accounts'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Groceries #food')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).not.toHaveTextContent('search=');
+  });
+
   it('follows the search param when the URL changes after the first render', async () => {
     const user = userEvent.setup();
     renderPage();
-
-    const searchBox = screen.getByPlaceholderText('Search All Accounts');
-    expect(searchBox).toHaveValue('');
+    expect(
+      screen.queryByPlaceholderText('Search All Accounts'),
+    ).not.toBeInTheDocument();
 
     await user.click(screen.getByText('Go to /accounts?search=Fuel'));
+    const searchBox = screen.getByPlaceholderText('Search All Accounts');
     expect(searchBox).toHaveValue('Fuel');
     expect(screen.getByText('Fuel')).toBeInTheDocument();
     expect(screen.queryByText('Groceries #food')).not.toBeInTheDocument();
@@ -168,6 +194,7 @@ describe('TransactionListWithBalances', () => {
     const user = userEvent.setup();
     renderPage({ pathname: '/accounts', state: { filterConditions: ['x'] } });
 
+    await openSearch(user);
     await user.type(screen.getByPlaceholderText('Search All Accounts'), 'Fuel');
 
     expect(screen.getByTestId('location')).toHaveTextContent(

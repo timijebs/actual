@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type {
   AccountEntity,
@@ -60,6 +61,7 @@ export function DateStepper({
 }) {
   const { t } = useTranslation();
   const labels = useRangeLabels();
+  const { isNarrowWidth } = useResponsive();
   // In December "This year" and "Latest 12 months" are the same months: tick
   // the one that was picked.
   const preset =
@@ -70,7 +72,15 @@ export function DateStepper({
     onChange(stepRange(choice, direction, currentMonth, earliestMonth));
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: isNarrowWidth ? 6 : 4,
+        flex: isNarrowWidth ? 1 : undefined,
+        minWidth: 0,
+      }}
+    >
       <StepButton
         label={t('Previous period')}
         isDisabled={start <= earliestMonth}
@@ -81,7 +91,7 @@ export function DateStepper({
       <FilterButton
         label={
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <CalendarIcon />
+            {!isNarrowWidth && <CalendarIcon />}
             {rangeText(start, end)}
           </span>
         }
@@ -246,6 +256,7 @@ function StepButton({
   onPress: () => void;
   children: ReactNode;
 }) {
+  const { isNarrowWidth } = useResponsive();
   return (
     <button
       type="button"
@@ -253,13 +264,14 @@ function StepButton({
       disabled={isDisabled}
       onClick={onPress}
       className={css({
-        width: 36,
-        height: 36,
+        width: isNarrowWidth ? 40 : 36,
+        height: isNarrowWidth ? 44 : 36,
+        flexShrink: 0,
         display: 'grid',
         placeItems: 'center',
-        borderRadius: 999,
-        border: `1px solid ${gw.line}`,
-        background: gw.surfaceRaised,
+        borderRadius: isNarrowWidth ? 15 : 999,
+        border: `1px solid ${isNarrowWidth ? 'transparent' : gw.line}`,
+        background: isNarrowWidth ? gw.surface : gw.surfaceRaised,
         color: gw.text,
         cursor: 'pointer',
         '&:hover:not(:disabled)': { borderColor: gw.gold, color: gw.gold },

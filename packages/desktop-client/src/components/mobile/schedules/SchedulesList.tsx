@@ -9,7 +9,7 @@ import type { ScheduleStatusType } from '@actual-app/core/shared/schedules';
 import type { ScheduleEntity } from '@actual-app/core/types/models';
 
 import { ActionableGridListItem } from '#components/mobile/ActionableGridListItem';
-import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
+import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 
 import { SchedulesListItem } from './SchedulesListItem';
 
@@ -92,12 +92,12 @@ export function SchedulesList({
   }
 
   return (
-    <View style={{ flex: 1, overflow: 'auto' }}>
+    <View style={{ flex: 1, overflow: 'auto', padding: '0 16px' }}>
       <Virtualizer
         layout={ListLayout}
         layoutOptions={{
-          estimatedRowHeight: 140,
-          padding: 0,
+          estimatedRowHeight: 74,
+          gap: 8,
         }}
       >
         <GridList
@@ -105,7 +105,7 @@ export function SchedulesList({
           aria-busy={isLoading || undefined}
           items={listItems}
           style={{
-            paddingBottom: MOBILE_NAV_HEIGHT,
+            paddingBottom: MOBILE_NAV_SPACE,
           }}
         >
           {item =>

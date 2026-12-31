@@ -1,75 +1,50 @@
 import React from 'react';
-import type { CSSProperties } from 'react';
 import { mergeProps } from 'react-aria';
 import type { ListBoxItemRenderProps } from 'react-aria-components';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
-import { SvgSplit } from '@actual-app/components/icons/v0';
 import {
-  SvgArrowsSynchronize,
-  SvgCalendar3,
   SvgCheckCircle1,
   SvgLockClosed,
 } from '@actual-app/components/icons/v2';
-import { styles } from '@actual-app/components/styles';
-import { Text } from '@actual-app/components/text';
-import { TextOneLine } from '@actual-app/components/text-one-line';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { isPreviewId } from '@actual-app/core/shared/transactions';
-import { integerToCurrency } from '@actual-app/core/shared/util';
 import type { IntegerAmount } from '@actual-app/core/shared/util';
-import type {
-  AccountEntity,
-  TransactionEntity,
-} from '@actual-app/core/types/models';
+import type { TransactionEntity } from '@actual-app/core/types/models';
 import {
   PressResponder,
   useLongPress,
   usePress,
 } from '@react-aria/interactions';
 
-import { makeAmountFullStyle } from '#components/budget/util';
-import { TransferDirectionIcon } from '#components/common/TransferDirectionIcon';
+import { PhoneIcon } from '#components/guapwise/phone/icons';
+import { Money, PAGE_SIDE, RowTile } from '#components/guapwise/phone/ui';
+import { splitEmoji } from '#components/guapwise/planUtils';
+import { gw } from '#components/guapwise/tokens';
 import { formatIn, useFx } from '#components/guapwise/useCurrency';
 import { useAccount } from '#hooks/useAccount';
 import { useCachedSchedules } from '#hooks/useCachedSchedules';
 import { useCategories } from '#hooks/useCategories';
 import { useDisplayPayee } from '#hooks/useDisplayPayee';
+import { useFormat } from '#hooks/useFormat';
 import { usePayee } from '#hooks/usePayee';
 import { NotesTagFormatter } from '#notes/NotesTagFormatter';
 import { useSelector } from '#redux';
 import { getShownScheduleName } from '#util/schedule-names';
 
-import { lookupName, Status } from './TransactionEdit';
+import { Status } from './TransactionEdit';
 
-export const ROW_HEIGHT = 60;
-
-const getTextStyle = ({
-  isPreview,
-}: {
-  isPreview: boolean;
-}): CSSProperties => ({
-  ...styles.text,
-  fontSize: 14,
-  ...(isPreview
-    ? {
-        fontStyle: 'italic',
-        color: theme.pageTextLight,
-      }
-    : {}),
-});
-
-const getScheduleIconStyle = ({ isPreview }: { isPreview: boolean }) => ({
-  width: 12,
-  height: 12,
-  marginRight: 5,
-  color: isPreview ? theme.pageTextLight : theme.menuItemText,
-});
+export const ROW_HEIGHT = 68;
 
 type TransactionListItemProps = ListBoxItemRenderProps & {
   transaction?: TransactionEntity;
+  /** Several accounts are listed, so the row says which one it is in. */
+  showAccount?: boolean;
+  /** First or last of its day, for the round corners of the day's card. */
+  isFirst?: boolean;
+  isLast?: boolean;
   showRunningBalance?: boolean;
   runningBalance?: IntegerAmount;
   isReconciling?: boolean;
@@ -86,6 +61,9 @@ export function TransactionListItem({
   onLongPress,
   onToggleCleared,
   transaction,
+  showAccount = false,
+  isFirst = false,
+  isLast = false,
   ...itemProps
 }: TransactionListItemProps) {
   const { t } = useTranslation();
@@ -97,6 +75,7 @@ export function TransactionListItem({
   const account = useAccount(transaction?.account || '');
   const currencyCode = useFx().currencyOf(transaction?.account)?.code;
   const transferAccount = useAccount(payee?.transfer_acct || '');
+  const format = useFormat();
   const isPreview = isPreviewId(transaction?.id || '');
   const { schedules = [] } = useCachedSchedules();
 
@@ -147,44 +126,66 @@ export function TransactionListItem({
   const previewStatus = forceUpcoming ? 'upcoming' : categoryId;
 
   const isAdded = newTransactions.includes(id);
-  const categoryName = lookupName(categories, categoryId);
+  const category = categories.find(each => each.id === categoryId);
+  const { emoji, label: categoryName } = splitEmoji(category?.name ?? '');
+  const isTransfer = transferAccount && !transferAccount.offbudget;
   const specialCategory = account?.offbudget
-    ? t('Off budget')
-    : transferAccount && !transferAccount.offbudget
+    ? null
+    : isTransfer
       ? t('Transfer')
       : isParent
         ? t('Split')
         : null;
+  // Only a payment inside the budget needs a category
+  const needsCategory =
+    !isPreview && !account?.offbudget && !isTransfer && !isParent && !category;
 
-  const prettyCategory = specialCategory || categoryName;
-  const textStyle = getTextStyle({ isPreview });
+  const tile = isTransfer
+    ? ({ icon: 'swap', colour: gw.lilac } as const)
+    : isPreview
+      ? ({ icon: 'calendar', colour: gw.lilac } as const)
+      : isParent
+        ? ({ icon: 'split', colour: gw.lilac } as const)
+        : emoji
+          ? { emoji }
+          : needsCategory
+            ? ({ icon: 'tag', colour: gw.gold } as const)
+            : category?.is_income
+              ? ({ icon: 'income', colour: gw.green } as const)
+              : category
+                ? {
+                    emoji: categoryName.slice(0, 1).toUpperCase(),
+                    colour: gw.muted,
+                  }
+                : ({
+                    icon: amount > 0 ? 'income' : 'card',
+                    colour: gw.muted,
+                  } as const);
+
+  const details = [
+    specialCategory ?? (categoryName || null),
+    showAccount ? account?.name : null,
+  ].filter(Boolean);
+  const formatAmount = (value: number) =>
+    currencyCode ? formatIn(value, currencyCode) : format(value, 'financial');
+  const background = itemProps.isSelected
+    ? gw.goldSoft
+    : isPreview
+      ? gw.scheduledRow
+      : gw.surface;
 
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'stretch',
-        width: '100%',
         height: ROW_HEIGHT,
+        margin: `0 ${PAGE_SIDE}px`,
         overflow: 'hidden',
-        ...(itemProps.isSelected
-          ? {
-              borderWidth: '0 0 0 4px',
-              borderColor: theme.mobileTransactionSelected,
-              borderStyle: 'solid',
-            }
-          : {
-              borderWidth: '0 0 1px 0',
-              borderColor: theme.tableBorder,
-              borderStyle: 'solid',
-            }),
-        ...(isPreview
-          ? {
-              backgroundColor: theme.tableRowHeaderBackground,
-            }
-          : {
-              backgroundColor: theme.tableBackground,
-            }),
+        backgroundColor: background,
+        borderRadius: `${isFirst ? 20 : 0}px ${isFirst ? 20 : 0}px ${isLast ? 20 : 0}px ${isLast ? 20 : 0}px`,
+        ...(!isLast && { boxShadow: `inset 0 -1px 0 ${gw.surfaceRaised}` }),
+        fontFamily: gw.font,
       }}
     >
       <PressResponder {...mergeProps(pressProps, longPressProps)}>
@@ -194,156 +195,125 @@ export function TransactionListItem({
             userSelect: 'none',
             height: '100%',
             flex: 1,
+            minWidth: 0,
+            padding: isReconciling ? '0 0 0 14px' : '0 14px',
             borderRadius: 0,
             borderWidth: 0,
-            ...(isReconciling && { paddingRight: 0 }),
-            ...(isPreview
-              ? {
-                  backgroundColor: theme.tableRowHeaderBackground,
-                }
-              : {
-                  backgroundColor: theme.tableBackground,
-                }),
+            backgroundColor: 'transparent',
+            color: gw.text,
           }}
         >
           <View
             style={{
               flexDirection: 'row',
               flex: 1,
+              minWidth: 0,
               alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: isReconciling ? '0 0 0 4px' : '0 4px',
+              gap: 12,
+              textAlign: 'left',
             }}
           >
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <PayeeIcons
-                  transaction={transaction}
-                  transferAccount={transferAccount}
-                />
-                <TextOneLine
+            {itemProps.isSelected ? (
+              <span style={{ width: 40, flexShrink: 0 }}>
+                <span
                   style={{
-                    ...textStyle,
-                    fontWeight: isAdded ? '600' : '400',
-                    ...(!displayPayee && !isPreview
-                      ? {
-                          color: theme.pageTextLight,
-                          fontStyle: 'italic',
-                        }
-                      : {}),
+                    display: 'grid',
+                    placeItems: 'center',
+                    width: 40,
+                    height: 40,
+                    borderRadius: 14,
+                    background: gw.gold,
+                    color: gw.onGold,
                   }}
                 >
-                  {displayPayee || t('(No payee)')}
-                </TextOneLine>
-              </View>
-              {isPreview ? (
-                <Status status={previewStatus} isSplit={isParent || isChild} />
-              ) : (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    marginTop: 3,
-                  }}
-                >
-                  {!isReconciling &&
-                    (isReconciled ? (
-                      <SvgLockClosed
-                        style={{
-                          width: 11,
-                          height: 11,
-                          color: theme.noticeTextLight,
-                          marginRight: 5,
-                        }}
-                      />
-                    ) : (
-                      <SvgCheckCircle1
-                        style={{
-                          width: 11,
-                          height: 11,
-                          color: isCleared
-                            ? theme.noticeTextLight
-                            : theme.pageTextSubdued,
-                          marginRight: 5,
-                        }}
-                      />
-                    ))}
-                  {(isParent || isChild) && (
-                    <SvgSplit
-                      style={{
-                        width: 12,
-                        height: 12,
-                        marginRight: 5,
-                      }}
-                    />
-                  )}
-                  <TextOneLine
-                    style={{
-                      fontSize: 11,
-                      marginTop: 1,
-                      fontWeight: '400',
-                      color: prettyCategory
-                        ? theme.tableText
-                        : theme.menuItemTextSelected,
-                      fontStyle:
-                        specialCategory || !prettyCategory
-                          ? 'italic'
-                          : undefined,
-                      textAlign: 'left',
-                    }}
-                  >
-                    {prettyCategory || t('Uncategorized')}
-                  </TextOneLine>
-                </View>
-              )}
-              {displayedNotes && (
-                <TextOneLine
-                  style={{
-                    fontSize: 11,
-                    marginTop: 4,
-                    fontWeight: '400',
-                    color: theme.tableText,
-                    textAlign: 'left',
-                    opacity: 0.85,
-                  }}
-                >
-                  <NotesTagFormatter notes={displayedNotes} />
-                </TextOneLine>
-              )}
-            </View>
-            <View style={{ justifyContent: 'center', alignItems: 'flex-end' }}>
-              <Text
+                  <PhoneIcon name="check" size={20} weight={2.6} />
+                </span>
+              </span>
+            ) : (
+              <RowTile size={40} {...tile} />
+            )}
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span
                 style={{
-                  ...styles.tnum,
-                  ...makeAmountFullStyle(amount, {
-                    positiveColor: theme.tableText,
-                    negativeColor: theme.tableText,
-                    zeroColor: theme.numberNeutral,
-                  }),
-                  ...textStyle,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: 16,
+                  fontWeight: isAdded ? 700 : 500,
+                  color: displayPayee || isPreview ? gw.text : gw.muted,
                 }}
               >
-                {currencyCode
-                  ? formatIn(amount, currencyCode)
-                  : integerToCurrency(amount)}
-              </Text>
+                {!isPreview && <ScheduleMark transaction={transaction} />}
+                <span style={oneLine}>{displayPayee || t('(No payee)')}</span>
+              </span>
+              <span
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  marginTop: 3,
+                  fontSize: 13,
+                  color: gw.muted,
+                }}
+              >
+                {isPreview ? (
+                  <Status
+                    status={previewStatus}
+                    isSplit={isParent || isChild}
+                  />
+                ) : (
+                  !isReconciling && (
+                    <span style={{ display: 'flex', flexShrink: 0 }}>
+                      <ClearedStatusIcon
+                        isReconciled={isReconciled}
+                        isCleared={isCleared}
+                      />
+                    </span>
+                  )
+                )}
+                {isChild && !isPreview && (
+                  <span style={{ color: gw.lilac }}>
+                    <PhoneIcon name="split" size={13} />
+                  </span>
+                )}
+                <span style={oneLine}>
+                  {needsCategory ? (
+                    <span style={{ color: gw.gold, fontWeight: 600 }}>
+                      <Trans>Choose a category</Trans>
+                    </span>
+                  ) : null}
+                  {needsCategory && details.length > 0 ? ' · ' : null}
+                  {!isPreview || showAccount ? details.join(' · ') : null}
+                  {displayedNotes && (
+                    <>
+                      {(details.length > 0 && !isPreview) || needsCategory
+                        ? ' · '
+                        : null}
+                      <NotesTagFormatter notes={displayedNotes} />
+                    </>
+                  )}
+                </span>
+              </span>
+            </span>
+            <span style={{ flexShrink: 0, textAlign: 'right' }}>
+              <Money
+                size={16}
+                colour={isPreview ? gw.muted : amount > 0 ? gw.green : gw.text}
+              >
+                {formatAmount(amount)}
+              </Money>
               {showRunningBalance && runningBalance !== undefined && (
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: '400',
-                    ...styles.tnum,
-                    ...makeAmountFullStyle(runningBalance, {
-                      positiveColor: theme.numberPositive,
-                      negativeColor: theme.numberNegative,
-                      zeroColor: theme.numberNeutral,
-                    }),
-                  }}
-                >
-                  {integerToCurrency(runningBalance)}
-                </Text>
+                <span style={{ display: 'block', marginTop: 2 }}>
+                  <Money
+                    size={12.5}
+                    weight={400}
+                    colour={runningBalance < 0 ? gw.red : gw.muted}
+                  >
+                    {formatAmount(runningBalance)}
+                  </Money>
+                </span>
               )}
-            </View>
+            </span>
           </View>
         </Button>
       </PressResponder>
@@ -352,7 +322,7 @@ export function TransactionListItem({
         (isChild ? (
           <View
             style={{
-              width: 32,
+              width: 48,
               flexShrink: 0,
               justifyContent: 'center',
               alignItems: 'center',
@@ -374,7 +344,7 @@ export function TransactionListItem({
                   : t('Clear transaction')
             }
             style={{
-              width: 32,
+              width: 48,
               height: '100%',
               flexShrink: 0,
               borderRadius: 0,
@@ -390,6 +360,13 @@ export function TransactionListItem({
     </View>
   );
 }
+
+const oneLine = {
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+} as const;
 
 type ClearedStatusIconProps = {
   isReconciled?: boolean;
@@ -419,16 +396,11 @@ function ClearedStatusIcon({
   );
 }
 
-type PayeeIconsProps = {
-  transaction: TransactionEntity;
-  transferAccount?: AccountEntity;
-};
-
-function PayeeIcons({ transaction, transferAccount }: PayeeIconsProps) {
-  const { id, schedule: scheduleId } = transaction;
+/** A small sign that a payment belongs to a bill or a repeat. */
+function ScheduleMark({ transaction }: { transaction: TransactionEntity }) {
+  const { schedule: scheduleId } = transaction;
   const { isLoading: isSchedulesLoading, schedules = [] } =
     useCachedSchedules();
-  const isPreview = isPreviewId(id);
   const schedule = schedules.find(s => s.id === scheduleId);
   const isScheduleRecurring =
     schedule &&
@@ -441,19 +413,13 @@ function PayeeIcons({ transaction, transferAccount }: PayeeIconsProps) {
   }
 
   return (
-    <>
-      {schedule &&
-        (isScheduleRecurring ? (
-          <SvgArrowsSynchronize style={getScheduleIconStyle({ isPreview })} />
-        ) : (
-          <SvgCalendar3 style={getScheduleIconStyle({ isPreview })} />
-        ))}
-      {transferAccount && (
-        <TransferDirectionIcon
-          isDeposit={transaction.amount > 0}
-          style={{ width: 12, height: 12, marginRight: 5 }}
+    schedule && (
+      <span style={{ flexShrink: 0, color: gw.lilac }}>
+        <PhoneIcon
+          name={isScheduleRecurring ? 'repeat' : 'calendar'}
+          size={14}
         />
-      )}
-    </>
+      </span>
+    )
   );
 }

@@ -290,7 +290,7 @@ function Footer({
         paddingRight: styles.mobileEditingPadding,
         paddingTop: 10,
         paddingBottom: 'calc(10px + env(safe-area-inset-bottom))',
-        backgroundColor: theme.tableHeaderBackground,
+        backgroundColor: theme.mobilePageBackground,
         borderTopWidth: 1,
         borderColor: theme.tableBorder,
         gap: 8,
@@ -299,7 +299,7 @@ function Footer({
       {isFuture && (
         <Button
           variant="normal"
-          style={{ height: styles.mobileMinHeight }}
+          style={{ height: 50, borderRadius: 16 }}
           isDisabled={!!editingField}
           onPress={onSchedule}
         >
@@ -317,7 +317,7 @@ function Footer({
       {transaction.error?.type === 'SplitTransactionError' ? (
         <Button
           variant="primary"
-          style={{ height: styles.mobileMinHeight }}
+          style={{ height: 50, borderRadius: 16 }}
           isDisabled={!!editingField}
           onPress={onClickRemainingSplit}
         >
@@ -357,7 +357,7 @@ function Footer({
       ) : !transaction.account ? (
         <Button
           variant="primary"
-          style={{ height: styles.mobileMinHeight }}
+          style={{ height: 50, borderRadius: 16 }}
           isDisabled={!!editingField}
           onPress={() => onEditField(transaction.id, 'account')}
         >
@@ -374,7 +374,7 @@ function Footer({
       ) : isAdding ? (
         <Button
           variant="primary"
-          style={{ height: styles.mobileMinHeight }}
+          style={{ height: 50, borderRadius: 16 }}
           isDisabled={!!editingField}
           onPress={onAdd}
         >
@@ -391,7 +391,7 @@ function Footer({
       ) : (
         <Button
           variant="primary"
-          style={{ height: styles.mobileMinHeight }}
+          style={{ height: 50, borderRadius: 16 }}
           isDisabled={!!editingField}
           onPress={onSave}
         >

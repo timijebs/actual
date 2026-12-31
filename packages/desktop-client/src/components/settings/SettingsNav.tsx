@@ -49,8 +49,7 @@ export function SettingsNav() {
           ? {
               flexShrink: 0,
               backgroundColor: theme.settingsCardBackground,
-              border: `1px solid ${theme.settingsCardBorder}`,
-              borderRadius: 6,
+              borderRadius: 22,
             }
           : { width: 180, flexShrink: 0, gap: spacing.xxs }
       }
