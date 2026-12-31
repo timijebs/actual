@@ -16,7 +16,16 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 
 import { setAppState, sync } from '#app/appSlice';
-import { closeBudget, loadBudget } from '#budgetfiles/budgetfilesSlice';
+import {
+  closeBudget,
+  createBudget,
+  loadBudget,
+} from '#budgetfiles/budgetfilesSlice';
+import {
+  DEMO_BUDGET_ID,
+  rememberDemo,
+  startsInDemo,
+} from '#components/guapwise/demo';
 import { GuapwiseThemeStyle } from '#components/guapwise/GuapwiseThemeStyle';
 import { handleGlobalEvents } from '#global-events';
 import { useIsTestEnv } from '#hooks/useIsTestEnv';
@@ -69,6 +78,7 @@ function AppInner() {
       return;
     }
     isInitialized.current = true;
+    const isDemoAskedFor = startsInDemo();
 
     const maybeUpdate = async <T,>(cb?: () => T): Promise<T | void> => {
       if (global.Actual.isUpdateReadyForDownload()) {
@@ -100,6 +110,11 @@ function AppInner() {
         }),
       );
       await dispatch(loadGlobalPrefs());
+
+      if (isDemoAskedFor) {
+        await dispatch(createBudget({ demoMode: true }));
+        return;
+      }
 
       // Open the last opened budget, if any
       dispatch(
@@ -163,7 +178,12 @@ function AppInner() {
 
   // A GuapWise forecast switch reloads every screen from the budget the
   // engine now works on
-  const { epoch: forecastEpoch } = useForecast();
+  const { epoch: forecastEpoch, status: forecast } = useForecast();
+  useEffect(() => {
+    if (!forecast.active) {
+      rememberDemo(budgetId === DEMO_BUDGET_ID);
+    }
+  }, [budgetId, forecast.active]);
   // Closing the budget ends its forecast, and with it the forecast colours
   useEffect(() => {
     if (!budgetId) {

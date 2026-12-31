@@ -6,9 +6,7 @@ import { useForecast } from '#components/guapwise/forecast/forecastStore';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 
 import { canUseFolder, noteBudgetSeen, saveCopyIfDue } from './backupRunner';
-
-/** The budget the app shows when someone just wants to look around. */
-export const DEMO_BUDGET_ID = '_demo-budget';
+import { DEMO_BUDGET_ID } from './demo';
 
 const FIRST_CHECK_MS = 20 * 1000;
 const CHECK_EVERY_MS = 30 * 60 * 1000;

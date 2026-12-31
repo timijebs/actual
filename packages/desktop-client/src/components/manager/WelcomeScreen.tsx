@@ -125,7 +125,7 @@ export function WelcomeScreen() {
         </Button>
         <Button
           style={buttonStyle}
-          onPress={() => dispatch(createBudget({ testMode: true }))}
+          onPress={() => dispatch(createBudget({ demoMode: true }))}
         >
           <Trans>Try the demo</Trans>
         </Button>
