@@ -5,11 +5,13 @@ import { join } from 'node:path';
 import MockDate from 'mockdate';
 
 import * as fs from '#platform/server/fs';
+import { aqlQuery } from '#server/aql';
 import * as db from '#server/db';
 import { handlers } from '#server/main';
 import { runHandler } from '#server/mutators';
 import * as sheet from '#server/sheet';
 import * as monthUtils from '#shared/months';
+import { q } from '#shared/query';
 
 import { demoBudget, LEFT_TO_PLACE } from './guapwise-demo';
 
@@ -105,6 +107,14 @@ describe('the demo budget', () => {
         'Pay later',
         'Savings',
       ]);
+      // Every bill can be found by its payee and its amount
+      const { data: bills } = await aqlQuery(
+        q('schedules').select(['_payee', '_amount']).serialize(),
+      );
+      expect(bills).toHaveLength(9);
+      for (const bill of bills) {
+        expect(bill._amount).not.toBeNull();
+      }
       const plans = await runHandler(handlers['guapwise/pay-in-n-list']);
       expect(plans).toHaveLength(1);
       expect(plans[0]).toMatchObject({ paidCount: 1, leftAmount: 8700 });

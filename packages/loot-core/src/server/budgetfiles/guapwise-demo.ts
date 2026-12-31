@@ -317,127 +317,138 @@ export async function fillDemoBudget(prefs: Partial<SyncedPrefs> = {}) {
   const categoryIds: Record<string, string> = {};
   const payeeIds: Record<string, string> = {};
 
-  await runMutator(() =>
-    batchMessages(async () => {
-      const old = await db.all<Pick<db.DbCategoryGroup, 'id'>>(
-        'SELECT id FROM category_groups WHERE is_income = 0 AND tombstone = 0',
+  // One transaction for it all: in the browser, every statement outside one
+  // is its own lock and commit on the stored file.
+  await db.asyncTransaction(
+    async () => {
+      await runMutator(() =>
+        batchMessages(async () => {
+          const old = await db.all<Pick<db.DbCategoryGroup, 'id'>>(
+            'SELECT id FROM category_groups WHERE is_income = 0 AND tombstone = 0',
+          );
+          for (const group of old) {
+            await db.deleteCategoryGroup(group);
+          }
+        }),
       );
-      for (const group of old) {
-        await db.deleteCategoryGroup(group);
-      }
-    }),
-  );
-  await runMutator(async () => {
-    const income = await db.first<Pick<db.DbCategory, 'id'>>(
-      `SELECT id FROM categories WHERE is_income = 1 AND tombstone = 0
+      await runMutator(async () => {
+        const income = await db.first<Pick<db.DbCategory, 'id'>>(
+          `SELECT id FROM categories WHERE is_income = 1 AND tombstone = 0
        ORDER BY sort_order, id`,
-    );
-    if (income) {
-      categoryIds[INCOME] = income.id;
-    }
-    for (const group of demo.groups) {
-      const groupId = await db.insertCategoryGroup({
-        name: group.name,
-        is_income: 0,
-      });
-      for (const { name } of group.categories) {
-        categoryIds[name] = await db.insertCategory(
-          { name, cat_group: groupId, is_income: 0 },
-          { atEnd: true },
         );
-      }
-    }
-    for (const [key, name, offbudget] of [
-      ['current', 'Current account', 0],
-      ['savings', 'Savings', 0],
-      ['investments', 'Investments', 1],
-    ] as const) {
-      accountIds[key] = await db.insertAccount({ name, offbudget });
-      await db.insertPayee({ name: '', transfer_acct: accountIds[key] });
-    }
-    const names = [...demo.payments, ...demo.bills].map(({ payee }) => payee);
-    for (const name of new Set(names)) {
-      payeeIds[name] = await db.insertPayee({ name });
-    }
-  });
-
-  await runMutator(() =>
-    batchUpdateTransactions({
-      added: demo.payments.map(payment => ({
-        id: uuidv4(),
-        account: accountIds[payment.account],
-        date: payment.date,
-        amount: payment.amount,
-        payee: payeeIds[payment.payee],
-        category: payment.category ? categoryIds[payment.category] : undefined,
-        cleared: true,
-        starting_balance_flag: payment.payee === 'Starting Balance',
-      })),
-    }),
-  );
-
-  await runMutator(async () => {
-    const values: Record<string, string | undefined> = {
-      ...prefs,
-      defaultCurrencyCode: 'EUR',
-      currencySymbolPosition: 'before',
-    };
-    for (const group of demo.groups) {
-      for (const category of group.categories as DemoCategory[]) {
-        if (category.target) {
-          values[`guapwise-target-${categoryIds[category.name]}`] =
-            JSON.stringify(category.target);
+        if (income) {
+          categoryIds[INCOME] = income.id;
         }
-      }
-    }
-    for (const [id, value] of Object.entries(values)) {
-      if (value) {
-        await db.update('preferences', { id, value });
-      }
-    }
-    for (const {
-      payee,
-      amount,
-      category,
-      date,
-      monthly: repeats,
-    } of demo.bills) {
-      const scheduleId = await createSchedule({
-        schedule: { name: payee, posts_transaction: false },
-        conditions: [
-          { op: 'is', field: 'payee', value: payeeIds[payee] },
-          { op: 'is', field: 'account', value: accountIds.current },
-          {
-            op: 'is',
-            field: 'date',
-            value: repeats
-              ? {
-                  start: date,
-                  frequency: 'monthly',
-                  patterns: [],
-                  skipWeekend: false,
-                  weekendSolveMode: 'after',
-                }
-              : date,
-          },
-          { op: 'isapprox', field: 'amount', value: amount },
-        ],
+        for (const group of demo.groups) {
+          const groupId = await db.insertCategoryGroup({
+            name: group.name,
+            is_income: 0,
+          });
+          for (const { name } of group.categories) {
+            categoryIds[name] = await db.insertCategory(
+              { name, cat_group: groupId, is_income: 0 },
+              { atEnd: true },
+            );
+          }
+        }
+        for (const [key, name, offbudget] of [
+          ['current', 'Current account', 0],
+          ['savings', 'Savings', 0],
+          ['investments', 'Investments', 1],
+        ] as const) {
+          accountIds[key] = await db.insertAccount({ name, offbudget });
+          await db.insertPayee({ name: '', transfer_acct: accountIds[key] });
+        }
+        const names = [...demo.payments, ...demo.bills].map(
+          ({ payee }) => payee,
+        );
+        for (const name of new Set(names)) {
+          payeeIds[name] = await db.insertPayee({ name });
+        }
       });
-      const id = await getRuleIdFromScheduleId(scheduleId);
-      await updateRule({
-        id,
-        actions: [
-          { op: 'link-schedule', value: scheduleId },
-          { op: 'set', field: 'category', value: categoryIds[category] },
-        ],
+
+      await runMutator(() =>
+        batchUpdateTransactions({
+          added: demo.payments.map(payment => ({
+            id: uuidv4(),
+            account: accountIds[payment.account],
+            date: payment.date,
+            amount: payment.amount,
+            payee: payeeIds[payment.payee],
+            category: payment.category
+              ? categoryIds[payment.category]
+              : undefined,
+            cleared: true,
+            starting_balance_flag: payment.payee === 'Starting Balance',
+          })),
+        }),
+      );
+
+      await runMutator(async () => {
+        const values: Record<string, string | undefined> = {
+          ...prefs,
+          defaultCurrencyCode: 'EUR',
+          currencySymbolPosition: 'before',
+        };
+        for (const group of demo.groups) {
+          for (const category of group.categories as DemoCategory[]) {
+            if (category.target) {
+              values[`guapwise-target-${categoryIds[category.name]}`] =
+                JSON.stringify(category.target);
+            }
+          }
+        }
+        for (const [id, value] of Object.entries(values)) {
+          if (value) {
+            await db.update('preferences', { id, value });
+          }
+        }
+        for (const {
+          payee,
+          amount,
+          category,
+          date,
+          monthly: repeats,
+        } of demo.bills) {
+          const scheduleId = await createSchedule({
+            schedule: { name: payee, posts_transaction: false },
+            conditions: [
+              { op: 'is', field: 'payee', value: payeeIds[payee] },
+              { op: 'is', field: 'account', value: accountIds.current },
+              {
+                op: 'is',
+                field: 'date',
+                value: repeats
+                  ? {
+                      start: date,
+                      frequency: 'monthly',
+                      patterns: [],
+                      skipWeekend: false,
+                      weekendSolveMode: 'after',
+                    }
+                  : date,
+              },
+              { op: 'isapprox', field: 'amount', value: amount },
+            ],
+          });
+          const id = await getRuleIdFromScheduleId(scheduleId);
+          await updateRule({
+            id,
+            actions: [
+              { op: 'link-schedule', value: scheduleId },
+              { op: 'set', field: 'category', value: categoryIds[category] },
+            ],
+          });
+        }
+        await createPayInNPlan({
+          ...demo.payInFour,
+          bankAccount: accountIds.current,
+          category: categoryIds[demo.payInFour.category],
+        });
       });
-    }
-    await createPayInNPlan({
-      ...demo.payInFour,
-      bankAccount: accountIds.current,
-      category: categoryIds[demo.payInFour.category],
-    });
-  });
+    },
+    { immediate: true },
+  );
 
   await sheet.reloadSpreadsheet(db);
   await budget.createAllBudgets();

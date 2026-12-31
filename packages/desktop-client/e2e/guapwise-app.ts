@@ -74,20 +74,20 @@ export async function chooseBankFile(page: Page, open: () => Promise<void>) {
 }
 
 /** Something only that screen says, once it has its numbers. */
-const SCREENS: [path: string, says: string][] = [
-  ['/budget', 'Mortgage'],
-  ['/accounts', 'Bank of America'],
+const SCREENS: [path: string, says: string | RegExp][] = [
+  ['/budget', 'Travel pass'],
+  ['/accounts', 'Current account'],
   ['/reports?tab=breakdown', 'Total spending'],
   ['/reports?tab=trends', 'Average monthly spending'],
   ['/reports?tab=net-worth', 'Debts'],
   ['/reports?tab=income-expense', 'Net income'],
   ['/reports?tab=age-of-money', 'days'],
   ['/reports?tab=outlook', 'Lowest'],
-  ['/schedules', 'Internet bill'],
-  ['/payees', 'Home Depot'],
+  ['/schedules', 'Power company'],
+  ['/payees', 'Bakery'],
   ['/rules', 'Scheduled bills'],
-  ['/tags', '#dining-out'],
-  ['/bank-sync', 'Ally Savings'],
+  ['/tags', /No tags/],
+  ['/bank-sync', 'Savings'],
   ['/guides', 'first month'],
   ['/settings/general', 'Export data'],
   ['/settings/ai', 'server'],
