@@ -237,4 +237,21 @@ describe('MobilePayeesPage', () => {
       expect(screen.queryByTestId('payee-ticked')).not.toBeInTheDocument();
     });
   });
+
+  it('points out names that look alike, and nothing without them', () => {
+    const { unmount } = renderPayeesPage();
+    expect(screen.queryByTestId('duplicate-payees-bar')).toBeNull();
+    unmount();
+
+    queryClient.setQueryData(payeeQueries.list().queryKey, [
+      ...mockPayees,
+      { id: 'payee-4', name: 'GROCERY  STORE' },
+      // Your own accounts can't be merged
+      { id: 'payee-5', name: 'Gas Station', transfer_acct: 'acc' },
+    ]);
+    renderPayeesPage();
+    expect(screen.getByTestId('duplicate-payees-bar')).toHaveTextContent(
+      'One payee seems to be here under several names.',
+    );
+  });
 });

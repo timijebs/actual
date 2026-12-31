@@ -88,7 +88,12 @@ export function PayeesList({
             paddingBottom: MOBILE_NAV_HEIGHT,
             overflow: 'auto',
           }}
-          dependencies={[ruleCounts, isRuleCountsLoading, tickedIds]}
+          dependencies={[
+            ruleCounts,
+            isRuleCountsLoading,
+            tickedIds,
+            onPayeePress,
+          ]}
         >
           {payee => (
             <PayeesListItem

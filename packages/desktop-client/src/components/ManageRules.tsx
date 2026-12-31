@@ -11,13 +11,8 @@ import { spacing } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
 import { listen, send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
-import { getNormalisedString } from '@actual-app/core/shared/normalisation';
 import { q } from '@actual-app/core/shared/query';
-import type {
-  NewRuleEntity,
-  RuleEntity,
-  ScheduleEntity,
-} from '@actual-app/core/types/models';
+import type { NewRuleEntity, RuleEntity } from '@actual-app/core/types/models';
 
 import { useAccountGroups } from '#hooks/useAccountGroups';
 import { useAccounts } from '#hooks/useAccounts';
@@ -27,98 +22,18 @@ import { useSchedules } from '#hooks/useSchedules';
 import { SelectedProvider, useSelected } from '#hooks/useSelected';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
-import { friendlyOp, mapField } from '#util/rule';
-import { describeSchedule } from '#util/schedule';
 
 import { EmptyMessage } from './common/EmptyMessage';
 import { InfiniteScrollWrapper } from './common/InfiniteScrollWrapper';
 import { ManagePage } from './common/ManagePage';
 import { Search } from './common/Search';
 import { GuideLink } from './guapwise/guides/GuideText';
+import { arrangeRules } from './guapwise/rulesList';
+import type { RulesOrder, RulesShown } from './guapwise/rulesList';
+import { RulesViewBar } from './guapwise/RulesView';
 import { RulesHeader } from './rules/RulesHeader';
 import { RulesList } from './rules/RulesList';
 import { SelectedItemsButton } from './table';
-
-export type FilterData = {
-  payees?: Array<{ id: string; name: string }>;
-  categories?: Array<{ id: string; name: string }>;
-  accounts?: Array<{ id: string; name: string }>;
-  accountGroups?: Array<{ id: string; name: string }>;
-  schedules?: readonly ScheduleEntity[];
-};
-
-export function mapValue(
-  field: string,
-  value: unknown,
-  {
-    payees = [],
-    categories = [],
-    accounts = [],
-    accountGroups = [],
-  }: Partial<FilterData>,
-) {
-  if (!value) return '';
-
-  let object = null;
-  if (field === 'payee') {
-    object = payees.find(p => p.id === value);
-  } else if (field === 'category') {
-    object = categories.find(c => c.id === value);
-  } else if (field === 'account') {
-    object = accounts.find(a => a.id === value);
-  } else if (field === 'account_group') {
-    object = accountGroups.find(g => g.id === value);
-  } else {
-    return value;
-  }
-  if (object) {
-    return object.name;
-  }
-  return '(deleted)';
-}
-
-export function ruleToString(rule: RuleEntity, data: FilterData) {
-  const conditions = rule.conditions.flatMap(cond => [
-    mapField(cond.field),
-    friendlyOp(cond.op),
-    cond.op === 'oneOf' || cond.op === 'notOneOf'
-      ? Array.isArray(cond.value)
-        ? cond.value.map(v => mapValue(cond.field, v, data)).join(', ')
-        : mapValue(cond.field, cond.value, data)
-      : mapValue(cond.field, cond.value, data),
-  ]);
-  const actions = rule.actions.flatMap(action => {
-    if (action.op === 'set') {
-      return [
-        friendlyOp(action.op),
-        mapField(action.field),
-        'to',
-        mapValue(action.field, action.value, data),
-      ];
-    } else if (action.op === 'link-schedule') {
-      const schedule = data.schedules?.find(s => s.id === String(action.value));
-      return [
-        friendlyOp(action.op),
-        schedule
-          ? describeSchedule(
-              schedule,
-              data.payees?.find(p => p.id === schedule._payee),
-            )
-          : '-',
-      ];
-    } else if (action.op === 'prepend-notes' || action.op === 'append-notes') {
-      const noteValue = String(action.value || '');
-      return [friendlyOp(action.op), '\u201c' + noteValue + '\u201d'];
-    } else if (action.op === 'delete-transaction') {
-      return [friendlyOp(action.op), '(delete)'];
-    } else {
-      return [];
-    }
-  });
-  return (
-    (rule.stage || '') + ' ' + conditions.join(' ') + ' ' + actions.join(' ')
-  );
-}
 
 type ManageRulesProps = {
   isModal: boolean;
@@ -156,22 +71,18 @@ export function ManageRules({
     [payees, accounts, accountGroups, schedules, categories],
   );
 
-  const filteredRules = useMemo(() => {
-    const rules = allRules.filter(rule => {
-      const schedule = schedules.find(schedule => schedule.rule === rule.id);
-      return schedule ? schedule.completed === false : true;
-    });
-
-    return (
-      filter === ''
-        ? rules
-        : rules.filter(rule =>
-            getNormalisedString(ruleToString(rule, filterData)).includes(
-              getNormalisedString(filter),
-            ),
-          )
-    ).slice(0, 100 + page * 50);
-  }, [allRules, filter, filterData, page, schedules]);
+  // GuapWise: the rules of scheduled bills are kept apart from your own
+  const [chosenRules, setChosenRules] = useState<RulesShown | null>(null);
+  const [order, setOrder] = useState<RulesOrder>('name');
+  const view = useMemo(
+    () =>
+      arrangeRules(allRules, filterData, { filter, shown: chosenRules, order }),
+    [allRules, filterData, filter, chosenRules, order],
+  );
+  const filteredRules = useMemo(
+    () => view.rules.slice(0, 100 + page * 50),
+    [view, page],
+  );
 
   const selectedInst = useSelected('manage-rules', filteredRules, []);
   const [hoveredRule, setHoveredRule] = useState(null);
@@ -317,7 +228,15 @@ export function ManageRules({
         style={isModal ? { paddingInline: spacing.md } : undefined}
         description={
           <>
-            <Trans>Rules are always run in the order that you see them.</Trans>{' '}
+            {order === 'run' ? (
+              <Trans>
+                Rules run from top to bottom, and the last one that fits wins.
+              </Trans>
+            ) : (
+              <Trans>
+                When two rules fit the same payment, the more precise one wins.
+              </Trans>
+            )}{' '}
             <GuideLink to="rules">
               <Trans>How rules work</Trans>
             </GuideLink>
@@ -356,6 +275,19 @@ export function ManageRules({
           />
         }
       >
+        {allRules.length > 0 && (
+          <RulesViewBar
+            shown={view.shown}
+            counts={view.counts}
+            hasBills={view.hasBills}
+            order={order}
+            onShow={shown => {
+              setChosenRules(shown);
+              setPage(0);
+            }}
+            onOrder={setOrder}
+          />
+        )}
         <View
           style={{
             ...styles.tableContainer,
@@ -367,6 +299,10 @@ export function ManageRules({
             <EmptyMessage>
               {filter ? (
                 <Trans>No rule fits your search.</Trans>
+              ) : view.shown === 'bills' ? (
+                <Trans>
+                  None yet. Every scheduled bill gets a rule here by itself.
+                </Trans>
               ) : (
                 <Trans>
                   No rules yet. A rule can fill in a category or rename a payee

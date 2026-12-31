@@ -104,6 +104,9 @@ export type Modal =
       };
     }
   | {
+      name: 'guapwise-duplicate-payees';
+    }
+  | {
       name: 'load-backup';
       options: {
         budgetId?: string;

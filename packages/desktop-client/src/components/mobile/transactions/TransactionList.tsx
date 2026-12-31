@@ -40,6 +40,7 @@ import type {
 } from '@actual-app/core/types/models';
 
 import { EmptyRegister } from '#components/guapwise/EmptyRegister';
+import { ruleForPayments } from '#components/guapwise/ruleFromPayment';
 import { FloatingActionBar } from '#components/mobile/FloatingActionBar';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategoriesById } from '#hooks/useCategories';
@@ -50,6 +51,7 @@ import { useScrollListener } from '#hooks/useScrollListener';
 import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
 import { useTransactionBatchActions } from '#hooks/useTransactionBatchActions';
 import { useUndo } from '#hooks/useUndo';
+import { pushModal } from '#modals/modalsSlice';
 import { setNotificationInset } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
 
@@ -404,6 +406,17 @@ function SelectedTransactionsFloatingActionBar({
     );
   }, [twoTransactions]);
 
+  // GuapWise: a rule starts from one payment, not from a transfer
+  const single =
+    selectedTransactionsArray.length === 1
+      ? transactions.find(({ id }) => id === selectedTransactionsArray[0])
+      : undefined;
+  const canHaveRule =
+    single != null &&
+    !accountsById[single.account]?.offbudget &&
+    !(single.payee && payeesById[single.payee]?.transfer_acct) &&
+    Boolean(single.payee || single.imported_payee);
+
   const moreOptionsMenuItems: MenuItem<string>[] = [
     {
       name: 'duplicate',
@@ -415,6 +428,7 @@ function SelectedTransactionsFloatingActionBar({
         ? t('Unlink schedule')
         : t('Link schedule'),
     },
+    ...(canHaveRule ? [{ name: 'create-rule', text: t('Create rule') }] : []),
     {
       name: 'delete',
       text: t('Delete'),
@@ -652,6 +666,13 @@ function SelectedTransactionsFloatingActionBar({
                       });
                     },
                   });
+                } else if (type === 'create-rule') {
+                  void ruleForPayments(selectedTransactionsArray).then(
+                    options =>
+                      dispatch(
+                        pushModal({ modal: { name: 'edit-rule', options } }),
+                      ),
+                  );
                 } else if (type === 'delete') {
                   void onBatchDelete?.({
                     ids: selectedTransactionsArray,

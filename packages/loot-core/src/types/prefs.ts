@@ -112,6 +112,9 @@ export type SyncedPrefs = Partial<
     // the guides they opened (JSON list). Kept out of Undo.
     | 'guapwise-guide-first-month'
     | 'guapwise-guide-read'
+    // GuapWise: payees the user said are not the same shop (JSON list of
+    // payee ids), one entry for each time they said so.
+    | `guapwise-different-payees-${string}`
     // GuapWise: 'true' when a register hides its Market change rows.
     | `guapwise-hide-market-${string}`,
     string

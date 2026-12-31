@@ -62,6 +62,7 @@ export const GUIDE_TARGETS = {
   'add-rule': '[data-guide="add-rule"]',
   payees: '[data-guide="payees"]',
   'merge-payees': '[data-guide="merge-payees"]',
+  'duplicate-payees': '[data-guide="duplicate-payees"]',
 } as const;
 
 export type GuideTarget = keyof typeof GUIDE_TARGETS;
@@ -127,11 +128,20 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
     ),
   };
 
+  // On the line that is only there when some names look alike
+  const alikePayees: ShowMeStep = {
+    go: '/settings/payees',
+    target: 'duplicate-payees',
+    text: t('Some names look alike. Here you merge them, or keep them apart.'),
+    missing: t(
+      'When two names look like the same shop, a line above the list says so. Right now, none do.',
+    ),
+  };
   const addRule: ShowMeStep = {
     go: '/settings/rules',
     target: 'add-rule',
     text: t(
-      'This button makes a new rule. The ones GuapWise made itself are in the list below.',
+      'This button makes a new rule. The ones GuapWise made itself are in the list below, from A to Z.',
     ),
   };
 
@@ -205,6 +215,7 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
             'Press Merge and tap every name of the same shop. Outside of that, a tap on a name changes it.',
           ),
         },
+        alikePayees,
       ],
       'privacy-phone': [quickAdd],
       insights: [insightsTabs],
@@ -521,6 +532,7 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
           'Click a name to change it. To merge, tick the names of one shop and open the menu that appears.',
         ),
       },
+      alikePayees,
     ],
     'find-payments': [
       {

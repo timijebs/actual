@@ -1,12 +1,14 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { theme } from '@actual-app/components/theme';
 import type { NewRuleEntity, RuleEntity } from '@actual-app/core/types/models';
 
 import { Modal, ModalCloseButton, ModalHeader } from '#components/common/Modal';
 import { RuleForm } from '#components/guapwise/RuleForm';
 import type { RuleHints } from '#components/guapwise/SimpleRuleForm';
+import { MobileSheet } from '#components/mobile/MobileSheet';
 
 type EditRuleModalProps = {
   rule: RuleEntity | NewRuleEntity;
@@ -20,6 +22,27 @@ export function EditRuleModal({
   onSave: originalOnSave,
 }: EditRuleModalProps) {
   const { t } = useTranslation();
+  const { isNarrowWidth } = useResponsive();
+
+  if (isNarrowWidth) {
+    return (
+      <MobileSheet name="edit-rule" title={t('Rule')}>
+        {({ close }) => (
+          <RuleForm
+            rule={defaultRule}
+            hints={hints}
+            isSheet
+            onSave={rule => {
+              originalOnSave?.(rule);
+              close();
+            }}
+            onCancel={close}
+            fullStyle={{ height: '70vh', padding: '0 12px 12px' }}
+          />
+        )}
+      </MobileSheet>
+    );
+  }
 
   return (
     <Modal name="edit-rule">

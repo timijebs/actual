@@ -415,7 +415,8 @@ export function Rules() {
         <Trans>
           <strong>Shorter:</strong> select a payment in its account, press{' '}
           <strong>More</strong> and choose <strong>Create rule</strong>. The
-          shop and the category are filled in for you.
+          shop and the category are filled in for you. On a phone, open the
+          payment: <strong>Create rule</strong> is at the bottom.
         </Trans>
       </P>
       <H>
@@ -451,30 +452,34 @@ export function Rules() {
       <Points>
         <li>
           <Trans>
-            Search for the shop at the top of Rules, press <strong>Edit</strong>{' '}
-            and change it. Or tick the rule and delete it. Payments that are
-            already sorted stay as they are, unless you say otherwise.
+            Search for the shop at the top of Rules, or look it up in the list,
+            which goes from A to Z. Press <strong>Edit</strong> and change it.
+            Or tick the rule and delete it. Payments that are already sorted
+            stay as they are, unless you say otherwise.
           </Trans>
         </li>
         <li>
           <Trans>
-            Rules run from the top of the list to the bottom, and the last one
-            wins. GuapWise puts the most precise ones last, so leave{' '}
-            <strong>Stage</strong> on Default.
+            When two rules fit the same payment, the more precise one wins:
+            GuapWise runs it last. To see that order, choose{' '}
+            <strong>As they run</strong> above the list. In the full editor,
+            leave <strong>Stage</strong> on Default.
           </Trans>
         </li>
         <li>
           <Trans>
-            Your <GuideLink to="scheduled-bills">scheduled bills</GuideLink> are
-            in the list too. They recognise the payment when it arrives. Leave
-            those alone.
+            Your <GuideLink to="scheduled-bills">scheduled bills</GuideLink>{' '}
+            have rules too, which recognise the payment when it arrives. They
+            are kept apart under <strong>Scheduled bills</strong>. Leave those
+            alone.
           </Trans>
         </li>
       </Points>
       <OnPhone>
         <Trans>
           Tap <strong>More</strong>, <strong>Settings</strong>,{' '}
-          <strong>Rules</strong>, then + at the top.
+          <strong>Rules</strong>, then + at the top. Tap a rule to change it, or
+          swipe it to the left to delete it.
         </Trans>
       </OnPhone>
     </>
@@ -519,6 +524,22 @@ export function Payees() {
           </Trans>
         </li>
       </Points>
+      <H>
+        <Trans>GuapWise points out names that look alike</Trans>
+      </H>
+      <P>
+        <Trans>
+          When two names could be the same shop, a line above the list says so.
+          Press <strong>Have a look</strong>. For each of them, choose{' '}
+          <strong>Merge</strong>, or <strong>Not the same</strong> and GuapWise
+          won&apos;t ask about them again. Nothing is ever merged without you.
+        </Trans>
+      </P>
+      <Example>
+        <Trans>
+          Monoprix, MONOPRIX TOULOUSE and CB MONOPRIX 12/11 become one Monoprix.
+        </Trans>
+      </Example>
       <H>
         <Trans>Next time, the right name straight away</Trans>
       </H>

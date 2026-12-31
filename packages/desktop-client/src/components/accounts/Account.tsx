@@ -15,7 +15,6 @@ import { listen, send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
 import type { UndoState } from '@actual-app/core/server/undo';
 import { MARKET_CHANGE_LIKE } from '@actual-app/core/shared/guapwise-holdings';
-import { tidyPayeeName } from '@actual-app/core/shared/guapwise-smart-sync';
 import { q } from '@actual-app/core/shared/query';
 import type { Query } from '@actual-app/core/shared/query';
 import {
@@ -28,9 +27,7 @@ import type { IntegerAmount } from '@actual-app/core/shared/util';
 import type {
   AccountEntity,
   CategoryGroupEntity,
-  NewRuleEntity,
   PayeeEntity,
-  RuleActionEntity,
   RuleConditionEntity,
   TransactionEntity,
   TransactionFilterEntity,
@@ -50,6 +47,7 @@ import * as reconciliation from '#accounts/reconciliation';
 import { FeatureErrorFallback } from '#components/FeatureErrorFallback';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
 import { EmptyRegister } from '#components/guapwise/EmptyRegister';
+import { ruleForPayments } from '#components/guapwise/ruleFromPayment';
 import { useHiddenMarketAccounts } from '#components/guapwise/useHoldings';
 import { usePayInNPlans } from '#components/guapwise/usePayInNMonth';
 import { useSidebarOnOpen } from '#components/guapwise/useSidebarOnOpen';
@@ -1473,119 +1471,10 @@ class AccountInternal extends PureComponent<
   };
 
   onCreateRule = async (ids: string[]) => {
-    const { data } = await aqlQuery(
-      q('transactions')
-        .filter({ id: { $oneof: ids } })
-        .select('*')
-        .options({ splits: 'grouped' }),
-    );
-
-    const transactions = ungroupTransactions(data);
-    const ruleTransaction = transactions[0];
-    const childTransactions = transactions.filter(
-      t => t.parent_id === ruleTransaction.id,
-    );
-
-    // GuapWise: the everyday rule is for the payee, whatever the amount. The
-    // bank's text often holds a date, so exactly that text never comes back.
-    if (childTransactions.length === 0 && ruleTransaction.payee) {
-      const bankText = ruleTransaction.imported_payee ?? '';
-      const shop = tidyPayeeName(bankText);
-      const hints = {
-        // Only a piece that is really in the bank's text will be found
-        text: bankText.toLowerCase().includes(shop.toLowerCase())
-          ? shop
-          : bankText,
-        amount: ruleTransaction.amount,
-      };
-      const rule = {
-        stage: null,
-        conditionsOp: 'and',
-        conditions: [
-          {
-            field: 'payee',
-            op: 'is',
-            value: ruleTransaction.payee,
-            type: 'id',
-          },
-        ],
-        actions: [
-          {
-            op: 'set',
-            field: 'category',
-            value: ruleTransaction.category ?? null,
-            type: 'id',
-          },
-        ],
-      } satisfies NewRuleEntity;
-      this.props.dispatch(
-        pushModal({ modal: { name: 'edit-rule', options: { rule, hints } } }),
-      );
-      return;
-    }
-
-    const payeeCondition = ruleTransaction.imported_payee
-      ? ({
-          field: 'imported_payee',
-          op: 'is',
-          value: ruleTransaction.imported_payee,
-          type: 'string',
-        } satisfies RuleConditionEntity)
-      : ({
-          field: 'payee',
-          op: 'is',
-          value: ruleTransaction.payee!,
-          type: 'id',
-        } satisfies RuleConditionEntity);
-    const amountCondition = {
-      field: 'amount',
-      op: 'isapprox',
-      value: ruleTransaction.amount,
-      type: 'number',
-    } satisfies RuleConditionEntity;
-
-    const rule = {
-      stage: null,
-      conditionsOp: 'and',
-      conditions: [payeeCondition, amountCondition],
-      actions: [
-        ...(childTransactions.length === 0
-          ? [
-              {
-                op: 'set',
-                field: 'category',
-                value: ruleTransaction.category,
-                type: 'id',
-                options: {
-                  splitIndex: 0,
-                },
-              } satisfies RuleActionEntity,
-            ]
-          : []),
-        ...childTransactions.flatMap((sub, index) => [
-          {
-            op: 'set-split-amount',
-            value: sub.amount,
-            options: {
-              splitIndex: index + 1,
-              method: 'fixed-amount',
-            },
-          } satisfies RuleActionEntity,
-          {
-            op: 'set',
-            field: 'category',
-            value: sub.category,
-            type: 'id',
-            options: {
-              splitIndex: index + 1,
-            },
-          } satisfies RuleActionEntity,
-        ]),
-      ],
-    } satisfies NewRuleEntity;
-
     this.props.dispatch(
-      pushModal({ modal: { name: 'edit-rule', options: { rule } } }),
+      pushModal({
+        modal: { name: 'edit-rule', options: await ruleForPayments(ids) },
+      }),
     );
   };
 

@@ -17,6 +17,7 @@ import { EmptyMessage } from '#components/common/EmptyMessage';
 import { ManagePage } from '#components/common/ManagePage';
 import { PageMenuButton } from '#components/common/PageMenuButton';
 import { Search } from '#components/common/Search';
+import { DuplicatePayeesBar } from '#components/guapwise/DuplicatePayees';
 import { Cell, SelectCell, TableHeader } from '#components/table';
 import {
   SelectedProvider,
@@ -275,6 +276,7 @@ export const ManagePayees = ({
           />
         }
       >
+        <DuplicatePayeesBar />
         <View data-guide="payees" style={styles.tableContainer}>
           <PayeeTableHeader />
           {filteredPayees.length === 0 ? (

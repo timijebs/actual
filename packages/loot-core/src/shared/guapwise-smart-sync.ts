@@ -20,7 +20,7 @@ const NOISE = new Set(
 );
 
 /** Two names that differ by one of these are not the same purchase. */
-const TELLING_WORDS = new Set(
+export const TELLING_WORDS: ReadonlySet<string> = new Set(
   'eats prime music tv video cloud pay play store plus premium pro gold credit'.split(
     ' ',
   ),
@@ -95,7 +95,7 @@ export function bankNameKey(name: string | null | undefined): string {
  * Whether the bank's text contains a payee's name as whole words. Banks cut
  * long names off, so the last word may be shortened ("bordi" for "bording").
  */
-function containsName(bank: string[], payee: string[]) {
+export function containsName(bank: string[], payee: string[]) {
   if (payee.length === 0 || payee.join('').length < 4) return false;
   for (let start = 0; start + payee.length <= bank.length; start++) {
     const fits = payee.every((word, index) => {

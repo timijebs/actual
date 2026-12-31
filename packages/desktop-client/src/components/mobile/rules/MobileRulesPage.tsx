@@ -7,12 +7,12 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { listen, send } from '@actual-app/core/platform/client/connection';
 import * as undo from '@actual-app/core/platform/client/undo';
-import { getNormalisedString } from '@actual-app/core/shared/normalisation';
 import { q } from '@actual-app/core/shared/query';
 import type { RuleEntity } from '@actual-app/core/types/models';
 
 import { Search } from '#components/common/Search';
-import { ruleToString } from '#components/ManageRules';
+import { arrangeRules } from '#components/guapwise/rulesList';
+import { RulesViewBar } from '#components/guapwise/RulesView';
 import { withFilterParam } from '#components/mobile/utils';
 import { MobilePageHeader, Page } from '#components/Page';
 import { SettingsBackButton } from '#components/settings/SettingsBackButton';
@@ -77,20 +77,21 @@ export function MobileRulesPage() {
     return allRules.filter(rule => visibleRuleIdsSet.has(rule.id));
   }, [allRules, visibleRulesParam]);
 
-  const filteredRules = useMemo(() => {
-    const rules = visibleRules.filter(rule => {
-      const schedule = schedules.find(schedule => schedule.rule === rule.id);
-      return schedule ? schedule.completed === false : true;
-    });
-
-    return filter === ''
-      ? rules
-      : rules.filter(rule =>
-          getNormalisedString(ruleToString(rule, filterData)).includes(
-            getNormalisedString(filter),
-          ),
-        );
-  }, [visibleRules, filter, filterData, schedules]);
+  // GuapWise: which rules show, and their order. In the URL like the search,
+  // so the list is the same after a look at one of them.
+  const [shownParam, setShownParam] = useUrlParam('show');
+  const [orderParam, setOrderParam] = useUrlParam('order');
+  const order = orderParam === 'run' ? 'run' : 'name';
+  const view = useMemo(
+    () =>
+      arrangeRules(visibleRules, filterData, {
+        filter,
+        shown:
+          shownParam === 'own' || shownParam === 'bills' ? shownParam : null,
+        order,
+      }),
+    [visibleRules, filterData, filter, shownParam, order],
+  );
 
   const loadRules = useCallback(async () => {
     try {
@@ -217,9 +218,19 @@ export function MobileRulesPage() {
           }}
         />
       </View>
+      {visibleRules.length > 0 && (
+        <RulesViewBar
+          shown={view.shown}
+          counts={view.counts}
+          hasBills={view.hasBills}
+          order={order}
+          onShow={shown => setShownParam(shown, { replace: true })}
+          onOrder={next => setOrderParam(next, { replace: true })}
+        />
+      )}
       <RulesList
-        rules={filteredRules}
-        isFiltered={filter !== ''}
+        rules={view.rules}
+        isFiltered={filter !== '' || view.shown === 'bills'}
         isLoading={isLoading}
         onRulePress={handleRulePress}
         onRuleDelete={handleRuleDelete}

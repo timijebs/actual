@@ -150,14 +150,3 @@ export function friendlyOp(op, type?) {
       return '';
   }
 }
-
-export function translateRuleStage(stage: string): string {
-  switch (stage) {
-    case 'pre':
-      return t('Pre');
-    case 'post':
-      return t('Post');
-    default:
-      return '';
-  }
-}

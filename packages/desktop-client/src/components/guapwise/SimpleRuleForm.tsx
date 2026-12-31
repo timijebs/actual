@@ -50,6 +50,8 @@ type SimpleRuleFormProps = {
   onSave?: (rule: RuleEntity) => void;
   onCancel?: () => void;
   onDelete?: () => void;
+  /** On a phone: in a sheet that fits around it, not a page of its own. */
+  isSheet?: boolean;
   /** Continues in the full editor with what is filled in here. */
   onMoreOptions: (rule: RuleEntity | NewRuleEntity) => void;
 };
@@ -73,6 +75,7 @@ export function SimpleRuleForm({
   onSave,
   onCancel,
   onDelete,
+  isSheet = false,
   onMoreOptions,
 }: SimpleRuleFormProps) {
   const { t } = useTranslation();
@@ -236,7 +239,11 @@ export function SimpleRuleForm({
         flexDirection: 'column',
         gap: 18,
         // Room below, so that a message at the bottom never covers Save
-        padding: isNarrowWidth ? '16px 16px 110px' : '6px 2px 0',
+        padding: !isNarrowWidth
+          ? '6px 2px 0'
+          : isSheet
+            ? '8px 16px 24px'
+            : '16px 16px 110px',
         color: gw.text,
         fontSize: 14,
       }}
@@ -565,17 +572,19 @@ export function SimpleRuleForm({
           </LinkButton>
         )}
         <div style={{ flex: 1 }} />
-        <Button onPress={onCancel} style={buttonStyle(isNarrowWidth)}>
-          <Trans>Cancel</Trans>
-        </Button>
-        <Button
-          variant="primary"
-          isDisabled={!isComplete || isSaving}
-          onPress={() => void save()}
-          style={buttonStyle(isNarrowWidth)}
-        >
-          <Trans>Save</Trans>
-        </Button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <Button onPress={onCancel} style={buttonStyle(isNarrowWidth)}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button
+            variant="primary"
+            isDisabled={!isComplete || isSaving}
+            onPress={() => void save()}
+            style={buttonStyle(isNarrowWidth)}
+          >
+            <Trans>Save</Trans>
+          </Button>
+        </div>
       </div>
     </div>
   );

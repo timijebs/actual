@@ -6,6 +6,7 @@ import * as monthUtils from '@actual-app/core/shared/months';
 
 // @ts-strict-ignore
 import { BankLinkModal } from '#components/guapwise/BankLinkModal';
+import { DuplicatePayeesModal } from '#components/guapwise/DuplicatePayees';
 import { ImportFromToken } from '#components/guapwise/ImportFromToken';
 import {
   MobileCategorySheet,
@@ -169,6 +170,9 @@ export function Modals() {
 
         case 'confirm-payees-merge':
           return <ConfirmPayeesMergeModal key={key} {...modal.options} />;
+
+        case 'guapwise-duplicate-payees':
+          return <DuplicatePayeesModal key={key} />;
 
         case 'confirm-unlink-account':
           return <ConfirmUnlinkAccountModal key={key} {...modal.options} />;

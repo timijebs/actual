@@ -36,8 +36,7 @@ test.describe('Rules', () => {
 
     const rows = page.getByTestId('table').getByTestId('row');
     const rule = rulesPage.getNthRule(0);
-    await expect(rule.conditions).toHaveText(['payee is Kroger']);
-    const count = await rows.count();
+    await expect(rule.conditions).toHaveText(['Payee is Kroger']);
 
     const selectButton = page.getByTestId('selected-rules-select-button');
     await expect(async () => {
@@ -47,8 +46,9 @@ test.describe('Rules', () => {
     await selectButton.click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
 
-    await expect(rows).toHaveCount(count - 1);
-    await expect(page.getByText('payee is Kroger')).toHaveCount(0);
+    // With no rule of your own left, the list goes over to the bills.
+    await expect(page.getByText('Payee is Kroger')).toHaveCount(0);
+    await expect(rows.first()).toBeVisible();
   });
 
   test('checks the page visuals', async () => {
@@ -77,8 +77,8 @@ test.describe('Rules', () => {
     await editRuleModal.save();
 
     const rule = rulesPage.getNthRule(0);
-    await expect(rule.conditions).toHaveText(['payee is Fast Internet']);
-    await expect(rule.actions).toHaveText(['set category to General']);
+    await expect(rule.conditions).toHaveText(['Payee is Fast Internet']);
+    await expect(rule.actions).toHaveText(['Put it in General']);
     await expect(page).toMatchThemeScreenshots();
 
     const accountPage = await navigation.goToAccountPage('HSBC');
@@ -121,9 +121,9 @@ test.describe('Rules', () => {
 
     const rule = rulesPage.getNthRule(0);
     await expect(rule.conditions).toHaveText([
-      'date is between 01/01/2020 and 01/31/2020',
+      'Date is between 01/01/2020 and 01/31/2020',
     ]);
-    await expect(rule.actions).toHaveText(['set category to General']);
+    await expect(rule.actions).toHaveText(['Put it in General']);
   });
 
   test('creates a split transaction rule and makes sure it is applied when creating a transaction', async () => {

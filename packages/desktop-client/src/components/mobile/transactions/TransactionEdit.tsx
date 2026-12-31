@@ -3,6 +3,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -28,12 +29,13 @@ import {
 import {
   SvgNotesPaper,
   SvgPencilWriteAlternate,
+  SvgSettingsSliderAlternate,
 } from '@actual-app/components/icons/v2';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
-import { send } from '@actual-app/core/platform/client/connection';
+import { listen, send } from '@actual-app/core/platform/client/connection';
 import { DEFAULT_MAX_DISTANCE_METERS } from '@actual-app/core/shared/constants';
 import { calculateDistance } from '@actual-app/core/shared/location-utils';
 import * as monthUtils from '@actual-app/core/shared/months';
@@ -73,6 +75,7 @@ import {
 
 import { NoteInsertHashButton } from '#components/autocomplete/NoteInsertHashButton';
 import { NoteTagAutocomplete } from '#components/autocomplete/NoteTagAutocomplete';
+import { ruleFromPayment } from '#components/guapwise/ruleFromPayment';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import {
   FieldLabel,
@@ -624,6 +627,8 @@ type TransactionEditInnerProps = {
   onDelete: (id: TransactionEntity['id']) => void;
   onSplit: (id: TransactionEntity['id']) => void;
   onAddSplit: (id: TransactionEntity['id']) => void;
+  /** Something else may have changed the saved payment. */
+  onRefresh: () => Promise<void>;
   shouldShowSaveLocation?: boolean;
   onSaveLocation?: () => void;
   onSelectNearestPayee?: () => void;
@@ -644,6 +649,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
     onDelete,
     onSplit,
     onAddSplit,
+    onRefresh,
     shouldShowSaveLocation,
     onSaveLocation,
     onSelectNearestPayee,
@@ -1203,6 +1209,28 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
 
     const remaining = transaction.error?.difference ?? 0;
 
+    // GuapWise: a transfer or a payment outside the budget has no category
+    const canHaveRule =
+      !isAdding &&
+      !isOffBudget &&
+      !getTransferAccount(transaction) &&
+      Boolean(transaction.payee || transaction.imported_payee);
+
+    const onCreateRule = () => {
+      dispatch(
+        pushModal({
+          modal: {
+            name: 'edit-rule',
+            options: {
+              // With what was just changed here, saved or not
+              ...ruleFromPayment(unserializedTransactions),
+              onSave: () => void onRefresh(),
+            },
+          },
+        }),
+      );
+    };
+
     return (
       <Page
         header={
@@ -1550,6 +1578,40 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
             />
             <NoteTagAutocomplete inputRef={noteRef} />
           </View>
+
+          {canHaveRule && (
+            <View style={{ alignItems: 'center' }}>
+              <Button
+                variant="bare"
+                data-guide="phone-create-rule"
+                isDisabled={!!editingField}
+                onPress={onCreateRule}
+                style={{
+                  height: 40,
+                  borderWidth: 0,
+                  marginLeft: styles.mobileEditingPadding,
+                  marginRight: styles.mobileEditingPadding,
+                  marginTop: 10,
+                  backgroundColor: 'transparent',
+                }}
+              >
+                <SvgSettingsSliderAlternate
+                  width={17}
+                  height={17}
+                  style={{ color: theme.formLabelText }}
+                />
+                <Text
+                  style={{
+                    color: theme.formLabelText,
+                    marginLeft: 5,
+                    userSelect: 'none',
+                  }}
+                >
+                  <Trans>Create rule</Trans>
+                </Text>
+              </Button>
+            </View>
+          )}
 
           {!isAdding && (
             <View style={{ alignItems: 'center' }}>
@@ -1937,6 +1999,33 @@ function TransactionEditUnconnected({
     [dispatch, fetchedTransactions, isLearnCategoriesEnabled],
   );
 
+  // GuapWise: a rule made from here, or its Undo, can change this payment.
+  // What was typed since stays.
+  const onRefresh = async () => {
+    if (isAdding.current || !transactionId) {
+      return;
+    }
+    const { data } = await aqlQuery(
+      q('transactions')
+        .filter({ id: transactionId })
+        .select('*')
+        .options({ splits: 'grouped' }),
+    );
+    const saved: TransactionEntity[] = ungroupTransactions(data);
+    setTransactions(current =>
+      current.map(transaction => {
+        const before = fetchedTransactions.find(t => t.id === transaction.id);
+        const after = saved.find(t => t.id === transaction.id);
+        return before && after
+          ? { ...after, ...getChangedValues(before, transaction) }
+          : transaction;
+      }),
+    );
+    setFetchedTransactions(saved);
+  };
+  const onUndo = useEffectEvent(() => void onRefresh());
+  useEffect(() => listen('undo-event', () => onUndo()), []);
+
   const onDelete = useCallback(
     async (id: TransactionEntity['id']) => {
       const changes = deleteTransaction(transactions, id);
@@ -2138,6 +2227,7 @@ function TransactionEditUnconnected({
         onDelete={onDelete}
         onSplit={onSplit}
         onAddSplit={onAddSplit}
+        onRefresh={onRefresh}
         shouldShowSaveLocation={shouldShowSaveLocation}
         onSaveLocation={onSaveLocation}
         onSelectNearestPayee={onSelectNearestPayee}

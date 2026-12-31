@@ -15,6 +15,7 @@ type RuleFormProps = {
   onSave?: (rule: RuleEntity, info: { isPlain: boolean }) => void;
   onCancel?: () => void;
   onDelete?: () => void;
+  isSheet?: boolean;
   /** For the full editor, which fills a large window. */
   fullStyle?: CSSProperties;
 };
@@ -29,6 +30,7 @@ export function RuleForm({
   onSave,
   onCancel,
   onDelete,
+  isSheet,
   fullStyle,
 }: RuleFormProps) {
   const [draft, setDraft] = useState(rule);
@@ -44,6 +46,7 @@ export function RuleForm({
         onSave={saved => onSave?.(saved, { isPlain: true })}
         onCancel={onCancel}
         onDelete={onDelete}
+        isSheet={isSheet}
         onMoreOptions={next => {
           setDraft(next);
           setIsFull(true);

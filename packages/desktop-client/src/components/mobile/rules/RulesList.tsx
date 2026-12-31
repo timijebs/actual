@@ -75,7 +75,7 @@ export function RulesList({
       <Virtualizer
         layout={ListLayout}
         layoutOptions={{
-          estimatedRowHeight: 140,
+          estimatedRowHeight: 66,
           padding: 0,
         }}
       >
@@ -83,6 +83,8 @@ export function RulesList({
           aria-label={t('Rules')}
           aria-busy={isLoading || undefined}
           items={rules}
+          // A row would otherwise open with the search of when it was drawn
+          dependencies={[onRulePress, onRuleDelete]}
           style={{
             paddingBottom: MOBILE_NAV_HEIGHT,
           }}

@@ -12,6 +12,7 @@ import type { PayeeEntity, RuleEntity } from '@actual-app/core/types/models';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { Search } from '#components/common/Search';
+import { DuplicatePayeesBar } from '#components/guapwise/DuplicatePayees';
 import { gw } from '#components/guapwise/tokens';
 import { withFilterParam } from '#components/mobile/utils';
 import { MobilePageHeader, Page } from '#components/Page';
@@ -222,6 +223,7 @@ export function MobilePayeesPage() {
           }}
         />
       </View>
+      {!isMerging && !filter && <DuplicatePayeesBar />}
       {ticked && (
         <View
           style={{
