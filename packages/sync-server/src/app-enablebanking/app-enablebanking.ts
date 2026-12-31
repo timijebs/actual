@@ -16,6 +16,13 @@ import { isBlockedIp } from '#util/ssrf';
 import { validateGlobalBankSyncSession } from '#util/validate-budget-session';
 
 import {
+  isId,
+  noteBankUse,
+  readBudget,
+  releaseBankAccount,
+  rememberBankSession,
+} from './bank-access';
+import {
   enableBankingService,
   isImportableTransaction,
   normalizeAccount,
@@ -92,6 +99,7 @@ async function buildSessionResult(
   session: EnableBankingSession,
   psuHeaders?: PsuHeaders,
 ) {
+  rememberBankSession(session);
   const accessHeaders = dataAccessPsuHeaders(session.aspsp?.name, psuHeaders);
   if (session.aspsp) {
     for (const account of session.accounts) {
@@ -616,6 +624,34 @@ app.post(
   }),
 );
 
+// GuapWise: an account was unlinked. Ends the permission at the bank when no
+// budget uses it any more.
+app.post(
+  '/release-account',
+  handleError(async (req: Request, res: Response) => {
+    const { accountId, budgetId, localBudgetId, stillLinked, isReplaced } =
+      req.body || {};
+    const budget = readBudget(budgetId, localBudgetId);
+    if (
+      !isId(accountId) ||
+      !budget ||
+      !Array.isArray(stillLinked) ||
+      stillLinked.length > 1000 ||
+      !stillLinked.every(isId)
+    ) {
+      res.status(400).send({ status: 'error', reason: 'invalid-request' });
+      return;
+    }
+    const result = await releaseBankAccount({
+      accountUid: accountId,
+      budget,
+      stillLinked,
+      isReplaced: isReplaced === true,
+    });
+    res.send({ status: 'ok', data: { result } });
+  }),
+);
+
 bankSync.post(
   '/transactions',
   handleError(async (req: Request, res: Response) => {
@@ -627,6 +663,8 @@ bankSync.post(
       aspsp: aspspBody,
       country,
       importPending,
+      budgetId,
+      localBudgetId,
     } = req.body || {};
 
     if (!accountId || !startDate) {
@@ -639,6 +677,9 @@ bankSync.post(
       });
       return;
     }
+
+    const budget = readBudget(budgetId, localBudgetId);
+    if (budget && isId(accountId)) noteBankUse(accountId, budget);
 
     const cachedAspsp = sessionAspspsByAccountUid.get(accountId);
     const aspsp =

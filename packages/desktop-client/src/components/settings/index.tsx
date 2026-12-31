@@ -19,6 +19,7 @@ import { FormField, FormLabel } from '#components/forms';
 import { BackupSettings } from '#components/guapwise/BackupSettings';
 import { ConnectAi } from '#components/guapwise/ConnectAi';
 import { InstallGuide } from '#components/guapwise/InstallGuide';
+import { SignedInDevices } from '#components/guapwise/SignedInDevices';
 import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
 import { MobilePageHeader, Page } from '#components/Page';
 import { useServerURL, useServerVersion } from '#components/ServerContext';
@@ -236,6 +237,7 @@ export function GeneralSettings() {
               onStatusChange={setAppLockStatus}
             />
           )}
+          {serverURL && <SignedInDevices />}
           <AuthSettings />
           {serverURL && fileId && (
             <ApiKeys key={`${serverURL}:${fileId}`} fileId={fileId} />

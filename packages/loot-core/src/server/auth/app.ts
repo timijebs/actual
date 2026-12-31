@@ -8,6 +8,11 @@ import { getServer, isValidBaseURL } from '#server/server-config';
 import type { OpenIdConfig } from '#types/models';
 
 import { createApiKey, listApiKeys, revokeApiKey } from './api-keys';
+import {
+  listDevices,
+  signOutDevice,
+  signOutOtherDevices,
+} from './guapwise-devices';
 
 export type AuthHandlers = {
   'api-keys-list': typeof listApiKeys;
@@ -25,6 +30,9 @@ export type AuthHandlers = {
   'enable-openid': typeof enableOpenId;
   'get-openid-config': typeof getOpenIdConfig;
   'enable-password': typeof enablePassword;
+  'guapwise/devices': typeof listDevices;
+  'guapwise/devices-sign-out': typeof signOutDevice;
+  'guapwise/devices-sign-out-others': typeof signOutOtherDevices;
 };
 
 export const app = createApp<AuthHandlers>();
@@ -43,6 +51,9 @@ app.method('subscribe-set-token', setToken);
 app.method('enable-openid', enableOpenId);
 app.method('get-openid-config', getOpenIdConfig);
 app.method('enable-password', enablePassword);
+app.method('guapwise/devices', listDevices);
+app.method('guapwise/devices-sign-out', signOutDevice);
+app.method('guapwise/devices-sign-out-others', signOutOtherDevices);
 
 async function didBootstrap() {
   return Boolean(await asyncStorage.getItem('did-bootstrap'));

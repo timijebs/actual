@@ -744,6 +744,8 @@ export type Modal =
       options: {
         accountName: string;
         isViewBankSyncSettings: boolean;
+        /** GuapWise: unlinking can end the permission at the bank too. */
+        endsPermission?: boolean;
         onUnlink: (removeImported: boolean) => void;
       };
     }

@@ -12,6 +12,7 @@ import { accountQueries } from './accounts';
 import { setAppState } from './app/appSlice';
 import { categoryQueries } from './budget';
 import { closeBudgetUI } from './budgetfiles/budgetfilesSlice';
+import { bankAccessText } from './components/guapwise/bankAccessText';
 import { closeModal, pushModal, replaceModal } from './modals/modalsSlice';
 import type { Modal } from './modals/modalsSlice';
 import {
@@ -240,6 +241,19 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
     );
   });
 
+  // GuapWise: unlinking an account ends the permission at the bank too
+  const unlistenBankAccess = listen('guapwise-bank-access', access => {
+    store.dispatch(
+      addNotification({
+        notification: {
+          type: 'message',
+          message: bankAccessText(access),
+          timeout: 10_000,
+        },
+      }),
+    );
+  });
+
   const unlistenIndexeddbQuotaError = listen('indexeddb-quota-error', () => {
     alert(
       t(
@@ -364,6 +378,7 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
     unlistenFallbackWriteError();
     unlistenStorageWriteFailed();
     unlistenStorageLost();
+    unlistenBankAccess();
     unlistenIndexeddbQuotaError();
     unlistenStartLoad();
     unlistenFinishLoad();

@@ -639,6 +639,26 @@ export function PrivacyPhone() {
           who you paid, done. GuapWise suggests the category you used last time.
         </Trans>
       </P>
+      <H>
+        <Trans>Lost a phone or a laptop?</Trans>
+      </H>
+      <P>
+        <Trans>
+          With your own server, open <strong>Settings</strong>,{' '}
+          <strong>General</strong> on another device and find{' '}
+          <strong>Signed-in devices</strong>. Sign the lost one out there, and
+          it stops getting anything new. What was already on it stays on it, so
+          a lock on the phone itself still matters.
+        </Trans>
+      </P>
+      <P>
+        <Trans>
+          Could someone know your server password? Then change it: on a
+          computer, click <strong>Server online</strong> at the top and choose{' '}
+          <strong>Change password</strong>. That signs out every device and
+          every connected AI at once.
+        </Trans>
+      </P>
     </>
   );
 }
@@ -672,6 +692,13 @@ export function BankLinkEnds() {
           Not now? Only the syncing stops. Everything you already have stays,
           and once you reconnect GuapWise fetches what you missed, as far back
           as your bank allows.
+        </Trans>
+      </P>
+      <P>
+        <Trans>
+          Want to end it yourself? Open the account&apos;s menu and choose{' '}
+          <strong>Unlink account</strong>. Once no account uses that bank any
+          more, your permission there ends too.
         </Trans>
       </P>
     </>

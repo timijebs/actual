@@ -4,6 +4,8 @@ import ipaddr from 'ipaddr.js';
 import { getSession } from '#account-db';
 import { config } from '#load-config';
 
+import { noteDevice } from './devices';
+
 export const TOKEN_EXPIRATION_NEVER = -1;
 const MS_PER_SECOND = 1000;
 
@@ -38,6 +40,7 @@ export function validateSession(req: Request, res: Response) {
     return null;
   }
 
+  noteDevice(session.token, req);
   return session;
 }
 

@@ -185,7 +185,7 @@ Then point your DuckDNS name at the new IP. The password is the one from the old
 - Keep the Oracle SSH key and the Enable Banking .pem in a password manager or a private folder, not in email.
 - The backups in `/opt/guapwise/backups` hold your whole budget and your bank key, and are not encrypted. Keep the copies you download somewhere only you can open.
 - Update about once a month (Part 6). It also updates Caddy, the program that faces the internet.
-- If a phone or laptop is lost, change the server password in GuapWise's settings. That signs out every device and every connected AI at once.
+- If a phone or laptop is lost, sign it out from another device: Settings, General, **Signed-in devices**. If someone may know the password, change it too: click **Server online** at the top, then **Change password**. That signs out every device and every connected AI at once.
 - Do not share your server address and password. This server is for you; bank access is yours alone.
 - Free-tier warning signs: an email from Oracle about an idle server, or the Oracle console showing the server stopped. Log in once a month.
 - Cost watch: in Oracle's billing page set a **budget alert** of 1 euro, so you hear about any charge. A pure free-tier setup should show 0.

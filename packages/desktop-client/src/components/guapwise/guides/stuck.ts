@@ -139,5 +139,12 @@ export function useStuck(): StuckInfo[] {
       ),
       guides: ['own-server', 'privacy-phone'],
     },
+    {
+      problem: t('I lost a phone or laptop with my budget on it'),
+      answer: t(
+        'With your own server: on another device, open Settings, General, find Signed-in devices and sign the lost one out.',
+      ),
+      guides: ['privacy-phone'],
+    },
   ];
 }

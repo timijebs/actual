@@ -40,6 +40,7 @@ import type {
   TransactionEntity,
 } from '#types/models';
 
+import { askingBudget } from './guapwise-bank-access';
 import { readMatchCandidates } from './guapwise-match-candidates';
 import { createPayeeFinder, settleBankEntries } from './guapwise-smart-sync';
 import type { SmartSyncResult } from './guapwise-smart-sync';
@@ -414,6 +415,7 @@ async function downloadEnableBankingTransactions(
       startDate: since,
       aspspName,
       importPending,
+      ...askingBudget(),
     },
     {
       'X-ACTUAL-TOKEN': userToken,

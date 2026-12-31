@@ -25,6 +25,7 @@ import { isNonProductionEnvironment } from '#shared/environment';
 import {
   bankLinkPrefKey,
   buildBankLink,
+  parseBankLink,
   serializeBankLink,
 } from '#shared/guapwise-bank-link';
 import { dayFromDate } from '#shared/months';
@@ -47,6 +48,7 @@ import type {
   TransactionEntity,
 } from '#types/models';
 
+import { releaseBankAccess } from './guapwise-bank-access';
 import * as carryOver from './guapwise-carry-over';
 import { setAccountCurrency } from './guapwise-currency';
 import * as holdings from './guapwise-holdings';
@@ -546,6 +548,19 @@ async function linkEnableBankingAccountCounted({
       bank: bank.id,
       account_sync_source: 'enableBanking',
     });
+    // GuapWise: approved anew, so the earlier link is no longer used here
+    if (
+      accRow.account_sync_source === 'enableBanking' &&
+      accRow.account_id &&
+      accRow.account_id !== externalAccount.account_id
+    ) {
+      void releaseBankAccess({
+        externalId: accRow.account_id,
+        bank: null,
+        validUntil: null,
+        isReplaced: true,
+      });
+    }
   } else {
     id = uuidv4();
     await db.insertWithUUID('accounts', {
@@ -1934,12 +1949,22 @@ async function unlinkAccount({
   });
 
   // GuapWise: nothing left to warn about once the account is unlinked.
-  const linkPref = await db.first<{ id: string }>(
-    'SELECT id FROM preferences WHERE id = ?',
+  const linkPref = await db.first<{ id: string; value: string }>(
+    'SELECT id, value FROM preferences WHERE id = ?',
     [bankLinkPrefKey(id)],
   );
   if (linkPref) {
     await db.update('preferences', { id: linkPref.id, value: '' });
+  }
+
+  if (accRow.account_sync_source === 'enableBanking' && accRow.account_id) {
+    const linkInfo = parseBankLink(linkPref?.value);
+    // Not waited for: a slow bank should not hold up the budget
+    void releaseBankAccess({
+      externalId: accRow.account_id,
+      bank: linkInfo?.institution ?? null,
+      validUntil: linkInfo?.validUntil ?? null,
+    });
   }
 
   if (isGoCardless === false) {

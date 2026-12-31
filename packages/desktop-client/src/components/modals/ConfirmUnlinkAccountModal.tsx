@@ -17,6 +17,7 @@ type ConfirmUnlinkAccountModalProps = Extract<
 export function ConfirmUnlinkAccountModal({
   accountName,
   isViewBankSyncSettings,
+  endsPermission,
   onUnlink,
 }: ConfirmUnlinkAccountModalProps) {
   const { t } = useTranslation();
@@ -49,6 +50,16 @@ export function ConfirmUnlinkAccountModal({
                     'Transactions will no longer be synchronized with this account and must be manually entered.',
                   )}
             </Paragraph>
+
+            {endsPermission && (
+              <Paragraph>
+                <Trans>
+                  When no other account uses this link, the permission you gave
+                  at your bank ends too. To link again, you approve it at your
+                  bank once more.
+                </Trans>
+              </Paragraph>
+            )}
 
             <label
               style={{

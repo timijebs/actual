@@ -970,6 +970,7 @@ class AccountInternal extends PureComponent<
               options: {
                 accountName: account.name,
                 isViewBankSyncSettings: false,
+                endsPermission: account.account_sync_source === 'enableBanking',
                 onUnlink: removeImported => {
                   this.props.onUnlinkAccount(accountId, removeImported);
                 },

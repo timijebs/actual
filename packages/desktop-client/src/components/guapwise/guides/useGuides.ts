@@ -262,8 +262,12 @@ export function useGuideInfo(): Record<GuideId, GuideInfo> {
     },
     'privacy-phone': {
       title: t('Hide amounts, and GuapWise on your phone'),
-      line: t('The eye button, the home screen and quick add.'),
-      words: t('privacy mobile iphone android install app eye device'),
+      line: t(
+        'The eye button, the home screen, and what to do if you lose one.',
+      ),
+      words: t(
+        'privacy mobile iphone android install app eye device lost stolen sign out password',
+      ),
     },
     'own-server': {
       title: t('Your own GuapWise server'),

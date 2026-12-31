@@ -14,6 +14,7 @@ import { connectAi } from './app-ai/app-ai';
 import * as akahuApp from './app-akahu/app-akahu.js';
 import * as apiKeysApp from './app-api-keys';
 import * as corsApp from './app-cors-proxy';
+import * as devicesApp from './app-devices';
 import * as enableBankingApp from './app-enablebanking/app-enablebanking';
 import * as goCardlessApp from './app-gocardless/app-gocardless';
 import * as importProxyApp from './app-import-proxy';
@@ -75,6 +76,7 @@ app.use(
 app.use('/sync', syncApp.handlers);
 app.use('/account', accountApp.handlers);
 app.use('/api-keys', apiKeysApp.handlers);
+app.use('/devices', devicesApp.handlers);
 app.use('/gocardless', goCardlessApp.handlers);
 app.use('/simplefin', simpleFinApp.handlers);
 app.use('/pluggyai', pluggai.handlers);
