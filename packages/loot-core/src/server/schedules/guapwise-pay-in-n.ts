@@ -25,6 +25,7 @@ import {
 } from '#server/transactions/transaction-rules';
 import {
   addStep,
+  canBeSamePlan,
   instalmentDates,
   laterInstalmentsRecurrence,
   PAY_IN_N_EVERY,
@@ -272,12 +273,23 @@ export async function findPayInNPayments(args: {
       picked.id,
     ],
   );
+  // An account's own payee has no name, so transfers to "Pay later" stay in.
+  const nameById = new Map(
+    (
+      await db.all<{ id: string; name: string | null }>(
+        'SELECT id, name FROM v_payees WHERE transfer_acct IS NULL',
+      )
+    ).map(payee => [payee.id, payee.name]),
+  );
+  const nameOf = (payee: string | null | undefined) =>
+    payee ? nameById.get(payee) : null;
   const usable: Candidate[] = rows
     .map(row => ({ ...row, date: db.fromDateRepr(row.date) }))
     .filter(
       row =>
         row.schedule == null &&
         !row.notes?.includes('Pay in ') &&
+        canBeSamePlan(nameOf(picked.payee), nameOf(row.payee)) &&
         (row.transfer_id == null ||
           (row.payee != null && payLaterByPayee.has(row.payee))),
     );

@@ -172,7 +172,15 @@ export const TagRow = memo(
             }}
           />
         ) : (
-          <Cell width={250} plain style={{ padding: '5px', display: 'block' }}>
+          <Cell
+            width={250}
+            plain
+            style={{
+              padding: '0 5px',
+              justifyContent: 'center',
+              alignItems: 'flex-start',
+            }}
+          >
             <TagEditor tag={tag} ref={colorButtonRef} />
           </Cell>
         )}
@@ -199,20 +207,24 @@ export const TagRow = memo(
         <Cell width="auto" style={{ padding: '0 10px' }} plain>
           <CellButton
             style={{
-              borderRadius: 4,
-              padding: '3px 6px',
-              backgroundColor: theme.noticeBackground,
-              border: '1px solid ' + theme.noticeBackground,
-              color: theme.noticeTextDark,
+              // The same quiet button as on the other lists
+              borderRadius: 8,
+              padding: '3px 8px',
+              backgroundColor: 'transparent',
+              border: '1px solid ' + theme.pillBorder,
+              color: theme.pageTextSubdued,
               fontSize: 12,
               cursor: 'pointer',
               opacity: tag.hidden ? 0.5 : undefined,
-              ':hover': { backgroundColor: theme.noticeBackgroundLight },
+              ':hover': {
+                backgroundColor: theme.pillBackground,
+                color: theme.pageText,
+              },
             }}
             onSelect={onShowActivity}
           >
             <Text style={{ paddingRight: 5 }}>
-              <Trans>View Transactions</Trans>
+              <Trans>See payments</Trans>
             </Text>
             <SvgArrowThinRight style={{ width: 8, height: 8 }} />
           </CellButton>

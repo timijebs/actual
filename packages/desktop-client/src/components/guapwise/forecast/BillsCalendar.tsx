@@ -9,8 +9,10 @@ import { css } from '@emotion/css';
 import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTransactionPopover';
 import { gw } from '#components/guapwise/tokens';
 import { PrivacyFilter } from '#components/PrivacyFilter';
+import { getFirstDayOfWeekIdx } from '#components/select/getFirstDayOfWeek';
 import { useCategories } from '#hooks/useCategories';
 import { useFormat } from '#hooks/useFormat';
+import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useSelector } from '#redux';
 
 import { buildCalendar } from './calendarData';
@@ -55,6 +57,7 @@ export function BillsCalendar({ accountIds }: { accountIds: string[] | null }) {
   // the first bills of the next one.
   const { data: outlook } = useOutlook(monthsAhead + 2, accountIds);
   const targets = useCategoryTargets();
+  const [firstDayPref] = useSyncedPref('firstDayOfWeekIdx');
   const triggerRef = useRef<HTMLElement | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -65,6 +68,7 @@ export function BillsCalendar({ accountIds }: { accountIds: string[] | null }) {
         accountIds,
         targets,
         today: monthUtils.currentDay(),
+        firstDay: getFirstDayOfWeekIdx(firstDayPref),
       })
     : [];
   const { isNarrowWidth } = useResponsive();

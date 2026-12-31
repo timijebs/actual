@@ -7,6 +7,7 @@ import type { AccountEntity, PayeeEntity } from '@actual-app/core/types/models';
 import { v4 as uuidv4 } from 'uuid';
 
 import { usePayeeHabits } from '#components/guapwise/phone/usePayeeHabits';
+import { isUnassignedCategory } from '#components/guapwise/unassignedCategory';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategories } from '#hooks/useCategories';
 import { useFormat } from '#hooks/useFormat';
@@ -39,68 +40,94 @@ export function useQuickAdd({
   const openAccounts = accounts
     .filter((account: AccountEntity) => !account.closed)
     .sort((a, b) => Number(a.offbudget) - Number(b.offbudget));
-  const incomeCategory = categoryData?.grouped
-    .find(group => group.is_income)
-    ?.categories?.find(category => !category.hidden);
+  const incomeCategories = (
+    categoryData?.grouped.find(group => group.is_income)?.categories ?? []
+  ).filter(category => !category.hidden);
+  // "Starting Balances" only holds what accounts opened with
+  const incomeCategory =
+    incomeCategories.find(isUnassignedCategory) ??
+    incomeCategories.find(category => category.name !== 'Starting Balances');
 
   const [kind, setKind] = useState<QuickAddKind>('spent');
   const [payeeText, setPayeeText] = useState('');
   const [payeeId, setPayeeId] = useState<string | null>(null);
-  const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [accountId, setAccountId] = useState<string | null>(
-    () => startAccountId ?? localStorage.getItem(LAST_ACCOUNT_KEY),
+  // What was picked by hand; undefined follows the payee's last payment, so
+  // choosing a payee afterwards never undoes a choice
+  const [pickedCategoryId, setCategoryId] = useState<string | null | undefined>(
+    undefined,
+  );
+  const [pickedAccountId, setAccountId] = useState<string | null>(
+    startAccountId ?? null,
+  );
+  const [lastAccountId, setLastAccountId] = useState(() =>
+    localStorage.getItem(LAST_ACCOUNT_KEY),
   );
   const [toAccountId, setToAccountId] = useState<string | null>(null);
   const [date, setDate] = useState(monthUtils.currentDay());
   const [memo, setMemo] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const account =
-    openAccounts.find(each => each.id === accountId) ?? openAccounts[0];
-  const toAccount = openAccounts.find(
-    each => each.id === toAccountId && each.id !== account?.id,
-  );
-  const signed = kind === 'received' ? amount : -amount;
   const exactPayee = payees.find(
     payee =>
       !payee.transfer_acct &&
       payee.name.toLowerCase() === payeeText.trim().toLowerCase(),
   );
   const isTransfer = kind === 'transfer';
+  // A name typed in full counts as picking it
+  const habit = isTransfer
+    ? undefined
+    : habits.get(payeeId ?? exactPayee?.id ?? '');
+  const accountOf = (id: string | null | undefined) =>
+    openAccounts.find(each => each.id === id);
+  const account =
+    accountOf(pickedAccountId) ??
+    accountOf(habit?.account) ??
+    accountOf(lastAccountId) ??
+    openAccounts[0];
+  const toAccount = openAccounts.find(
+    each => each.id === toAccountId && each.id !== account?.id,
+  );
+  const signed = kind === 'received' ? amount : -amount;
   // Money that leaves the budget needs a category; between two accounts on
   // the same side it only changes place
   const takesCategory =
     account != null &&
     !account.offbudget &&
     (!isTransfer || (toAccount != null && !!toAccount.offbudget));
-  const chosenCategoryId = takesCategory
-    ? (categoryId ??
-      (kind === 'received' ? (incomeCategory?.id ?? null) : null))
-    : null;
-  const category = categoryData?.list.find(
-    each => each.id === chosenCategoryId,
-  );
+  const categoryOf = (id: string | null | undefined) =>
+    categoryData?.list.find(each => each.id === id);
+  const isShown = (id: string | null | undefined) =>
+    categoryData?.grouped.some(
+      group =>
+        !group.hidden &&
+        group.categories?.some(each => each.id === id && !each.hidden),
+    );
+  const usualCategory = isShown(habit?.category)
+    ? categoryOf(habit?.category)
+    : undefined;
+  // A shop's money back goes where its spending went, but nothing is ever
+  // spent from an income category
+  const suggestedCategory =
+    kind === 'received'
+      ? (usualCategory ?? incomeCategory)
+      : usualCategory?.is_income
+        ? undefined
+        : usualCategory;
+  const category = !takesCategory
+    ? undefined
+    : pickedCategoryId === undefined
+      ? suggestedCategory
+      : categoryOf(pickedCategoryId);
   const canSave =
     amount > 0 &&
     account != null &&
     (!isTransfer || toAccount != null) &&
     !isSaving;
 
-  /** Takes over the category and account this payee was last used with. */
+  /** Its category and account from last time come along with it. */
   function pickPayee(payee: PayeeEntity) {
     setPayeeId(payee.id);
     setPayeeText(payee.name);
-    const habit = habits.get(payee.id);
-    if (habit) {
-      setCategoryId(habit.category);
-      // Opened from an account, it stays with that account
-      if (
-        !startAccountId &&
-        openAccounts.some(each => each.id === habit.account)
-      ) {
-        setAccountId(habit.account);
-      }
-    }
   }
 
   /** A name typed by hand: a new payee, or one that is already there. */
@@ -136,7 +163,7 @@ export function useQuickAdd({
             date,
             amount: signed,
             payee,
-            category: chosenCategoryId ?? undefined,
+            category: category?.id,
             notes: memo?.trim() || undefined,
             cleared: false,
           },
@@ -144,6 +171,7 @@ export function useQuickAdd({
         learnCategories: true,
       });
       localStorage.setItem(LAST_ACCOUNT_KEY, account.id);
+      setLastAccountId(account.id);
       return t('Added {{amount}} {{payee}}', {
         amount: format(signed, 'financial'),
         payee: isTransfer
@@ -161,7 +189,7 @@ export function useQuickAdd({
   function startNext() {
     setPayeeText('');
     setPayeeId(null);
-    setCategoryId(null);
+    setCategoryId(undefined);
     setMemo(null);
   }
 
@@ -169,7 +197,7 @@ export function useQuickAdd({
     kind,
     setKind: (next: QuickAddKind) => {
       setKind(next);
-      setCategoryId(null);
+      setCategoryId(undefined);
     },
     isTransfer,
     signed,
@@ -177,7 +205,6 @@ export function useQuickAdd({
     habits,
     payeeText,
     exactPayee,
-    isPayeePicked: payeeId != null,
     pickPayee,
     typePayee,
     categories: categoryData?.list ?? [],

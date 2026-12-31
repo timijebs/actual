@@ -355,7 +355,15 @@ export const Modal = ({
                   }}
                 >
                   {isSheet && <View style={mobileSheetHandleStyle} />}
-                  <View style={{ paddingTop: 0, flex: 1, flexShrink: 0 }}>
+                  <View
+                    style={{
+                      paddingTop: 0,
+                      flex: 1,
+                      // GuapWise: a sheet's own part scrolls, so that what
+                      // sticks to its bottom (Save) stays on a small screen.
+                      ...(isSheet ? { minHeight: 0 } : { flexShrink: 0 }),
+                    }}
+                  >
                     <ErrorBoundary FallbackComponent={FeatureErrorFallback}>
                       {typeof children === 'function'
                         ? children(modalProps)

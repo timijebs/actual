@@ -54,7 +54,7 @@ export class SchedulesPage {
    * 0-based index
    */
   async postNthSchedule(index: number) {
-    await this._performNthAction(index, 'Post transaction today');
+    await this._performNthAction(index, 'Enter now');
   }
 
   /**
@@ -62,7 +62,7 @@ export class SchedulesPage {
    * 0-based index
    */
   async completeNthSchedule(index: number) {
-    await this._performNthAction(index, 'Complete');
+    await this._performNthAction(index, 'Mark as completed');
   }
 
   async _performNthAction(index: number, actionName: string | RegExp) {

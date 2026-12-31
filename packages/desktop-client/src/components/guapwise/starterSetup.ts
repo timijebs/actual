@@ -103,8 +103,13 @@ function numberFormatFor(locale: string) {
 }
 
 /** Sunday is 0. Not every browser knows; then the default stays. */
-function firstDayFor(locale: string) {
-  const info: unknown = new Intl.Locale(locale);
+export function firstDayFor(locale: string) {
+  let info: unknown;
+  try {
+    info = new Intl.Locale(locale);
+  } catch {
+    return undefined;
+  }
   if (typeof info !== 'object' || info === null) {
     return undefined;
   }

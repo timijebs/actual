@@ -185,7 +185,7 @@ export function ReconcileMenu({
 
   return (
     <Form onSubmit={onSubmit}>
-      <View style={{ padding: '5px 8px' }}>
+      <View style={{ padding: 16 }}>
         <Text>
           <Trans>
             How much does your bank say is in this account right now?
@@ -199,7 +199,7 @@ export function ReconcileMenu({
                 exactAmount.current = null;
                 setInputValue(value);
               }}
-              style={{ margin: '7px 0', textAlign: 'right' }}
+              style={{ margin: '12px 0', textAlign: 'right' }}
             />
           </InitialFocus>
         )}

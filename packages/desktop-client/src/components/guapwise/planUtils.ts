@@ -10,8 +10,10 @@ export type PlanFilter =
   | 'available'
   | 'snoozed';
 
+// A flag is two letters, a skin tone follows its emoji, and joiners (\u200D)
+// tie several into one, such as a family
 const EMOJI_PREFIX =
-  /^((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:️|‍(?:\p{Extended_Pictographic}))*)\s*(.*)$/u;
+  /^(\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|\uFE0F|\u200D\p{Extended_Pictographic}|[\u{E0020}-\u{E007F}])*)\s*(.*)$/u;
 
 /** Splits a leading emoji off a category name: "🧠 Claude" → ["🧠", "Claude"]. */
 export function splitEmoji(name: string): {
@@ -112,12 +114,12 @@ export function describeCategory({
   }
 
   // Funded: a balance target shows the whole way to its amount; others show
-  // how much of what was assigned is left, full while nothing is spent and
-  // full again once the job is done to the last cent.
+  // how much of what it had, carried over included, is left: full while
+  // nothing is spent and full again once the job is done to the last cent.
   const progress = target?.isBalance
     ? target.progress
-    : outflow > 0 && !isSpent && budgeted > 0
-      ? Math.min(100, Math.round(((budgeted - outflow) / budgeted) * 100))
+    : outflow > 0 && !isSpent
+      ? Math.round((balance / (balance + outflow)) * 100)
       : 100;
   return {
     status: 'funded' as CategoryStatus,

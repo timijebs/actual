@@ -7,13 +7,40 @@ import * as d from 'date-fns';
 
 import type { RecurConfig } from '#types/models';
 
+import { isSameName } from './guapwise-smart-sync';
 import * as monthUtils from './months';
 
 export const PAY_IN_N_EVERY = ['month', '2-weeks', '30-days'] as const;
 export type PayInNEvery = (typeof PAY_IN_N_EVERY)[number];
 
+/** Brand names, the same in every language. */
+export const PAY_IN_N_PROVIDERS = ['Klarna', 'PayPal'];
+
 export const PAY_IN_N_MIN = 2;
 export const PAY_IN_N_MAX = 12;
+
+/** The provider a bank's text names, e.g. "CB PAYPAL 23/08/26". */
+export function payInNProvider(name: string | null | undefined) {
+  const text = name?.toLowerCase();
+  return PAY_IN_N_PROVIDERS.find(p => text?.includes(p.toLowerCase())) ?? null;
+}
+
+/**
+ * Whether a payment to `other` can belong to the plan `picked` was paid for.
+ * The amount alone says too little: groceries of about an instalment are not
+ * one. Without a name on one side, only the amount and date decide.
+ */
+export function canBeSamePlan(
+  picked: string | null | undefined,
+  other: string | null | undefined,
+): boolean {
+  if (!picked || !other || isSameName(picked, other)) {
+    return true;
+  }
+  const provider = payInNProvider(other);
+  // The first payment may carry the shop's name, the next ones the provider's
+  return provider != null && (payInNProvider(picked) ?? provider) === provider;
+}
 
 /** What GuapWise keeps about a plan, in the synced pref `guapwise-payinn-<scheduleId>`. */
 export type PayInNPlan = {

@@ -81,7 +81,7 @@ export function ScheduleLink({
       {({ state }) => (
         <>
           <ModalHeader
-            title={t('Link schedule')}
+            title={t('Link to a bill')}
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
           <View
@@ -94,11 +94,10 @@ export function ScheduleLink({
           >
             <Text>
               {ids?.length === 1
-                ? t('Choose the schedule this transaction belongs to:')
-                : t(
-                    'Choose the schedule these {{ count }} transactions belong to:',
-                    { count: ids?.length ?? 0 },
-                  )}
+                ? t('Which bill does this payment belong to?')
+                : t('Which bill do these {{ count }} payments belong to?', {
+                    count: ids?.length ?? 0,
+                  })}
             </Text>
             <InitialFocus<HTMLInputElement>>
               {node => (
@@ -125,7 +124,7 @@ export function ScheduleLink({
                 }}
               >
                 <SvgAdd style={{ width: '20', padding: '3' }} />
-                <Trans>Create New</Trans>
+                <Trans>New bill</Trans>
               </Button>
             )}
           </View>

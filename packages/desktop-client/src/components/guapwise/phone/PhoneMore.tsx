@@ -127,7 +127,7 @@ export function PhoneMore() {
             <RowTile icon="eye" />
             <RowText
               title={t('Hide amounts')}
-              note={t('For when someone looks over your shoulder')}
+              note={t('When others can see your screen')}
             />
             <Switch isOn={isHidden} />
           </button>

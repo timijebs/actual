@@ -133,10 +133,8 @@ export function FinancesApp() {
         addNotification({
           notification: {
             type: 'message',
-            title: t('A new version of GuapWise is available!'),
-            message: t(
-              'Click the button below to reload and apply the update.',
-            ),
+            title: t('A new version is ready'),
+            message: t('GuapWise reloads for a moment.'),
             sticky: true,
             id: 'update-reload-notification',
             button: {

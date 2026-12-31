@@ -253,7 +253,7 @@ function SchedulePreview({
     content = (
       <View style={{ width: '100%' }}>
         <Text style={{ fontWeight: 600 }}>
-          <Trans>Upcoming dates</Trans>
+          <Trans>Coming up</Trans>
         </Text>
         <SpaceBetween gap={20} style={{ marginTop: 10 }}>
           {previewDates.map((d, idx) => (
@@ -634,7 +634,7 @@ export function RecurringSchedulePicker({
     <View>
       <Button
         ref={triggerRef}
-        style={{ textAlign: 'left', ...buttonStyle }}
+        style={{ textAlign: 'left', whiteSpace: 'nowrap', ...buttonStyle }}
         onPress={() => setIsOpen(true)}
       >
         {value ? recurringDescription : t('No recurring date')}

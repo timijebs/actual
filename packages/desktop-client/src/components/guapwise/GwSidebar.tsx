@@ -329,7 +329,8 @@ export function GwSidebar() {
           title={t('All accounts')}
           Icon={LineAccount}
           to="/accounts"
-          isExact
+          // Closed, this icon stands for every account
+          isExact={isOpen}
         />
       </div>
 

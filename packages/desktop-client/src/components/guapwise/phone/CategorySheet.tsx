@@ -17,7 +17,7 @@ import {
   TargetCard,
   UpcomingBox,
 } from '#components/guapwise/CategoryPane';
-import { sumAmounts } from '#components/guapwise/PlanTable';
+import { spentText, sumAmounts } from '#components/guapwise/PlanTable';
 import { describeCategory, splitEmoji } from '#components/guapwise/planUtils';
 import { describeTarget } from '#components/guapwise/TargetEditor';
 import { gw } from '#components/guapwise/tokens';
@@ -207,7 +207,7 @@ function CategoryDetails({
           value={format(balance - budgeted - spent, 'financial')}
         />
         <SumLine label={t('Assigned')} value={format(budgeted, 'financial')} />
-        <SumLine label={t('Spent')} value={format(spent, 'financial')} />
+        <SumLine label={t('Spent')} value={spentText(format, spent)} />
         <SpendingAverage categoryId={category.id} month={month} />
         {upcoming.length > 0 && (
           <div style={{ marginTop: 8 }}>

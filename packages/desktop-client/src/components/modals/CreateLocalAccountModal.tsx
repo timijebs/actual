@@ -173,13 +173,13 @@ export function CreateLocalAccountModal() {
                   <Input
                     name="name"
                     value={name}
-                    placeholder={t('e.g. Bank, Savings, Credit Card, Cash')}
+                    placeholder={t('Such as My bank or Cash')}
                     onChangeValue={setName}
                     onUpdate={value => {
                       const name = value.trim();
                       validateAndSetName(name);
                     }}
-                    style={{ flex: 1 }}
+                    style={{ flex: 1, minWidth: 0 }}
                   />
                 </InitialFocus>
               </InlineField>
@@ -200,9 +200,10 @@ export function CreateLocalAccountModal() {
                   }}
                   style={{
                     flex: 1,
+                    minWidth: 0,
                     height: 32,
                     padding: '0 8px',
-                    borderRadius: 4,
+                    borderRadius: 10,
                     border: `1px solid ${theme.formInputBorder}`,
                     background: theme.formInputBackground,
                     color: theme.formInputText,
@@ -277,7 +278,7 @@ export function CreateLocalAccountModal() {
                         setBalanceError(false);
                       }
                     }}
-                    style={{ flex: 1 }}
+                    style={{ flex: 1, minWidth: 0 }}
                   />
                 )}
               </InlineField>

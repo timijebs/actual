@@ -72,6 +72,12 @@ describe('monthGrid', () => {
     expect(days[days.length - 1]).toBe('2027-01-03');
     expect(days.length % 7).toBe(0);
   });
+
+  it('starts on the day chosen in Settings', () => {
+    const days = monthGrid('2026-12', 0);
+    expect(days[0]).toBe('2026-11-29');
+    expect(days[days.length - 1]).toBe('2027-01-02');
+  });
 });
 
 describe('targetDueDays', () => {

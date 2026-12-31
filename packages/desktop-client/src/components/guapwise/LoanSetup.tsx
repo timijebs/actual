@@ -57,15 +57,16 @@ export function LoanSetupFields({
         color: gw.muted,
       }}
     >
-      <span style={{ width: 150, flexShrink: 0 }}>{label}</span>
+      <span style={{ width: 'min(150px, 45%)', flexShrink: 0 }}>{label}</span>
       {input}
     </label>
   );
   const inputStyle = {
     flex: 1,
+    minWidth: 0,
     height: 32,
     padding: '0 8px',
-    borderRadius: 6,
+    borderRadius: 10,
     border: `1px solid ${gw.line}`,
     background: gw.surfaceRaised,
     color: gw.text,

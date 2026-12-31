@@ -205,12 +205,6 @@ function QuickAddForm({
               autoComplete="off"
               placeholder={t('Shop, person or company')}
               onChange={event => entry.typePayee(event.target.value)}
-              // A name typed in full counts as picking it
-              onBlur={() => {
-                if (entry.exactPayee && !entry.isPayeePicked) {
-                  entry.pickPayee(entry.exactPayee);
-                }
-              }}
               className={inputClass}
             />
           </Field>
