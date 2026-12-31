@@ -274,7 +274,9 @@ export function ConnectAiGuide() {
       <Steps>
         <li>
           <Trans>
-            Open <strong>Settings</strong>, <strong>Connect your AI</strong>.
+            Open <strong>Settings</strong>, <strong>Connect your AI</strong>,
+            and press <strong>Connect Claude</strong>. Sign in on the page that
+            opens.
           </Trans>
         </li>
         <li>
