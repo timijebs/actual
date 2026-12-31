@@ -693,6 +693,9 @@ export async function importTransactions(
   const startingBalanceCatId = findIdByName(categories, 'Starting Balances'); //better way to do it?
 
   const startingPayeeYNAB = findIdByName(data.payees, 'Starting Balance');
+  const livePayeeNames = new Map(
+    data.payees.filter(p => !p.deleted).map(p => [p.id, p.name]),
+  );
 
   const transactionsGrouped = groupBy(data.transactions, 'account_id');
   const subtransactionsGrouped = groupBy(
@@ -706,7 +709,7 @@ export async function importTransactions(
   const payeeTransferAcctHashMap = new Map<string, Payee>(payeesByTransferAcct);
   const orphanTransferMap = new Map<string, Transaction[]>();
   const orphanSubtransfer = [] as Subtransaction[];
-  const orphanSubtransferTrxId = [] as string[];
+  const orphanSubtransferTrxId = new Set<string>();
   const orphanSubtransferAcctIdByTrxIdMap = new Map<string, string>();
   const orphanSubtransferDateByTrxIdMap = new Map<string, string>();
 
@@ -718,7 +721,7 @@ export async function importTransactions(
 
     if (transaction.transfer_account_id) {
       orphanSubtransfer.push(transaction);
-      orphanSubtransferTrxId.push(transaction.transaction_id);
+      orphanSubtransferTrxId.add(transaction.transaction_id);
     }
   }
 
@@ -738,7 +741,7 @@ export async function importTransactions(
       }
     }
 
-    if (orphanSubtransferTrxId.includes(transaction.id)) {
+    if (orphanSubtransferTrxId.has(transaction.id)) {
       orphanSubtransferAcctIdByTrxIdMap.set(
         transaction.id,
         transaction.account_id,
@@ -922,8 +925,7 @@ export async function importTransactions(
               newTrx.imported_payee =
                 ('import_payee_name_original' in trx &&
                   trx.import_payee_name_original) ||
-                data.payees.find(p => !p.deleted && p.id === trx.payee_id)
-                  ?.name;
+                livePayeeNames.get(trx.payee_id);
             } else if (fallbackPayeeId) {
               newTrx.payee = fallbackPayeeId;
             }

@@ -13,7 +13,10 @@ import { post } from '#server/post';
 import { getServer } from '#server/server-config';
 import { batchMessages } from '#server/sync';
 import { batchUpdateTransactions } from '#server/transactions';
-import { runRules } from '#server/transactions/transaction-rules';
+import {
+  createRuleLookups,
+  runRules,
+} from '#server/transactions/transaction-rules';
 import {
   defaultMappings,
   mappingsFromString,
@@ -914,6 +917,7 @@ export async function matchTransactions(
   // The first pass runs the rules, and preps data for fuzzy matching
   const accounts: db.DbAccount[] = await db.getAccounts();
   const accountsMap = new Map(accounts.map(account => [account.id, account]));
+  const lookups = createRuleLookups();
 
   const transactionsStep1 = [];
   for (const {
@@ -922,7 +926,7 @@ export async function matchTransactions(
     subtransactions,
   } of normalized) {
     // Run the rules
-    const trans = await runRules(originalTrans, accountsMap);
+    const trans = await runRules(originalTrans, accountsMap, lookups);
 
     let match: db.DbViewTransaction | null = null;
     let fuzzyDataset:
@@ -1118,10 +1122,11 @@ export async function addTransactions(
 
   const accounts: db.DbAccount[] = await db.getAccounts();
   const accountsMap = new Map(accounts.map(account => [account.id, account]));
+  const lookups = createRuleLookups();
 
   for (const { trans: originalTrans, subtransactions } of normalized) {
     // Run the rules
-    const trans = await runRules(originalTrans, accountsMap);
+    const trans = await runRules(originalTrans, accountsMap, lookups);
 
     const finalTransaction = {
       id: uuidv4(),

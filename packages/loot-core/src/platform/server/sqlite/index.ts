@@ -255,11 +255,15 @@ export function transaction(
 
 // See the comment about this function in index.electron.ts. You
 // shouldn't normally use this. I'd like to get rid of it.
-export async function asyncTransaction(db: Database, fn: () => Promise<void>) {
+export async function asyncTransaction(
+  db: Database,
+  fn: () => Promise<void>,
+  { immediate = false }: TransactionOptions = {},
+) {
   // Support nested transactions by "coalescing" them into the parent
   // one if one is already started
   if (transactionDepth === 0) {
-    execQuery(db, 'BEGIN TRANSACTION');
+    execQuery(db, immediate ? 'BEGIN IMMEDIATE' : 'BEGIN TRANSACTION');
   }
   transactionDepth++;
 

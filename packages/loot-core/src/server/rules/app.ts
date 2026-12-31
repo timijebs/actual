@@ -1,6 +1,7 @@
 // @ts-strict-ignore
 import { logger } from '#platform/server/log';
 import { createApp } from '#server/app';
+import * as db from '#server/db';
 import { RuleError } from '#server/errors';
 import { mutator } from '#server/mutators';
 import { batchMessages } from '#server/sync';
@@ -79,6 +80,7 @@ export type RulesHandlers = {
   'rules-get': typeof getRules;
   'rule-get': typeof getRule;
   'rules-run': typeof runRules;
+  'guapwise/rules-run-many': typeof runRulesForMany;
 };
 
 // Expose functions to the client
@@ -94,6 +96,7 @@ app.method('rule-add-payee-rename', mutator(addRulePayeeRename));
 app.method('rules-get', getRules);
 app.method('rule-get', getRule);
 app.method('rules-run', runRules);
+app.method('guapwise/rules-run-many', runRulesForMany);
 
 async function ruleValidate(
   rule: Partial<RuleEntity>,
@@ -190,4 +193,24 @@ async function runRules({
   transaction: TransactionEntity;
 }): Promise<TransactionEntity> {
   return rules.runRules(transaction);
+}
+
+/**
+ * GuapWise: the rules for a list of transactions, such as a screen's upcoming
+ * ones, in one call. What the rules look up is read once for all of them.
+ */
+async function runRulesForMany({
+  transactions,
+}: {
+  transactions: TransactionEntity[];
+}): Promise<TransactionEntity[]> {
+  const accounts = new Map(
+    (await db.getAccounts()).map(account => [account.id, account]),
+  );
+  const lookups = rules.createRuleLookups();
+  const results: TransactionEntity[] = [];
+  for (const transaction of transactions) {
+    results.push(await rules.runRules(transaction, accounts, lookups));
+  }
+  return results;
 }

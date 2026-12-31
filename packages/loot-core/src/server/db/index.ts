@@ -178,8 +178,11 @@ export function transaction(
   return sqlite.transaction(db, fn, options);
 }
 
-export function asyncTransaction(fn: () => Promise<void>) {
-  return sqlite.asyncTransaction(db, fn);
+export function asyncTransaction(
+  fn: () => Promise<void>,
+  options?: sqlite.TransactionOptions,
+) {
+  return sqlite.asyncTransaction(db, fn, options);
 }
 
 // This function is marked as async because `runQuery` is no longer

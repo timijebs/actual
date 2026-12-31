@@ -1,4 +1,5 @@
 import { logger } from '#platform/server/log';
+import * as db from '#server/db';
 import { handlers } from '#server/main';
 
 import { importActual } from './actual';
@@ -31,7 +32,7 @@ export async function handleBudgetImport(
   const importer = importers[type];
   let imported: unknown;
   try {
-    let data;
+    let data: unknown;
     let budgetName: string | null = null;
     try {
       data = importer.parseFile(buffer);
@@ -49,7 +50,13 @@ export async function handleBudgetImport(
       logger.error('failed to start import', e);
       return { error: 'unknown' };
     }
-    await importer.doImport(data);
+    // GuapWise: one transaction around the whole import. In the browser every
+    // statement outside one is its own lock and commit on the stored file,
+    // and an import runs several for each transaction: ten years of data took
+    // many minutes instead of seconds.
+    await db.asyncTransaction(() => importer.doImport(data), {
+      immediate: true,
+    });
     imported = data;
   } catch (e) {
     await handlers['api/abort-import']();
