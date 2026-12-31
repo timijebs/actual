@@ -9,6 +9,7 @@ import type { SyncedPrefs } from '@actual-app/core/types/prefs';
 import { css } from '@emotion/css';
 
 import { Checkbox } from '#components/forms';
+import { getFirstDayOfWeekIdx } from '#components/select/getFirstDayOfWeek';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useDaysOfWeek } from '#hooks/useDaysOfWeek';
 import { useSyncedPref } from '#hooks/useSyncedPref';
@@ -32,8 +33,8 @@ export function FormatSettings() {
   const dispatch = useDispatch();
 
   const [_firstDayOfWeekIdx, setFirstDayOfWeekIdxPref] =
-    useSyncedPref('firstDayOfWeekIdx'); // Sunday;
-  const firstDayOfWeekIdx = _firstDayOfWeekIdx || '0';
+    useSyncedPref('firstDayOfWeekIdx');
+  const firstDayOfWeekIdx = String(getFirstDayOfWeekIdx(_firstDayOfWeekIdx));
   const dateFormat = useDateFormat() || 'MM/dd/yyyy';
   const [, setDateFormatPref] = useSyncedPref('dateFormat');
   const [_numberFormat] = useSyncedPref('numberFormat');

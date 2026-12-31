@@ -538,7 +538,7 @@ export function AccountHeader({
                 <Popover
                   placement="bottom"
                   triggerRef={reconcileRef}
-                  style={{ width: 275 }}
+                  style={{ width: 300, borderRadius: 14 }}
                   isOpen={reconcileOpen}
                   onOpenChange={() => setReconcileOpen(false)}
                 >
@@ -683,7 +683,8 @@ export function AccountHeader({
 
 /** Every tool of the register as one of GuapWise's soft tiles. */
 const toolbarClass = css({
-  '& button[data-variant]': {
+  // The gold bar for ticked payments lives in here too, with its own look
+  '& button[data-variant]:not([role="toolbar"] *)': {
     minHeight: 36,
     minWidth: 36,
     padding: '0 12px',
@@ -692,7 +693,7 @@ const toolbarClass = css({
     fontWeight: 600,
     border: 0,
   },
-  '& button[data-variant="bare"]': {
+  '& button[data-variant="bare"]:not([role="toolbar"] *)': {
     backgroundColor: gw.surface,
     '&[data-hovered]': { backgroundColor: gw.tile },
   },

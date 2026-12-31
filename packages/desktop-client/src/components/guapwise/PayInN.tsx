@@ -11,6 +11,8 @@ import {
   instalmentDates,
   PAY_IN_N_MAX,
   PAY_IN_N_MIN,
+  PAY_IN_N_PROVIDERS,
+  payInNProvider,
   splitInstalments,
 } from '@actual-app/core/shared/guapwise-pay-in-n';
 import type {
@@ -41,8 +43,6 @@ type PayLaterAccount = { id: string; name: string };
 type PlanStatus = PayInNPlanStatus;
 
 const NEW_ACCOUNT = '__new__';
-// Brand names, the same in every language.
-const PROVIDERS = ['Klarna', 'PayPal'];
 
 function distance(status: PlanStatus, paid: number) {
   return Math.min(
@@ -53,10 +53,7 @@ function distance(status: PlanStatus, paid: number) {
 
 /** Banks name the charge their own way, e.g. "CB PAYPAL 23/08/26". */
 function providerFromName(name: string | undefined) {
-  if (!name) return '';
-  return (
-    PROVIDERS.find(p => name.toLowerCase().includes(p.toLowerCase())) ?? name
-  );
+  return payInNProvider(name) ?? name ?? '';
 }
 
 function defaultCount(provider: string) {
@@ -369,7 +366,13 @@ function PayInNForm({
   let schedule: Array<{ date: string; amount: number }> = [];
   let scheduleError: string | null = null;
   try {
-    if (totalCents > 0 && !isFullyPaid) {
+    if (isFullyPaid) {
+      // Still listed, so that a payment found by mistake can be left out
+      schedule = allPaid.slice(0, count);
+      scheduleError = t(
+        'Every instalment is already paid. Untick a payment that is not part of this plan.',
+      );
+    } else if (totalCents > 0) {
       const amounts = splitInstalments(
         totalCents,
         count,
@@ -402,11 +405,10 @@ function PayInNForm({
             ? t('Enter the full price.')
             : !category && !isConversion
               ? t('Pick the category the payments come out of.')
-              : isFullyPaid
-                ? t('Every instalment of this plan is already paid.')
-                : scheduleError;
+              : scheduleError;
     if (problem) {
-      setError(problem);
+      // What is wrong with the instalments is on screen already
+      setError(problem === scheduleError ? null : problem);
       return;
     }
     if (!transaction && !bankAccount) {
@@ -651,7 +653,7 @@ function PayInNForm({
             className={inputClass}
           />
           <datalist id="gw-pay-in-n-providers">
-            {PROVIDERS.map(name => (
+            {PAY_IN_N_PROVIDERS.map(name => (
               <option key={name} value={name} />
             ))}
             {payees

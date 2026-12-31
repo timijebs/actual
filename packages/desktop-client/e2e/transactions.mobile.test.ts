@@ -74,7 +74,7 @@ test.describe('Mobile Transactions', () => {
 - text: Cleared
 - checkbox "Cleared" [checked]
 - text: Memo
-- textbox "Add a note (optional)" [disabled]: just a note
+- textbox "Add a memo" [disabled]: just a note
 - button "Add tag"`);
   });
 

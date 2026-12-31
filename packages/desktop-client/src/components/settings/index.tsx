@@ -3,19 +3,14 @@ import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Navigate, Outlet } from 'react-router';
 
-import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { Input } from '@actual-app/components/input';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
-import { theme } from '@actual-app/components/theme';
 import { spacing } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
 import { listen } from '@actual-app/core/platform/client/connection';
 import { isElectron } from '@actual-app/core/shared/environment';
 
-import { closeBudget } from '#budgetfiles/budgetfilesSlice';
-import { FormField, FormLabel } from '#components/forms';
 import { BackupSettings } from '#components/guapwise/BackupSettings';
 import { ConnectAi } from '#components/guapwise/ConnectAi';
 import { InstallGuide } from '#components/guapwise/InstallGuide';
@@ -166,8 +161,6 @@ function SettingsSections({ title, children }: SettingsSectionsProps) {
 export function SettingsIndex() {
   const { t } = useTranslation();
   const { isNarrowWidth } = useResponsive();
-  const [budgetName] = useMetadataPref('budgetName');
-  const dispatch = useDispatch();
 
   if (!isNarrowWidth) {
     return <Navigate to="/settings/general" replace />;
@@ -192,30 +185,6 @@ export function SettingsIndex() {
           paddingBottom: MOBILE_NAV_SPACE,
         }}
       >
-        <View
-          style={{
-            gap: 10,
-            flexDirection: 'row',
-            alignItems: 'flex-end',
-            width: '100%',
-          }}
-        >
-          {/* The only spot to close a budget on mobile */}
-          <FormField style={{ flex: 1 }}>
-            <FormLabel title={t('Budget name')} />
-            <Input
-              value={budgetName}
-              disabled
-              style={{ color: theme.buttonNormalDisabledText }}
-            />
-          </FormField>
-          <Button
-            onPress={() => void dispatch(closeBudget())}
-            style={{ flexShrink: 0 }}
-          >
-            <Trans>Switch file</Trans>
-          </Button>
-        </View>
         <SettingsNav />
       </View>
     </Page>

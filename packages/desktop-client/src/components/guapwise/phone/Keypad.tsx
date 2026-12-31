@@ -23,6 +23,9 @@ const ROWS: KeypadKey[][] = [
   ['7', '8', '9', '+'],
 ];
 
+/** Lower keys on a low screen, so that Save stays in sight. */
+export const KEY_HEIGHT = 'clamp(42px, 6.6vh, 54px)';
+
 type KeypadProps = {
   sum: KeypadSum;
   onChange: (sum: KeypadSum) => void;
@@ -92,7 +95,7 @@ export function Keypad({ sum, onChange, onEnter, children }: KeypadProps) {
         onClick={() => press(key)}
         className={pressable}
         style={{
-          height: 54,
+          height: KEY_HEIGHT,
           borderRadius: 17,
           display: 'grid',
           placeItems: 'center',

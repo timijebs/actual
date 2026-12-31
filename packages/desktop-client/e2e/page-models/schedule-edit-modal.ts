@@ -25,7 +25,8 @@ export class ScheduleEditModal {
 
     this.heading = locator.getByRole('heading');
     this.scheduleNameInput = locator.getByRole('textbox', {
-      name: 'Schedule name',
+      name: 'Name',
+      exact: true,
     });
     this.payeeInput = locator.getByRole('textbox', { name: 'Payee' });
     this.accountInput = locator.getByRole('textbox', { name: 'Account' });

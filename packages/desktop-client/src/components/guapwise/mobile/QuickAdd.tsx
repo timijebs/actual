@@ -8,6 +8,7 @@ import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudge
 import { FieldRow } from '#components/guapwise/phone/FormRows';
 import { PhoneIcon } from '#components/guapwise/phone/icons';
 import {
+  KEY_HEIGHT,
   Keypad,
   KeypadAmount,
   useKeypadDecimals,
@@ -362,7 +363,7 @@ export function QuickAddSheet({
                 onClick={() => void save(true, close)}
                 style={{
                   width: 54,
-                  height: 54,
+                  height: KEY_HEIGHT,
                   borderRadius: 17,
                   background: gw.surfaceRaised,
                 }}
@@ -371,7 +372,7 @@ export function QuickAddSheet({
                 isPrimary
                 disabled={!canSave}
                 onClick={() => void save(false, close)}
-                style={{ padding: 0 }}
+                style={{ padding: 0, minHeight: 0 }}
               >
                 <Trans>Save</Trans>
               </WideButton>

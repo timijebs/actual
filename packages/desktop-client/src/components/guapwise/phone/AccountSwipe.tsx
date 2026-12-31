@@ -91,7 +91,10 @@ export function SwipingTitle({
         className={slidingClass}
         style={{
           display: 'flex',
+          alignItems: 'center',
           justifyContent: 'center',
+          // Room for the dots, also under a plain name
+          minHeight: 44,
           // Where the new name slides in from
           ['--from' as string]: `${from}px`,
           transform: drag ? `translateX(${drag / 2}px)` : undefined,

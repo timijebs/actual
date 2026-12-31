@@ -25,7 +25,7 @@ export class MobileBudgetPage {
     this.nextMonthButton = page.getByRole('button', { name: 'Next month' });
     this.budgetTable = page.getByTestId('budget-table');
     this.unassignedButton = this.budgetTable.getByRole('button', {
-      name: /^(Unassigned|Assigned too much)/,
+      name: /^(Unassigned|Assigned too much|Everything is assigned)/,
     });
     this.categoryRows = this.budgetTable.getByTestId('category-row');
     this.sheet = page.getByRole('dialog');

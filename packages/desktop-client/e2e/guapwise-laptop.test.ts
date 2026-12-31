@@ -10,6 +10,7 @@ import {
   openEveryScreen,
 } from './guapwise-app';
 import { AccountPage } from './page-models/account-page';
+import { SchedulesPage } from './page-models/schedules-page';
 
 /**
  * The things people do every day, from start to end in a real browser. The
@@ -118,6 +119,38 @@ test.describe('with a budget', () => {
     await expect(
       page.getByTestId('transaction-table').getByText('Night market'),
     ).toBeVisible();
+  });
+
+  test('a known payee typed by hand brings its usual category', async () => {
+    await page.getByRole('button', { name: 'Add a payment' }).click();
+    const form = page.getByRole('form', { name: 'Add a transaction' });
+    await form.getByLabel('Amount').fill('19.50');
+    await form.getByLabel('Paid to').fill('corner shop');
+    await form.getByLabel('Paid to').press('Enter');
+    await expect(form).toBeHidden();
+    await expect(available('Groceries')).toHaveText('250.00');
+  });
+
+  test('the menu of a bill coming up is about that bill', async () => {
+    await page.evaluate(() => window.__navigate('/schedules'));
+    const bill = await new SchedulesPage(page).addNewSchedule();
+    await bill.fill({ payee: 'Landlord', account: 'Bank', amount: 700 });
+    await bill.add();
+    await openAccount('Bank');
+    await page.getByRole('button', { name: /^Scheduled transactions/ }).click();
+    const rows = page.getByTestId('transaction-table').getByTestId('row');
+    // Tick a real payment first: the menu must not act on that one
+    await rows.filter({ hasText: 'Cinema' }).getByTestId('select').click();
+    await rows
+      .filter({ hasText: 'Landlord' })
+      .first()
+      .click({ button: 'right' });
+    await expect(
+      page.getByRole('button', { name: 'Skip next', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Delete', exact: true }),
+    ).toBeHidden();
   });
 
   test('a saved copy opened on another device has the same numbers', async ({

@@ -88,8 +88,15 @@ export function UnassignedCard({
         transition: 'background 200ms',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 12,
+        }}
+      >
+        <div style={{ flex: '1 1 auto', minWidth: 0 }}>
           <div
             style={{
               display: 'flex',

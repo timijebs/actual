@@ -84,16 +84,16 @@ export function ScheduledTransactionMenuModal({
 
       <MobileSheetSection>
         <MobileSheetRow
-          label={t('Post transaction')}
+          label={t('Enter on its due date')}
           onPress={() => onPost(transactionId)}
         />
         <MobileSheetRow
-          label={t('Post transaction today')}
+          label={t('Enter now')}
           onPress={() => onPost(transactionId, true)}
         />
         {canBeSkipped && (
           <MobileSheetRow
-            label={t('Skip next scheduled date')}
+            label={t('Skip next')}
             onPress={() => onSkip(transactionId)}
           />
         )}

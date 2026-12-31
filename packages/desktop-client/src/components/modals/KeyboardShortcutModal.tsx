@@ -412,7 +412,9 @@ export function KeyboardShortcutModal() {
           {
             id: 'link-or-view-schedule-for-selected-transactions',
             shortcut: 'S',
-            description: t('Link or view schedule for selected transactions'),
+            description: t(
+              'Link the ticked payments to a bill, or see their bill',
+            ),
           },
           {
             id: 'filter-selected-transactions',

@@ -4,6 +4,7 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import { SpaceBetween } from '@actual-app/components/space-between';
+import { theme } from '@actual-app/components/theme';
 import { send, sendCatch } from '@actual-app/core/platform/client/connection';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
@@ -105,7 +106,7 @@ export function ScheduleEditModal({ id, transaction }: ScheduleEditModalProps) {
       if (sameName.length > 0 && sameName[0].id !== state.schedule.id) {
         dispatch({
           type: 'form-error',
-          error: t('There is already a schedule with this name'),
+          error: t('There is already a bill with this name'),
         });
         return;
       }
@@ -220,8 +221,10 @@ export function ScheduleEditModal({ id, transaction }: ScheduleEditModalProps) {
           <ModalHeader
             title={
               payee
-                ? t(`Schedule: {{name}}`, { name: payee.name })
-                : t('Schedule')
+                ? t('Bill: {{name}}', { name: payee.name })
+                : adding
+                  ? t('New bill')
+                  : t('Edit bill')
             }
             rightContent={
               <ModalCloseButton onPress={() => modalState.close()} />
@@ -247,7 +250,13 @@ export function ScheduleEditModal({ id, transaction }: ScheduleEditModalProps) {
 
           <SpaceBetween
             style={{
-              marginTop: 20,
+              // Always in sight, also in a low window
+              position: 'sticky',
+              bottom: 0,
+              zIndex: 1,
+              marginTop: 10,
+              padding: '10px 0',
+              backgroundColor: theme.modalBackground,
               justifyContent: 'flex-end',
               alignItems: 'center',
             }}

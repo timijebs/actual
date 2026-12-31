@@ -114,9 +114,10 @@ export function categoryHint(
   }
   if (status === 'funded' && outflow > 0) {
     return {
-      text: t('{{spent}} of {{assigned}} spent', {
+      text: t('{{spent}} of {{total}} spent', {
         spent: money(outflow),
-        assigned: money(numbers.budgeted),
+        // With what was carried over, or it reads as spent too much
+        total: money(numbers.balance + outflow),
       }),
       tone: 'quiet',
     };

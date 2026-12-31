@@ -130,12 +130,12 @@ export function ScheduleEditForm({
       <View style={{ display: 'block', overflow: 'auto', padding: 10 }}>
         <SpaceBetween style={{ marginTop: 10 }}>
           <FormField style={{ flex: 1 }}>
-            <FormLabel title={t('Schedule Name')} htmlFor="name-field" />
+            <FormLabel title={t('Name')} htmlFor="name-field" />
             <InitialFocus>
               <Input
                 id="name-field"
                 value={fields.name}
-                placeholder={t('nothing')}
+                placeholder={t('If you like')}
                 onChangeValue={e => {
                   dispatch({ type: 'set-field', field: 'name', value: e });
                 }}
@@ -195,11 +195,11 @@ export function ScheduleEditForm({
                 formatOp={op => {
                   switch (op) {
                     case 'is':
-                      return t('is exactly');
+                      return t('exactly');
                     case 'isapprox':
-                      return t('is approximately');
+                      return t('about');
                     case 'isbetween':
-                      return t('is between');
+                      return t('between');
                     default:
                       throw new Error('Invalid op for select: ' + op);
                   }
@@ -256,16 +256,16 @@ export function ScheduleEditForm({
         </SpaceBetween>
 
         <View style={{ marginTop: 20 }}>
-          <FormLabel title={t('Date')} />
+          <FormLabel title={t('When')} />
         </View>
 
         <SpaceBetween
           style={{
             alignItems: 'flex-start',
-            justifyContent: 'space-between',
+            justifyContent: 'flex-start',
           }}
         >
-          <View style={{ width: '13.44rem' }}>
+          <View style={{ minWidth: '13.44rem' }}>
             {repeats ? (
               <RecurringSchedulePicker
                 // @ts-expect-error fix me
@@ -288,7 +288,7 @@ export function ScheduleEditForm({
             {upcomingDates && (
               <View style={{ fontSize: 13, marginTop: 20 }}>
                 <Text style={{ color: theme.pageTextLight, fontWeight: 600 }}>
-                  <Trans>Upcoming dates</Trans>
+                  <Trans>Coming up</Trans>
                 </Text>
                 <SpaceBetween
                   direction="vertical"
@@ -339,7 +339,7 @@ export function ScheduleEditForm({
         >
           <FormField style={{ flex: 1 }}>
             <FormLabel
-              title={t('Upcoming length')}
+              title={t('Show it ahead')}
               htmlFor="upcoming-length-field"
             />
             {(() => {
@@ -363,7 +363,7 @@ export function ScheduleEditForm({
               const options: Array<
                 readonly [string, string] | typeof Menu.line
               > = [
-                ['', t('Use global default')] as [string, string],
+                ['', t('As usual')] as [string, string],
                 ...UPCOMING_LENGTH_PRESET_OPTIONS.map(
                   o => [o.value, t(o.labelKey)] as [string, string],
                 ),
@@ -414,9 +414,7 @@ export function ScheduleEditForm({
               size="small"
               style={{ color: theme.pageTextLight, marginTop: 3 }}
             >
-              <Trans>
-                How far in advance this schedule appears as upcoming
-              </Trans>
+              <Trans>How long before its day it shows as coming up</Trans>
             </Text>
           </FormField>
 
@@ -445,16 +443,14 @@ export function ScheduleEditForm({
                 htmlFor="form_posts_transaction"
                 style={{ userSelect: 'none' }}
               >
-                <Trans>Automatically add transaction</Trans>
+                <Trans>Add it by itself</Trans>
               </label>
             </View>
             <Text
               size="small"
               style={{ color: theme.pageTextLight, marginTop: 3 }}
             >
-              <Trans>
-                Automatically create transactions in the specified account
-              </Trans>
+              <Trans>The payment is written down on its day</Trans>
             </Text>
           </FormField>
         </SpaceBetween>
@@ -476,7 +472,7 @@ export function ScheduleEditForm({
                     width: 350,
                   }}
                 >
-                  <Trans>This schedule has custom conditions and actions</Trans>
+                  <Trans>This bill has conditions or actions of its own</Trans>
                 </Text>
               )}
               <Button onPress={() => onEditRule(schedule.rule)}>
@@ -490,7 +486,7 @@ export function ScheduleEditForm({
       <View
         style={{
           padding: 10,
-          minHeight: '30vh',
+          minHeight: 150,
           borderTop: `1px solid ${theme.tableBorder}`,
         }}
       >
@@ -498,11 +494,11 @@ export function ScheduleEditForm({
           {adding ? (
             <View style={{ flexDirection: 'row', padding: '5px 0' }}>
               <Text style={{ color: theme.pageTextLight }}>
-                <Trans>These transactions match this schedule:</Trans>
+                <Trans>Payments that look like this</Trans>
               </Text>
               <View style={{ flex: 1 }} />
               <Text style={{ color: theme.pageTextLight }}>
-                <Trans>Select transactions to link on save</Trans>
+                <Trans>Tick the ones that belong to it</Trans>
               </Text>
             </View>
           ) : (
@@ -519,7 +515,7 @@ export function ScheduleEditForm({
                 }}
                 onPress={() => onSwitchTransactions('linked')}
               >
-                <Trans>Linked transactions</Trans>
+                <Trans>Payments so far</Trans>
               </Button>{' '}
               <Button
                 variant="bare"
@@ -532,7 +528,7 @@ export function ScheduleEditForm({
                 }}
                 onPress={() => onSwitchTransactions('matched')}
               >
-                <Trans>Find matching transactions</Trans>
+                <Trans>Payments that look like it</Trans>
               </Button>
               <View style={{ flex: 1 }} />
               <SelectedItemsButton
@@ -544,8 +540,8 @@ export function ScheduleEditForm({
                 }
                 items={
                   transactionsMode === 'linked'
-                    ? [{ name: 'unlink', text: t('Unlink from schedule') }]
-                    : [{ name: 'link', text: t('Link to schedule') }]
+                    ? [{ name: 'unlink', text: t('Take out of this bill') }]
+                    : [{ name: 'link', text: t('Add to this bill') }]
                 }
                 onSelect={(name, ids) => {
                   switch (name) {
@@ -608,9 +604,9 @@ function NoTransactionsMessage(props: NoTransactionsMessageProps) {
           <Trans>Could not search: {{ errorReason: props.error }}</Trans>
         </Text>
       ) : props.transactionsMode === 'matched' ? (
-        t('No matching transactions')
+        t('No payment looks like this one.')
       ) : (
-        t('No linked transactions')
+        t('None yet. A payment joins the bill when it is paid.')
       )}
     </View>
   );

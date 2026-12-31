@@ -322,6 +322,39 @@ describe('Pay in N', () => {
     expect(fromSecond?.instalments[0].match?.id).toBe(second);
   });
 
+  it('leaves out ordinary payments of about the same amount', async () => {
+    const { bank, klarna, synced } = await setup();
+    await db.updateTransaction({ id: synced, date: '2016-11-20' });
+    const market = await db.insertPayee({ name: 'Farmers market' });
+    const other = await db.insertPayee({ name: 'PAYPAL *STREAMING' });
+    for (const [payee, date] of [
+      [market, '2016-12-04'],
+      [other, '2016-12-05'],
+      [market, '2016-12-18'],
+    ]) {
+      await db.insertTransaction({ account: bank, amount: -3990, payee, date });
+    }
+    const find = () =>
+      findPayInNPayments({
+        transactionId: synced,
+        count: 4,
+        every: '2-weeks',
+        total: 16000,
+      });
+    const found = await find();
+    expect(found?.pickedN).toBe(1);
+    expect(found?.instalments.every(item => item.match == null)).toBe(true);
+
+    // The provider's own charges still count.
+    const second = await db.insertTransaction({
+      account: bank,
+      amount: -4000,
+      payee: klarna,
+      date: '2016-12-04',
+    });
+    expect((await find())?.instalments[0].match?.id).toBe(second);
+  });
+
   it('takes an old plan with a bank charge first, then Pay later transfers', async () => {
     const { bank, klarna, category } = await setup();
     const tracking = await db.insertAccount({

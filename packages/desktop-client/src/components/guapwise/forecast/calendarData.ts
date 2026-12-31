@@ -42,13 +42,14 @@ export type CategoryTargets = {
   targets: readonly GwTarget[];
 };
 
-/** Every day of the weeks `month` touches, from Monday to Sunday. */
-export function monthGrid(month: string): string[] {
+/** Every day of the weeks `month` touches; 0 starts them on Sunday. */
+export function monthGrid(month: string, firstDay = 1): string[] {
   const first = monthUtils.firstDayOfMonth(month);
   const last = monthUtils.lastDayOfMonth(month);
-  // getDay: 0 = Sunday. Monday-first, so Sunday is the 7th day.
-  const lead = (monthUtils.parseDate(first).getDay() + 6) % 7;
-  const tail = 6 - ((monthUtils.parseDate(last).getDay() + 6) % 7);
+  const placeInWeek = (day: string) =>
+    (monthUtils.parseDate(day).getDay() - firstDay + 7) % 7;
+  const lead = placeInWeek(first);
+  const tail = 6 - placeInWeek(last);
   const days: string[] = [];
   let day = monthUtils.subDays(first, lead);
   const end = monthUtils.addDays(last, tail);
@@ -123,6 +124,7 @@ export function buildCalendar({
   accountIds,
   targets,
   today,
+  firstDay,
 }: {
   outlook: Outlook;
   month: string;
@@ -130,6 +132,8 @@ export function buildCalendar({
   accountIds: string[] | null;
   targets: readonly CategoryTargets[];
   today: string;
+  /** The day weeks start on; 0 is Sunday. Left out: Monday. */
+  firstDay?: number;
 }): CalendarDay[][] {
   const scope = new Set(
     outlook.accounts
@@ -208,7 +212,7 @@ export function buildCalendar({
     }
   }
 
-  const days = monthGrid(month).map((date): CalendarDay => {
+  const days = monthGrid(month, firstDay).map((date): CalendarDay => {
     const isInMonth = monthUtils.monthFromDate(date) === month;
     const chips = isInMonth ? (chipsByDay.get(date) ?? []) : [];
     // Bills first, biggest first; then money in; then targets.
