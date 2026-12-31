@@ -29,7 +29,7 @@ import { useEnableBankingStatus } from '#hooks/useEnableBankingStatus';
 import { useFormat } from '#hooks/useFormat';
 import { useGlobalPref } from '#hooks/useGlobalPref';
 import { useLocalPref } from '#hooks/useLocalPref';
-import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 import { closeModal, pushModal } from '#modals/modalsSlice';
 import type { Modal as ModalType } from '#modals/modalsSlice';
 import { addNotification } from '#notifications/notificationsSlice';
@@ -100,7 +100,7 @@ export function BankLinkModal({
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
-  const serverStatus = useSyncServerStatus();
+  const serverStatus = useOwnServerStatus();
   const { configuredEnableBanking, isLoading: isStatusLoading } =
     useEnableBankingStatus();
   const [isJustSetUp, setIsJustSetUp] = useState(false);

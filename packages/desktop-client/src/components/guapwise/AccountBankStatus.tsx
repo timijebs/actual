@@ -7,8 +7,8 @@ import type { AccountEntity } from '@actual-app/core/types/models';
 import { FinancialText } from '#components/FinancialText';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 import { useSheetValue } from '#hooks/useSheetValue';
-import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 import { accountBalance } from '#spreadsheet/bindings';
 
 import { needsReconnect } from './bankStatus';
@@ -27,7 +27,7 @@ export function AccountBankStatus({ account }: { account: AccountEntity }) {
   const { t } = useTranslation();
   const bankText = useBankText();
   const reconnect = useReconnectBank();
-  const serverStatus = useSyncServerStatus();
+  const serverStatus = useOwnServerStatus();
   const { status, link } = useBankAccountStatus(account);
   const format = useFormat();
   const balance =

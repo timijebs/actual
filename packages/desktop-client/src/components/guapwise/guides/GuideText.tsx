@@ -8,6 +8,7 @@ import { css } from '@emotion/css';
 
 import { Link } from '#components/common/Link';
 import { PhoneIcon } from '#components/guapwise/phone/icons';
+import { useHasSharedSync } from '#components/guapwise/sync/sharedServer';
 import { gw } from '#components/guapwise/tokens';
 
 import type { GuideId } from './guideIds';
@@ -180,6 +181,23 @@ export const GuideCountry = createContext<GwCountry | null>(null);
 /** Something that only holds in Nigeria. */
 export function InNigeria({ children }: { children: ReactNode }) {
   return useContext(GuideCountry) === 'NG' ? children : null;
+}
+
+/** For the tests: whether laptop and phone can share a budget. */
+export const GuideSync = createContext<boolean | null>(null);
+
+function useGuideSync() {
+  const hasSharedSync = useHasSharedSync();
+  return useContext(GuideSync) ?? hasSharedSync;
+}
+
+/** Holds where signing in with an email gives one budget on every device. */
+export function WithSync({ children }: { children: ReactNode }) {
+  return useGuideSync() ? children : null;
+}
+
+export function WithoutSync({ children }: { children: ReactNode }) {
+  return useGuideSync() ? null : children;
 }
 
 const linkClass = css({

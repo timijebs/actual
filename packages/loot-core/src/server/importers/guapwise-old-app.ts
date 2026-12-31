@@ -7,7 +7,7 @@
 import * as asyncStorage from '#platform/server/asyncStorage';
 import { fetch } from '#platform/server/fetch';
 import { logger } from '#platform/server/log';
-import { getServer } from '#server/server-config';
+import { getOwnServer } from '#server/server-config';
 import {
   looksLikeFullPlan,
   OLD_APP_API,
@@ -53,7 +53,7 @@ async function askViaServer(
   token: string,
 ): Promise<Answer | null> {
   const userToken = await asyncStorage.getItem('user-token');
-  const server = getServer();
+  const server = getOwnServer();
   if (!userToken || !server) return null;
   const isList = path === '/plans';
   const response = await fetch(

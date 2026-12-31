@@ -9,6 +9,7 @@ import { useForecast } from '#components/guapwise/forecast/forecastStore';
 import { useAccounts } from '#hooks/useAccounts';
 import { useLocalPref } from '#hooks/useLocalPref';
 import { useMetadataPref } from '#hooks/useMetadataPref';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 import { syncQuietly } from '#hooks/useSyncStatus';
@@ -249,6 +250,8 @@ export function useAutomaticBankSync() {
   const { data: accounts = [] } = useAccounts();
   const syncAndDownload = useSyncAndDownloadMutation();
   const serverStatus = useSyncServerStatus();
+  // Only somebody's own server has bank links
+  const hasBankServer = useOwnServerStatus() === 'online';
 
   const intervalMs = parseBankSyncInterval(
     interval || String(DEFAULT_SYNC_INTERVAL_MINUTES),
@@ -269,7 +272,7 @@ export function useAutomaticBankSync() {
         intervalMs: gapMs,
         lastAutomaticRun,
         accounts: candidates,
-        isServerOnline: serverStatus === 'online',
+        isServerOnline: hasBankServer,
       });
 
     const isChecking =
@@ -316,8 +319,7 @@ export function useAutomaticBankSync() {
   // alone finds nothing to do. Re-check when these become ready rather than
   // waiting for the next timer tick: the mobile apps suspend the web view in
   // the background, so that tick may never come.
-  const isReady =
-    intervalMs > 0 && serverStatus === 'online' && accounts.length > 0;
+  const isReady = intervalMs > 0 && hasBankServer && accounts.length > 0;
 
   useEffect(() => {
     if (!isReady) {

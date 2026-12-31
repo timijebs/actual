@@ -3,7 +3,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { css } from '@emotion/css';
 
 import { useLocalPref } from '#hooks/useLocalPref';
-import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch, useSelector } from '#redux';
 
@@ -32,7 +32,7 @@ export function PendingBankLinkNote() {
   const isLinking = useSelector(state =>
     state.modals.modalStack.some(modal => modal.name === 'guapwise-bank-link'),
   );
-  const serverStatus = useSyncServerStatus();
+  const serverStatus = useOwnServerStatus();
   const now = useNow(30 * 1000);
 
   if (

@@ -310,6 +310,54 @@ const configSchema = convict({
       env: 'ACTUAL_GITHUB_TOKEN',
     },
   },
+  // GuapWise: one server for many people who do not know each other. See
+  // scripts/guapwise/shared-server/README.md
+  shared: {
+    doc: 'GuapWise shared server settings.',
+
+    enabled: {
+      doc: 'Run as a shared server: accounts by email, nothing server-wide.',
+      format: Boolean,
+      default: false,
+      env: 'GUAPWISE_SHARED',
+    },
+    places: {
+      doc: 'How many accounts there can be.',
+      format: 'nat',
+      default: 30,
+      env: 'GUAPWISE_SHARED_PLACES',
+    },
+    invite: {
+      doc: 'The invitation new accounts need. Empty: anyone can join.',
+      format: String,
+      default: '',
+      env: 'GUAPWISE_SHARED_INVITE',
+    },
+    storageMB: {
+      doc: 'How much room the budgets of one account can take (in MB).',
+      format: 'nat',
+      default: 200,
+      env: 'GUAPWISE_SHARED_STORAGE_MB',
+    },
+    mailKey: {
+      doc: 'Resend API key, for the emails with sign-in codes.',
+      format: String,
+      default: '',
+      env: 'GUAPWISE_MAIL_KEY',
+    },
+    mailFrom: {
+      doc: 'Who those emails come from.',
+      format: String,
+      default: 'GuapWise <hello@guapwise.eu>',
+      env: 'GUAPWISE_MAIL_FROM',
+    },
+    mailUrl: {
+      doc: 'Where emails are handed over (another address only in tests).',
+      format: String,
+      default: 'https://api.resend.com/emails',
+      env: 'GUAPWISE_MAIL_URL',
+    },
+  },
   corsProxy: {
     doc: 'CORS proxy configuration for frontend plugins.',
 
@@ -349,6 +397,7 @@ if (fs.existsSync(configPath)) {
 for (const [fileEnvVar, settingPath] of [
   ['ACTUAL_OPENID_CLIENT_SECRET_FILE', 'openId.client_secret'],
   ['ACTUAL_GITHUB_TOKEN_FILE', 'github.token'],
+  ['GUAPWISE_MAIL_KEY_FILE', 'shared.mailKey'],
 ]) {
   if (applyFileEnv(configSchema, fileEnvVar, settingPath)) {
     debug(`Loaded ${settingPath} from ${fileEnvVar}`);

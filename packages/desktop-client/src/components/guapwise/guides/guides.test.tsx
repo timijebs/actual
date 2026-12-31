@@ -8,7 +8,7 @@ import { render, renderHook } from '@testing-library/react';
 import { GUIDE_IDS, nextGuide } from './guideIds';
 import type { GuideId } from './guideIds';
 import { guidesForScreen } from './guidesForScreen';
-import { GuideCountry } from './GuideText';
+import { GuideCountry, GuideSync } from './GuideText';
 import { matchesSearch } from './matchesSearch';
 import { GUIDE_TARGETS, useShowMeSteps } from './showMe';
 import { useStuck } from './stuck';
@@ -129,10 +129,12 @@ describe('the guides', () => {
 });
 
 describe.each([
-  { device: 'a computer', width: 1400, country: null },
-  { device: 'a phone', width: 390, country: null },
+  { device: 'a computer', width: 1400, country: null, sync: false },
+  { device: 'a phone', width: 390, country: null, sync: false },
   { device: 'a phone in Nigeria', width: 390, country: 'NG' as const },
-])('a guide on $device', ({ width, country }) => {
+  { device: 'a computer that can sign in', width: 1400, sync: true },
+  { device: 'a phone that can sign in', width: 390, sync: true },
+])('a guide on $device', ({ width, country = null, sync = false }) => {
   const before = window.innerWidth;
   beforeEach(() => {
     window.innerWidth = width;
@@ -145,7 +147,9 @@ describe.each([
     const Body = GUIDE_BODIES[id];
     return render(
       <GuideCountry value={country}>
-        <Body />
+        <GuideSync value={sync}>
+          <Body />
+        </GuideSync>
       </GuideCountry>,
       { wrapper: MemoryRouter },
     ).container;

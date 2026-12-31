@@ -48,7 +48,7 @@ import { validateAccountName } from '#components/util/accountValidation';
 import { useAccounts } from '#hooks/useAccounts';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useNavigate } from '#hooks/useNavigate';
-import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 import { closeModal } from '#modals/modalsSlice';
 import { saveSyncedPrefs } from '#prefs/prefsSlice';
 import { useDispatch } from '#redux';
@@ -57,7 +57,7 @@ export function CreateLocalAccountModal() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const isUsingServer = useSyncServerStatus() !== 'no-server';
+  const isUsingServer = useOwnServerStatus() !== 'no-server';
   const { data: accounts = [] } = useAccounts();
   const [name, setName] = useState('');
   // GuapWise: pick the account's type; loans and tracking accounts stay

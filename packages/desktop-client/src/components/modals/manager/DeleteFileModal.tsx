@@ -8,6 +8,7 @@ import { View } from '@actual-app/components/view';
 
 import { deleteBudget } from '#budgetfiles/budgetfilesSlice';
 import { Modal, ModalCloseButton, ModalHeader } from '#components/common/Modal';
+import { useIsSharedServer } from '#components/ServerContext';
 import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 import type { Modal as ModalType } from '#modals/modalsSlice';
 import { useDispatch, useSelector } from '#redux';
@@ -25,6 +26,7 @@ export function DeleteFileModal({ file }: DeleteFileModalProps) {
   // but not the remote one
   const isCloudFile = 'cloudFileId' in file && file.state !== 'broken';
   const serverStatus = useSyncServerStatus();
+  const isShared = useIsSharedServer();
   const dispatch = useDispatch();
 
   // Get current user info to check ownership
@@ -62,10 +64,18 @@ export function DeleteFileModal({ file }: DeleteFileModalProps) {
               (canDeleteFromServer ? (
                 <>
                   <Text>
-                    <Trans>
-                      This budget is <strong>on your server</strong>. Deleting
-                      it there removes it from all your devices.
-                    </Trans>
+                    {isShared ? (
+                      <Trans>
+                        This budget is <strong>on all your devices</strong>.
+                        Deleting it takes it off the server and this device. A
+                        copy on another device stays until you delete it there.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        This budget is <strong>on your server</strong>. Deleting
+                        it there removes it from all your devices.
+                      </Trans>
+                    )}
                   </Text>
 
                   {serverStatus === 'online' ? (

@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 
 import { send } from '@actual-app/core/platform/client/connection';
 
-import { useSyncServerStatus } from './useSyncServerStatus';
+import { useOwnServerStatus } from './useOwnServerStatus';
 
 export function useGoCardlessStatus() {
   const [configuredGoCardless, setConfiguredGoCardless] = useState<
     boolean | null
   >(null);
   const [isLoading, setIsLoading] = useState(false);
-  const status = useSyncServerStatus();
+  const status = useOwnServerStatus();
 
   useEffect(() => {
     async function fetch() {

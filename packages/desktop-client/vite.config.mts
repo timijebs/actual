@@ -421,7 +421,7 @@ export default defineConfig(async ({ mode, command }) => {
                 /^\/secret\/.*$/,
                 /^\/openid\/.*$/,
                 // GuapWise: the public home page, in previews only
-                /^\/home\/.*$/,
+                /^\/home(-with-sync)?\/.*$/,
                 // GuapWise: the page where the user lets an AI in
                 /^\/ai\/.*$/,
                 /^\/mcp$/,

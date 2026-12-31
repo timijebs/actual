@@ -66,8 +66,12 @@ export function guidesForScreen({
     return ['bring-transactions', 'bank-link-ends', 'own-server'];
   }
   if (pathname === '/settings/ai') return ['connect-ai'];
-  if (pathname === '/settings/general') return ['backups', 'privacy-phone'];
-  if (pathname === '/settings/install') return ['privacy-phone'];
+  if (pathname === '/settings/general') {
+    return ['laptop-and-phone', 'backups', 'privacy-phone'];
+  }
+  if (pathname === '/settings/install') {
+    return ['privacy-phone', 'laptop-and-phone'];
+  }
   // The old addresses, without /settings, lead to the same screens
   if (/^(\/settings)?\/rules(\/|$)/.test(pathname)) {
     return ['rules', 'payees', 'sort-transactions'];

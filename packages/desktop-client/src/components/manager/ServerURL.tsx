@@ -5,10 +5,17 @@ import { Text } from '@actual-app/components/text';
 import { View } from '@actual-app/components/view';
 
 import { Link } from '#components/common/Link';
-import { useServerURL } from '#components/ServerContext';
+import { useSharedServer } from '#components/guapwise/sync/sharedServer';
+import { useOpenSync } from '#components/guapwise/sync/SyncSettings';
+import { useIsSharedServer, useServerURL } from '#components/ServerContext';
+import { useSelector } from '#redux';
 
 export function ServerURL() {
   const url = useServerURL();
+  const isShared = useIsSharedServer();
+  const sharedServer = useSharedServer();
+  const openSync = useOpenSync();
+  const email = useSelector(state => state.user.data?.userName);
 
   return (
     <View
@@ -24,7 +31,9 @@ export function ServerURL() {
       }}
     >
       <Text>
-        {url ? (
+        {isShared ? (
+          email && <Trans>Signed in as {{ email }}</Trans>
+        ) : url ? (
           <Trans>
             Using server: <strong>{url}</strong>
           </Trans>
@@ -32,9 +41,27 @@ export function ServerURL() {
           <Trans>Using this device only</Trans>
         )}
       </Text>
-      <Link variant="internal" to="/config-server" style={{ marginLeft: 15 }}>
-        {url ? <Trans>Change</Trans> : <Trans>Set up sync</Trans>}
-      </Link>
+      {isShared ? (
+        email && (
+          <Link
+            variant="text"
+            onClick={() => openSync('sign-out')}
+            style={{ marginLeft: 15 }}
+          >
+            <Trans>Sign out</Trans>
+          </Link>
+        )
+      ) : (
+        <Link variant="internal" to="/config-server" style={{ marginLeft: 15 }}>
+          {url ? (
+            <Trans>Change</Trans>
+          ) : sharedServer ? (
+            <Trans>Use my own server</Trans>
+          ) : (
+            <Trans>Set up sync</Trans>
+          )}
+        </Link>
+      )}
     </View>
   );
 }

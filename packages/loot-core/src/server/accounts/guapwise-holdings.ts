@@ -12,7 +12,7 @@ import * as db from '#server/db';
 import { isForecastActive } from '#server/forecast/guapwise-forecast';
 import { runMutator } from '#server/mutators';
 import { post } from '#server/post';
-import { getServer } from '#server/server-config';
+import { getOwnServer } from '#server/server-config';
 import { batchMessages } from '#server/sync';
 import { batchUpdateTransactions } from '#server/transactions';
 import {
@@ -125,7 +125,7 @@ async function priceSource(): Promise<PriceSource> {
 
 async function askServer<T>(path: string, data: object): Promise<T | null> {
   const token = await asyncStorage.getItem('user-token');
-  const server = getServer();
+  const server = getOwnServer();
   if (!token || !server) return null;
   const source = await priceSource();
   return (await post(

@@ -5,14 +5,17 @@ import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 
 import { closeBudget } from '#budgetfiles/budgetfilesSlice';
 import { GuapwiseLogo } from '#components/guapwise/GuapwiseLogo';
+import { useSharedServer } from '#components/guapwise/sync/sharedServer';
+import { useOpenSync } from '#components/guapwise/sync/SyncSettings';
 import { gw } from '#components/guapwise/tokens';
 import { useBankAlerts } from '#components/guapwise/useBankStatus';
 import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { Page } from '#components/Page';
+import { useIsSharedServer } from '#components/ServerContext';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useNavigate } from '#hooks/useNavigate';
 import { useSyncedPref } from '#hooks/useSyncedPref';
-import { useDispatch } from '#redux';
+import { useDispatch, useSelector } from '#redux';
 
 import { Switch } from './FormRows';
 import {
@@ -35,6 +38,10 @@ export function PhoneMore() {
   const [privacyPref, setPrivacyPref] = useSyncedPref('isPrivacyEnabled');
   const isHidden = String(privacyPref) === 'true';
   const bankAlerts = useBankAlerts();
+  const isSignedIn = useIsSharedServer();
+  const sharedServer = useSharedServer();
+  const openSync = useOpenSync();
+  const email = useSelector(state => state.user.data?.userName);
 
   if (!isNarrowWidth) {
     return <Navigate to="/budget" replace />;
@@ -137,6 +144,21 @@ export function PhoneMore() {
             note={t('Everything explained, step by step')}
             onClick={() => navigate('/guides')}
           />
+          {(isSignedIn || sharedServer) && (
+            <LinkRow
+              icon="cloud"
+              title={t('Laptop and phone')}
+              note={
+                isSignedIn
+                  ? (email ?? undefined)
+                  : t('The same budget on every device')
+              }
+              onClick={() => {
+                if (isSignedIn) void navigate('/settings/general');
+                else openSync();
+              }}
+            />
+          )}
           <LinkRow
             icon="gear"
             title={t('Settings')}

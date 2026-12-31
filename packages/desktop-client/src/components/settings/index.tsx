@@ -15,9 +15,14 @@ import { BackupSettings } from '#components/guapwise/BackupSettings';
 import { ConnectAi } from '#components/guapwise/ConnectAi';
 import { InstallGuide } from '#components/guapwise/InstallGuide';
 import { SignedInDevices } from '#components/guapwise/SignedInDevices';
+import { SyncSettings } from '#components/guapwise/sync/SyncSettings';
 import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { MobilePageHeader, Page } from '#components/Page';
-import { useServerURL, useServerVersion } from '#components/ServerContext';
+import {
+  useIsSharedServer,
+  useServerURL,
+  useServerVersion,
+} from '#components/ServerContext';
 import { useAppLockStatus } from '#hooks/useAppLockStatus';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useMetadataPref } from '#hooks/useMetadataPref';
@@ -196,6 +201,7 @@ export function GeneralSettings() {
   const [fileId] = useMetadataPref('cloudFileId');
   const isCurrencyExperimentalEnabled = useFeatureFlag('currency');
   const serverURL = useServerURL();
+  const isShared = useIsSharedServer();
   const [appLockStatus, setAppLockStatus] = useAppLockStatus();
   const { isNarrowWidth } = useResponsive();
 
@@ -205,6 +211,7 @@ export function GeneralSettings() {
           what YNAB has: no themes (GuapWise is dark), no sidebar editor,
           no budget type (always envelopes), no language picker. */}
       <FormatSettings />
+      <SyncSettings />
       {!isNarrowWidth && <SidebarSettings />}
       <GuideSettings />
       {isCurrencyExperimentalEnabled && <CurrencySettings />}
@@ -218,7 +225,7 @@ export function GeneralSettings() {
           )}
           {serverURL && <SignedInDevices />}
           <AuthSettings />
-          {serverURL && fileId && (
+          {serverURL && !isShared && fileId && (
             <ApiKeys key={`${serverURL}:${fileId}`} fileId={fileId} />
           )}
         </SettingsGroup>

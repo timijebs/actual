@@ -3,14 +3,14 @@ import { useEffect, useState } from 'react';
 import { send } from '@actual-app/core/platform/client/connection';
 import type { BankSyncProviderStatus } from '@actual-app/core/types/models';
 
-import { useSyncServerStatus } from './useSyncServerStatus';
+import { useOwnServerStatus } from './useOwnServerStatus';
 
 export function usePluggyAiStatus() {
   const [pluggyAiStatus, setPluggyAiStatus] = useState<BankSyncProviderStatus>(
     {},
   );
   const [isLoading, setIsLoading] = useState(false);
-  const status = useSyncServerStatus();
+  const status = useOwnServerStatus();
 
   useEffect(() => {
     async function fetch() {

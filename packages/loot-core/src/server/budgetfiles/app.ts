@@ -75,7 +75,7 @@ import { fillDemoBudget } from './guapwise-demo';
 import { applyStarterSetup } from './guapwise-starter';
 import type { StarterSetup } from './guapwise-starter';
 
-const DEMO_BUDGET_ID = '_demo-budget';
+export const DEMO_BUDGET_ID = '_demo-budget';
 const TEST_BUDGET_ID = '_test-budget';
 
 export type BudgetFileHandlers = {
@@ -137,7 +137,7 @@ async function handleUniqueBudgetName({ name }: { name: string }) {
   return uniqueBudgetName(name);
 }
 
-async function getBudgets() {
+export async function getBudgets() {
   const paths = await fs.listDir(fs.getDocumentDir());
   const budgets: (Budget | null)[] = await Promise.all(
     paths.map(async name => {
@@ -292,7 +292,7 @@ async function downloadBudget({
 }
 
 // open and sync, but don't close
-async function syncBudget() {
+export async function syncBudget() {
   setSyncingMode('enabled');
   const result = await initialFullSync();
 
@@ -308,7 +308,7 @@ let loading: {
   result: ReturnType<typeof loadBudgetOnce>;
 } | null = null;
 
-async function loadBudget({ id }: { id: Budget['id'] }) {
+export async function loadBudget({ id }: { id: Budget['id'] }) {
   if (loading?.id === id) {
     return loading.result;
   }
@@ -360,7 +360,7 @@ async function createDemoBudget({
   });
 }
 
-async function closeBudget() {
+export async function closeBudget() {
   // An open GuapWise forecast is thrown away first, so the real budget
   // is the one that closes
   await discardForecastIfActive();
@@ -405,7 +405,7 @@ async function unloadBudget() {
   return 'ok';
 }
 
-async function deleteBudget({
+export async function deleteBudget({
   id,
   cloudFileId,
 }: {
@@ -798,11 +798,10 @@ async function _loadBudget(id: Budget['id']): Promise<{
     return { error: 'opening-budget', budgetName };
   }
 
-  // Older versions didn't tag the file with the current user, so do
-  // so now
-  if (!prefs.getPrefs().userId) {
-    const userId = await asyncStorage.getItem('user-token');
-    await prefs.savePrefs({ userId });
+  // GuapWise: older versions kept this device's sign-in with the budget, so
+  // it travelled along in every exported copy
+  if (prefs.getPrefs().userId) {
+    await prefs.savePrefs({ userId: undefined });
   }
 
   try {

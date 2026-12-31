@@ -61,6 +61,7 @@ export const GUIDE_LEVELS = [
       'forecast',
       'insights',
       'privacy-phone',
+      'laptop-and-phone',
       'own-server',
       'bank-link-ends',
     ],

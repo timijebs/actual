@@ -29,6 +29,8 @@ import {
   startsInDemo,
 } from '#components/guapwise/demo';
 import { GuapwiseThemeStyle } from '#components/guapwise/GuapwiseThemeStyle';
+import { rememberInviteFromAddress } from '#components/guapwise/sync/invite';
+import { newHomeFor } from '#components/guapwise/sync/sharedServer';
 import { handleGlobalEvents } from '#global-events';
 import { useIsTestEnv } from '#hooks/useIsTestEnv';
 import { useMetadataPref } from '#hooks/useMetadataPref';
@@ -81,7 +83,9 @@ function AppInner() {
       return;
     }
     isInitialized.current = true;
+    const addressAtStart = window.location.href;
     rememberCountryFromAddress();
+    rememberInviteFromAddress();
     const isDemoAskedFor = startsInDemo();
 
     const maybeUpdate = async <T,>(cb?: () => T): Promise<T | void> => {
@@ -114,6 +118,18 @@ function AppInner() {
         }),
       );
       await dispatch(loadGlobalPrefs());
+
+      // At the old address there is nothing for someone new: on to the new one
+      const newHome =
+        isDemoAskedFor || !(await send('get-budgets')).length
+          ? await newHomeFor(addressAtStart)
+          : null;
+      if (newHome) {
+        window.location.replace(newHome);
+        // Until the browser is there, the loading screen stays
+        await new Promise(resolve => setTimeout(resolve, 10_000));
+        return;
+      }
 
       if (isDemoAskedFor) {
         await dispatch(createBudget({ demoMode: true })).unwrap();

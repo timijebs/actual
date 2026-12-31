@@ -792,19 +792,15 @@ export function PrivacyPhone() {
           </Trans>
         </P>
       </OnPhone>
-      <More title={<Trans>The same budget on two devices?</Trans>}>
-        <P>
-          <Trans>
-            That needs{' '}
-            <GuideLink to="own-server">your own GuapWise server</GuideLink>.
-            Without one, each device keeps its own.
-          </Trans>
-        </P>
-      </More>
+      <P>
+        <GuideLink to="laptop-and-phone">
+          <Trans>The same budget on two devices?</Trans>
+        </GuideLink>
+      </P>
       <More title={<Trans>I lost a phone or a laptop</Trans>}>
         <P>
           <Trans>
-            With your own server: on another device, open{' '}
+            If it was signed in: on another device, open{' '}
             <strong>Settings</strong>, <strong>General</strong>,{' '}
             <strong>Signed-in devices</strong> and sign the lost one out. What
             was already on it stays on it, so a screen lock matters too.

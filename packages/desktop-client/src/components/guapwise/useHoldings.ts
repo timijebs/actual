@@ -22,8 +22,8 @@ import type {
 import type { AccountEntity } from '@actual-app/core/types/models';
 
 import { sync } from '#app/appSlice';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 import { useSheetValue } from '#hooks/useSheetValue';
-import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 import { useDispatch, useSelector } from '#redux';
 import { accountBalance } from '#spreadsheet/bindings';
 
@@ -123,7 +123,7 @@ const RETURN_MIN_AGE_MS = 5 * MINUTE_MS;
  */
 export function useMarketKeeper() {
   const dispatch = useDispatch();
-  const isOnline = useSyncServerStatus() === 'online';
+  const isOnline = useOwnServerStatus() === 'online';
   const synced = useSelector(state => state.prefs.synced) as SyncedPrefs;
   // An emptied setting stays in, so removing the last holding (or undoing
   // the first one) takes that day's Market change back out.

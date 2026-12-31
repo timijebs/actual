@@ -26,6 +26,7 @@ import { InstallBanner } from '#components/guapwise/InstallBanner';
 import { spentText } from '#components/guapwise/PlanTable';
 import { matchesFilter, splitEmoji } from '#components/guapwise/planUtils';
 import type { PlanFilter } from '#components/guapwise/planUtils';
+import { AddressBanner } from '#components/guapwise/sync/AddressBanner';
 import { gw, noticesClass } from '#components/guapwise/tokens';
 import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
@@ -429,6 +430,7 @@ function Notices() {
           />
         </PhoneCard>
       )}
+      <AddressBanner compact />
       <BankLinkBanner />
       <ImportCheckCard />
       <FirstMonthCard />

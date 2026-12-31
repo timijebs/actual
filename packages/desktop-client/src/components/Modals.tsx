@@ -17,6 +17,7 @@ import {
 } from '#components/guapwise/phone/CategorySheet';
 import { MonthSheet } from '#components/guapwise/phone/MonthSheet';
 import { MoveSheet } from '#components/guapwise/phone/MoveSheet';
+import { SyncModal } from '#components/guapwise/sync/SyncModal';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useModalState } from '#hooks/useModalState';
 import { SheetNameProvider } from '#hooks/useSheetName';
@@ -510,6 +511,8 @@ export function Modals() {
           return <ImportYNAB4Modal key={key} />;
         case 'import-ynab5':
           return <ImportYNAB5Modal key={key} />;
+        case 'guapwise-sync':
+          return <SyncModal key={key} {...modal.options} />;
         case 'import-token':
           return <ImportFromToken key={key} />;
         case 'import-actual':

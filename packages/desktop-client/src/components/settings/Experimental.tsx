@@ -12,9 +12,9 @@ import { Permissions } from '#auth/types';
 import { Checkbox } from '#components/forms';
 import { useLoginMethod, useMultiuserEnabled } from '#components/ServerContext';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 import { useServerPref } from '#hooks/useServerPref';
 import { useSyncedPref } from '#hooks/useSyncedPref';
-import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 
 import { FeatureControl } from './FeatureControl';
 import { SettingsGroup } from './SettingsGroup';
@@ -115,7 +115,7 @@ function ServerFeatureToggle({
 }: ServerFeatureToggleProps) {
   const [enabled, setEnabled] = useServerPref(prefName);
 
-  const syncServerStatus = useSyncServerStatus();
+  const syncServerStatus = useOwnServerStatus();
   const isUsingServer = syncServerStatus !== 'no-server';
   const isServerOffline = syncServerStatus === 'offline';
   const { hasPermission } = useAuth();

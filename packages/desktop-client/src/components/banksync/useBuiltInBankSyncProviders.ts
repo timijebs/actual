@@ -15,9 +15,9 @@ import { useAkahuStatus } from '#hooks/useAkahuStatus';
 import { useCurrentAccess } from '#hooks/useCurrentAccess';
 import { useEnableBankingStatus } from '#hooks/useEnableBankingStatus';
 import { useGoCardlessStatus } from '#hooks/useGoCardlessStatus';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 import { usePluggyAiStatus } from '#hooks/usePluggyAiStatus';
 import { useSimpleFinStatus } from '#hooks/useSimpleFinStatus';
-import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 import { pushModal } from '#modals/modalsSlice';
 import { addNotification } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
@@ -108,7 +108,7 @@ export function useBuiltInBankSyncProviders({
 }: UseBuiltInBankSyncProvidersOptions = {}) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
-  const syncServerStatus = useSyncServerStatus();
+  const syncServerStatus = useOwnServerStatus();
   const { cloudFileId, isAdmin, isFileOwner } = useCurrentAccess();
   const canConfigureProviders = isAdmin;
 

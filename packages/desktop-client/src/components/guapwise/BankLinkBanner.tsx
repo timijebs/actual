@@ -4,7 +4,7 @@ import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { css } from '@emotion/css';
 
 import { useLocalPref } from '#hooks/useLocalPref';
-import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
+import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 
 import { gw } from './tokens';
 import { useBankAlerts, useBankText, useReconnectBank } from './useBankStatus';
@@ -33,7 +33,7 @@ export function BankLinkBanner() {
   const alerts = useBankAlerts();
   const bankText = useBankText();
   const reconnect = useReconnectBank();
-  const serverStatus = useSyncServerStatus();
+  const serverStatus = useOwnServerStatus();
   const [hiddenUntil, setHiddenUntil] = useLocalPref(
     'guapwise.bankBannerHiddenUntil',
   );

@@ -135,14 +135,14 @@ export function useStuck(): StuckInfo[] {
     {
       problem: t('My phone and my computer show different things'),
       answer: t(
-        'Without your own GuapWise server each device keeps its own budget. With one, check that both are signed in to it.',
+        'Each device keeps its own budget until both are signed in to the same place. Check that both are, and that both are online.',
       ),
-      guides: ['own-server', 'privacy-phone'],
+      guides: ['laptop-and-phone', 'privacy-phone'],
     },
     {
       problem: t('I lost a phone or laptop with my budget on it'),
       answer: t(
-        'With your own server: on another device, open Settings, General, find Signed-in devices and sign the lost one out.',
+        'If it was signed in: on another device, open Settings, General, find Signed-in devices and sign the lost one out.',
       ),
       guides: ['privacy-phone'],
     },

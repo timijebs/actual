@@ -13,6 +13,7 @@ vi.mock('#hooks/useSyncServerStatus', () => ({
 vi.mock('#components/ServerContext', () => ({
   useMultiuserEnabled: vi.fn(),
   useLoginMethod: vi.fn(),
+  useIsSharedServer: () => false,
 }));
 
 describe('AuthSettings', () => {

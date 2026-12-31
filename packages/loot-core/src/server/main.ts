@@ -37,6 +37,7 @@ import { app as reportsApp } from './reports/app';
 import { app as rulesApp } from './rules/app';
 import { app as schedulesApp } from './schedules/app';
 import { getServer, setServer } from './server-config';
+import { app as sharedSyncApp } from './shared-sync/app';
 import { app as spreadsheetApp } from './spreadsheet/app';
 import { app as storageApp } from './storage/app';
 import { fullSync, setSyncingMode } from './sync';
@@ -103,6 +104,7 @@ handlers['get-server-url'] = async function () {
 };
 
 handlers['set-server-url'] = async function ({ url, validate = true }) {
+  let shared = false;
   if (url == null) {
     await asyncStorage.removeItem('user-token');
   } else {
@@ -116,12 +118,14 @@ handlers['set-server-url'] = async function ({ url, validate = true }) {
       if ('error' in result) {
         return { error: result.error };
       }
+      shared = Boolean('shared' in result && result.shared);
     }
   }
 
   await asyncStorage.setItem('server-url', url);
+  await asyncStorage.setItem('is-shared-server', shared);
   await asyncStorage.setItem('did-bootstrap', true);
-  setServer(url);
+  setServer(url, { shared });
   return {};
 };
 
@@ -158,6 +162,7 @@ app.combine(
   spreadsheetApp,
   syncApp,
   budgetFilesApp,
+  sharedSyncApp,
   encryptionApp,
   tagsApp,
   storageApp,
@@ -268,7 +273,9 @@ export async function initApp(
   if (!url) {
     await asyncStorage.removeItem('user-token');
   }
-  setServer(url);
+  setServer(url, {
+    shared: Boolean(await asyncStorage.getItem('is-shared-server')),
+  });
 
   connection.init(socketName, app.handlers);
 

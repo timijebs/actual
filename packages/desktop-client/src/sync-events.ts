@@ -58,6 +58,50 @@ const syncNotifications: Partial<
   }),
 };
 
+/** GuapWise: signed in to the server everybody shares. */
+function isOnSharedServer(store: AppStore) {
+  return store.getState().user.data?.loginMethod === 'email';
+}
+
+/** GuapWise: the open budget is only here, or was deleted elsewhere. */
+function notSharedYet(store: AppStore): Notification {
+  const wasShared = Boolean(store.getState().prefs.local?.cloudFileId);
+  return {
+    id: 'register-file',
+    type: 'warning',
+    sticky: true,
+    title: wasShared
+      ? t('This budget was deleted on another device')
+      : t('This budget is only on this device'),
+    message: wasShared
+      ? t('It is still on this one.')
+      : t('Your other devices do not have it yet.'),
+    button: {
+      title: t('Put it on all my devices'),
+      action: async () => {
+        const { problem } = await send('guapwise/sync-share-budget');
+        void store.dispatch(loadPrefs());
+        if (!problem) return;
+        store.dispatch(
+          addNotification({
+            notification: {
+              type: 'error',
+              message:
+                problem === 'too-many-budgets'
+                  ? t('You can keep 20 budgets here. Delete one first.')
+                  : problem === 'storage-full'
+                    ? t(
+                        'There is no room left for your budgets. Delete one you no longer use.',
+                      )
+                    : t('That did not work. Try again in a moment.'),
+            },
+          }),
+        );
+      },
+    },
+  };
+}
+
 export function listenForSyncEvent(store: AppStore, queryClient: QueryClient) {
   // TODO: Should this run on mobile too?
   const unlistenUnauthorized = listen('sync-event', async ({ type }) => {
@@ -298,6 +342,10 @@ export function listenForSyncEvent(store: AppStore, queryClient: QueryClient) {
           break;
 
         case 'file-not-found':
+          if (isOnSharedServer(store)) {
+            notif = notSharedYet(store);
+            break;
+          }
           notif = {
             title: t('This file is not a cloud file'),
             message:
@@ -428,6 +476,17 @@ export function listenForSyncEvent(store: AppStore, queryClient: QueryClient) {
               },
             };
           }
+          break;
+        case 'storage-full':
+          notif = {
+            title: t('Your devices are no longer in step'),
+            message: t(
+              'There is no room left for your budgets. Your changes are safe on this device. Delete a budget you no longer use.',
+            ),
+            type: 'warning',
+            sticky: true,
+            id: 'storage-full',
+          };
           break;
         case 'invalid-schema':
           console.trace('invalid-schema', event.meta);

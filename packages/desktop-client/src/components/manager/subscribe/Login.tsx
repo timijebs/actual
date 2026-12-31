@@ -20,9 +20,12 @@ import * as Platform from '@actual-app/core/shared/platform';
 import type { OpenIdConfig } from '@actual-app/core/types/models';
 
 import { Link } from '#components/common/Link';
+import { EmailSignIn } from '#components/guapwise/sync/EmailSignIn';
+import { useSharedSync } from '#components/guapwise/sync/useSharedSync';
 import {
   useAvailableLoginMethods,
   useLoginMethod,
+  useServerURL,
 } from '#components/ServerContext';
 import { useNavigate } from '#hooks/useNavigate';
 import { useDispatch } from '#redux';
@@ -313,6 +316,29 @@ function HeaderLogin({ error }) {
   );
 }
 
+/** GuapWise: signing in again to the server everybody shares. */
+function SharedLogin() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const serverURL = useServerURL();
+  const { refresh, stop } = useSharedSync();
+
+  return (
+    <View style={{ width: 360, maxWidth: '100%', gap: 16 }}>
+      <Title text={t('Sign in to GuapWise')} />
+      {serverURL && <EmailSignIn url={serverURL} onSignedIn={refresh} />}
+      <Button
+        variant="bare"
+        onPress={() => {
+          void stop().then(() => navigate('/'));
+        }}
+      >
+        <Trans>Use this device without signing in</Trans>
+      </Button>
+    </View>
+  );
+}
+
 export function Login() {
   const { t } = useTranslation();
   const { isNarrowWidth } = useResponsive();
@@ -372,6 +398,10 @@ export function Login() {
 
   if (!checked) {
     return null;
+  }
+
+  if (method === 'email') {
+    return <SharedLogin />;
   }
 
   return (

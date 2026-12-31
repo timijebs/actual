@@ -6,7 +6,7 @@ import { createApp } from '#server/app';
 import { isForecastActive } from '#server/forecast/guapwise-forecast';
 import { runMutator } from '#server/mutators';
 import * as prefs from '#server/prefs';
-import { getServer } from '#server/server-config';
+import { getOwnServer } from '#server/server-config';
 import { fullSync } from '#server/sync';
 import { withUndo } from '#server/undo';
 import type {
@@ -56,7 +56,7 @@ app.method('guapwise/ai-changes', listChanges);
 app.method('guapwise/ai-undo-change', undoChange);
 
 function serverUrl(): string | null {
-  return getServer()?.BASE_SERVER.replace(/\/$/, '') ?? null;
+  return getOwnServer()?.BASE_SERVER.replace(/\/$/, '') ?? null;
 }
 
 type Reply<T> = { problem: AiProblem } | { data: T };

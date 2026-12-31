@@ -7,7 +7,7 @@ import * as db from '#server/db';
 import { isForecastActive } from '#server/forecast/guapwise-forecast';
 import { post } from '#server/post';
 import { getPrefs } from '#server/prefs';
-import { getServer } from '#server/server-config';
+import { getOwnServer } from '#server/server-config';
 import type { BankAccessEvent } from '#types/server-events';
 
 const TIMEOUT_MS = 40_000;
@@ -23,7 +23,7 @@ export function askingBudget(): { budgetId?: string; localBudgetId?: string } {
 
 async function release(externalId: string, isReplaced: boolean) {
   const token = await asyncStorage.getItem('user-token');
-  const server = getServer();
+  const server = getOwnServer();
   const budget = askingBudget();
   if (!token || !server || !budget.budgetId) return null;
 

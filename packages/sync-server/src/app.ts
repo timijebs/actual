@@ -25,11 +25,57 @@ import * as secretApp from './app-secrets';
 import * as simpleFinApp from './app-simplefin/app-simplefin';
 import * as syncApp from './app-sync';
 import { config } from './load-config';
+import * as sharedAccountApp from './shared-server/app-shared-account';
+import { isSharedServer } from './shared-server/config';
+import { tidyUp } from './shared-server/user-data';
 import { listen } from './util/server-listen';
 
 const debugSensitive = createDebug('actual-sensitive:server');
 
+/** Paths that only exist on someone's own server. */
+const OWN_SERVER_ONLY = [
+  '/admin',
+  '/ai',
+  '/akahu',
+  '/api-keys',
+  '/cors-proxy',
+  '/enablebanking',
+  '/gocardless',
+  '/import-proxy',
+  '/mcp',
+  '/metrics',
+  '/openid',
+  '/pluggyai',
+  '/prices',
+  '/secret',
+  '/simplefin',
+  '/.well-known',
+];
+
 const app = express();
+
+function mountOwnServerApps() {
+  app.use('/account', accountApp.handlers);
+  app.use('/api-keys', apiKeysApp.handlers);
+  app.use('/devices', devicesApp.handlers);
+  app.use('/gocardless', goCardlessApp.handlers);
+  app.use('/simplefin', simpleFinApp.handlers);
+  app.use('/pluggyai', pluggai.handlers);
+  app.use('/akahu', akahuApp.handlers);
+  app.use('/enablebanking', enableBankingApp.handlers);
+  app.use('/prices', pricesApp.handlers);
+  app.use('/import-proxy', importProxyApp.handlers);
+  app.use('/secret', secretApp.handlers);
+
+  if (config.get('corsProxy.enabled')) {
+    app.use('/cors-proxy', corsApp.handlers);
+  }
+
+  app.use('/admin', adminApp.handlers);
+  app.use('/openid', openidApp.handlers);
+
+  connectAi(app);
+}
 
 process.on('unhandledRejection', reason => {
   console.log('Unhandled rejection');
@@ -37,7 +83,8 @@ process.on('unhandledRejection', reason => {
 });
 
 app.disable('x-powered-by');
-app.use(cors());
+const isShared = isSharedServer();
+app.use(cors(isShared ? { maxAge: 24 * 60 * 60 } : undefined));
 app.set('trust proxy', config.get('trustedProxies'));
 if (process.env.NODE_ENV !== 'development') {
   app.use(
@@ -57,43 +104,44 @@ if (process.env.NODE_ENV !== 'development') {
   );
 }
 
-app.use(express.json({ limit: `${config.get('upload.fileSizeLimitMB')}mb` }));
-
+// GuapWise: on a shared server, large requests are only read once it is known
+// who sends them (app-sync does that itself)
 app.use(
-  express.raw({
-    type: 'application/actual-sync',
-    limit: `${config.get('upload.fileSizeSyncLimitMB')}mb`,
+  express.json({
+    limit: isShared ? '100kb' : `${config.get('upload.fileSizeLimitMB')}mb`,
   }),
 );
 
-app.use(
-  express.raw({
-    type: 'application/encrypted-file',
-    limit: `${config.get('upload.syncEncryptedFileSizeLimitMB')}mb`,
-  }),
-);
+if (!isShared) {
+  app.use(
+    express.raw({
+      type: 'application/actual-sync',
+      limit: `${config.get('upload.fileSizeSyncLimitMB')}mb`,
+    }),
+  );
 
-app.use('/sync', syncApp.handlers);
-app.use('/account', accountApp.handlers);
-app.use('/api-keys', apiKeysApp.handlers);
-app.use('/devices', devicesApp.handlers);
-app.use('/gocardless', goCardlessApp.handlers);
-app.use('/simplefin', simpleFinApp.handlers);
-app.use('/pluggyai', pluggai.handlers);
-app.use('/akahu', akahuApp.handlers);
-app.use('/enablebanking', enableBankingApp.handlers);
-app.use('/prices', pricesApp.handlers);
-app.use('/import-proxy', importProxyApp.handlers);
-app.use('/secret', secretApp.handlers);
-
-if (config.get('corsProxy.enabled')) {
-  app.use('/cors-proxy', corsApp.handlers);
+  app.use(
+    express.raw({
+      type: 'application/encrypted-file',
+      limit: `${config.get('upload.syncEncryptedFileSizeLimitMB')}mb`,
+    }),
+  );
 }
 
-app.use('/admin', adminApp.handlers);
-app.use('/openid', openidApp.handlers);
+app.use('/sync', syncApp.handlers);
 
-connectAi(app);
+// GuapWise: a shared server has budgets, sign-ins and devices, and nothing
+// else. Everything with a setting, key or right that counts for the whole
+// server stays off: bank links, AI, prices, API keys, admins, OpenID.
+if (isShared) {
+  app.use('/account', sharedAccountApp.handlers);
+  app.use('/devices', devicesApp.handlers);
+  app.use(OWN_SERVER_ONLY, (_req, res) => {
+    res.status(404).send({ status: 'error', reason: 'not-on-shared-server' });
+  });
+} else {
+  mountOwnServerApps();
+}
 
 app.get('/mode', (req, res) => {
   res.send(config.get('mode'));
@@ -243,6 +291,9 @@ export async function run() {
   const portVal = config.get('port');
   const port = typeof portVal === 'string' ? parseInt(portVal) : portVal;
   const hostname = config.get('hostname');
+  if (isShared) {
+    await tidyUp();
+  }
   const openIdConfig = config?.getProperties()?.openId;
   if (
     openIdConfig?.discoveryURL ||
