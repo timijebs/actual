@@ -222,7 +222,10 @@ export function ForecastSwitch({
         placement="bottom"
         width={300}
       >
-        <form onSubmit={event => void leave(true, event)}>
+        <form
+          data-guide="forecast-leave"
+          onSubmit={event => void leave(true, event)}
+        >
           <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
             <Trans>Keep this forecast?</Trans>
           </div>

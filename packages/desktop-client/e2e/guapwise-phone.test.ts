@@ -117,7 +117,7 @@ test('a demo link opens again when it is refreshed too early', async ({
   browser,
 }) => {
   ({ page, problems } = await openApp(browser, 'phone'));
-  const demo = page.getByText('A made-up budget.');
+  const demo = page.getByText('This budget is made up');
   // Refreshed before anything is there, it is still Nigeria's demo
   await page.goto('/?country=ng&demo', { waitUntil: 'commit' });
   await page.reload();

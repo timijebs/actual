@@ -40,17 +40,18 @@ export async function openBudget(browser: Browser, size: keyof typeof SIZES) {
   // The app compares its own numbers with the ones in the file
   const check = page.getByRole('region', { name: 'Import check' });
   await expect(check).toContainText('everything matches', { timeout: 30_000 });
-  // Right after an import the budget still settles, which can bring it back
+  // Right after an import the budget still settles, which can bring it back.
+  // One notice shows at a time, so the first month waits until it is gone
+  const firstMonth = page.getByRole('region', { name: 'Guided first month' });
   await expect(async () => {
     if (await check.isVisible()) {
       await check.getByRole('button', { name: 'Got it' }).click();
     }
     await expect(check).toBeHidden({ timeout: 1000 });
+    await firstMonth
+      .getByRole('button', { name: 'Not now' })
+      .click({ timeout: 5000 });
   }).toPass();
-  await page
-    .getByRole('region', { name: 'Guided first month' })
-    .getByRole('button', { name: 'Not now' })
-    .click();
   return app;
 }
 
@@ -96,9 +97,17 @@ const SCREENS: [path: string, says: string | RegExp][] = [
 ];
 
 /** Goes through the screens with the demo budget: none may be broken. */
+/** Closes the welcome of the demo, which opens with it. */
+export async function lookAround(page: Page) {
+  await page
+    .getByRole('button', { name: 'Let me look around' })
+    .click({ timeout: 30_000 });
+}
+
 export async function openEveryScreen(page: Page) {
   await page.getByRole('button', { name: 'Try the demo' }).click();
   await page.waitForURL('**/budget', { timeout: 30_000 });
+  await lookAround(page);
   for (const [path, says] of SCREENS) {
     await page.evaluate(to => window.__navigate?.(to), path);
     await expect(

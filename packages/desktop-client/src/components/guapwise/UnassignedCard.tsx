@@ -253,43 +253,45 @@ function AssignButton({
         width={320}
         style={{ padding: 14 }}
       >
-        <div
-          role="tablist"
-          data-guide="assign-ways"
-          aria-label={t('How to assign')}
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            margin: '-14px -14px 14px',
-            borderBottom: `1px solid ${gw.line}`,
-          }}
-        >
-          <AssignTab isActive={tab === 'auto'} onPress={() => setTab('auto')}>
-            <BoltIcon />
-            <Trans>Quick fill</Trans>
-          </AssignTab>
-          <AssignTab
-            isActive={tab === 'manual'}
-            onPress={() => setTab('manual')}
+        <div data-guide="assign-pop-up">
+          <div
+            role="tablist"
+            data-guide="assign-ways"
+            aria-label={t('How to assign')}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              margin: '-14px -14px 14px',
+              borderBottom: `1px solid ${gw.line}`,
+            }}
           >
-            <Trans>By hand</Trans>
-          </AssignTab>
+            <AssignTab isActive={tab === 'auto'} onPress={() => setTab('auto')}>
+              <BoltIcon />
+              <Trans>Quick fill</Trans>
+            </AssignTab>
+            <AssignTab
+              isActive={tab === 'manual'}
+              onPress={() => setTab('manual')}
+            >
+              <Trans>By hand</Trans>
+            </AssignTab>
+          </div>
+          {tab === 'auto' ? (
+            <AutoAssignList
+              month={month}
+              preview={preview}
+              selected={[]}
+              onDone={() => setIsOpen(false)}
+            />
+          ) : (
+            <ManualAssign
+              month={month}
+              toBudget={toBudget}
+              defaultCategoryId={selectedCategoryId}
+              onDone={() => setIsOpen(false)}
+            />
+          )}
         </div>
-        {tab === 'auto' ? (
-          <AutoAssignList
-            month={month}
-            preview={preview}
-            selected={[]}
-            onDone={() => setIsOpen(false)}
-          />
-        ) : (
-          <ManualAssign
-            month={month}
-            toBudget={toBudget}
-            defaultCategoryId={selectedCategoryId}
-            onDone={() => setIsOpen(false)}
-          />
-        )}
       </GwPopover>
     </>
   );

@@ -19,7 +19,7 @@ import { prewarmMonth } from '#components/budget/util';
 import { BackupBanner } from '#components/guapwise/BackupBanner';
 import { BankLinkBanner } from '#components/guapwise/BankLinkBanner';
 import { categoryHint, hintColours } from '#components/guapwise/categoryHint';
-import { DemoNote } from '#components/guapwise/DemoNote';
+import { DemoCard } from '#components/guapwise/guides/DemoTour';
 import { FirstMonthCard } from '#components/guapwise/guides/FirstMonthCard';
 import { ImportCheckCard } from '#components/guapwise/ImportCheckCard';
 import { InstallBanner } from '#components/guapwise/InstallBanner';
@@ -414,7 +414,7 @@ function Notices() {
   const count = useSheetValue(uncategorizedCount()) ?? 0;
   return (
     <div className={noticesClass}>
-      <DemoNote compact />
+      <DemoCard />
       {count > 0 && (
         <PhoneCard>
           <LinkRow

@@ -60,6 +60,7 @@ import {
   resetForecastStore,
   useForecast,
 } from './guapwise/forecast/forecastStore';
+import { restartDemoTour } from './guapwise/guides/demoTourStore';
 import { ManagementApp } from './manager/ManagementApp';
 import { Modals } from './Modals';
 import { SidebarProvider } from './sidebar/SidebarProvider';
@@ -206,6 +207,8 @@ function AppInner() {
       rememberDemo(budgetId === DEMO_BUDGET_ID);
     }
   }, [budgetId, forecast.active]);
+  // Each demo is a new budget, so its guide starts again too
+  useEffect(() => restartDemoTour(), [budgetId]);
   // Closing the budget ends its forecast, and with it the forecast colours
   useEffect(() => {
     if (!budgetId) {

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import type { DemoStepId } from './demoTour';
 import type { GuideId } from './guideIds';
 
 /**
@@ -68,6 +69,15 @@ export const GUIDE_TARGETS = {
   payees: '[data-guide="payees"]',
   'merge-payees': '[data-guide="merge-payees"]',
   'duplicate-payees': '[data-guide="duplicate-payees"]',
+  'assign-pop-up': '[data-guide="assign-pop-up"]',
+  'quick-add-form': '[data-guide="quick-add-form"]',
+  'forecast-on': '[data-guide="forecast"][aria-checked="true"]',
+  'forecast-leave': '[data-guide="forecast-leave"]',
+  // Two categories every demo has
+  'demo-rainy-days': '[data-guide="available"][aria-label*="Rainy days"]',
+  'demo-eating-out': '[data-guide="available"][aria-label*="Eating out"]',
+  'phone-demo-eating-out':
+    '[data-guide="category-name"][aria-label*="Eating out"]',
 } as const;
 
 export type GuideTarget = keyof typeof GUIDE_TARGETS;
@@ -99,7 +109,7 @@ export type ShowMeStep = {
   missing?: string;
 };
 
-export type ShowMeId = GuideId | 'tour';
+export type ShowMeId = GuideId | 'tour' | `demo-${DemoStepId}`;
 
 type ShowMeScripts = Partial<Record<ShowMeId, ShowMeStep[]>>;
 
@@ -295,6 +305,56 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
       insights: [insightsTabs],
       'buffer-days': [bufferTab],
       forecast: [outlookTab],
+      'demo-place': [
+        {
+          go: '/budget',
+          target: 'demo-rainy-days',
+          text: t(
+            'Tap the amount beside Rainy days. Then tap All that is left, and Save.',
+          ),
+          isClick: true,
+        },
+      ],
+      'demo-buy': [
+        {
+          go: '/budget',
+          target: 'quick-add',
+          text: t(
+            'Tap +. Type an amount, tap a shop and save. Its category is filled in for you.',
+          ),
+          isClick: true,
+        },
+      ],
+      'demo-move': [
+        {
+          go: '/budget',
+          target: 'phone-demo-eating-out',
+          text: t('Fewer dinners out this month? Tap Eating out.'),
+          isClick: true,
+          opens: 'phone-move',
+        },
+        {
+          target: 'phone-move',
+          text: t('Tap here, then tap where the money should go instead.'),
+          isClick: true,
+        },
+      ],
+      'demo-ahead': [
+        {
+          ...outlookTab,
+          text: t(
+            'What you will have in the coming weeks. Below it, a calendar shows every bill and what is left each evening.',
+          ),
+        },
+      ],
+      'demo-insights': [
+        {
+          ...insightsTabs,
+          text: t(
+            'Each tab answers one question. This one shows where your money went.',
+          ),
+        },
+      ],
     };
   }
 
@@ -709,6 +769,71 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         go: '/settings/ai',
         target: 'connect-ai',
         text: t('Everything about your own AI is on this page.'),
+      },
+    ],
+    'demo-place': [
+      { ...unassigned, ...assign, go: '/budget', opens: 'assign-pop-up' },
+      {
+        target: 'assign-pop-up',
+        text: t(
+          'Quick fill tops up what is short. Or press By hand, choose Rainy days and give it everything.',
+        ),
+      },
+    ],
+    'demo-buy': [
+      {
+        target: 'quick-add',
+        text: t('Click the gold button. It works from any screen.'),
+        isClick: true,
+        opens: 'quick-add-form',
+      },
+      {
+        target: 'quick-add-form',
+        text: t(
+          'Type an amount, pick a shop and save. Its category is filled in for you.',
+        ),
+      },
+    ],
+    'demo-move': [
+      {
+        go: '/budget',
+        target: 'demo-eating-out',
+        text: t('Fewer dinners out this month? Click this amount.'),
+        isClick: true,
+        opens: 'move-form',
+      },
+      {
+        target: 'move-form',
+        text: t('Say how much and where it goes instead, then press OK.'),
+      },
+    ],
+    'demo-ahead': [
+      {
+        go: '/budget',
+        target: 'forecast',
+        text: t('Switch on Forecast and watch the colours.'),
+        isClick: true,
+        opens: 'forecast-on',
+      },
+      {
+        target: 'forecast-on',
+        text: t(
+          'Blue means you are in a copy. Add pay you expect, plan next month, try anything. Then switch it off.',
+        ),
+        isClick: true,
+        opens: 'forecast-leave',
+      },
+      {
+        target: 'forecast-leave',
+        text: t('Keep the forecast for later, or throw it away.'),
+      },
+    ],
+    'demo-insights': [
+      {
+        ...insightsTabs,
+        text: t(
+          'Each tab answers one question. This one shows where your money went.',
+        ),
       },
     ],
   };
