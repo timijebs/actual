@@ -58,9 +58,8 @@ export function ExportBudget() {
       description={
         <>
           <Trans>
-            Save your whole budget as a zip file, as a backup or to move it to
-            another device. To bring it back, close the open budget, click
-            "Import file", then choose "GuapWise backup".
+            Your whole budget in one zip file, as a backup or for another
+            device. To open it again: Import file, then GuapWise backup.
           </Trans>
           {encryptKeyId ? (
             <>

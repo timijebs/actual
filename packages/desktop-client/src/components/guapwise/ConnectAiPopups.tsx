@@ -89,8 +89,8 @@ function HiddenForm({
       </h3>
       <p style={hintStyle}>
         <Trans>
-          Your AI won't see their balance or transactions, and can't change
-          them. Your category totals still include them.
+          Your AI can't see or change what is in them. Your category totals
+          still include them.
         </Trans>
       </p>
       <div

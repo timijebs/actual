@@ -449,34 +449,31 @@ function PayInNForm({
         <p style={{ margin: '4px 0 0', fontSize: 13, color: gw.muted }}>
           {isConversion ? (
             <Trans>
-              This plan's payments already go to{' '}
-              {{ account: convertedInto?.name ?? '' }}, where the debt is
-              recorded. They stay as they are and become the first instalments,
-              and only what's left is scheduled. Nothing new is added to your
-              budget or your debt.
+              The payments already made to{' '}
+              {{ account: convertedInto?.name ?? '' }} become the first
+              instalments. Only what's left is scheduled. Nothing is added to
+              your budget or debt.
             </Trans>
           ) : allPaid.length > 1 && canFind ? (
             <Trans>
-              GuapWise found this plan's other payments. They become the first
-              instalments. Each instalment comes out of your budget when you pay
-              it, and what's left shows as debt on your Pay later account.
+              GuapWise found this plan's other payments. Your budget counts each
+              instalment when you pay it. What's left shows as debt on your Pay
+              later account.
             </Trans>
           ) : paidCount > 1 ? (
             <Trans count={paidCount}>
               These {{ count: paidCount }} payments become the first
-              instalments. Each instalment comes out of your budget when you pay
-              it, and what's left shows as debt on your Pay later account.
+              instalments. What's left shows as debt on your Pay later account.
             </Trans>
           ) : transaction ? (
             <Trans>
-              This payment becomes the first instalment. Each instalment comes
-              out of your budget when you pay it, and what's left shows as debt
-              on your Pay later account.
+              This payment becomes the first instalment. What's left shows as
+              debt on your Pay later account.
             </Trans>
           ) : (
             <Trans>
-              Each instalment comes out of your budget when you pay it, and
-              what's left shows as debt on your Pay later account.
+              Your budget counts each instalment when you pay it. What's left
+              shows as debt on your Pay later account.
             </Trans>
           )}
         </p>

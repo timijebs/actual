@@ -52,10 +52,7 @@ export function ImportModal() {
           />
           <View style={{ ...styles.smallText, lineHeight: 1.5 }}>
             <Text style={{ marginBottom: 15 }}>
-              <Trans>
-                Choose where your budget is now, and we'll guide you through the
-                process.
-              </Trans>
+              <Trans>Where is your budget now?</Trans>
             </Text>
 
             <Button style={itemStyle} onPress={() => onSelectType('token')}>

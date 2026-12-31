@@ -2,7 +2,9 @@ import { Trans } from 'react-i18next';
 
 import {
   GuideLink,
-  H,
+  More,
+  OnComputer,
+  OnPhone,
   P,
   Points,
   Steps,
@@ -11,38 +13,28 @@ import {
 export function Switching() {
   return (
     <>
-      <H>
-        <Trans>What stays the same</Trans>
-      </H>
       <P>
-        <Trans>
-          If your last app had you give all your money a purpose, you know the
-          idea already: categories, targets, and covering what you overspend.
-        </Trans>
+        <Trans>You know the idea already. Only some names are new here.</Trans>
       </P>
-      <H>
-        <Trans>What things are called here</Trans>
-      </H>
       <Points>
         <li>
           <Trans>
-            <strong>Unassigned:</strong> money you have not given a purpose yet.
+            <strong>Unassigned:</strong> money without a purpose yet.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Quick fill:</strong> filling many categories in one go.
+            <strong>Quick fill:</strong> fill many categories in one go.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Needs money:</strong> categories that are short of their
-            target.
+            <strong>Needs money:</strong> short of its target.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Pause:</strong> letting a target rest for a month.
+            <strong>Pause:</strong> let a target rest for a month.
           </Trans>
         </li>
         <li>
@@ -52,49 +44,48 @@ export function Switching() {
           </Trans>
         </li>
       </Points>
-      <H>
-        <Trans>What may be new</Trans>
-      </H>
-      <P>
-        <Trans>
-          <GuideLink to="pay-in-n">Paying in 3 or 4</GuideLink>,{' '}
-          <GuideLink to="refunds">refunds on the way</GuideLink>, the{' '}
-          <GuideLink to="forecast">forecast</GuideLink>,{' '}
-          <GuideLink to="currencies">accounts in other currencies</GuideLink>,
-          and <GuideLink to="connect-ai">your own AI</GuideLink>.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Bringing your budget over</Trans>
-      </H>
-      <Steps>
-        <li>
+      <More title={<Trans>How do I bring my budget over?</Trans>}>
+        <Steps>
+          <li>
+            <Trans>
+              On a new device, choose <strong>Bring my budget over</strong>.
+              Already in GuapWise? On a computer press the logo, on a phone{' '}
+              <strong>More</strong> and then <strong>Switch</strong>. Then{' '}
+              <strong>Import file</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Choose where it comes from and follow the steps. It becomes a new
+              budget, so nothing here is lost.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              A card on Budget compares the balances with your old app.
+            </Trans>
+          </li>
+        </Steps>
+      </More>
+      <More title={<Trans>What can GuapWise do that may be new?</Trans>}>
+        <P>
           <Trans>
-            Press the logo at the top of the sidebar (
-            <strong>Switch file</strong>
-            ), then <strong>Import file</strong>. On a new device, choose{' '}
-            <strong>Bring my budget over</strong> on the first screen.
+            <GuideLink to="pay-in-n">Paying in 3 or 4</GuideLink>,{' '}
+            <GuideLink to="refunds">refunds on the way</GuideLink>, the{' '}
+            <GuideLink to="forecast">forecast</GuideLink>,{' '}
+            <GuideLink to="currencies">other currencies</GuideLink> and{' '}
+            <GuideLink to="connect-ai">your own AI</GuideLink>.
           </Trans>
-        </li>
-        <li>
+        </P>
+      </More>
+      <More title={<Trans>When can I drop the old app?</Trans>}>
+        <P>
           <Trans>
-            Choose where it comes from and follow the steps. It becomes a new
-            budget, so what you already have here is safe.
+            Keep it beside GuapWise for a few weeks. You will trust the numbers
+            sooner.
           </Trans>
-        </li>
-        <li>
-          <Trans>
-            A card on Budget then compares the balances with your old app, so
-            you can see that everything came across.
-          </Trans>
-        </li>
-      </Steps>
-      <P>
-        <Trans>
-          Keep the old app next to GuapWise for a few weeks. You will trust the
-          numbers sooner.
-        </Trans>
-      </P>
+        </P>
+      </More>
     </>
   );
 }
@@ -102,60 +93,75 @@ export function Switching() {
 export function FixingMistakes() {
   return (
     <>
-      <P>
-        <Trans>You cannot break anything here that you cannot repair.</Trans>
-      </P>
+      <OnComputer>
+        <P>
+          <Trans>
+            You cannot break anything here. <strong>Undo</strong> takes back
+            your last changes, one by one.
+          </Trans>
+        </P>
+      </OnComputer>
+      <OnPhone>
+        <P>
+          <Trans>
+            You cannot break anything here. Whatever went wrong, you can put it
+            right.
+          </Trans>
+        </P>
+      </OnPhone>
       <Points>
         <li>
           <Trans>
-            <strong>Undo</strong> takes back your last changes one by one, on
-            Budget and in every account. On a keyboard: Ctrl or Cmd and Z.
+            <strong>Wrong category?</strong> Open the payment and choose
+            another.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Deleted something?</strong> Undo first.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Wrong category?</strong> Click it and choose another one.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Balance is wrong?</strong> Open the account and press{' '}
-            <strong>Reconcile</strong>. Type what your bank says and GuapWise
-            shows the difference (
-            <GuideLink to="reconcile">how to find it</GuideLink>).
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Same payment twice?</strong> Select both, press{' '}
-            <strong>More</strong> and choose <strong>Merge</strong>, or delete
-            one.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Bank linked to the wrong account?</strong> Open the
-            account&apos;s menu (three dots) and choose{' '}
-            <strong>Unlink account</strong>. You can also remove the
-            transactions the link brought in.
+            <strong>Balance is wrong?</strong>{' '}
+            <GuideLink to="reconcile">Reconcile</GuideLink> shows the
+            difference.
           </Trans>
         </li>
       </Points>
-      <H>
-        <Trans>Starting again</Trans>
-      </H>
-      <P>
-        <Trans>
-          Sometimes a clean start is easier. Press the logo at the top of the
-          sidebar, then <strong>Create new file</strong>. Your old budget stays
-          in the list, so you can always go back to it.
-        </Trans>
-      </P>
+      <OnComputer>
+        <Points>
+          <li>
+            <Trans>
+              <strong>Same payment twice?</strong> Select both, press{' '}
+              <strong>More</strong> and choose <strong>Merge</strong>.
+            </Trans>
+          </li>
+        </Points>
+      </OnComputer>
+      <OnPhone>
+        <Points>
+          <li>
+            <Trans>
+              <strong>Same payment twice?</strong> Press and hold one, tap the
+              other, then the three dots and <strong>Merge</strong>.
+            </Trans>
+          </li>
+        </Points>
+      </OnPhone>
+      <More title={<Trans>The bank is linked to the wrong account</Trans>}>
+        <P>
+          <Trans>
+            On a computer, open the account&apos;s menu (three dots) and choose{' '}
+            <strong>Unlink account</strong>. You can also remove the payments
+            the link brought in.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>I want to start again</Trans>}>
+        <P>
+          <Trans>
+            On a computer press the logo at the top of the sidebar, on a phone{' '}
+            <strong>More</strong> and then <strong>Switch</strong>. Then choose{' '}
+            <strong>Create new file</strong>. Your old budget stays in the list.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -165,99 +171,93 @@ export function BackupsGuide() {
     <>
       <P>
         <Trans>
-          Without your own GuapWise server, your budget lives in this browser on
-          this device. That is private and fast, but if the laptop is lost, or
-          the browser&apos;s data is cleared, the budget goes with it. A copy
-          somewhere else fixes that, and takes a minute to set up.
+          Without your own server, your budget lives only in this browser. A
+          copy somewhere else keeps it safe.
         </Trans>
       </P>
-      <H>
-        <Trans>The easy way: a backup folder</Trans>
-      </H>
-      <Steps>
-        <li>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              Make a new, empty folder, ideally in OneDrive, iCloud Drive or
+              Google Drive.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Open <strong>Settings</strong>, <strong>General</strong>. Under{' '}
+              <strong>Backup folder</strong> press{' '}
+              <strong>Choose folder</strong>.
+            </Trans>
+          </li>
+        </Steps>
+        <P>
           <Trans>
-            Make a new, empty folder, ideally inside one that your cloud drive
-            keeps safe (OneDrive, iCloud Drive, Google Drive, Dropbox).
+            GuapWise saves a copy there about once a day while it is open, and
+            keeps the latest 14.
           </Trans>
-        </li>
-        <li>
+        </P>
+      </OnComputer>
+      <OnPhone>
+        <Steps>
+          <li>
+            <Trans>
+              Tap <strong>More</strong>, <strong>Settings</strong>,{' '}
+              <strong>General</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Tap <strong>Export data</strong> and keep the file somewhere safe.
+            </Trans>
+          </li>
+        </Steps>
+        <P>
+          <Trans>A note on Budget reminds you about once a week.</Trans>
+        </P>
+      </OnPhone>
+      <More title={<Trans>Which browsers can use a folder?</Trans>}>
+        <P>
           <Trans>
-            Open <strong>Settings</strong>, <strong>General</strong>, and under{' '}
-            <strong>Backup folder</strong> press <strong>Choose folder</strong>.
+            Chrome and Edge on a computer. Firefox, Safari and phones cannot.
+            There, press <strong>Export data</strong> when the reminder shows.
           </Trans>
-        </li>
-        <li>
+        </P>
+      </More>
+      <More title={<Trans>How do I get a copy back?</Trans>}>
+        <Steps>
+          <li>
+            <Trans>
+              On a computer press the logo at the top of the sidebar, on a phone{' '}
+              <strong>More</strong> and then <strong>Switch</strong>. Then{' '}
+              <strong>Import file</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Choose <strong>GuapWise backup</strong> and pick the zip file. It
+              comes back as a new budget, so nothing is overwritten.
+            </Trans>
+          </li>
+        </Steps>
+      </More>
+      <More title={<Trans>Are the copies protected?</Trans>}>
+        <P>
           <Trans>
-            That is all. About once a day, while GuapWise is open, it saves a
-            copy there and keeps the latest 14.
+            Not by a password. Keep them where only you can reach them. The
+            browser may also ask you now and then to <strong>Allow</strong> the
+            folder again: a note on Budget says so.
           </Trans>
-        </li>
-      </Steps>
-      <Points>
-        <li>
+        </P>
+      </More>
+      <More title={<Trans>I have my own server</Trans>}>
+        <P>
           <Trans>
-            This works in <strong>Chrome</strong>, <strong>Edge</strong> and
-            other browsers built on them, on a computer. Firefox, Safari and
-            phones cannot write to a folder.
+            Then the budget is not only on your device. Keep a copy anyway,
+            unless you know the server is backed up too.
           </Trans>
-        </li>
-        <li>
-          <Trans>
-            A copy is only made while GuapWise is open. If you have not opened
-            it for a week, you have a week-old copy.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Now and then the browser asks for a tap before it lets GuapWise
-            write to the folder again. A small note on Budget has an{' '}
-            <strong>Allow</strong> button.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            The copies are not protected by a password. Keep the folder
-            somewhere only you can reach.
-          </Trans>
-        </li>
-      </Points>
-      <H>
-        <Trans>Other browsers, and phones</Trans>
-      </H>
-      <P>
-        <Trans>
-          Press <strong>Export data</strong> under <strong>Settings</strong>,{' '}
-          <strong>General</strong>, and keep the file somewhere safe. About once
-          a week, a note on Budget reminds you to do it again.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Getting a copy back</Trans>
-      </H>
-      <Steps>
-        <li>
-          <Trans>
-            Press the logo at the top of the sidebar (
-            <strong>Switch file</strong>
-            ), then <strong>Import file</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Choose <strong>GuapWise backup</strong> and pick the zip file. It
-            comes back as a new budget, so nothing you have now is overwritten.
-          </Trans>
-        </li>
-      </Steps>
-      <P>
-        <Trans>
-          If your budget lives on your{' '}
-          <GuideLink to="own-server">own GuapWise server</GuideLink>, the budget
-          is not only on your device. Keep a copy anyway, unless you know the
-          server is backed up too.
-        </Trans>
-      </P>
+        </P>
+      </More>
     </>
   );
 }
@@ -267,51 +267,46 @@ export function ConnectAiGuide() {
     <>
       <P>
         <Trans>
-          If you use Claude or ChatGPT, you can let it see your budget. Ask it
-          where your money went, or show it a photo of a receipt and say: add
-          this and split it into groceries and household.
+          Let your own Claude or ChatGPT see your budget. Ask where your money
+          went, or send a photo of a receipt and say: add this.
         </Trans>
       </P>
+      <Steps>
+        <li>
+          <Trans>
+            Open <strong>Settings</strong>, <strong>Connect your AI</strong>.
+          </Trans>
+        </li>
+        <li>
+          <Trans>
+            Choose <strong>Only look</strong>, or{' '}
+            <strong>Look and change</strong>.
+          </Trans>
+        </li>
+      </Steps>
       <P>
         <Trans>
-          Set it up under <strong>Settings</strong>,{' '}
-          <strong>Connect your AI</strong>. It needs your{' '}
-          <GuideLink to="own-server">own GuapWise server</GuideLink>.
+          It needs{' '}
+          <GuideLink to="own-server">your own GuapWise server</GuideLink>.
         </Trans>
       </P>
-      <H>
-        <Trans>You stay in charge</Trans>
-      </H>
-      <Points>
-        <li>
+      <More title={<Trans>Who stays in charge?</Trans>}>
+        <P>
           <Trans>
-            It is off until you connect it, and it is your own AI account, with
-            its own rules about your data.
+            You do. It is off until you connect it, and you can hide accounts
+            from it. Every change is listed under{' '}
+            <strong>Changes made by AI</strong> with its own Undo.
           </Trans>
-        </li>
-        <li>
+        </P>
+      </More>
+      <More title={<Trans>Can I trust it?</Trans>}>
+        <P>
           <Trans>
-            You choose whether it may <strong>only look</strong> or{' '}
-            <strong>look and change</strong>. You can hide accounts from it.
+            An AI can be wrong. Check what it added, as you would check a
+            friend&apos;s sums.
           </Trans>
-        </li>
-        <li>
-          <Trans>
-            If it may change things, it does so straight away. Every change is
-            listed under <strong>Changes made by AI</strong>, each with its own
-            Undo.
-          </Trans>
-        </li>
-        <li>
-          <Trans>You can disconnect it at any moment.</Trans>
-        </li>
-      </Points>
-      <P>
-        <Trans>
-          An AI can be wrong. Check what it added, just as you would check a
-          friend&apos;s sums.
-        </Trans>
-      </P>
+        </P>
+      </More>
     </>
   );
 }

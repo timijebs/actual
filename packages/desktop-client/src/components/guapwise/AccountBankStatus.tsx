@@ -62,7 +62,7 @@ export function AccountBankStatus({ account }: { account: AccountEntity }) {
           title={
             Math.abs(gap) >= 1
               ? t(
-                  'Your bank said {{bank}} at the last sync; GuapWise has {{gap}} more. A payment entered by hand twice, a pending payment, or a transfer added on both sides can cause this. Some banks count an overdraft allowance in.',
+                  'Your bank said {{bank}} at the last sync. GuapWise has {{gap}} more. Usual causes: a payment entered twice, one still pending, or an overdraft your bank counts in.',
                   {
                     bank: format(bankBalance, 'financial'),
                     gap: format(gap, 'financial'),

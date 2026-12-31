@@ -2,7 +2,8 @@ import { Trans } from 'react-i18next';
 
 import {
   GuideLink,
-  H,
+  More,
+  OnComputer,
   OnPhone,
   P,
   Points,
@@ -14,86 +15,91 @@ export function FirstAccount() {
     <>
       <P>
         <Trans>
-          An account in GuapWise mirrors a real place where your money lives.
-          Start with the one you use every day.
+          Start with the account you use every day. Have today&apos;s balance
+          from your bank ready.
         </Trans>
       </P>
-      <P>
-        <Trans>
-          <strong>Before you start:</strong> open your banking app and look at
-          today&apos;s balance.
-        </Trans>
-      </P>
-      <Steps>
-        <li>
-          <Trans>
-            In the sidebar press <strong>Add account</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            If GuapWise asks how, choose <strong>Create a local account</strong>{' '}
-            to type the balance yourself, or <strong>Link a bank</strong> to let
-            your bank send the transactions (
-            <GuideLink to="bring-transactions">how that works</GuideLink>).
-            Without your own GuapWise server you go straight to the next step.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Give it a name you will recognise, such as Main account, and choose
-            its <strong>type</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Type today&apos;s <strong>balance</strong> exactly as your bank
-            shows it. If you owe money on it, use a minus sign.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Press <strong>Create</strong>.
-          </Trans>
-        </li>
-      </Steps>
-      <H>
-        <Trans>Which type?</Trans>
-      </H>
-      <P>
-        <Trans>
-          Money you live from is a budget account: current account, savings,
-          cash, credit card. Loans, investments and property go under the loan
-          and tracking types. Take a second for this one, because an account
-          cannot change sides later (
-          <GuideLink to="accounts">why there are two sides</GuideLink>).
-        </Trans>
-      </P>
-      <H>
-        <Trans>Add them all</Trans>
-      </H>
-      <P>
-        <Trans>
-          Savings, cash, everything you have. A budget is most useful when it
-          sees all your money.
-        </Trans>
-      </P>
-      <H>
-        <Trans>The balance does not match my bank</Trans>
-      </H>
-      <P>
-        <Trans>
-          Open the account, press <strong>Reconcile</strong> at the top, and
-          type the balance your bank shows. GuapWise tells you the difference
-          and helps you find it (
-          <GuideLink to="reconcile">how to do that</GuideLink>).
-        </Trans>
-      </P>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              In the sidebar press <strong>Add account</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Give it a name and choose its <strong>type</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Type the <strong>balance</strong> your bank shows. You owe money
+              on it? Use a minus sign.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Press <strong>Create</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
       <OnPhone>
-        <Trans>
-          Tap <strong>Accounts</strong> in the bottom bar, then + at the top.
-        </Trans>
+        <Steps>
+          <li>
+            <Trans>
+              Tap <strong>Accounts</strong>, then + at the top.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Give it a name and choose its <strong>type</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Type the <strong>balance</strong> your bank shows. You owe money
+              on it? Use a minus sign.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Tap <strong>Create</strong>.
+            </Trans>
+          </li>
+        </Steps>
       </OnPhone>
+      <P>
+        <Trans>Then add the others: savings, cash, everything you have.</Trans>
+      </P>
+      <More title={<Trans>It asks how I want to add it</Trans>}>
+        <P>
+          <Trans>
+            <strong>Create a local account</strong> means you type the balance
+            yourself. <strong>Link a bank</strong> lets your bank send the
+            payments (
+            <GuideLink to="bring-transactions">how that works</GuideLink>).
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>Which type?</Trans>}>
+        <P>
+          <Trans>
+            Money you live from is a budget account: current account, savings,
+            cash, credit card. Loans, investments and property are loan or
+            tracking accounts. An account cannot change sides later (
+            <GuideLink to="accounts">why</GuideLink>).
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>The balance does not match my bank</Trans>}>
+        <P>
+          <Trans>
+            Use <strong>Reconcile</strong>. It shows the difference and helps
+            you find it (<GuideLink to="reconcile">how</GuideLink>).
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -102,106 +108,96 @@ export function BringTransactions() {
   return (
     <>
       <P>
-        <Trans>
-          Transactions are the separate payments in and out. There are three
-          ways to get them into GuapWise. You can mix them.
-        </Trans>
+        <Trans>Three ways to get your payments in. You can mix them.</Trans>
       </P>
-      <Points>
-        <li>
+      <OnComputer>
+        <Points>
+          <li>
+            <Trans>
+              <strong>Link a bank:</strong> new payments arrive by themselves.
+              Needs <GuideLink to="own-server">your own server</GuideLink>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Import a file</strong> from your bank&apos;s website (
+              <GuideLink to="import-file">how</GuideLink>).
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Type them in:</strong> open the account and press{' '}
+              <strong>Add transaction</strong>.
+            </Trans>
+          </li>
+        </Points>
+      </OnComputer>
+      <OnPhone>
+        <Points>
+          <li>
+            <Trans>
+              <strong>Link a bank:</strong> new payments arrive by themselves.
+              Needs <GuideLink to="own-server">your own server</GuideLink>, and
+              is easiest on a computer.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Import a file</strong> from your bank&apos;s website (
+              <GuideLink to="import-file">how</GuideLink>).
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Type them in:</strong> tap the gold +.
+            </Trans>
+          </li>
+        </Points>
+      </OnPhone>
+      <More title={<Trans>How do I link a bank?</Trans>}>
+        <Steps>
+          <li>
+            <Trans>
+              On a computer, press <strong>Add account</strong>, then{' '}
+              <strong>Link a bank</strong>. Already have the account? Open it
+              and press <strong>Link bank</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>Choose your country and your bank.</Trans>
+          </li>
+          <li>
+            <Trans>
+              Sign in on your bank&apos;s own page and approve, within an hour.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Choose which account each one belongs to and press{' '}
+              <strong>Link and sync</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </More>
+      <More title={<Trans>Is that safe?</Trans>}>
+        <P>
           <Trans>
-            <strong>Link a bank.</strong> The easiest. New payments arrive by
-            themselves. It needs your own GuapWise server.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Import a file.</strong> Download a statement from your
-            bank&apos;s website (CSV, QIF, OFX or QFX), open the account and
-            press <strong>Import</strong> (
-            <GuideLink to="import-file">step by step</GuideLink>).
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Type them in.</strong> Fine for cash, or if you like to stay
-            close to your spending. Open the account and press{' '}
-            <strong>Add transaction</strong>.
-          </Trans>
-        </li>
-      </Points>
-      <H>
-        <Trans>Older payments, and your balance</Trans>
-      </H>
-      <P>
-        <Trans>
-          The balance you typed already holds everything up to that day. So type
-          in only what you pay from now on. Bringing in older payments with a
-          file? Leave the box about keeping your balance ticked, and nothing
-          counts twice.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Linking a bank</Trans>
-      </H>
-      <Steps>
-        <li>
-          <Trans>
-            Press <strong>Add account</strong>, then{' '}
-            <strong>Link a bank</strong>. For an account you already have, open
-            it and press <strong>Link bank</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Choose your country and your bank. Not in the list? Use a file
-            instead.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Your bank&apos;s own page opens. Sign in there and approve, within
-            an hour. GuapWise never sees your password.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Back in GuapWise, choose which account each one belongs to and press{' '}
-            <strong>Link and sync</strong>.
-          </Trans>
-        </li>
-      </Steps>
-      <H>
-        <Trans>Good to know</Trans>
-      </H>
-      <Points>
-        <li>
-          <Trans>
-            GuapWise can only read. It cannot move money or pay anything from
-            your bank.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Your bank gives permission for a limited time, often 90 to 180 days.
-            GuapWise warns you before it ends (
+            GuapWise can only read. It cannot move money, and it never sees your
+            bank password. The permission runs out after a while, often 90 to
+            180 days, and GuapWise warns you (
             <GuideLink to="bank-link-ends">what to do then</GuideLink>).
           </Trans>
-        </li>
-        <li>
+        </P>
+      </More>
+      <More title={<Trans>Older payments, and my balance</Trans>}>
+        <P>
           <Trans>
-            A bank can be a day behind, and a payment that is still pending can
-            change a little later on. Both are normal.
+            The balance you typed already holds everything up to that day. So
+            type only what you pay from now on. For an older file, leave the box
+            about keeping your balance ticked.
           </Trans>
-        </li>
-      </Points>
-      <OnPhone>
-        <Trans>
-          To import a file, open the account, tap its name at the top and choose{' '}
-          <strong>Import a bank file</strong>. To type a payment, tap the gold +
-          in the bottom bar. Linking a bank is easiest on a computer.
-        </Trans>
-      </OnPhone>
+        </P>
+      </More>
     </>
   );
 }
@@ -211,73 +207,78 @@ export function SortTransactions() {
     <>
       <P>
         <Trans>
-          Give each payment a category, so GuapWise knows what it was for. That
-          is how your spending shows up against your plan.
+          Give each payment a category, and your spending shows up against your
+          plan.
         </Trans>
       </P>
-      <Steps>
-        <li>
-          <Trans>Open an account from the sidebar.</Trans>
-        </li>
-        <li>
-          <Trans>
-            Click a transaction to select it, then click its{' '}
-            <strong>Category</strong>. A list opens.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Pick the category, or type a few letters to find it. Missing one?
-            Choose <strong>New category</strong> at the top of the list.
-          </Trans>
-        </li>
-      </Steps>
-      <H>
-        <Trans>Faster ways</Trans>
-      </H>
-      <Points>
-        <li>
-          <Trans>
-            <strong>Many at once:</strong> click one transaction, hold{' '}
-            <strong>Shift</strong> and click another. Everything between them is
-            selected. Then press <strong>Categorize</strong> in the bar at the
-            bottom.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>It learns.</strong> Sort a shop the same way a few times,
-            and GuapWise fills in that category by itself from then on. You can
-            also <GuideLink to="rules">make a rule</GuideLink> for it.
-          </Trans>
-        </li>
-      </Points>
-      <H>
-        <Trans>Money that is not spending</Trans>
-      </H>
-      <Points>
-        <li>
-          <Trans>
-            <strong>Pay and other money in:</strong> choose{' '}
-            <strong>Inflow</strong>, at the top of the list. It becomes
-            Unassigned, waiting for a purpose.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Money moved between your own accounts:</strong> that is a{' '}
-            <GuideLink to="transfers">transfer</GuideLink>, not spending.
-          </Trans>
-        </li>
-      </Points>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>Open an account and click a payment.</Trans>
+          </li>
+          <li>
+            <Trans>
+              Click its <strong>Category</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>Pick one, or type a few letters to find it.</Trans>
+          </li>
+        </Steps>
+      </OnComputer>
+      <OnPhone>
+        <Steps>
+          <li>
+            <Trans>Open an account and tap a payment.</Trans>
+          </li>
+          <li>
+            <Trans>
+              Tap <strong>Category</strong> and pick one.
+            </Trans>
+          </li>
+          <li>
+            <Trans>Save.</Trans>
+          </li>
+        </Steps>
+      </OnPhone>
       <P>
         <Trans>
-          Do not try to sort your whole life. The last month or two is plenty.
+          GuapWise learns. Sort a shop the same way a few times, and it does it
+          for you.
         </Trans>
       </P>
-      <OnPhone>
-        <Trans>Open the account, tap the transaction, then tap Category.</Trans>
-      </OnPhone>
+      <More title={<Trans>Many at once</Trans>}>
+        <OnComputer>
+          <P>
+            <Trans>
+              Click one, hold <strong>Shift</strong> and click another. Then
+              press <strong>Categorize</strong> in the bar at the bottom.
+            </Trans>
+          </P>
+        </OnComputer>
+        <OnPhone>
+          <P>
+            <Trans>
+              Press and hold one payment, tap the others, then tap the pencil
+              and choose <strong>Category</strong>.
+            </Trans>
+          </P>
+        </OnPhone>
+      </More>
+      <More title={<Trans>My pay, or money I moved</Trans>}>
+        <P>
+          <Trans>
+            Pay and other money in is income: it goes to Unassigned. Money
+            between your own accounts is a{' '}
+            <GuideLink to="transfers">transfer</GuideLink>, not spending.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>How far back should I go?</Trans>}>
+        <P>
+          <Trans>The last month or two is plenty.</Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -287,76 +288,85 @@ export function FirstBudget() {
     <>
       <P>
         <Trans>
-          This is where it comes together. You have accounts, categories and
-          money. Now you decide what the money is for.
+          Now you decide what your money is for. <strong>Unassigned</strong> is
+          what you have to give out.
         </Trans>
       </P>
-      <Steps>
-        <li>
-          <Trans>
-            Open <strong>Budget</strong> and look at <strong>Unassigned</strong>
-            , on the right. That is what you have to hand out.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Think of what must be paid before your next pay day: rent, bills,
-            food. Those come first.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Click the <strong>Assigned</strong> amount of a category, type a
-            number and press Enter. Watch Unassigned go down.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Give what is left to saving, to rare costs or to fun, until the box
-            says <strong>Everything is assigned</strong>.
-          </Trans>
-        </li>
-      </Steps>
-      <H>
-        <Trans>The three columns</Trans>
-      </H>
-      <Points>
-        <li>
-          <Trans>
-            <strong>Assigned:</strong> what you gave the category this month.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Spent:</strong> what went out of it, or back in, this month.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Available:</strong> what it holds right now. Look at this
-            one before you buy something.
-          </Trans>
-        </li>
-      </Points>
-      <H>
-        <Trans>Next month goes faster</Trans>
-      </H>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              Start with what is due before your next pay: rent, bills, food.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Click the <strong>Assigned</strong> amount of a category, type a
+              number, press Enter.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Give the rest to savings, rare costs or fun, until Unassigned is
+              0.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
+      <OnPhone>
+        <Steps>
+          <li>
+            <Trans>
+              Start with what is due before your next pay: rent, bills, food.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Tap the amount beside a category and type what it gets.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Give the rest to savings, rare costs or fun, until Unassigned is
+              0.
+            </Trans>
+          </li>
+        </Steps>
+      </OnPhone>
       <P>
         <Trans>
-          Press <strong>Assign</strong>, then <strong>Quick fill</strong>, and
-          choose <strong>Same as last month</strong> or{' '}
-          <strong>Usual spending</strong>. If you set{' '}
-          <GuideLink to="targets">targets</GuideLink>,{' '}
-          <strong>Fund targets</strong> gives each category what it needs. You
-          can undo all of it.
+          <strong>Too much at once?</strong> Do bills and food today. The rest
+          can wait a week.
         </Trans>
       </P>
-      <P>
-        <Trans>
-          <strong>If it feels like a lot,</strong> start with bills and food
-          only. The rest can wait a week.
-        </Trans>
-      </P>
+      <More title={<Trans>What do the numbers mean?</Trans>}>
+        <Points>
+          <li>
+            <Trans>
+              <strong>Assigned:</strong> what you gave the category this month.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Spent:</strong> what went out of it.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Available:</strong> what it holds now. Look here before
+              you buy something.
+            </Trans>
+          </li>
+        </Points>
+      </More>
+      <More title={<Trans>Is it this much work every month?</Trans>}>
+        <P>
+          <Trans>
+            No. Next month, <strong>Quick fill</strong> can copy last month or
+            your usual spending in one go.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -366,70 +376,79 @@ export function ScheduledBills() {
     <>
       <P>
         <Trans>
-          A <strong>scheduled transaction</strong> is a payment you know is
-          coming: rent on the 1st, a subscription every month, your pay.
+          Tell GuapWise once about rent, subscriptions and your pay. You then
+          see what is coming.
         </Trans>
       </P>
-      <P>
-        <Trans>
-          Once GuapWise knows about it, you see it as upcoming in the account
-          and on its category, so you know which money is already spoken for.
-        </Trans>
-      </P>
-      <Steps>
-        <li>
-          <Trans>
-            Open the account it is paid from and press{' '}
-            <strong>Add transaction</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Click the <strong>Date</strong> and choose the day it is next due.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Under the calendar, set <strong>Repeat</strong>: every week, every
-            month, every year, or a rhythm of your own.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Fill in who it goes to, the category and the amount, then{' '}
-            <strong>Save</strong>.
-          </Trans>
-        </li>
-      </Steps>
-      <P>
-        <Trans>
-          It now sits under <strong>Scheduled transactions</strong> at the top
-          of the account.
-        </Trans>
-      </P>
-      <H>
-        <Trans>When the day comes</Trans>
-      </H>
-      <Points>
-        <li>
-          <Trans>
-            If your bank is linked, GuapWise matches the real payment to the
-            scheduled one, so it is not counted twice.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Click a scheduled transaction to <strong>Enter now</strong>,{' '}
-            <strong>Skip next</strong>, change it or delete it.
-          </Trans>
-        </li>
-      </Points>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              Open the account it is paid from and press{' '}
+              <strong>Add transaction</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Click the <strong>Date</strong>, pick the next one, and set{' '}
+              <strong>Repeat</strong> below the calendar.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Fill in who, the category and the amount, then{' '}
+              <strong>Save</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
       <OnPhone>
-        <Trans>
-          Tap <strong>More</strong>, then <strong>Bills and repeats</strong>, to
-          add and see them.
-        </Trans>
+        <Steps>
+          <li>
+            <Trans>
+              Tap <strong>More</strong>, then <strong>Bills and repeats</strong>
+              , then +.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Fill in the amount, who it is paid to, the account and how often.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Tap <strong>Save</strong>.
+            </Trans>
+          </li>
+        </Steps>
       </OnPhone>
+      <More title={<Trans>What happens on the day?</Trans>}>
+        <P>
+          <Trans>
+            With a linked bank, GuapWise matches the real payment to the bill,
+            so nothing counts twice.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>How do I change or skip one?</Trans>}>
+        <OnComputer>
+          <P>
+            <Trans>
+              In the account, click it under{' '}
+              <strong>Scheduled transactions</strong>:{' '}
+              <strong>Enter now</strong>, <strong>Skip next</strong>, change or
+              delete.
+            </Trans>
+          </P>
+        </OnComputer>
+        <OnPhone>
+          <P>
+            <Trans>
+              Tap it under <strong>Bills and repeats</strong> to change it.
+            </Trans>
+          </P>
+        </OnPhone>
+      </More>
     </>
   );
 }
@@ -439,53 +458,49 @@ export function WeeklyFive() {
     <>
       <P>
         <Trans>
-          A budget works best as a small habit, not a long session. Once a week,
-          take five minutes.
+          A budget works best as a small habit. Once a week, five minutes:
         </Trans>
       </P>
       <Steps>
         <li>
           <Trans>
-            <strong>Bring in</strong> new transactions: sync, import a file or
-            type them.
+            <strong>Bring in</strong> new payments.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Sort</strong> anything without a category.
+            <strong>Sort</strong> what has no category.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Look for red</strong> on Budget and{' '}
-            <GuideLink to="overspending">cover it</GuideLink>.
+            <strong>Cover</strong> what is{' '}
+            <GuideLink to="overspending">red</GuideLink>.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Check Unassigned.</strong> If new money came in, give it a
-            purpose.
+            <strong>Assign</strong> new money.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Look ahead.</strong> Is anything due this week that has no
-            money yet? The <strong>Needs money</strong> filter shows you.
+            <strong>Look ahead:</strong> the <strong>Needs money</strong> filter
+            shows what is short.
           </Trans>
         </li>
       </Steps>
       <P>
         <Trans>
-          That is all. Pick a day and tie it to something you already do, like
-          Sunday coffee.
+          <strong>Tip:</strong> tie it to something you already do, like Sunday
+          coffee.
         </Trans>
       </P>
-      <P>
-        <Trans>
-          <strong>Skipped a week, or a month?</strong> Nothing breaks. Do the
-          same five steps and carry on.
-        </Trans>
-      </P>
+      <More title={<Trans>I skipped a week, or a month</Trans>}>
+        <P>
+          <Trans>Nothing breaks. Do the same five steps and carry on.</Trans>
+        </P>
+      </More>
     </>
   );
 }

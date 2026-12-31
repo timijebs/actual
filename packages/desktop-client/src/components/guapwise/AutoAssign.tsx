@@ -185,8 +185,8 @@ export function AutoAssignList({
           }}
         >
           <Trans>
-            Nothing to fill from yet. Quick fill uses your targets and earlier
-            months. For now, type an amount in the Assigned column.
+            Nothing to fill from yet. For now, type an amount in the Assigned
+            column.
           </Trans>
         </p>
       )}

@@ -159,11 +159,11 @@ export function CreateLocalAccountModal() {
                 }}
               >
                 <Trans>
-                  Once the account is created, you can also{' '}
+                  You can{' '}
                   <GuideLink to="bring-transactions">
                     import a file from your bank
                   </GuideLink>{' '}
-                  into it.
+                  afterwards.
                 </Trans>
               </Text>
             )}

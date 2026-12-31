@@ -22,6 +22,10 @@ import {
   useAccountTypeLabels,
 } from '#components/guapwise/accountTypes';
 import type { AccountType } from '#components/guapwise/accountTypes';
+import {
+  isOpenBudget,
+  isOpenOther,
+} from '#components/guapwise/phone/accountOrder';
 import { PhoneIcon } from '#components/guapwise/phone/icons';
 import type { PhoneIconName } from '#components/guapwise/phone/icons';
 import {
@@ -59,10 +63,6 @@ import * as bindings from '#spreadsheet/bindings';
 // Virtual account id for the all-accounts transaction list (/accounts/all)
 export const ALL_ACCOUNTS_ID = 'all';
 
-const isOpenBudget = (account: AccountEntity) =>
-  !account.offbudget && !account.closed;
-const isOpenOther = (account: AccountEntity) =>
-  !!account.offbudget && !account.closed;
 const isOpen = (account: AccountEntity) => !account.closed;
 const isClosed = (account: AccountEntity) => !!account.closed;
 
@@ -355,10 +355,7 @@ function EmptyMessage({ onAddAccount }: { onAddAccount: () => void }) {
           color: gw.muted,
         }}
       >
-        <Trans>
-          Accounts hold your transactions, like everyday spending, savings,
-          credit cards, or cash. Add one to start tracking your money.
-        </Trans>
+        <Trans>Start with the one you use every day.</Trans>
       </p>
       <WideButton
         isPrimary

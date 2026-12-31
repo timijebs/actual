@@ -40,40 +40,65 @@ export function detectBrowser(userAgent: string): Browser {
   // Order matters: Edge and the iOS browsers also say "Safari" or "Chrome".
   if (/Edg(e|A|iOS)?\//i.test(userAgent)) return 'edge';
   if (/FxiOS|Firefox/i.test(userAgent)) return 'firefox';
+  // Samsung Internet says "Chrome" too, but has another menu.
+  if (/SamsungBrowser/i.test(userAgent)) return 'other';
   if (/CriOS|Chrome|Chromium/i.test(userAgent)) return 'chrome';
   if (/Safari/i.test(userAgent)) return 'safari';
   return 'other';
 }
 
+/**
+ * Safari's own version, such as 26. It is the one to trust: since version 26
+ * Safari no longer says which iOS it runs on.
+ */
+export function safariVersion(userAgent: string): number {
+  return Number(/Version\/(\d+)/.exec(userAgent)?.[1] ?? 0);
+}
+
 /** Which set of steps to show for this device and browser. */
 export type InstallRoute =
   | 'iphone-safari'
-  | 'iphone-other'
+  | 'iphone-safari-old'
+  | 'iphone-chrome'
   | 'ipad-safari'
-  | 'ipad-other'
+  | 'use-safari'
   | 'android-chrome'
-  | 'android-other'
+  | 'android-firefox'
+  | 'use-chrome'
   | 'laptop-chrome'
+  | 'laptop-edge'
   | 'mac-safari'
-  | 'laptop-firefox'
-  | 'laptop-other';
+  | 'windows-firefox'
+  | 'use-chrome-or-edge';
 
-export function installRoute(device: Device, browser: Browser): InstallRoute {
+export function installRoute(
+  device: Device,
+  browser: Browser,
+  version = Infinity,
+): InstallRoute {
   switch (device) {
     case 'iphone':
-      return browser === 'safari' ? 'iphone-safari' : 'iphone-other';
     case 'ipad':
-      return browser === 'safari' ? 'ipad-safari' : 'ipad-other';
+      if (browser === 'chrome') return 'iphone-chrome';
+      if (browser !== 'safari') return 'use-safari';
+      if (device === 'ipad') return 'ipad-safari';
+      // Version 26 moved the Share button into a menu
+      return version >= 26 ? 'iphone-safari' : 'iphone-safari-old';
     case 'android':
-      return browser === 'chrome' || browser === 'edge'
-        ? 'android-chrome'
-        : 'android-other';
+      if (browser === 'chrome') return 'android-chrome';
+      return browser === 'firefox' ? 'android-firefox' : 'use-chrome';
     default:
-      // Chrome and Edge install the same way on every laptop.
-      if (device === 'mac' && browser === 'safari') return 'mac-safari';
-      if (browser === 'chrome' || browser === 'edge') return 'laptop-chrome';
-      if (browser === 'firefox') return 'laptop-firefox';
-      return 'laptop-other';
+      if (browser === 'chrome') return 'laptop-chrome';
+      if (browser === 'edge') return 'laptop-edge';
+      // Safari 17 brought Add to Dock
+      if (device === 'mac' && browser === 'safari' && version >= 17) {
+        return 'mac-safari';
+      }
+      // Firefox 143 brought web apps, on Windows only
+      if (device === 'windows' && browser === 'firefox') {
+        return 'windows-firefox';
+      }
+      return 'use-chrome-or-edge';
   }
 }
 

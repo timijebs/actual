@@ -3,165 +3,388 @@ import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
-import { Text } from '@actual-app/components/text';
-import { View } from '@actual-app/components/view';
+import { css } from '@emotion/css';
 
-import { SettingsGroup } from '#components/settings/SettingsGroup';
+import { useServerURL } from '#components/ServerContext';
 
-import type { InstallRoute } from './installDevice';
+import { GuapwiseLogo } from './GuapwiseLogo';
+import { GuideLink } from './guides/GuideText';
+import type { Device, InstallRoute } from './installDevice';
 import { promptInstall } from './installPrompt';
+import { PhoneIcon } from './phone/icons';
+import type { PhoneIconName } from './phone/icons';
 import { gw } from './tokens';
 import { useInstall } from './useInstall';
 
-type Steps = { title: string; steps: string[]; note?: string };
+/** One thing to press, with a picture of it. */
+type Step = { icon: PhoneIconName; text: ReactNode; hint?: ReactNode };
 
-function useSteps(): Record<InstallRoute, Steps> {
-  const { t } = useTranslation();
-  const iphoneSteps = [
-    t(
-      'Tap the Share button: the square with an arrow pointing up, at the bottom of Safari.',
-    ),
-    t('Scroll down and tap Add to Home Screen.'),
-    t('Tap Add. GuapWise now sits on your home screen. Open it from there.'),
-  ];
-  const useSafari = t(
-    'On an iPhone or iPad only Safari can add an app to the home screen. Open this same address in Safari, then follow the Safari steps.',
-  );
-  const androidSteps = [
-    t('Tap the menu button (three dots) at the top right of Chrome.'),
-    t('Tap Install app. If you only see Add to Home screen, tap that instead.'),
-    t('Confirm. GuapWise now sits with your other apps.'),
-  ];
-  const laptopSteps = [
-    t(
-      'Look at the right end of the address bar for the install icon: a small screen with a down arrow.',
-    ),
-    t('Click it, then click Install.'),
-    t(
-      'GuapWise opens in its own window and gets a shortcut you can pin to your taskbar or dock. No install icon? Open the browser menu and look for Install GuapWise (Chrome) or Apps, then Install this site as an app (Edge).',
-    ),
-  ];
+const addToHomeScreen: Step = {
+  icon: 'addBox',
+  text: (
+    <Trans>
+      Tap <strong>Add to Home Screen</strong>
+    </Trans>
+  ),
+};
 
-  return {
-    'iphone-safari': {
-      title: t('iPhone, in Safari'),
-      steps: iphoneSteps,
+const add: Step = {
+  icon: 'check',
+  text: (
+    <Trans>
+      Tap <strong>Add</strong>
+    </Trans>
+  ),
+};
+
+/** Safari shows this switch since version 26. */
+const addAsApp: Step = {
+  ...add,
+  hint: <Trans>Leave Open as Web App on.</Trans>,
+};
+
+const notInTheList = (
+  <Trans>
+    Not there? Tap <strong>View More</strong> first.
+  </Trans>
+);
+
+/**
+ * What to press, for each device and browser. Checked on 31 December 2026:
+ * iPhone on Ibk's own (Safari 26), the others in the help pages of Google,
+ * Microsoft, Mozilla and Apple.
+ */
+const STEPS: Record<InstallRoute, Step[]> = {
+  'iphone-safari': [
+    {
+      icon: 'more',
+      text: (
+        <Trans>
+          Tap the <strong>three dots</strong> beside the address
+        </Trans>
+      ),
+      hint: <Trans>You see Share there already? Go to step 2.</Trans>,
     },
-    'iphone-other': {
-      title: t('iPhone, in another browser'),
-      steps: [useSafari],
-    },
-    'ipad-safari': {
-      title: t('iPad, in Safari'),
-      steps: [
-        t('Tap the Share button, at the top right of Safari.'),
-        iphoneSteps[1],
-        iphoneSteps[2],
-      ],
-    },
-    'ipad-other': {
-      title: t('iPad, in another browser'),
-      steps: [useSafari],
-    },
-    'android-chrome': {
-      title: t('Android, in Chrome'),
-      steps: androidSteps,
-    },
-    'android-other': {
-      title: t('Android, in another browser'),
-      steps: [
-        t(
-          'Open this same address in Chrome, then follow the Chrome steps. Other Android browsers can add a shortcut, but Chrome makes it a proper app.',
-        ),
-      ],
-    },
-    'laptop-chrome': {
-      title: t('Windows, Mac or Linux, in Chrome or Edge'),
-      steps: laptopSteps,
-    },
-    'mac-safari': {
-      title: t('Mac, in Safari'),
-      steps: [
-        t('In the menu bar choose File, then Add to Dock.'),
-        t('Click Add. GuapWise now sits in your Dock.'),
-      ],
-      note: t(
-        'This needs Safari 17 or newer. Older Safari can use Chrome or Edge instead.',
+    {
+      icon: 'share',
+      text: (
+        <Trans>
+          Tap <strong>Share</strong>
+        </Trans>
       ),
     },
-    'laptop-firefox': {
-      title: t('Firefox on a laptop'),
-      steps: [
-        t(
-          'Firefox on a laptop cannot install web apps. Open this same address in Chrome or Edge to install it, or just bookmark it in Firefox.',
-        ),
-      ],
+    {
+      icon: 'down',
+      text: (
+        <Trans>
+          Tap <strong>View More</strong>
+        </Trans>
+      ),
+      hint: <Trans>The last button of the bottom row.</Trans>,
     },
-    'laptop-other': {
-      title: t('Another browser on a laptop'),
-      steps: [
-        t(
-          'Open this same address in Chrome or Edge, then follow the Chrome and Edge steps. Any browser still works without installing; installing only gives you a shortcut and a window of its own.',
-        ),
-      ],
+    addToHomeScreen,
+    addAsApp,
+  ],
+  'iphone-safari-old': [
+    {
+      icon: 'share',
+      text: (
+        <Trans>
+          Tap <strong>Share</strong>, at the bottom of Safari
+        </Trans>
+      ),
     },
-  };
-}
+    { ...addToHomeScreen, hint: <Trans>Scroll down to find it.</Trans> },
+    add,
+  ],
+  'iphone-chrome': [
+    {
+      icon: 'share',
+      text: (
+        <Trans>
+          Tap <strong>Share</strong>, to the right of the address
+        </Trans>
+      ),
+    },
+    { ...addToHomeScreen, hint: notInTheList },
+    add,
+  ],
+  'ipad-safari': [
+    {
+      icon: 'share',
+      text: (
+        <Trans>
+          Tap <strong>Share</strong>, at the top right
+        </Trans>
+      ),
+    },
+    { ...addToHomeScreen, hint: notInTheList },
+    add,
+  ],
+  'use-safari': [
+    {
+      icon: 'compass',
+      text: (
+        <Trans>
+          Open this address in <strong>Safari</strong>
+        </Trans>
+      ),
+      hint: <Trans>This page then shows what to tap.</Trans>,
+    },
+  ],
+  'android-chrome': [
+    {
+      icon: 'dots',
+      text: (
+        <Trans>
+          Tap the <strong>three dots</strong>, to the right of the address
+        </Trans>
+      ),
+    },
+    {
+      icon: 'download',
+      text: (
+        <Trans>
+          Tap <strong>Install and create shortcut</strong>
+        </Trans>
+      ),
+      hint: <Trans>Some phones say Add to Home screen.</Trans>,
+    },
+    {
+      icon: 'check',
+      text: (
+        <Trans>
+          Tap <strong>Install</strong>
+        </Trans>
+      ),
+    },
+  ],
+  'android-firefox': [
+    {
+      icon: 'dots',
+      text: (
+        <Trans>
+          Tap the <strong>three dots</strong>
+        </Trans>
+      ),
+    },
+    {
+      icon: 'download',
+      text: (
+        <Trans>
+          Tap <strong>Install</strong>
+        </Trans>
+      ),
+    },
+    {
+      icon: 'check',
+      text: (
+        <Trans>
+          Tap <strong>Add automatically</strong>
+        </Trans>
+      ),
+    },
+  ],
+  'use-chrome': [
+    {
+      icon: 'compass',
+      text: (
+        <Trans>
+          Open this address in <strong>Chrome</strong>
+        </Trans>
+      ),
+      hint: <Trans>This page then shows what to tap.</Trans>,
+    },
+  ],
+  'laptop-chrome': [
+    {
+      icon: 'dots',
+      text: (
+        <Trans>
+          Click the <strong>three dots</strong>, at the top right of Chrome
+        </Trans>
+      ),
+    },
+    {
+      icon: 'share',
+      text: (
+        <Trans>
+          Choose <strong>Cast, save, and share</strong>
+        </Trans>
+      ),
+    },
+    {
+      icon: 'download',
+      text: (
+        <Trans>
+          Choose <strong>Install page as app</strong>
+        </Trans>
+      ),
+      hint: <Trans>It may also say Install GuapWise.</Trans>,
+    },
+  ],
+  'laptop-edge': [
+    {
+      icon: 'more',
+      text: (
+        <Trans>
+          Click the <strong>three dots</strong>, at the top right of Edge
+        </Trans>
+      ),
+    },
+    {
+      icon: 'right',
+      text: (
+        <Trans>
+          Choose <strong>More tools</strong>, then <strong>Apps</strong>
+        </Trans>
+      ),
+    },
+    {
+      icon: 'download',
+      text: (
+        <Trans>
+          Choose <strong>Install this site as an app</strong>
+        </Trans>
+      ),
+    },
+  ],
+  'mac-safari': [
+    {
+      icon: 'menuBar',
+      text: (
+        <Trans>
+          In the menu bar, click <strong>File</strong>
+        </Trans>
+      ),
+    },
+    {
+      icon: 'addBox',
+      text: (
+        <Trans>
+          Choose <strong>Add to Dock</strong>
+        </Trans>
+      ),
+    },
+    {
+      icon: 'check',
+      text: (
+        <Trans>
+          Click <strong>Add</strong>
+        </Trans>
+      ),
+    },
+  ],
+  'windows-firefox': [
+    {
+      icon: 'download',
+      text: (
+        <Trans>
+          Click the <strong>web apps button</strong> in the address bar
+        </Trans>
+      ),
+      hint: <Trans>Not there? Update Firefox, or use Chrome or Edge.</Trans>,
+    },
+    {
+      icon: 'check',
+      text: (
+        <Trans>
+          Click <strong>Yes</strong> to keep it on your taskbar
+        </Trans>
+      ),
+    },
+  ],
+  'use-chrome-or-edge': [
+    {
+      icon: 'compass',
+      text: (
+        <Trans>
+          Open this address in <strong>Chrome</strong> or <strong>Edge</strong>
+        </Trans>
+      ),
+      hint: <Trans>This browser can't install GuapWise.</Trans>,
+    },
+  ],
+};
 
-const ORDER: InstallRoute[] = [
-  'iphone-safari',
-  'android-chrome',
-  'laptop-chrome',
-  'mac-safari',
-  'ipad-safari',
-];
+const cardClass = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 18,
+  padding: 20,
+  borderRadius: 22,
+  background: gw.surface,
+  color: gw.text,
+  fontFamily: gw.font,
+  fontSize: 15,
+  lineHeight: 1.45,
+});
 
-function StepList({ steps }: { steps: Steps }) {
+function StepRow({ number, step }: { number: number; step: Step }) {
   return (
-    <View style={{ gap: 6 }}>
-      <ol style={{ margin: 0, paddingLeft: 22, lineHeight: 1.6 }}>
-        {steps.steps.map(step => (
-          <li key={step} style={{ marginBottom: 4 }}>
-            {step}
-          </li>
-        ))}
-      </ol>
-      {steps.note && <Text style={{ color: gw.muted }}>{steps.note}</Text>}
-    </View>
+    <li style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+      <span
+        aria-hidden="true"
+        style={{
+          width: 12,
+          flexShrink: 0,
+          color: gw.muted,
+          fontWeight: 600,
+          textAlign: 'center',
+        }}
+      >
+        {number}
+      </span>
+      <span
+        style={{
+          display: 'grid',
+          placeItems: 'center',
+          width: 44,
+          height: 44,
+          flexShrink: 0,
+          borderRadius: 14,
+          background: gw.tile,
+          color: gw.gold,
+        }}
+      >
+        <PhoneIcon name={step.icon} size={22} />
+      </span>
+      <span style={{ minWidth: 0 }}>
+        {step.text}
+        {step.hint && (
+          <span style={{ display: 'block', color: gw.muted, fontSize: 13.5 }}>
+            {step.hint}
+          </span>
+        )}
+      </span>
+    </li>
   );
 }
 
-function Card({ children }: { children: ReactNode }) {
-  return (
-    <View
-      style={{
-        padding: 16,
-        gap: 12,
-        borderRadius: 20,
-        background: gw.surface,
-        color: gw.text,
-        lineHeight: 1.5,
-      }}
-    >
-      {children}
-    </View>
-  );
+function useTitle(device: Device) {
+  const { t } = useTranslation();
+  switch (device) {
+    case 'iphone':
+      return t('Put GuapWise on your iPhone');
+    case 'ipad':
+      return t('Put GuapWise on your iPad');
+    case 'android':
+      return t('Put GuapWise on your phone');
+    default:
+      return t('Put GuapWise on your computer');
+  }
 }
 
-/** Settings page: how to put GuapWise on a phone or a laptop. */
+/**
+ * Settings page: how to put GuapWise on the device it is open on. Only that
+ * device: any other one shows its own steps when this page is opened there.
+ */
 export function InstallGuide() {
   const { t } = useTranslation();
-  const { route, installed, canPrompt } = useInstall();
-  const steps = useSteps();
+  const { device, route, installed, canPrompt } = useInstall();
+  const title = useTitle(device);
+  const serverURL = useServerURL();
   const [copied, setCopied] = useState(false);
-  const [declined, setDeclined] = useState(false);
-  const mine = steps[route];
-  const others = ORDER.filter(r => r !== route);
-
-  async function onInstall() {
-    const accepted = await promptInstall();
-    setDeclined(!accepted);
-  }
 
   async function onCopy() {
     await navigator.clipboard?.writeText(window.location.origin);
@@ -169,80 +392,84 @@ export function InstallGuide() {
   }
 
   return (
-    <>
-      <SettingsGroup
-        title={t('Put GuapWise on your device')}
-        description={t(
-          'Installing gives GuapWise its own icon and window, like any app, and opens it faster. There is no app store and nothing to download: it is this same page.',
-        )}
-      >
-        <Card>
-          {installed ? (
-            <Text style={{ fontWeight: 600 }}>
-              {t('GuapWise is installed on this device.')}
-            </Text>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <section className={cardClass}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <GuapwiseLogo size={52} />
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
+              {installed ? t('GuapWise is on this device') : title}
+            </h2>
+            <div style={{ color: gw.muted, fontSize: 14 }}>
+              {installed
+                ? t('Open it from its icon.')
+                : t('Opens like an app. Nothing to download.')}
+            </div>
+          </div>
+        </div>
+        {/* One button when the browser can do it, or else what to press */}
+        {!installed &&
+          (canPrompt ? (
+            <Button
+              variant="primary"
+              onPress={() => void promptInstall()}
+              style={{ minHeight: 48, borderRadius: 16, fontSize: 15 }}
+            >
+              <Trans>Install</Trans>
+            </Button>
           ) : (
-            <>
-              <Text style={{ fontWeight: 600 }}>
-                {t('On this device: {{device}}', { device: mine.title })}
-              </Text>
-              {canPrompt && (
-                <View style={{ alignItems: 'flex-start', gap: 6 }}>
-                  <Button variant="primary" onPress={onInstall}>
-                    <Trans>Install on this device</Trans>
-                  </Button>
-                  {declined && (
-                    <Text style={{ color: gw.muted }}>
-                      {t(
-                        'No problem. You can install it any time from this page.',
-                      )}
-                    </Text>
-                  )}
-                </View>
-              )}
-              <StepList steps={mine} />
-              {(route === 'iphone-other' || route === 'ipad-other') && (
-                <View style={{ alignItems: 'flex-start', gap: 6 }}>
-                  <Button onPress={onCopy}>
-                    <Trans>Copy this address</Trans>
-                  </Button>
-                  {copied && (
-                    <Text style={{ color: gw.muted }}>
-                      {t('Copied. Paste it into Safari.')}
-                    </Text>
-                  )}
-                </View>
-              )}
-            </>
-          )}
-        </Card>
-      </SettingsGroup>
-
-      <SettingsGroup
-        title={t('Other devices')}
-        description={t(
-          'Open this same address on each device you use, then follow the steps for that device.',
-        )}
-      >
-        <View style={{ gap: 10 }}>
-          {others.map(key => (
-            <Card key={key}>
-              <Text style={{ fontWeight: 600 }}>{steps[key].title}</Text>
-              <StepList steps={steps[key]} />
-            </Card>
+            <ol
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+                margin: 0,
+                padding: 0,
+                listStyle: 'none',
+              }}
+            >
+              {STEPS[route].map((step, index) => (
+                <StepRow key={index} number={index + 1} step={step} />
+              ))}
+            </ol>
           ))}
-        </View>
-      </SettingsGroup>
+      </section>
 
-      <SettingsGroup title={t('What about my budget?')}>
-        <Card>
-          <Text>
-            {t(
-              'Installing does not copy your budget. If your budget lives on your own GuapWise server, open the same address on each device and sign in, and every device shows the same budget. If it lives only in this browser, it stays on this device. To move it, use Export under Settings, General, then Import on the other device. In Chrome or Edge, Settings, General can also save a daily copy to a folder, so keep one: it is your safety net. See the guide Keeping a copy of your budget.',
+      <section className={cardClass} style={{ gap: 12 }}>
+        <div>
+          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+            <Trans>On another device too?</Trans>
+          </h2>
+          <div style={{ color: gw.muted, fontSize: 14 }}>
+            {serverURL ? (
+              <Trans>
+                Open this address there and sign in. You get the same budget.
+              </Trans>
+            ) : (
+              <Trans>
+                Open this address there. Each device keeps its own budget,{' '}
+                <GuideLink to="own-server">unless you have a server</GuideLink>.
+              </Trans>
             )}
-          </Text>
-        </Card>
-      </SettingsGroup>
-    </>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <Button onPress={onCopy} style={{ minHeight: 40, borderRadius: 12 }}>
+            {copied ? <Trans>Copied</Trans> : <Trans>Copy the address</Trans>}
+          </Button>
+          <span
+            style={{
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              color: gw.muted,
+              fontSize: 13.5,
+            }}
+          >
+            {window.location.host}
+          </span>
+        </div>
+      </section>
+    </div>
   );
 }

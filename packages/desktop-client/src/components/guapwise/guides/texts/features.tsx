@@ -3,7 +3,8 @@ import { Trans } from 'react-i18next';
 import {
   Example,
   GuideLink,
-  H,
+  More,
+  OnComputer,
   OnPhone,
   P,
   Points,
@@ -15,75 +16,90 @@ export function Targets() {
     <>
       <P>
         <Trans>
-          A <strong>target</strong> tells GuapWise how much a category should
-          get, so it can tell you what is still missing. It never moves money by
+          A <strong>target</strong> says how much a category should get.
+          GuapWise then shows what is still missing. It never moves money by
           itself.
         </Trans>
       </P>
-      <Steps>
-        <li>
-          <Trans>
-            On Budget, click a category&apos;s row (not its name). Its details
-            open on the right.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Press <strong>Create target</strong> and choose how often:{' '}
-            <strong>Weekly</strong>, <strong>Monthly</strong>,{' '}
-            <strong>Yearly</strong> or <strong>Custom</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Fill in the amount you need and when it is due, then{' '}
-            <strong>Save target</strong>.
-          </Trans>
-        </li>
-      </Steps>
-      <P>
-        <Trans>
-          If the category is short, it shows how much it needs. The{' '}
-          <strong>Needs money</strong> filter lists all of them, and{' '}
-          <strong>Assign</strong>, <strong>Quick fill</strong>,{' '}
-          <strong>Fund targets</strong> fills them in one go.
-        </Trans>
-      </P>
-      <H>
-        <Trans>When a new month starts</Trans>
-      </H>
-      <Points>
-        <li>
-          <Trans>
-            <strong>Add the full amount again:</strong> for bills and for saving
-            that should keep growing.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            <strong>Top it back up to the amount:</strong> for everyday
-            spending. What is left over counts, so you only add the difference.
-          </Trans>
-        </li>
-      </Points>
-      <Example>
-        <Trans>
-          Groceries has a monthly target of 300 that tops up. At the end of the
-          month 40 is left. Next month GuapWise asks for 260.
-        </Trans>
-      </Example>
-      <P>
-        <Trans>
-          <strong>Custom</strong> covers the rest: every few weeks, by a certain
-          date, or building up an amount and keeping it, such as an emergency
-          fund.
-        </Trans>
-      </P>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              On Budget, click the category&apos;s row, beside its name.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Press <strong>Create target</strong> and choose{' '}
+              <strong>Weekly</strong>, <strong>Monthly</strong>,{' '}
+              <strong>Yearly</strong> or <strong>Custom</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Type the amount and when it is due, then{' '}
+              <strong>Save target</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
       <OnPhone>
-        <Trans>
-          Tap the category on Budget. The target is in the sheet that opens.
-        </Trans>
+        <Steps>
+          <li>
+            <Trans>
+              On Budget, tap the category, then <strong>Set a target</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Choose <strong>Weekly</strong>, <strong>Monthly</strong>,{' '}
+              <strong>Yearly</strong> or <strong>Custom</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Type the amount and when it is due, then{' '}
+              <strong>Save target</strong>.
+            </Trans>
+          </li>
+        </Steps>
       </OnPhone>
+      <P>
+        <Trans>
+          The <strong>Needs money</strong> filter lists what is short. Quick
+          fill, <strong>Fund targets</strong> fills it all in one go.
+        </Trans>
+      </P>
+      <More title={<Trans>What does a new month do?</Trans>}>
+        <Points>
+          <li>
+            <Trans>
+              <strong>Add the full amount again:</strong> for bills and savings
+              that should keep growing.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              <strong>Top it back up to the amount:</strong> for everyday
+              spending. What is left counts.
+            </Trans>
+          </li>
+        </Points>
+        <Example>
+          <Trans>
+            Groceries tops up to 300 and 40 is left. Next month GuapWise asks
+            for 260.
+          </Trans>
+        </Example>
+      </More>
+      <More title={<Trans>When do I use Custom?</Trans>}>
+        <P>
+          <Trans>
+            Every few weeks, by a certain date, or to build up an amount and
+            keep it, such as an emergency fund.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -92,34 +108,48 @@ export function PauseTarget() {
   return (
     <>
       <P>
+        <Trans>Tight month? Let a target rest, without deleting it.</Trans>
+      </P>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>Click the category&apos;s row on Budget.</Trans>
+          </li>
+          <li>
+            <Trans>
+              On the target, switch on{' '}
+              <strong>Pause this target for this month</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
+      <OnPhone>
+        <Steps>
+          <li>
+            <Trans>
+              Tap the category on Budget, then <strong>Target</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Switch on <strong>Pause this target for this month</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnPhone>
+      <P>
         <Trans>
-          Some months are tight. You can tell GuapWise not to ask for a category
-          this month, without deleting its target.
+          Next month it asks again. Changed your mind? Switch it off in the same
+          place.
         </Trans>
       </P>
-      <Steps>
-        <li>
-          <Trans>Click the category&apos;s row on Budget.</Trans>
-        </li>
-        <li>
+      <More title={<Trans>Is pausing cheating?</Trans>}>
+        <P>
           <Trans>
-            In the target card on the right, switch on{' '}
-            <strong>Pause this target for this month</strong>.
+            No. Choosing what can wait is exactly what a plan is for.
           </Trans>
-        </li>
-      </Steps>
-      <P>
-        <Trans>
-          GuapWise stops counting it as needing money. Next month it asks again.
-          Changed your mind? Switch it off in the same place.
-        </Trans>
-      </P>
-      <P>
-        <Trans>
-          Pausing is not failing. Choosing what can wait is exactly what a plan
-          is for.
-        </Trans>
-      </P>
+        </P>
+      </More>
     </>
   );
 }
@@ -129,52 +159,67 @@ export function MovingMoney() {
     <>
       <P>
         <Trans>
-          Plans change, and money can always move from one category to another.
+          Plans change. Money can always move from one category to another.
         </Trans>
       </P>
-      <Steps>
-        <li>
-          <Trans>
-            On Budget, click the amount in the <strong>Available</strong>{' '}
-            column.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            If it is green, choose how much to <strong>Move</strong> and where{' '}
-            <strong>To</strong>. If it is red, choose where to{' '}
-            <strong>Cover</strong> it <strong>From</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Press <strong>OK</strong>.
-          </Trans>
-        </li>
-      </Steps>
-      <P>
-        <Trans>
-          You can also move money back to <strong>Unassigned</strong>, at the
-          top of the list.
-        </Trans>
-      </P>
-      <H>
-        <Trans>See what you moved</Trans>
-      </H>
-      <P>
-        <Trans>
-          <strong>Money moves</strong>, above the right-hand panel, lists every
-          move with its date. <strong>Undo</strong> and <strong>Redo</strong>{' '}
-          sit next to it and take you back to the screen where the change
-          happened.
-        </Trans>
-      </P>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              On Budget, click the amount under <strong>Available</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Choose how much, and where <strong>To</strong>. If it is red,
+              choose where to cover it <strong>From</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Press <strong>OK</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
       <OnPhone>
-        <Trans>
-          Tap the category, then <strong>Move</strong>. Type how much and pick
-          where it goes.
-        </Trans>
+        <Steps>
+          <li>
+            <Trans>
+              On Budget, tap the category, then <strong>Move</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Tap where the money goes. The amount can be changed first.
+            </Trans>
+          </li>
+        </Steps>
       </OnPhone>
+      <P>
+        <Trans>
+          You can also move it back to <strong>Unassigned</strong>.
+        </Trans>
+      </P>
+      <More title={<Trans>Where do I see what I moved?</Trans>}>
+        <OnComputer>
+          <P>
+            <Trans>
+              <strong>Money moves</strong>, above the right-hand panel, lists
+              every move. <strong>Undo</strong> and <strong>Redo</strong> are
+              beside it.
+            </Trans>
+          </P>
+        </OnComputer>
+        <OnPhone>
+          <P>
+            <Trans>
+              Tap the month at the top of Budget, then{' '}
+              <strong>Money moves</strong>.
+            </Trans>
+          </P>
+        </OnPhone>
+      </More>
     </>
   );
 }
@@ -184,45 +229,64 @@ export function Transfers() {
     <>
       <P>
         <Trans>
-          Moving money from your current account to your savings is not spending
-          and not income. It is a <strong>transfer</strong>: the same money in
-          another place.
+          Money going from your current account to your savings is not spending.
+          It is a <strong>transfer</strong>: the same money in another place.
         </Trans>
       </P>
-      <Steps>
-        <li>
-          <Trans>Add a transaction in the account the money leaves.</Trans>
-        </li>
-        <li>
-          <Trans>
-            As payee, choose the other account from the{' '}
-            <strong>Transfer To/From</strong> list.
-          </Trans>
-        </li>
-        <li>
-          <Trans>Fill in the amount and save.</Trans>
-        </li>
-      </Steps>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>Add a transaction in the account the money leaves.</Trans>
+          </li>
+          <li>
+            <Trans>
+              As payee, choose the other account under{' '}
+              <strong>Transfer To/From</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>Type the amount and save.</Trans>
+          </li>
+        </Steps>
+      </OnComputer>
+      <OnPhone>
+        <Steps>
+          <li>
+            <Trans>
+              Tap the gold + and choose <strong>Transfer</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>Type the amount, and pick from and to.</Trans>
+          </li>
+          <li>
+            <Trans>
+              Tap <strong>Save</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnPhone>
       <P>
         <Trans>
-          GuapWise writes both sides for you, and your categories do not change.
+          GuapWise writes both sides. Your categories do not change.
         </Trans>
       </P>
-      <Points>
-        <li>
+      <More title={<Trans>Both sides came from my bank</Trans>}>
+        <P>
           <Trans>
-            <strong>Both sides came from your bank?</strong> GuapWise pairs them
-            when it is sure. If it did not, select the two transactions, press{' '}
-            <strong>More</strong> and choose <strong>Make transfer</strong>.
+            GuapWise pairs them when it is sure. If it did not, select the two
+            payments and choose <strong>Make transfer</strong> in the menu.
           </Trans>
-        </li>
-        <li>
+        </P>
+      </More>
+      <More title={<Trans>Paying a loan, or buying investments</Trans>}>
+        <P>
           <Trans>
-            <strong>Paying a loan, or buying investments?</strong> That money
-            leaves your budget, so this kind of transfer does get a category.
+            That money leaves your budget, so this kind of transfer does get a
+            category.
           </Trans>
-        </li>
-      </Points>
+        </P>
+      </More>
     </>
   );
 }
@@ -232,38 +296,50 @@ export function Splitting() {
     <>
       <P>
         <Trans>
-          One payment, several purposes: a supermarket trip with groceries and a
-          birthday gift.
+          One payment, several purposes: groceries and a gift on one receipt.
         </Trans>
       </P>
-      <Steps>
-        <li>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              Click the payment&apos;s <strong>Category</strong>, then{' '}
+              <strong>Split Transaction</strong> at the bottom of the list.
+            </Trans>
+          </li>
+          <li>
+            <Trans>Give each part a category and an amount.</Trans>
+          </li>
+          <li>
+            <Trans>Save when nothing is left.</Trans>
+          </li>
+        </Steps>
+      </OnComputer>
+      <OnPhone>
+        <Steps>
+          <li>
+            <Trans>
+              Open the payment and tap <strong>Split</strong>. For a new one,
+              tap + and then <strong>Split or more</strong>.
+            </Trans>
+          </li>
+          <li>
+            <Trans>Give each part a category and an amount.</Trans>
+          </li>
+          <li>
+            <Trans>Save when nothing is left.</Trans>
+          </li>
+        </Steps>
+      </OnPhone>
+      <More title={<Trans>I paid for someone else too</Trans>}>
+        <P>
           <Trans>
-            Click the transaction&apos;s <strong>Category</strong> and choose{' '}
-            <strong>Split Transaction</strong> at the bottom of the list.
+            On a computer, select the payment, press <strong>More</strong> and
+            choose <strong>Split off what others owe</strong>. Your category
+            only counts your share. The rest waits until they pay you back.
           </Trans>
-        </li>
-        <li>
-          <Trans>
-            Give each part its own category and amount. GuapWise shows what is
-            left to divide.
-          </Trans>
-        </li>
-        <li>
-          <Trans>Save when nothing is left.</Trans>
-        </li>
-      </Steps>
-      <H>
-        <Trans>You paid for someone else</Trans>
-      </H>
-      <P>
-        <Trans>
-          Dinner for four on your card? Select the transaction, press{' '}
-          <strong>More</strong> and choose{' '}
-          <strong>Split off what others owe</strong>. Your category only counts
-          your own share, and the rest waits until they pay you back.
-        </Trans>
-      </P>
+        </P>
+      </More>
     </>
   );
 }
@@ -273,44 +349,53 @@ export function PayInN() {
     <>
       <P>
         <Trans>
-          Paying in 3 or 4 is easy to lose track of: you owe the full price, but
-          only a part leaves your bank each time.
+          Paid in 3 or 4? GuapWise keeps track of what you still owe.
         </Trans>
       </P>
+      <OnPhone>
+        <P>
+          <Trans>Set it up on a computer:</Trans>
+        </P>
+      </OnPhone>
       <Steps>
         <li>
           <Trans>
-            When the first payment shows up in your account, select it and press{' '}
-            <strong>Pay in N</strong> in the bar at the bottom.
+            Select the first payment in your account and press{' '}
+            <strong>Pay in N</strong>.
           </Trans>
         </li>
         <li>
           <Trans>
-            Fill in the shop, the full price, the number of instalments and how
-            often you pay.
+            Fill in the shop, the full price, how many payments and how often.
           </Trans>
         </li>
         <li>
           <Trans>
-            Choose the category the payments come out of, then{' '}
-            <strong>Create plan</strong>.
+            Choose the category, then <strong>Create plan</strong>.
           </Trans>
         </li>
       </Steps>
       <P>
         <Trans>
-          GuapWise keeps what you still owe in a <strong>Pay later</strong>{' '}
-          account and puts every coming payment on the calendar. Your budget
-          only counts each payment when it is made.
+          Every coming payment lands on the calendar. Your budget counts each
+          one when it is paid.
         </Trans>
       </P>
-      <P>
-        <Trans>
-          Paying early? Open the Pay later account and its{' '}
-          <strong>Plans</strong>, then <strong>Pay next now</strong> or{' '}
-          <strong>Pay off the rest</strong>.
-        </Trans>
-      </P>
+      <More title={<Trans>Where is what I still owe?</Trans>}>
+        <P>
+          <Trans>
+            In a <strong>Pay later</strong> account.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>I want to pay early</Trans>}>
+        <P>
+          <Trans>
+            Open the Pay later account and its <strong>Plans</strong>, then{' '}
+            <strong>Pay next now</strong> or <strong>Pay off the rest</strong>.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -320,9 +405,14 @@ export function RefundsGuide() {
     <>
       <P>
         <Trans>
-          Sent something back? Let GuapWise remember that money is coming.
+          Sent something back? GuapWise remembers that money is coming.
         </Trans>
       </P>
+      <OnPhone>
+        <P>
+          <Trans>Set it up on a computer:</Trans>
+        </P>
+      </OnPhone>
       <Steps>
         <li>
           <Trans>
@@ -333,23 +423,26 @@ export function RefundsGuide() {
         <li>
           <Trans>
             Type what you expect back and press <strong>Mark refund due</strong>
-            . It now shows on Budget under <strong>Refunds on the way</strong>.
+            .
           </Trans>
         </li>
         <li>
           <Trans>
-            When the money arrives, GuapWise points it out. Press{' '}
-            <strong>Link</strong> to confirm.
+            When the money arrives, press <strong>Link</strong> to confirm.
           </Trans>
         </li>
       </Steps>
       <P>
-        <Trans>
-          The money goes back into the category the purchase came from, so your
-          plan is repaired. Do not count on it before it is there: until then it
-          adds nothing to your budget.
-        </Trans>
+        <Trans>It goes back into the category the purchase came from.</Trans>
       </P>
+      <More title={<Trans>Can I spend it already?</Trans>}>
+        <P>
+          <Trans>
+            No. Until it arrives, it adds nothing to your budget. Budget lists
+            it under <strong>Refunds on the way</strong>.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -359,41 +452,50 @@ export function Loans() {
     <>
       <P>
         <Trans>
-          Add a loan as an account with a loan type, such as Mortgage, Car loan
-          or Personal loan. What you owe counts in your net worth, not in your
-          budget.
+          Add a loan as an account with a loan type, such as Mortgage or Car
+          loan. What you owe counts in your net worth, not in your budget.
         </Trans>
       </P>
-      <P>
-        <Trans>Open the account and you find three cards:</Trans>
-      </P>
+      <OnComputer>
+        <P>
+          <Trans>Open the account to see:</Trans>
+        </P>
+      </OnComputer>
+      <OnPhone>
+        <P>
+          <Trans>
+            Open the account and tap <strong>Loan plan</strong> to see:
+          </Trans>
+        </P>
+      </OnPhone>
       <Points>
         <li>
           <Trans>
-            <strong>Loan details:</strong> press Edit for the interest rate, the
-            monthly payment and when repayments start.
+            <strong>Loan details:</strong> interest, monthly payment, when it
+            starts.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Paying it off:</strong> when you will be done, and what a
-            little extra each month would change.
+            <strong>Paying it off:</strong> when you are done, and what a little
+            extra would change.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Savings for this loan:</strong> link the category you save
-            in, and see how much of the loan it would already cover.
+            <strong>Savings for this loan:</strong> how much a savings category
+            would already cover.
           </Trans>
         </li>
       </Points>
-      <P>
-        <Trans>
-          The monthly payment itself is a{' '}
-          <GuideLink to="transfers">transfer</GuideLink> to the loan account,
-          with a category such as Loan payment.
-        </Trans>
-      </P>
+      <More title={<Trans>How do I enter the monthly payment?</Trans>}>
+        <P>
+          <Trans>
+            As a <GuideLink to="transfers">transfer</GuideLink> to the loan
+            account, with a category such as Loan payment.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -403,15 +505,20 @@ export function Currencies() {
     <>
       <P>
         <Trans>
-          A loan or tracking account can be in another currency than your
-          budget: savings in naira, shares in dollars.
+          Savings in naira, shares in dollars: a loan or tracking account can
+          have its own currency.
         </Trans>
       </P>
+      <OnPhone>
+        <P>
+          <Trans>Set it up on a computer:</Trans>
+        </P>
+      </OnPhone>
       <Steps>
         <li>
           <Trans>
-            First choose your budget&apos;s own currency in{' '}
-            <strong>Settings</strong>.
+            Choose your budget&apos;s own currency in <strong>Settings</strong>,{' '}
+            <strong>General</strong>.
           </Trans>
         </li>
         <li>
@@ -422,18 +529,20 @@ export function Currencies() {
         </li>
         <li>
           <Trans>
-            Choose what the account holds, and whether to use the daily rates or
-            a rate you type yourself.
+            Choose the currency, and daily rates or a rate of your own.
           </Trans>
         </li>
       </Steps>
       <P>
-        <Trans>
-          The account shows its own currency. Totals and net worth are turned
-          into yours. Accounts you budget from always stay in your budget&apos;s
-          currency.
-        </Trans>
+        <Trans>Totals and net worth are turned into your currency.</Trans>
       </P>
+      <More title={<Trans>Can my current account have another one?</Trans>}>
+        <P>
+          <Trans>
+            No. Accounts you budget from always use your budget&apos;s currency.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -443,10 +552,15 @@ export function Investments() {
     <>
       <P>
         <Trans>
-          Add investments as an account of the type Asset. Then you can let
-          GuapWise follow their value.
+          Add them as an account of the type <strong>Asset</strong>, and let
+          GuapWise follow the value.
         </Trans>
       </P>
+      <OnPhone>
+        <P>
+          <Trans>Set it up on a computer:</Trans>
+        </P>
+      </OnPhone>
       <Steps>
         <li>
           <Trans>
@@ -455,37 +569,39 @@ export function Investments() {
         </li>
         <li>
           <Trans>
-            Press <strong>Add a holding</strong>, search by name or ticker, and
-            type how many you own.
+            Press <strong>Add a holding</strong>, search for it, and type how
+            many you own.
           </Trans>
         </li>
         <li>
-          <Trans>Fill in the cash left in the account, if there is any.</Trans>
+          <Trans>Fill in the cash left in the account, if any.</Trans>
         </li>
       </Steps>
-      <P>
-        <Trans>
-          GuapWise looks up the prices and records the difference as one{' '}
-          <strong>Market change</strong> a day. Live prices for shares and funds
-          need your <GuideLink to="own-server">own GuapWise server</GuideLink>.
-          Without it, type the price yourself.
-        </Trans>
-      </P>
       <P>
         <Trans>
           A rise in value is not money you can spend, so it never adds to
           Unassigned.
         </Trans>
       </P>
-      <P>
-        <Trans>
-          Prices come from Yahoo, which needs no key and suits a server that is
-          only yours. If you share GuapWise or prefer an official source, press{' '}
-          <strong>Prices from Yahoo</strong> at the bottom of Holdings and paste
-          your own free Twelve Data key. That one covers US shares, funds and
-          crypto, not European exchanges, and allows 8 prices a minute.
-        </Trans>
-      </P>
+      <More title={<Trans>Do prices update by themselves?</Trans>}>
+        <P>
+          <Trans>
+            With <GuideLink to="own-server">your own server</GuideLink>, yes:
+            one <strong>Market change</strong> a day. Without one, type the
+            price yourself.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>Where do prices come from?</Trans>}>
+        <P>
+          <Trans>
+            From Yahoo, which needs no key and suits a server that is only
+            yours. For an official source, use the line about prices at the
+            bottom of Holdings and paste a free Twelve Data key. It covers US
+            shares, funds and crypto, not European exchanges.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -495,52 +611,55 @@ export function Forecast() {
     <>
       <P>
         <Trans>
-          What if I get a raise? Can I afford that trip in May? Forecast lets
-          you try it out on a copy of your budget.
+          What if I get a raise? Can I afford that trip in May? Try it on a{' '}
+          <strong>copy</strong> of your budget.
         </Trans>
       </P>
+      <OnPhone>
+        <P>
+          <Trans>You switch it on from a computer:</Trans>
+        </P>
+      </OnPhone>
       <Steps>
         <li>
           <Trans>
             Switch on <strong>Forecast</strong> at the top of Budget. The
-            colours change, so you always know you are only trying.
+            colours change.
           </Trans>
         </li>
         <li>
           <Trans>
-            Add the money you expect under <strong>Expected money</strong>.
+            Add what you expect under <strong>Expected money</strong>.
           </Trans>
         </li>
         <li>
-          <Trans>
-            Plan the coming months as usual. Your real budget does not change.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Switch it off when you are done. GuapWise asks whether to keep the
-            forecast for another time or throw it away.
-          </Trans>
+          <Trans>Plan the coming months as usual, then switch it off.</Trans>
         </li>
       </Steps>
-      <H>
-        <Trans>Outlook and the bills calendar</Trans>
-      </H>
       <P>
         <Trans>
-          The <strong>Outlook</strong> tab in Insights shows where your balance
-          is heading, from your scheduled bills and pay. The calendar below it
-          puts every bill on its day, with your balance that evening, and warns
-          you when an account would run short.
+          Your real budget does not change. GuapWise asks whether to keep the
+          forecast.
         </Trans>
       </P>
-      <P>
-        <Trans>
-          It only knows what you tell it, so add your{' '}
-          <GuideLink to="scheduled-bills">scheduled bills</GuideLink> first. A
-          bill that is late counts today, until it is paid.
-        </Trans>
-      </P>
+      <More title={<Trans>What is Outlook?</Trans>}>
+        <P>
+          <Trans>
+            A tab in Insights. It shows where your balance is heading, with a
+            calendar of your bills, and warns you when an account would run
+            short.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>Why is Outlook empty?</Trans>}>
+        <P>
+          <Trans>
+            It only knows what you tell it. Add your{' '}
+            <GuideLink to="scheduled-bills">bills and pay</GuideLink> first. A
+            late bill counts today, until it is paid.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -549,16 +668,12 @@ export function InsightsGuide() {
   return (
     <>
       <P>
-        <Trans>
-          Insights answers one question per tab. The buttons at the top choose
-          the period, the categories and the accounts.
-        </Trans>
+        <Trans>Each tab answers one question.</Trans>
       </P>
       <Points>
         <li>
           <Trans>
-            <strong>Where it went:</strong> which categories took most of your
-            money?
+            <strong>Where it went:</strong> which categories took the most?
           </Trans>
         </li>
         <li>
@@ -568,8 +683,7 @@ export function InsightsGuide() {
         </li>
         <li>
           <Trans>
-            <strong>Net worth:</strong> everything you own minus everything you
-            owe.
+            <strong>Net worth:</strong> what you own, minus what you owe.
           </Trans>
         </li>
         <li>
@@ -580,7 +694,7 @@ export function InsightsGuide() {
         </li>
         <li>
           <Trans>
-            <strong>Buffer days:</strong> how far ahead does your money reach? (
+            <strong>Buffer days:</strong> how long does your money last? (
             <GuideLink to="buffer-days">more</GuideLink>)
           </Trans>
         </li>
@@ -593,10 +707,33 @@ export function InsightsGuide() {
       </Points>
       <P>
         <Trans>
-          Look for one thing that surprises you, not at every number. That one
-          thing is what you change next month.
+          <strong>Tip:</strong> look for one surprise. That is what you change
+          next month.
         </Trans>
       </P>
+      <OnComputer>
+        <More
+          title={<Trans>Can I look at one category, or another period?</Trans>}
+        >
+          <P>
+            <Trans>
+              Yes, with the buttons at the top: period, categories and accounts.
+            </Trans>
+          </P>
+        </More>
+      </OnComputer>
+      <OnPhone>
+        <More
+          title={<Trans>Can I look at one category, or another period?</Trans>}
+        >
+          <P>
+            <Trans>
+              Yes, with the filter button at the top: period, categories and
+              accounts.
+            </Trans>
+          </P>
+        </More>
+      </OnPhone>
     </>
   );
 }
@@ -604,67 +741,85 @@ export function InsightsGuide() {
 export function PrivacyPhone() {
   return (
     <>
-      <H>
-        <Trans>Hide the amounts</Trans>
-      </H>
-      <P>
-        <Trans>
-          The eye at the top right hides every amount, for when someone can see
-          your screen. Click it again to bring them back. On a phone, tap{' '}
-          <strong>More</strong> and switch on <strong>Hide amounts</strong>.
-        </Trans>
-      </P>
-      <H>
-        <Trans>GuapWise on your phone</Trans>
-      </H>
-      <P>
-        <Trans>
-          Open the same address on your phone and add it to your home screen, so
-          it opens like an app. <strong>Settings</strong>,{' '}
-          <strong>Install GuapWise</strong> has the steps for your phone.
-        </Trans>
-      </P>
-      <P>
-        <Trans>
-          To see the same budget on two devices you need your{' '}
-          <GuideLink to="own-server">own GuapWise server</GuideLink>. Without
-          one, each device keeps its own.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Quick add</Trans>
-      </H>
-      <P>
-        <Trans>
-          The gold <strong>+</strong> in the middle of the phone&apos;s bottom
-          bar adds a payment in a few seconds, while you are still at the till:
-          the amount, who you paid, done. On a computer it is{' '}
-          <strong>Add a payment</strong> in the sidebar, or the{' '}
-          <strong>Q</strong> key. GuapWise suggests the category you used last
-          time and says what that category has left. Money coming in and moves
-          between your accounts are there too.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Lost a phone or a laptop?</Trans>
-      </H>
-      <P>
-        <Trans>
-          With your own server, open <strong>Settings</strong>,{' '}
-          <strong>General</strong> on another device and find{' '}
-          <strong>Signed-in devices</strong>. Sign the lost one out there, and
-          it stops getting anything new. What was already on it stays on it, so
-          a lock on the phone itself still matters.
-        </Trans>
-      </P>
-      <P>
-        <Trans>
-          Could someone know your server password? Then change it: on a
-          computer, click the cloud at the top right and choose{' '}
-          <strong>Change password</strong>. That signs out every device and
-          every connected AI at once.
-        </Trans>
-      </P>
+      <OnComputer>
+        <P>
+          <Trans>
+            <strong>Hide the amounts:</strong> click the eye at the top right.
+            Click again to show them.
+          </Trans>
+        </P>
+      </OnComputer>
+      <OnPhone>
+        <P>
+          <Trans>
+            <strong>Hide the amounts:</strong> tap <strong>More</strong> and
+            switch on <strong>Hide amounts</strong>.
+          </Trans>
+        </P>
+      </OnPhone>
+      <OnComputer>
+        <P>
+          <Trans>
+            <strong>Add a payment fast:</strong> press{' '}
+            <strong>Add a payment</strong> in the sidebar, or the{' '}
+            <strong>Q</strong> key.
+          </Trans>
+        </P>
+      </OnComputer>
+      <OnPhone>
+        <P>
+          <Trans>
+            <strong>Add a payment fast:</strong> tap the gold +, while you are
+            still at the till.
+          </Trans>
+        </P>
+      </OnPhone>
+      <OnComputer>
+        <P>
+          <Trans>
+            <strong>On your phone:</strong> open this address there, then{' '}
+            <strong>More</strong>, <strong>Settings</strong>,{' '}
+            <strong>Install GuapWise</strong>.
+          </Trans>
+        </P>
+      </OnComputer>
+      <OnPhone>
+        <P>
+          <Trans>
+            <strong>Like an app:</strong> <strong>More</strong>,{' '}
+            <strong>Settings</strong>, <strong>Install GuapWise</strong> shows
+            what to tap.
+          </Trans>
+        </P>
+      </OnPhone>
+      <More title={<Trans>The same budget on two devices?</Trans>}>
+        <P>
+          <Trans>
+            That needs{' '}
+            <GuideLink to="own-server">your own GuapWise server</GuideLink>.
+            Without one, each device keeps its own.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>I lost a phone or a laptop</Trans>}>
+        <P>
+          <Trans>
+            With your own server: on another device, open{' '}
+            <strong>Settings</strong>, <strong>General</strong>,{' '}
+            <strong>Signed-in devices</strong> and sign the lost one out. What
+            was already on it stays on it, so a screen lock matters too.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>Someone may know my server password</Trans>}>
+        <P>
+          <Trans>
+            On a computer, click the cloud at the top right and choose{' '}
+            <strong>Change password</strong>. That signs out every device and
+            every connected AI.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -674,16 +829,14 @@ export function BankLinkEnds() {
     <>
       <P>
         <Trans>
-          Banks only let GuapWise read your payments for a limited time. After
-          that you have to say yes again. That is a safety rule of your bank,
-          not a fault.
+          Your bank lets GuapWise read your payments for a limited time. Then
+          you say yes again. That is normal.
         </Trans>
       </P>
       <Steps>
         <li>
           <Trans>
-            A banner on Budget warns you some days ahead. Press{' '}
-            <strong>Reconnect</strong>.
+            Budget warns you some days ahead. Press <strong>Reconnect</strong>.
           </Trans>
         </li>
         <li>
@@ -693,20 +846,23 @@ export function BankLinkEnds() {
           <Trans>Done. GuapWise carries on where it stopped.</Trans>
         </li>
       </Steps>
-      <P>
-        <Trans>
-          Not now? Only the syncing stops. Everything you already have stays,
-          and once you reconnect GuapWise fetches what you missed, as far back
-          as your bank allows.
-        </Trans>
-      </P>
-      <P>
-        <Trans>
-          Want to end it yourself? Open the account&apos;s menu and choose{' '}
-          <strong>Unlink account</strong>. Once no account uses that bank any
-          more, your permission there ends too.
-        </Trans>
-      </P>
+      <More title={<Trans>What if I wait?</Trans>}>
+        <P>
+          <Trans>
+            Only the syncing stops. When you reconnect, GuapWise fetches what
+            you missed, as far back as your bank allows.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>I want to end it myself</Trans>}>
+        <P>
+          <Trans>
+            On a computer, open the account&apos;s menu and choose{' '}
+            <strong>Unlink account</strong>. Once no account uses that bank,
+            your permission there ends too.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }

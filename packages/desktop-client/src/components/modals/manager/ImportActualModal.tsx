@@ -89,9 +89,8 @@ export function ImportActualModal() {
             <View style={{ '& > div': { lineHeight: '1.7em' } }}>
               <Paragraph>
                 <Trans>
-                  Choose a backup you saved from GuapWise (Settings, then Export
-                  data) and it opens as a separate budget. It is one zip file:
-                  leave it zipped. Backups exported from Actual Budget work too.
+                  Choose the zip file you saved from GuapWise or Actual Budget.
+                  It opens as a separate budget.
                 </Trans>
               </Paragraph>
 

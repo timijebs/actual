@@ -141,7 +141,7 @@ export function ForecastSwitch({
         role="switch"
         aria-checked={isOn}
         title={t(
-          'Forecast is a pretend copy of your budget. Undo and redo only work on changes made inside it, and your normal undo history comes back when you switch it off.',
+          'Forecast is a pretend copy of your budget. Undo and redo only work on changes made inside it.',
         )}
         disabled={isSwitching}
         onClick={() => void toggle()}
@@ -228,8 +228,8 @@ export function ForecastSwitch({
           </div>
           <div style={{ fontSize: 13, color: gw.muted, marginBottom: 12 }}>
             <Trans>
-              Your real budget is just as you left it, and its undo history is
-              back too. Save this forecast to come back to it later.
+              Your real budget is just as you left it. Save this forecast to
+              come back to it later.
             </Trans>
           </div>
           <input

@@ -5,10 +5,15 @@ import {
   detectDevice,
   installRoute,
   isInstalledApp,
+  safariVersion,
 } from './installDevice';
 
 const iphoneSafari =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+const iphoneSafari26 =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1';
+const samsungInternet =
+  'Mozilla/5.0 (Linux; Android 14; SM-N970F) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0 Mobile Safari/537.36';
 const iphoneChrome =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1';
 const androidChrome =
@@ -46,25 +51,38 @@ describe('detectBrowser', () => {
     expect(detectBrowser(windowsEdge)).toBe('edge');
     expect(detectBrowser(windowsChrome)).toBe('chrome');
     expect(detectBrowser(windowsFirefox)).toBe('firefox');
+    expect(detectBrowser(samsungInternet)).toBe('other');
   });
 });
 
 describe('installRoute', () => {
-  it('sends an iPhone in another browser to the Safari advice', () => {
-    expect(installRoute('iphone', 'safari')).toBe('iphone-safari');
-    expect(installRoute('iphone', 'chrome')).toBe('iphone-other');
+  it('knows where an iPhone keeps its Share button', () => {
+    expect(
+      installRoute('iphone', 'safari', safariVersion(iphoneSafari26)),
+    ).toBe('iphone-safari');
+    expect(installRoute('iphone', 'safari', safariVersion(iphoneSafari))).toBe(
+      'iphone-safari-old',
+    );
+    expect(installRoute('iphone', 'chrome')).toBe('iphone-chrome');
+    expect(installRoute('iphone', 'firefox')).toBe('use-safari');
+    expect(installRoute('ipad', 'safari')).toBe('ipad-safari');
   });
 
   it('covers laptops', () => {
-    expect(installRoute('windows', 'edge')).toBe('laptop-chrome');
+    expect(installRoute('windows', 'edge')).toBe('laptop-edge');
     expect(installRoute('mac', 'chrome')).toBe('laptop-chrome');
-    expect(installRoute('mac', 'safari')).toBe('mac-safari');
-    expect(installRoute('linux', 'firefox')).toBe('laptop-firefox');
+    expect(installRoute('mac', 'safari', 18)).toBe('mac-safari');
+    expect(installRoute('mac', 'safari', 16)).toBe('use-chrome-or-edge');
+    expect(installRoute('windows', 'firefox')).toBe('windows-firefox');
+    expect(installRoute('linux', 'firefox')).toBe('use-chrome-or-edge');
   });
 
   it('covers Android', () => {
     expect(installRoute('android', 'chrome')).toBe('android-chrome');
-    expect(installRoute('android', 'firefox')).toBe('android-other');
+    expect(installRoute('android', 'firefox')).toBe('android-firefox');
+    expect(installRoute('android', detectBrowser(samsungInternet))).toBe(
+      'use-chrome',
+    );
   });
 });
 

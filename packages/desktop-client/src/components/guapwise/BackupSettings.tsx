@@ -65,9 +65,8 @@ export function BackupSettings() {
           description={
             <>
               <Trans>
-                This browser cannot save to a folder by itself. Chrome and Edge
-                can. Here, GuapWise reminds you about once a week to save a copy
-                with Export.
+                This browser can't save to a folder. Export a copy now and then:
+                GuapWise reminds you.
               </Trans>
               {last != null && ` ${lastText}`}
             </>
@@ -101,10 +100,9 @@ export function BackupSettings() {
           title={t('Backup folder')}
           description={
             <Trans>
-              Pick a folder and GuapWise saves a copy of this budget there about
-              once a day, while it is open. Choose a new, empty folder, ideally
-              one your cloud drive keeps safe. The copies are not protected by a
-              password.
+              A copy about once a day, while GuapWise is open. Choose a new,
+              empty folder, ideally in your cloud drive. No password protects
+              the copies.
             </Trans>
           }
           control={
@@ -127,7 +125,7 @@ export function BackupSettings() {
         description={
           <>
             {t(
-              'A copy of this budget is saved to the folder "{{folder}}" about once a day, while GuapWise is open. The last {{count}} copies stay. The copies are not protected by a password.',
+              'Saved to "{{folder}}" about once a day, while GuapWise is open. The last {{count}} copies stay. No password protects them.',
               { folder: state.folderName, count: KEEP_COPIES },
             )}{' '}
             {last != null ? lastText : t('No copy yet.')}
@@ -164,8 +162,8 @@ export function BackupSettings() {
         {live.problem === 'failed' && (
           <Text style={{ color: theme.errorText }}>
             <Trans>
-              The last copy did not work. GuapWise will try again. If it keeps
-              failing, check that the folder has room.
+              The last copy did not work. GuapWise will try again. Is there room
+              in the folder?
             </Trans>
           </Text>
         )}

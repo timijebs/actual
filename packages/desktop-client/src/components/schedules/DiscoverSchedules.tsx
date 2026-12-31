@@ -212,10 +212,8 @@ export function DiscoverSchedules() {
           </Paragraph>
           <Paragraph>
             <Trans>
-              If you expected a schedule here and don't see it, it might be
-              because the payees of the transactions don't match. Make sure you
-              rename payees on all transactions for a schedule to be the same
-              payee.
+              A schedule is missing? Its payments may have different payee
+              names. Give them all the same one.
             </Trans>
           </Paragraph>
 

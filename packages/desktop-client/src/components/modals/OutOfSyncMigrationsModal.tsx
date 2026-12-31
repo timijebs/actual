@@ -45,9 +45,8 @@ export function OutOfSyncMigrationsModal() {
 
             <Paragraph style={{ fontSize: 16 }}>
               <Trans>
-                Close GuapWise here and open it again, or reload the page, to
-                get the newest version. If you use your own server, make sure it
-                is up to date too.
+                Reload the page to get the newest version. Using your own
+                server? Make sure it is up to date too.
               </Trans>
             </Paragraph>
 

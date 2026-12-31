@@ -831,9 +831,8 @@ function StageInfo() {
       <Tooltip
         content={
           <Trans>
-            The stage of a rule allows you to force a specific order. Pre rules
-            always run first, and post rules always run last. Within each stage
-            rules are automatically ordered from least to most specific.
+            Pre rules always run first, post rules always last. In between, the
+            more precise rule runs later.
           </Trans>
         }
         placement="bottom start"

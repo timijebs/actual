@@ -103,12 +103,11 @@ export function CreateAccountModal({
                   <View style={{ lineHeight: '1.4em', fontSize: 15 }}>
                     <Text>
                       <Trans>
-                        <strong>Create a local account</strong> if you want to
-                        add transactions manually. You can also{' '}
+                        Type payments yourself, or{' '}
                         <GuideLink to="bring-transactions">
                           import a file from your bank
-                        </GuideLink>{' '}
-                        into it.
+                        </GuideLink>
+                        .
                       </Trans>
                     </Text>
                   </View>

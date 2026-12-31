@@ -66,25 +66,18 @@ export function PostsOfflineNotification() {
                 })
               )}{' '}
               <Trans>
-                Usually we automatically post transactions for these, but you
-                are offline or syncing failed. In order to avoid duplicate
-                transactions, we let you choose whether or not to create
-                transactions for these schedules.
+                GuapWise normally adds these by itself, but you are offline or
+                syncing failed. Add them now?
               </Trans>
             </Text>
           </Paragraph>
           <Paragraph>
-            <Trans>
-              Be aware that other devices may have already created these
-              transactions. If you have multiple devices, make sure you only do
-              this on one device or you will have duplicate transactions.
-            </Trans>
+            <Trans>Only do this on one device, or they are added twice.</Trans>
           </Paragraph>
           <Paragraph>
             <Trans>
-              You can always manually post a transaction later for a due
-              schedule by selecting the schedule and clicking "Post transaction
-              today" in the action menu.
+              You can also do it later: select the schedule and choose "Post
+              transaction today".
             </Trans>
           </Paragraph>
           <SpaceBetween

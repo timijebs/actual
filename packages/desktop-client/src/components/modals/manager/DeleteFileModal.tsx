@@ -63,10 +63,8 @@ export function DeleteFileModal({ file }: DeleteFileModalProps) {
                 <>
                   <Text>
                     <Trans>
-                      This is a <strong>hosted file</strong> which means it is
-                      stored on your server to make it available for download on
-                      any device. You can delete it from the server, which will
-                      also remove it from all of your devices.
+                      This budget is <strong>on your server</strong>. Deleting
+                      it there removes it from all your devices.
                     </Trans>
                   </Text>
 
@@ -124,9 +122,8 @@ export function DeleteFileModal({ file }: DeleteFileModalProps) {
                 {isCloudFile ? (
                   <Text>
                     <Trans>
-                      You can also delete just the local copy. This will remove
-                      all local data and the file will be listed as available
-                      for download.
+                      Or delete it only from this device. You can download it
+                      again.
                     </Trans>
                   </Text>
                 ) : (

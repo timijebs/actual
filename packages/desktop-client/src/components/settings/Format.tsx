@@ -51,12 +51,7 @@ export function FormatSettings() {
   return (
     <SettingsGroup
       title={t('Formatting')}
-      description={
-        <Trans>
-          <span>Formatting</span> does not affect how budget data is stored, and
-          can be changed at any time.
-        </Trans>
-      }
+      description={<Trans>Only how things look. Change it any time.</Trans>}
     >
       <SettingsRow
         title={t('Number format')}

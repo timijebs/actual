@@ -3,7 +3,9 @@ import { Trans } from 'react-i18next';
 import {
   Example,
   GuideLink,
-  H,
+  More,
+  OnComputer,
+  OnPhone,
   P,
   Points,
 } from '#components/guapwise/guides/GuideText';
@@ -13,54 +15,36 @@ export function WhatABudgetIs() {
     <>
       <P>
         <Trans>
-          A budget is a plan for the money you have, made before you spend it.
-        </Trans>
-      </P>
-      <P>
-        <Trans>
-          That is all. It is not a diet, a punishment, or a list of things you
-          may not buy. It is you deciding, calmly and in advance, what your
-          money is for, so you are not guessing at the end of the month.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Two ways to look at money</Trans>
-      </H>
-      <P>
-        <Trans>
-          Most people only look backwards: where did it all go? A budget looks
-          forwards: where should it go? Looking backwards tells you what
-          happened. Looking forwards lets you change it.
+          A budget is a plan for the money you have, made{' '}
+          <strong>before</strong> you spend it.
         </Trans>
       </P>
       <Example>
         <Trans>
-          You earn 2,000 a month. Rent is 700, food about 300, phone and
-          internet 40. Write these down first and you can see that 960 is left,
-          and choose what it does: some for fun, some for saving, some for the
-          car. If you do not write it down, the 960 tends to disappear one
-          coffee at a time.
+          You earn 2,000 a month. Rent, food and phone take 1,040. Now you can
+          see that 960 is left, and choose what it does. Without a plan, it
+          disappears one coffee at a time.
         </Trans>
       </Example>
-      <H>
-        <Trans>What GuapWise does for you</Trans>
-      </H>
       <P>
-        <Trans>
-          It keeps your accounts, your spending and your plan in one place, and
-          shows how much of your money already has a purpose. You do the
-          deciding. GuapWise does the adding up.
-        </Trans>
+        <Trans>You decide. GuapWise does the adding up.</Trans>
       </P>
-      <H>
-        <Trans>You do not have to get it right</Trans>
-      </H>
-      <P>
-        <Trans>
-          Your first month will be rough. That is normal. A rough budget you
-          look at beats a perfect one you never open.
-        </Trans>
-      </P>
+      <More title={<Trans>Is it not just for people who are strict?</Trans>}>
+        <P>
+          <Trans>
+            No. It is not a diet or a punishment. It only looks forwards (where
+            should my money go?) instead of backwards (where did it go?).
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>What if I get it wrong?</Trans>}>
+        <P>
+          <Trans>
+            You will, in the first month. That is normal. A rough budget you
+            look at beats a perfect one you never open.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -70,50 +54,38 @@ export function MoneyByPurpose() {
     <>
       <P>
         <Trans>
-          The usual way to watch money is to check your bank balance. The
-          problem is that the balance only says how much you have, not what it
-          is for.
+          Your bank says how much you have. It does not say what it is{' '}
+          <strong>for</strong>.
         </Trans>
       </P>
       <Example>
         <Trans>
-          Your bank shows 1,500. It feels like plenty. But 600 of it is next
-          week&apos;s rent, 200 is for a yearly insurance bill in two months,
-          and 150 is for the holiday you promised yourself. The money you can
-          freely spend is 550, not 1,500.
+          Your bank shows 1,500. But 600 is next week&apos;s rent, 200 is for
+          insurance and 150 for your holiday. You can really spend 550.
         </Trans>
       </Example>
       <P>
         <Trans>
-          GuapWise asks you to give each part of your money a purpose, called a{' '}
-          <strong>category</strong>: Rent, Groceries, Holiday, and so on. Each
-          category shows how much it holds. That is the number to trust, not the
-          bank balance.
+          In GuapWise each part of your money gets a purpose, called a{' '}
+          <strong>category</strong>: Rent, Groceries, Holiday. Before you spend,
+          look at the category, not at the bank.
         </Trans>
       </P>
-      <H>
-        <Trans>Why it helps</Trans>
-      </H>
-      <Points>
-        <li>
-          <Trans>
-            Before you spend, you ask whether the category has money, not
-            whether the bank does. The first question gets you the right answer.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Big, rare costs stop being surprises. You put a little aside each
-            month.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Saving becomes a category like any other, so it does not get spent
-            by accident.
-          </Trans>
-        </li>
-      </Points>
+      <More title={<Trans>What else does it change?</Trans>}>
+        <Points>
+          <li>
+            <Trans>
+              Big, rare costs stop being surprises, because you put a little
+              aside each month.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              Savings are a category too, so they do not get spent by accident.
+            </Trans>
+          </li>
+        </Points>
+      </More>
     </>
   );
 }
@@ -129,46 +101,41 @@ export function FourKinds() {
       <Points>
         <li>
           <Trans>
-            <strong>Money in.</strong> Pay, benefits, gifts. This is the money
-            you hand out to your categories.
+            <strong>Money in:</strong> pay, benefits, gifts.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Bills you must pay.</strong> Rent, electricity, phone,
-            insurance, loan repayments. They come whether or not you feel like
-            it.
+            <strong>Bills you must pay:</strong> rent, electricity, phone,
+            insurance, loans.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Everyday spending.</strong> Food, transport, going out. It
-            changes from month to month.
+            <strong>Everyday spending:</strong> food, transport, going out.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Saving for something.</strong> A holiday, an emergency fund,
-            a new laptop, a goal in a few years.
+            <strong>Saving for something:</strong> a holiday, an emergency fund,
+            a new laptop.
           </Trans>
         </li>
       </Points>
-      <H>
-        <Trans>Try this</Trans>
-      </H>
       <P>
         <Trans>
-          Look at your last month and put every payment in one of these four.
-          Bills are often a bit larger than people expect, and everyday spending
-          is usually where there is most room to change things.
+          <strong>Try it:</strong> put each payment of last month in one of
+          these four.
         </Trans>
       </P>
-      <P>
-        <Trans>
-          Your categories in GuapWise are these same four kinds, split further
-          to suit you.
-        </Trans>
-      </P>
+      <More title={<Trans>What will I notice?</Trans>}>
+        <P>
+          <Trans>
+            Bills are often larger than people expect. Everyday spending is
+            usually where you can change the most.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }
@@ -177,39 +144,32 @@ export function CostKinds() {
   return (
     <>
       <P>
-        <Trans>
-          Costs behave in three ways, and each needs a slightly different plan.
-        </Trans>
+        <Trans>Costs behave in three ways.</Trans>
       </P>
       <Points>
         <li>
           <Trans>
-            <strong>Fixed:</strong> the same amount on the same date, such as
-            rent or phone. The easiest to plan. Tell GuapWise about them once
-            and it reminds you:{' '}
-            <GuideLink to="scheduled-bills">Scheduled bills</GuideLink>.
+            <strong>Fixed:</strong> same amount, same date, such as rent.{' '}
+            <GuideLink to="scheduled-bills">Tell GuapWise once</GuideLink>.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Variable:</strong> happens often, but the amount changes.
-            Groceries, fuel, eating out. Plan a sensible amount and adjust as
-            you learn.
+            <strong>Variable:</strong> often, but never the same. Groceries,
+            fuel. Guess, then adjust.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Irregular:</strong> rare but large. A car repair, yearly
-            insurance, gifts, the dentist. These are the ones that wreck a
-            month, so put a little aside every month, long before they arrive.
+            <strong>Irregular:</strong> rare but large. A car repair, gifts, the
+            dentist. These wreck a month, so put a little aside every month.
           </Trans>
         </li>
       </Points>
       <Example>
         <Trans>
-          Car insurance is 360 once a year. Paid in one go, it hurts. Put 30 a
-          month into a category called Car insurance and, when the bill arrives,
-          the money is already there and your month is untouched.
+          Car insurance is 360 once a year. Put 30 a month into Car insurance,
+          and when the bill comes the money is already there.
         </Trans>
       </Example>
     </>
@@ -221,64 +181,66 @@ export function Accounts() {
     <>
       <P>
         <Trans>
-          An <strong>account</strong> is any place that holds money or a debt: a
-          current account, savings, the cash in your wallet, a loan you owe.
-          GuapWise lists them in the sidebar with their balance.
+          An <strong>account</strong> is any place that holds money or a debt.
+          There are two sorts.
         </Trans>
-      </P>
-      <P>
-        <Trans>They come in two sorts, and the difference matters.</Trans>
       </P>
       <Points>
         <li>
           <Trans>
-            <strong>Budget accounts</strong> hold money you plan to spend or
-            save: current account, savings, cash, credit card. This is the money
-            you give a purpose to.
+            <strong>Budget accounts:</strong> money you spend or save. Current
+            account, savings, cash, credit card.
           </Trans>
         </li>
         <li>
           <Trans>
-            <strong>Loan and tracking accounts</strong> hold things you want to
-            see but not budget from, such as investments, a house or a loan.
-            They count in your net worth, but add nothing to what you can
-            assign.
+            <strong>Loan and tracking accounts:</strong> things you only follow.
+            Investments, a house, a loan. They count in your net worth, not in
+            your budget.
           </Trans>
         </li>
       </Points>
-      <H>
-        <Trans>Why keep them apart?</Trans>
-      </H>
-      <P>
-        <Trans>
-          If your investments counted as spendable money, your budget would tell
-          you that you are rich enough for a holiday. Keeping them apart keeps
-          the picture honest.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Choose the right side when you add one</Trans>
-      </H>
-      <P>
-        <Trans>
-          You can change an account&apos;s type later, for example from Current
-          account to Savings: right-click it in the sidebar. But an account
-          cannot move from the budget side to the tracking side or back. If you
-          picked the wrong side, make a new account and delete the old one.
-        </Trans>
-      </P>
-      <H>
-        <Trans>Closed an account at your bank?</Trans>
-      </H>
-      <P>
-        <Trans>
-          Open it, press the menu (three dots) and choose{' '}
-          <strong>Close account</strong>. If there is still money in it,
-          GuapWise asks which account it goes to. Everything you did with it
-          stays, and you can open it again later. An account without any
-          transactions is simply deleted.
-        </Trans>
-      </P>
+      <More title={<Trans>Why keep them apart?</Trans>}>
+        <P>
+          <Trans>
+            If your investments counted as money to spend, your budget would say
+            you can afford a holiday you cannot.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>Can I change the type later?</Trans>}>
+        <P>
+          <Trans>
+            Within the same sort, yes: on a computer, right-click the account in
+            the sidebar. From one sort to the other, no. Make a new account and
+            close or delete the old one.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>I closed an account at my bank</Trans>}>
+        <OnComputer>
+          <P>
+            <Trans>
+              Open it, press the menu (three dots) and choose{' '}
+              <strong>Close account</strong>.
+            </Trans>
+          </P>
+        </OnComputer>
+        <OnPhone>
+          <P>
+            <Trans>
+              Open it, tap its name at the top and choose{' '}
+              <strong>Close account</strong>.
+            </Trans>
+          </P>
+        </OnPhone>
+        <P>
+          <Trans>
+            GuapWise asks where any money left in it goes. The payments stay,
+            and you can open it again later.
+          </Trans>
+        </P>
+      </More>
     </>
   );
 }

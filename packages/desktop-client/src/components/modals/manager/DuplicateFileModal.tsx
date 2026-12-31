@@ -165,11 +165,7 @@ export function DuplicateFileModal({
               isCloudFile && (
                 <Text>
                   <Trans>
-                    Your budget is hosted on a server, making it accessible for
-                    download on your devices.
-                    <br />
-                    Would you like to duplicate this budget for all your devices
-                    or keep it stored locally on this device?
+                    Make the copy for all your devices, or only on this one?
                   </Trans>
                 </Text>
               )
