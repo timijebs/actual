@@ -1,23 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <!-- The GuapWise logo: a g whose bowl is a coin with a face, and whose
-       tail is its smile. This file is the only copy the app uses. To change
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="5 5 110 110">
+  <!-- The GuapWise logo: a strapped stack of cash in three colours, like the
+       shares of a budget. This file is the only copy the app uses. To change
        the logo, replace it and run node scripts/guapwise/make-icons.mjs to
-       rebuild every app icon. -->
-  <path d="M105 12 V73 C105 98 84 112 58 112 C38 112 23 105 12 93" fill="none" stroke="#DDB02E" stroke-width="14.5" stroke-linecap="round"/>
-  <path d="M54 41.5L47 50.5" stroke="#A9781A" stroke-width="71" stroke-linecap="round"/>
+       rebuild every app icon. The letters are left out of the tiny icons. -->
+  <path d="M8 32.95L71 64.45L71 78.45L8 46.95Z" fill="#DDB02E"/>
+  <path d="M112 43.95L71 64.45L71 78.45L112 57.95Z" fill="#B8861F"/>
+  <path d="M8 51.25L71 82.75L71 94.25L8 62.75Z" fill="#C79BFF"/>
+  <path d="M112 62.25L71 82.75L71 94.25L112 73.75Z" fill="#9A6BD3"/>
+  <path d="M8 67.05L71 98.55L71 107.55L8 76.05Z" fill="#77BA21"/>
+  <path d="M112 78.05L71 98.55L71 107.55L112 87.05Z" fill="#568A16"/>
+  <path d="M49 12.45L112 43.95L71 64.45L8 32.95Z" fill="#F6D672"/>
   <g class="fine">
-    <path d="M72.35 70.72l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
-    <path d="M62.71 74.88l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
-    <path d="M52.27 75.96l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
-    <path d="M41.99 73.84l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
-    <path d="M32.82 68.73l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
-    <path d="M25.61 61.10l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
-    <path d="M21.03 51.66l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
-    <path d="M19.50 41.27l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
-    <path d="M21.17 30.91l-7 9" stroke="#DDB02E" stroke-width="2.6"/>
+    <path transform="matrix(0.1104 0.0552 -0.2200 0.1100 41.25 29.08) translate(-101.00671140939596 -50)" d="M56.9 101.6Q46.2 101.6 36.9 97.7Q27.7 93.8 20.7 86.8Q13.7 79.9 9.8 70.5Q5.9 61.1 5.9 49.9Q5.9 38.8 9.7 29.3Q13.4 19.9 20.3 13.0Q27.1 6.0 36.3 2.2Q45.5 -1.6 56.4 -1.6Q67.2 -1.6 75.9 2.0Q84.6 5.6 90.6 11.7Q96.6 17.7 99.2 25.1L80.8 34.0Q78.3 26.7 71.9 21.9Q65.5 17.2 56.4 17.2Q47.5 17.2 40.8 21.3Q34.1 25.5 30.4 32.8Q26.7 40.1 26.7 49.9Q26.7 59.7 30.6 67.1Q34.5 74.5 41.3 78.7Q48.1 82.8 56.9 82.8Q63.8 82.8 69.7 80.2Q75.7 77.6 79.4 72.6Q83.1 67.7 83.1 60.7V52.3L92.6 60.4H56.4V43.0H103.9V53.6Q103.9 65.8 99.9 74.8Q95.8 83.9 89.1 89.9Q82.3 95.8 73.9 98.7Q65.5 101.6 56.9 101.6ZM155.2 101.6Q143.4 101.6 134.1 96.6Q124.8 91.7 119.5 83.0Q114.2 74.4 114.2 63.4V0.0H135.0V62.0Q135.0 67.9 137.7 72.7Q140.3 77.4 144.8 80.1Q149.4 82.8 155.2 82.8Q161.1 82.8 165.6 80.1Q170.1 77.4 172.7 72.7Q175.3 67.9 175.3 62.0V0.0H196.1V63.4Q196.1 74.4 190.8 83.0Q185.5 91.7 176.2 96.6Q167.0 101.6 155.2 101.6Z" fill="#DDB02E"/>
+    <path transform="matrix(0.1179 0.0589 -0.2200 0.1100 78.75 47.83) translate(-90.53691275167786 -50)" d="M1.5 100.0 35.3 0.0H63.0L96.8 100.0H74.1L67.4 79.6H30.7L24.0 100.0ZM36.5 61.5H61.6L46.3 14.2H51.9ZM105.8 100.0V0.0H144.2Q154.5 0.0 162.5 3.6Q170.5 7.2 175.0 14.4Q179.6 21.5 179.6 31.9Q179.6 42.1 175.0 49.3Q170.3 56.4 162.3 60.1Q154.4 63.8 144.2 63.8H126.6V100.0ZM126.6 45.6H144.3Q148.7 45.6 151.9 43.9Q155.2 42.1 157.0 39.1Q158.8 36.0 158.8 31.9Q158.8 27.8 157.0 24.7Q155.2 21.6 151.9 19.9Q148.7 18.1 144.3 18.1H126.6Z" fill="#DDB02E"/>
   </g>
-  <circle cx="54" cy="41.5" r="35.5" fill="#F6D672"/>
-  <circle cx="54" cy="41.5" r="26.5" fill="none" stroke="#DDB02E" stroke-width="4.5"/>
-  <rect x="41" y="31.5" width="8.5" height="18" rx="4.25" fill="#4A2E08"/>
-  <rect x="58.5" y="31.5" width="8.5" height="18" rx="4.25" fill="#4A2E08"/>
+  <path d="M74.5 25.2L86.5 31.2L45.5 51.7L33.5 45.7Z" fill="#FFF3DC"/>
+  <path d="M33.5 45.7L45.5 51.7L45.5 94.8L33.5 88.8Z" fill="#DCCBB0"/>
 </svg>
