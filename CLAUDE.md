@@ -135,6 +135,12 @@ put a build live, run the **Go live on my server** workflow
 checks the `:live` label every 5 minutes, backs up, and restarts on the new
 image. Run it only when Ibk says so, never after a merge by default.
 
+The same machine hands out the plain app and the demo at `app.guapwise.eu`,
+where the home page's buttons go (some phone networks can't open `*.vercel.app`).
+Caddy serves copied files there, apart from Ibk's server and data, and follows
+the same `:live` build. Script: `install-public-app.sh` in
+`/mnt/project-files/actual-setup/server/`; project memory says whether it runs yet.
+
 ## Pull requests
 
 - Branch from `master`, open a **draft** PR, mark ready when done.

@@ -12,7 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const source = join(dirname(fileURLToPath(import.meta.url)), '../../home-page');
-const APP = 'https://guapwise.vercel.app/';
+const APP = 'https://app.guapwise.eu/';
 const preview = process.argv.includes('--preview');
 const folder = process.argv.slice(2).find(arg => !arg.startsWith('--'));
 if (!folder) {
