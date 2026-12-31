@@ -198,10 +198,14 @@ test.describe('with a budget', () => {
   });
 
   test('trying things out in Forecast changes nothing for real', async () => {
-    await page.getByRole('switch', { name: 'Forecast' }).click();
+    const forecast = page.getByRole('switch', { name: 'Forecast' });
+    await forecast.click();
+    // The screen starts again on the copy, which would lose an early click
+    await expect(forecast).toBeChecked();
+    await expect(forecast).toBeEnabled();
     await assign('Trips', '300');
     await expect(available('Trips')).toHaveText('300.00');
-    await page.getByRole('switch', { name: 'Forecast' }).click();
+    await forecast.click();
     await page.getByRole('button', { name: 'Discard' }).click();
     await expect(available('Trips')).toHaveText('0.00');
     await expect(unassigned()).toContainText('1,980.00');
