@@ -363,7 +363,7 @@ export function AccountHeader({
         {/* GuapWise: the loan screen, for loans and other debts. */}
         {account && <LoanPanel account={account} />}
         <SpaceBetween
-          gap={6}
+          gap={14}
           className={toolbarClass}
           style={{ marginTop: 14 }}
         >
@@ -381,7 +381,8 @@ export function AccountHeader({
                     ? accountsSyncing.includes(account.id)
                     : accountsSyncing.length > 0
                 }
-              />{' '}
+                iconStyle={{ marginRight: 8 }}
+              />
               {isServerOffline ? t('Bank Sync Offline') : t('Sync now')}
             </Button>
           )}
