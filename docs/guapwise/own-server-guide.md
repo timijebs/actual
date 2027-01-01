@@ -12,7 +12,7 @@ GuapWise works without any server. Your budget then lives in your browser on one
 - the same budget on your laptop and your phone, kept in step automatically,
 - automatic bank sync (payments arrive by themselves),
 - your own AI linked to it, to ask where your money went or to add a receipt from a photo, or
-- shares and funds shown at today's price.
+- live prices for your shares, funds and coins.
 
 If you only want to try GuapWise, skip this guide.
 

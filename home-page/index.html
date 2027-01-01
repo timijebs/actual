@@ -371,7 +371,7 @@
         />
       </section>
 
-      <section class="wrap gap gap-below pair">
+      <section class="wrap gap pair">
         <img
           class="instalments"
           src="pictures/payin.webp"
@@ -386,6 +386,71 @@
             Klarna or PayPal instalments show up as what they are: money you
             still owe, with a date on every payment.
           </p>
+        </div>
+      </section>
+
+      <section class="wrap gap gap-below pair pair-top" id="investments">
+        <div>
+          <h2>Your investments, at today’s price.</h2>
+          <p>
+            Say what you own and how many: shares, funds, coins. GuapWise looks
+            up the prices and keeps your balance right. A good day on the market
+            never counts as money to spend.
+          </p>
+          <ul class="facts">
+            <li>From exchanges around the world, in any currency</li>
+            <li>The rise or fall of the day, for each one and in total</li>
+            <li>New prices when you open it, then every 15 minutes</li>
+            <li>Only the names leave your budget, never how much you own</li>
+          </ul>
+          <p class="aside">
+            Live prices need GuapWise <a href="#yours">on your own server</a>.
+            In the browser version you type the price. The demo shows it with
+            made-up ones.
+          </p>
+        </div>
+        <div class="market">
+          <ul class="holdings">
+            <li data-quantity="16" data-close="137.20" data-rate="1">
+              <span
+                >World shares fund<small class="money"
+                  >16 × <span data-price>€138.30</span></small
+                ></span
+              >
+              <span class="money"
+                ><b data-worth>€2,212.80</b
+                ><small class="up" data-day>+0.8%</small></span
+              >
+            </li>
+            <li data-quantity="12" data-close="38.50" data-rate="1">
+              <span
+                >Northwind Bikes<small class="money"
+                  >12 × <span data-price>€38.27</span></small
+                ></span
+              >
+              <span class="money"
+                ><b data-worth>€459.24</b
+                ><small class="down" data-day>-0.6%</small></span
+              >
+            </li>
+            <li>
+              <span>Cash in the account</span>
+              <b class="money" data-cash>€44.85</b>
+            </li>
+            <li class="sum">
+              <span>Worth today</span>
+              <span class="money" aria-live="polite"
+                ><b data-worth-total>€2,716.89</b
+                ><small class="up" data-day-total>+€14.84 today</small></span
+              >
+            </li>
+          </ul>
+          <div class="market-foot">
+            <button type="button" class="needs-script" data-refresh>
+              Refresh prices
+            </button>
+            <span>An example, with made-up prices</span>
+          </div>
         </div>
       </section>
 
@@ -536,6 +601,18 @@
             <dd>Every change, one step at a time.</dd>
           </div>
           <div>
+            <dt>Quick fill</dt>
+            <dd>One press gives every category what it needs this month.</dd>
+          </div>
+          <div>
+            <dt>Your old budget</dt>
+            <dd>Bring it over, with its categories, targets and payments.</dd>
+          </div>
+          <div>
+            <dt>Without internet</dt>
+            <dd>On your home screen, and it opens on a plane.</dd>
+          </div>
+          <div>
             <dt>Guides</dt>
             <dd>Short ones that point at the right button on your screen.</dd>
           </div>
@@ -565,6 +642,7 @@
             <ul>
               <li>Free, with no account</li>
               <li>Kept on your device, where I can’t see it</li>
+              <li>Opens without internet once it’s loaded</li>
               <li>Payments typed in, or from your bank’s file</li>
               <li>One device: laptop and phone don’t share</li>
             </ul>
@@ -577,8 +655,8 @@
               <li>Free app, on a server you run</li>
               <li>One budget on laptop and phone</li>
               <li>Your own AI, linked to it</li>
-              <li>Shares and funds at today’s price</li>
-              <li>Payments arrive from European banks</li>
+              <li>Investments at today’s price</li>
+              <li>Payments arrive from European banks, already sorted</li>
               <li>A step-by-step guide in the app</li>
             </ul>
             <a
@@ -605,6 +683,12 @@
             <p>
               Yes. Choose “Bring my budget over” and your categories, targets
               and past payments come along.
+            </p>
+          </details>
+          <details>
+            <summary>How does it compare with YNAB?</summary>
+            <p>
+              <a href="compare/">Side by side</a>, with what each does better.
             </p>
           </details>
           <details>
@@ -663,6 +747,7 @@
           >
           <nav aria-label="Small print">
             <a href="ng/">For Nigeria</a>
+            <a href="compare/">Compared with YNAB</a>
             <a href="privacy.html">Privacy</a>
             <a href="legal.html">Legal notice</a>
             <a href="mailto:hello@guapwise.eu">hello@guapwise.eu</a>

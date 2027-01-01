@@ -33,6 +33,16 @@ type DemoPlanBill = {
   category: string;
 } & ({ day: number } | { daysAhead: number });
 
+export type DemoHolding = {
+  name: string;
+  ticker?: string;
+  quantity: number;
+  currency: string;
+  /** In whole units; left out for the first one. */
+  price?: number;
+  today?: number;
+};
+
 export type DemoPlan = {
   currency: string;
   /** Prices end on this many cents or kobo. */
@@ -43,6 +53,12 @@ export type DemoPlan = {
   salary: number;
   /** What the accounts hold before the first month. */
   start: { current: number; savings: number; investments: number };
+  /**
+   * What the investments are. The first one's price follows from what the
+   * account is worth, so that it always adds up. "today" is how far a live
+   * price rose or fell, in percent; without it, the price is typed by hand.
+   */
+  holdings: DemoHolding[];
   /** What the investments gain in a month. */
   growth: [low: number, high: number];
   /** What is left to place this month. */
@@ -94,6 +110,23 @@ function euroPlan(end: EndOfMonth): DemoPlan {
     },
     salary: 176000,
     start: { current: 60000, savings: 150000, investments: 240000 },
+    holdings: [
+      {
+        name: 'World shares fund',
+        ticker: 'WORLD',
+        quantity: 16,
+        currency: 'EUR',
+        today: 0.8,
+      },
+      {
+        name: 'Northwind Bikes',
+        ticker: 'BIKE',
+        quantity: 12,
+        currency: 'EUR',
+        price: 38.5,
+        today: -0.6,
+      },
+    ],
     growth: [2000, 9000],
     left: 3707,
     rest: RAINY_DAYS,
@@ -295,6 +328,21 @@ function nigerianPlan(end: EndOfMonth): DemoPlan {
       savings: naira(250_000),
       investments: naira(300_000),
     },
+    holdings: [
+      {
+        name: 'US shares fund',
+        ticker: 'USA',
+        quantity: 2.5,
+        currency: 'USD',
+        today: 0.8,
+      },
+      {
+        name: 'Lagos Cement',
+        quantity: 150,
+        currency: 'NGN',
+        price: 620,
+      },
+    ],
     growth: [naira(3_000), naira(14_000)],
     left: naira(12_500),
     rest: RAINY_DAYS,

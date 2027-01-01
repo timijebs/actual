@@ -26,6 +26,7 @@ const money = (cents, decimals = digits) =>
 handOut();
 buySomething();
 askTheAi();
+refreshPrices();
 flipTheForecast();
 yourOwnNumber();
 
@@ -208,6 +209,49 @@ function askTheAi() {
       void answer(reply);
     });
   }
+}
+
+// Every press moves the made-up prices a little, and the total with them
+function refreshPrices() {
+  const rows = all('[data-quantity]').map(row => ({
+    row,
+    quantity: Number(row.dataset.quantity),
+    close: Number(row.dataset.close),
+    rate: Number(row.dataset.rate),
+    price: row.querySelector('[data-price]'),
+  }));
+  const still = all('[data-cash]').reduce((sum, each) => sum + read(each), 0);
+  const worth = ({ quantity, rate }, price) =>
+    Math.round(quantity * price * rate * 100);
+  const say = (element, change, text) => {
+    element.textContent = (change > 0 ? '+' : '') + text;
+    element.className = change < 0 ? 'down' : 'up';
+  };
+
+  document.querySelector('[data-refresh]').addEventListener('click', () => {
+    let total = still;
+    let before = still;
+    for (const each of rows) {
+      const { row, close, price } = each;
+      const sign = price.textContent[0];
+      const now = Number(price.textContent.slice(1));
+      const moved = now * (1 + (Math.random() * 1.7 - 0.8) / 100);
+      const next = Math.min(close * 1.03, Math.max(close * 0.97, moved));
+      const shown = next.toFixed(2);
+      price.textContent = sign + shown;
+      row.querySelector('[data-worth]').textContent = money(worth(each, shown));
+      const percent = (shown / close - 1) * 100;
+      say(row.querySelector('[data-day]'), percent, `${percent.toFixed(1)}%`);
+      total += worth(each, shown);
+      before += worth(each, close);
+    }
+    document.querySelector('[data-worth-total]').textContent = money(total);
+    say(
+      document.querySelector('[data-day-total]'),
+      total - before,
+      `${money(total - before)} today`,
+    );
+  });
 }
 
 // Off when the page opens, so there is something to flip. Without this script

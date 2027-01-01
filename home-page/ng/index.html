@@ -427,7 +427,7 @@
         />
       </section>
 
-      <section class="wrap gap gap-below">
+      <section class="wrap gap">
         <h2>Will the money last until salary?</h2>
         <p>
           Your bills and your salary sit on one calendar, with what’s left each
@@ -441,6 +441,68 @@
           loading="lazy"
           alt="A week of the bills calendar: salary on the 1st, then data, money for Mum and an instalment, with what’s left each evening"
         />
+      </section>
+
+      <section class="wrap gap gap-below pair pair-top" id="investments">
+        <div>
+          <h2>Your investments, at today’s price.</h2>
+          <p>
+            Say what you own and how many: shares, funds, coins. GuapWise looks
+            up the prices and keeps your balance right. A good day on the market
+            never counts as money to spend.
+          </p>
+          <ul class="facts">
+            <li>Dollar shares and funds, counted in naira</li>
+            <li>The rise or fall of the day, for each one and in total</li>
+            <li>New prices when you open it, then every 15 minutes</li>
+            <li>Nigerian shares too: there you type the price yourself</li>
+          </ul>
+          <p class="aside">
+            Live prices need GuapWise <a href="#yours">on your own server</a>.
+            In the browser version you type the price. The demo shows it with
+            made-up ones.
+          </p>
+        </div>
+        <div class="market">
+          <ul class="holdings">
+            <li data-quantity="2.5" data-close="71.48" data-rate="1400">
+              <span
+                >US shares fund<small class="money"
+                  >2.5 × <span data-price>$72.05</span></small
+                ></span
+              >
+              <span class="money"
+                ><b data-worth>₦252,175</b
+                ><small class="up" data-day>+0.8%</small></span
+              >
+            </li>
+            <li>
+              <span
+                >Lagos Cement<small class="money"
+                  >150 × ₦620 · typed by hand</small
+                ></span
+              >
+              <b class="money" data-cash>₦93,000</b>
+            </li>
+            <li>
+              <span>Cash in the account</span>
+              <b class="money" data-cash>₦5,120</b>
+            </li>
+            <li class="sum">
+              <span>Worth today</span>
+              <span class="money" aria-live="polite"
+                ><b data-worth-total>₦350,295</b
+                ><small class="up" data-day-total>+₦1,995 today</small></span
+              >
+            </li>
+          </ul>
+          <div class="market-foot">
+            <button type="button" class="needs-script" data-refresh>
+              Refresh prices
+            </button>
+            <span>An example, with made-up prices</span>
+          </div>
+        </div>
       </section>
 
       <section class="forecast" id="forecast">
@@ -590,6 +652,18 @@
             <dd>Every change, one step at a time.</dd>
           </div>
           <div>
+            <dt>Quick fill</dt>
+            <dd>One press gives every category what it needs this month.</dd>
+          </div>
+          <div>
+            <dt>Your old budget</dt>
+            <dd>Bring it over, with its categories, targets and payments.</dd>
+          </div>
+          <div>
+            <dt>Without internet</dt>
+            <dd>On your home screen, and it opens on a plane.</dd>
+          </div>
+          <div>
             <dt>Guides</dt>
             <dd>Short ones that point at the right button on your screen.</dd>
           </div>
@@ -632,7 +706,7 @@
               <li>Free app, on a server you run</li>
               <li>One budget on laptop and phone</li>
               <li>Your own AI, linked to it</li>
-              <li>Shares and funds at today’s price</li>
+              <li>Investments at today’s price</li>
               <li>Payments from European banks, by themselves</li>
               <li>No automatic link to Nigerian banks yet</li>
               <li>A step-by-step guide in the app</li>
@@ -661,6 +735,13 @@
             <p>
               Yes. Choose “Bring my budget over” and your categories, targets
               and past payments come along.
+            </p>
+          </details>
+          <details>
+            <summary>How does it compare with YNAB?</summary>
+            <p>
+              <a href="../compare/">Side by side</a>, with what each does
+              better.
             </p>
           </details>
           <details>
@@ -730,6 +811,7 @@
           >
           <nav aria-label="Small print">
             <a href="../?page=eu">For Europe</a>
+            <a href="../compare/">Compared with YNAB</a>
             <a href="../privacy.html">Privacy</a>
             <a href="../legal.html">Legal notice</a>
             <a href="mailto:hello@guapwise.eu">hello@guapwise.eu</a>

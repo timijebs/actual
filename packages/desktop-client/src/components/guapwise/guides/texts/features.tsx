@@ -597,19 +597,15 @@ export function Investments() {
     <>
       <P>
         <Trans>
-          Add them as an account of the type <strong>Asset</strong>, and let
-          GuapWise follow the value.
+          Say what you own, and the account follows its price: shares, funds and
+          coins, in any currency, with the rise or fall of the day.
         </Trans>
       </P>
-      <OnPhone>
-        <P>
-          <Trans>Set it up on a computer:</Trans>
-        </P>
-      </OnPhone>
       <Steps>
         <li>
           <Trans>
-            Open the account and press <strong>Holdings</strong>.
+            Add an account of the type <strong>Asset</strong>, open it and press{' '}
+            <strong>Holdings</strong>.
           </Trans>
         </li>
         <li>
@@ -632,8 +628,9 @@ export function Investments() {
         <P>
           <Trans>
             With <GuideLink to="own-server">your own server</GuideLink>, yes:
-            one <strong>Market change</strong> a day. Without one, type the
-            price yourself.
+            when you open GuapWise and every 15 minutes while it is open. Each
+            day gets one <strong>Market change</strong> in the account. Without
+            a server, type the price yourself.
           </Trans>
         </P>
       </More>
@@ -644,6 +641,12 @@ export function Investments() {
             yours. For an official source, use the line about prices at the
             bottom of Holdings and paste a free Twelve Data key. It covers US
             shares, funds and crypto, not European exchanges.
+          </Trans>
+        </P>
+        <P>
+          <Trans>
+            Not listed there, such as Nigerian shares? Type the price, and
+            change it when you like.
           </Trans>
         </P>
       </More>

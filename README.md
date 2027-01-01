@@ -6,7 +6,7 @@
 
 **Your bank balance isn't what you can spend.** GuapWise is a free zero-based budgeting app: every bill, trip and dinner gets its share, until there is nothing left to hand out.
 
-[Try the demo](https://app.guapwise.eu/?demo) (no sign-up, a short guide shows you around) · [Start your own budget](https://app.guapwise.eu/) · [guapwise.eu](https://guapwise.eu) · [For Nigeria](https://guapwise.eu/ng/)
+[Try the demo](https://app.guapwise.eu/?demo) (no sign-up, a short guide shows you around) · [Start your own budget](https://app.guapwise.eu/) · [guapwise.eu](https://guapwise.eu) · [For Nigeria](https://guapwise.eu/ng/) · [Compared with YNAB](https://guapwise.eu/compare/)
 
 ![The GuapWise budget on a laptop](home-page/pictures/budget.webp)
 
@@ -16,7 +16,9 @@
 - **Forecast**: try next month before it happens, without touching the real budget
 - **A calendar of bills and pay**, with what is left each evening
 - **Pay in 3 or 4**: every instalment you still owe, with its date
-- **Loans, refunds, shared bills, accounts in other currencies**, and undo for every change
+- **Investments**: say what you own, and the account follows its price, with the rise or fall of the day
+- **Several currencies in one budget**, each payment at its own day's rate
+- **Loans, refunds, shared bills**, and undo for every change
 - **Guides in the app** that point at the right button on your own screen
 
 ## Two ways to run it
@@ -28,7 +30,7 @@
 | Laptop and phone share it             | No                  | Yes                      |
 | Payments                              | Typed, or bank file | Also from European banks |
 | Your own Claude or ChatGPT can use it | No                  | Yes                      |
-| Shares and funds at today's price     | No                  | Yes                      |
+| Prices of shares, funds and coins     | Typed by you        | Live                     |
 
 The server guide starts from nothing: [Set up your own GuapWise server](docs/guapwise/own-server-guide.md).
 

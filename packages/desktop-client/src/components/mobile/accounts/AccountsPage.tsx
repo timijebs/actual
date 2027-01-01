@@ -23,6 +23,7 @@ import {
 } from '#components/guapwise/accountTypes';
 import type { AccountType } from '#components/guapwise/accountTypes';
 import { BankLogo, useBankLogo } from '#components/guapwise/BankLogo';
+import { useDayText } from '#components/guapwise/Holdings';
 import {
   isOpenBudget,
   isOpenOther,
@@ -47,9 +48,11 @@ import {
   useFx,
   useFxAdjustment,
 } from '#components/guapwise/useCurrency';
+import { useHoldings } from '#components/guapwise/useHoldings';
 import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
 import { MobilePageHeader, Page } from '#components/Page';
+import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useAccounts } from '#hooks/useAccounts';
 import { useFormat } from '#hooks/useFormat';
 import { useLocalPref } from '#hooks/useLocalPref';
@@ -254,6 +257,7 @@ function AccountRow({
   const { status } = useBankAccountStatus(account);
   const logo = useBankLogo(account);
   const isDebt = familyOf(type) === 'loan';
+  const day = useDayText(useHoldings(account.id));
   const balance = stored == null ? null : fx.toBase(account.id, stored);
 
   const sync = {
@@ -304,8 +308,16 @@ function AccountRow({
             )}
           </>
         }
-        note={sync ? sync.text : labels[type]}
-        noteColour={sync?.colour}
+        note={
+          sync ? (
+            sync.text
+          ) : day ? (
+            <PrivacyFilter>{day.text}</PrivacyFilter>
+          ) : (
+            labels[type]
+          )
+        }
+        noteColour={sync?.colour ?? day?.colour}
       />
       <span style={{ textAlign: 'right' }}>
         <Money

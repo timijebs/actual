@@ -62,6 +62,8 @@ export type SavedPrice = {
   time: number;
   /** When GuapWise last got an answer for it (epoch ms). */
   checked: number;
+  /** What the trading day before closed at; absent when it isn't known. */
+  previous?: number;
 };
 
 export type SavedPrices = Record<string, SavedPrice>;
@@ -153,6 +155,9 @@ export function readPrices(value: string | null | undefined): SavedPrices {
         currency: item.currency,
         time: item.time,
         checked: item.checked,
+        ...(isNumber(item.previous) && item.previous > 0
+          ? { previous: item.previous }
+          : {}),
       };
     }
   }
@@ -262,6 +267,45 @@ export function valueHoldings(
   return { values, cash: cashValue, total };
 }
 
+/** How much a live price rose or fell on its last trading day, in percent. */
+export function dayPercent(
+  holding: Holding,
+  prices: SavedPrices,
+): number | null {
+  const live = holding.price == null && holding.symbol;
+  const saved = live ? prices[live] : undefined;
+  return saved?.previous == null
+    ? null
+    : (saved.price / saved.previous - 1) * 100;
+}
+
+/**
+ * What the last trading day did to an account: its live holdings at today's
+ * price against the close before, in cents of the account's currency. Typed
+ * prices and cash stand still. Null when no live price has a close to compare
+ * with, or the total isn't known.
+ */
+export function dayChange(
+  holdings: Holdings,
+  prices: SavedPrices,
+  { values, total }: Valuation,
+): { change: number; percent: number } | null {
+  if (total == null) return null;
+  let change: number | null = null;
+  for (const holding of holdings.holdings) {
+    const percent = dayPercent(holding, prices);
+    const value = values[holding.id];
+    if (percent == null || value == null) continue;
+    change = (change ?? 0) + value - value / (1 + percent / 100);
+  }
+  if (change == null) return null;
+  const before = total - change;
+  return {
+    change: Math.round(change),
+    percent: before > 0 ? (change / before) * 100 : 0,
+  };
+}
+
 /** Currencies that need an exchange rate to work out the total. */
 export function currenciesToConvert(
   { holdings, cash }: Holdings,
@@ -278,6 +322,40 @@ export function currenciesToConvert(
   // Converting goes through the budget's currency, so both sides need one.
   if (codes.size > 0) codes.add(currency);
   return [...codes];
+}
+
+const EXAMPLE = 'EXAMPLE:';
+
+/**
+ * Tickers that don't exist, for the demo budget. No server is asked for
+ * them: their made-up prices move a little each time they are refreshed.
+ */
+export function exampleTicker(name: string): string {
+  return EXAMPLE + name;
+}
+
+export function isExampleTicker(symbol: string): boolean {
+  return symbol.startsWith(EXAMPLE);
+}
+
+/** The ticker as it is shown; null for what only has a typed price. */
+export function tickerOf({ symbol }: Holding): string | null {
+  return symbol && isExampleTicker(symbol)
+    ? symbol.slice(EXAMPLE.length)
+    : symbol;
+}
+
+/**
+ * A made-up price's next step: up or down by less than one percent, and
+ * never further than three from the close before.
+ */
+export function nextExamplePrice(
+  { price, previous = price }: SavedPrice,
+  random: number,
+): number {
+  const moved = price * (1 + (random * 1.7 - 0.8) / 100);
+  const near = Math.min(previous * 1.03, Math.max(previous * 0.97, moved));
+  return Number(near.toFixed(priceDigits(near)));
 }
 
 const MARKET_ID = 'gw-market-';
@@ -315,7 +393,7 @@ export function marketNote(
   prices: SavedPrices,
 ): string {
   const parts = holdings.slice(0, NOTE_HOLDINGS).map(holding => {
-    const label = holding.symbol ?? holding.name;
+    const label = tickerOf(holding) ?? holding.name;
     const price = priceOf(holding, prices);
     if (!price) return label;
     const { symbol, symbolFirst } = getCurrency(price.currency);
