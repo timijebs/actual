@@ -72,6 +72,9 @@ const tileClass = css({
 
 const rowClass = css({ gap: 11, width: '100%', padding: '8px 10px' });
 
+/** A line in a small menu: an icon and what it does. */
+export const menuRowClass = cx(buttonClass, rowClass);
+
 function isChoice<Name>(item: MenuItem<Name>): item is MenuItemObject<Name> {
   return item !== Menu.line && item.type !== Menu.label;
 }
@@ -160,7 +163,7 @@ export function SelectionMenu<Name extends string>({
           <button
             key={item.name}
             type="button"
-            className={cx(buttonClass, rowClass)}
+            className={menuRowClass}
             style={isDelete ? { color: gw.red } : undefined}
             onClick={() => onPick(item.name)}
           >

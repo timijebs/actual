@@ -793,7 +793,7 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         go: '/budget',
         target: 'switch-file',
         text: t(
-          'The logo takes you to your list of budgets. Import file is on that screen.',
+          'Click the logo and choose All budgets. Import file is on that screen.',
         ),
       },
     ],
