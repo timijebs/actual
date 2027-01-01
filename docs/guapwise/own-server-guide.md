@@ -102,7 +102,7 @@ Browsers and Enable Banking need a name with HTTPS, not a bare number.
 2. Download the setup script and run it (replace the address with yours):
 
    ```
-   curl -fsSLO https://raw.githubusercontent.com/timijebs/actual/master/scripts/guapwise/server/setup-own-server.sh
+   curl -fsSLO https://raw.githubusercontent.com/timijebs/guapwise/master/scripts/guapwise/server/setup-own-server.sh
    sudo bash setup-own-server.sh mybudget.duckdns.org
    ```
 
