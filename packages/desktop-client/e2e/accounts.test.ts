@@ -493,7 +493,7 @@ test.describe('Accounts', () => {
     test('creates a transfer from two existing transactions', async () => {
       accountPage = await navigation.goToAccountPage(
         'Budget \\d',
-        'On Budget Accounts',
+        'Budget accounts',
       );
       await accountPage.waitFor();
 

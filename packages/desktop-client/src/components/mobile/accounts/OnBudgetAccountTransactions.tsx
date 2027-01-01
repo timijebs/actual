@@ -147,7 +147,7 @@ function TransactionListWithPreviews() {
       balance={balanceBindings.balance}
       isLoadingMore={isLoadingMoreTransactions}
       onLoadMore={fetchMoreTransactions}
-      searchPlaceholder={t('Search On Budget Accounts')}
+      searchPlaceholder={t('Search in the budget')}
       onSearch={onSearch}
       onOpenTransaction={onOpenTransaction}
       showMakeTransfer

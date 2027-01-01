@@ -49,7 +49,7 @@ export function SchedulesListItem({
     (schedule._amountOp === 'isapprox' || schedule._amountOp === 'isbetween'
       ? '~'
       : '') +
-    (amount > 0 ? '+' : '') +
+    (amount > 0 && schedule._amountOp === 'is' ? '+' : '') +
     format(Math.abs(amount || 0));
 
   // Most schedules have no name of their own: who is paid says enough

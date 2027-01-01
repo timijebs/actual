@@ -148,7 +148,7 @@ function TransactionListWithPreviews() {
       includes={account => !!account.offbudget && !account.closed}
       isLoadingMore={isLoadingMoreTransactions}
       onLoadMore={fetchMoreTransactions}
-      searchPlaceholder={t('Search Off Budget Accounts')}
+      searchPlaceholder={t('Search outside the budget')}
       onSearch={onSearch}
       onOpenTransaction={onOpenTransaction}
       showMakeTransfer

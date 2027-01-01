@@ -96,7 +96,7 @@ export function ScheduleAmountCell({
   }
   return (
     <Cell
-      width={100}
+      width={130}
       plain
       style={{
         textAlign: 'right',
@@ -426,7 +426,7 @@ export function SchedulesTable({
         <Field width={120}>
           <Trans>Status</Trans>
         </Field>
-        <Field width={100} style={{ textAlign: 'right' }}>
+        <Field width={130} style={{ textAlign: 'right' }}>
           <Trans>Amount</Trans>
         </Field>
         {!minimal && (
