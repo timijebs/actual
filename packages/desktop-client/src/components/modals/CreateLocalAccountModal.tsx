@@ -345,6 +345,7 @@ export function CreateLocalAccountModal() {
                 {isCalculatorEnabled ? (
                   <CalculatorAmountInput
                     variant="signed"
+                    currencyCode={isForeign ? currencyCode : undefined}
                     value={toRelaxedNumber(balance)}
                     // Whole cents with two decimals read the same in every
                     // number format

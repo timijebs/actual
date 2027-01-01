@@ -64,6 +64,7 @@ function useExchangeStatus(month: string): ExchangeStatus | null {
     queryFn: () => send('guapwise/exchange-status', { month }),
     placeholderData: keepPreviousData,
     refetchInterval: LOOK_AGAIN,
+    refetchOnMount: 'always',
   });
   return isNeeded ? (data ?? null) : null;
 }
@@ -129,7 +130,10 @@ export function ExchangeRatesLine({
           <Trans>Exchange rates</Trans>
         </span>
         <Money size={isPhone ? 15 : 14}>
-          {format(status.month, 'financial-with-sign')}
+          {format(
+            status.month,
+            status.month === 0 ? 'financial' : 'financial-with-sign',
+          )}
         </Money>
         <span style={{ display: 'flex', color: colour }}>
           <PhoneIcon name="right" size={15} weight={2.2} />
@@ -143,7 +147,9 @@ export function ExchangeRatesLine({
           placement="bottom end"
           width={330}
         >
-          {isOpen && <ExchangeDetails month={month} />}
+          {isOpen && (
+            <ExchangeDetails month={month} onDone={() => setIsOpen(false)} />
+          )}
         </GwPopover>
       )}
     </>
@@ -151,7 +157,13 @@ export function ExchangeRatesLine({
 }
 
 /** Which accounts are behind it, and what is still to be counted. */
-export function ExchangeDetails({ month }: { month: string }) {
+export function ExchangeDetails({
+  month,
+  onDone,
+}: {
+  month: string;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
   const format = useFormat();
   const locale = useLocale();
@@ -176,7 +188,10 @@ export function ExchangeDetails({ month }: { month: string }) {
           <Trans>Exchange rates</Trans>
         </h3>
         <Money size={17} weight={700}>
-          {format(status.month, 'financial-with-sign')}
+          {format(
+            status.month,
+            status.month === 0 ? 'financial' : 'financial-with-sign',
+          )}
         </Money>
       </div>
       <p style={noteStyle}>
@@ -223,7 +238,7 @@ export function ExchangeDetails({ month }: { month: string }) {
               isDisabled={isBusy}
               onPress={() => {
                 setIsBusy(true);
-                void countNow().finally(() => setIsBusy(false));
+                void countNow().finally(onDone);
               }}
             >
               <Trans>Count it now</Trans>

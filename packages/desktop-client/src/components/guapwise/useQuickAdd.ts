@@ -188,27 +188,19 @@ export function useQuickAdd({
           payee = await send('payee-create', { name });
         }
       }
-      const transaction = {
-        id: uuidv4(),
-        account: account.id,
-        date,
-        amount: signed,
-        payee,
-        category: category?.id,
-        notes: memo?.trim() || undefined,
-        cleared: false,
-      };
-      if (isExchange && typedArrived > 0) {
-        await send('guapwise/transfer-add', {
-          transaction,
-          arrived: typedArrived,
-        });
-      } else {
-        await send('transactions-batch-update', {
-          added: [transaction],
-          learnCategories: true,
-        });
-      }
+      await send('guapwise/quick-add', {
+        transaction: {
+          id: uuidv4(),
+          account: account.id,
+          date,
+          amount: signed,
+          payee,
+          category: category?.id,
+          notes: memo?.trim() || undefined,
+          cleared: false,
+        },
+        arrived: isExchange && typedArrived > 0 ? typedArrived : null,
+      });
       localStorage.setItem(LAST_ACCOUNT_KEY, account.id);
       setLastAccountId(account.id);
       return t('Added {{amount}} {{payee}}', {

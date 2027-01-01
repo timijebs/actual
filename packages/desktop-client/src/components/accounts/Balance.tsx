@@ -120,10 +120,15 @@ export function SelectedBalance({
         isExactBalance = false;
       }
 
-      if (!account || account.id === schedule._account) {
-        scheduleBalance += getScheduledAmount(schedule._amount);
+      const amount = getScheduledAmount(schedule._amount);
+      if (account?.id === schedule._account) {
+        scheduleBalance += amount;
       } else {
-        scheduleBalance -= getScheduledAmount(schedule._amount);
+        // GuapWise: a bill of an account in another currency
+        const inBudget = fx.toBase(schedule._account, amount);
+        scheduleBalance += account
+          ? -Math.round(inBudget * (fx.rateOn(account.id) ?? 0))
+          : inBudget;
       }
     }
   }

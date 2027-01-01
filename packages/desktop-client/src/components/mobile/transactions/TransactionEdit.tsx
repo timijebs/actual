@@ -453,6 +453,7 @@ const ChildTransactionEdit = forwardRef<
     const { t } = useTranslation();
     const { editingField, onRequestActiveEdit, onClearActiveEdit } =
       useSingleActiveEditForm()!;
+    const currencyCode = useFx().currencyOf(transaction.account)?.code;
     const noteRef = useRef<HTMLInputElement | null>(null);
 
     const prettyPayee = getPrettyPayee({
@@ -503,6 +504,7 @@ const ChildTransactionEdit = forwardRef<
           >
             <FieldLabel title={t('Amount')} style={{ padding: 0 }} />
             <SplitAmountInput
+              currencyCode={currencyCode}
               keyboardHeader={keyboardHeader}
               disabled={
                 !!editingField &&
@@ -1279,6 +1281,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
             />
             <AmountInput
               value={transaction.amount}
+              currencyCode={currencyCode}
               negate
               disabled={
                 !!editingField &&

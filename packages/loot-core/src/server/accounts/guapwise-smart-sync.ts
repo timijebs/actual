@@ -286,6 +286,7 @@ export type BillPaymentChoice = {
   date: string;
   amount: number;
   account: string;
+  accountId: string;
   payee: string;
 };
 
@@ -326,6 +327,7 @@ export async function findBillPayments({
       date: entry.date,
       amount: entry.amount,
       account: accounts.get(entry.account) ?? '',
+      accountId: entry.account,
       payee:
         (entry.transferAccount && accounts.get(entry.transferAccount)) ||
         entry.payeeName ||

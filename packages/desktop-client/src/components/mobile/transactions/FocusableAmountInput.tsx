@@ -21,10 +21,9 @@ import { css } from '@emotion/css';
 
 import { makeAmountFullStyle } from '#components/budget/util';
 import { formatTypedAmount } from '#components/guapwise/typedAmount';
+import { useEditFormat } from '#components/guapwise/useCurrency';
 import { getInputType, useCaretAfterRender } from '#hooks/useCaretAfterRender';
-import { useFormat } from '#hooks/useFormat';
 import { useMergedRefs } from '#hooks/useMergedRefs';
-import { useSyncedPref } from '#hooks/useSyncedPref';
 
 type AmountInputProps = {
   value: number;
@@ -38,12 +37,15 @@ type AmountInputProps = {
   onChangeValue?: (value: string) => void;
   onUpdate?: (value: string) => void;
   onUpdateAmount?: (value: number) => void;
+  /** GuapWise: for an account kept in another currency than the budget. */
+  currencyCode?: string;
 };
 
 const AmountInput = memo(function AmountInput({
   focused,
   style,
   textStyle,
+  currencyCode,
   ...props
 }: AmountInputProps) {
   const [editing, setEditing] = useState(false);
@@ -51,9 +53,8 @@ const AmountInput = memo(function AmountInput({
   const [value, setValue] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const setCaret = useCaretAfterRender(inputRef);
-  const [hideFraction] = useSyncedPref('hideFraction');
   const { t } = useTranslation();
-  const format = useFormat();
+  const format = useEditFormat(currencyCode);
 
   const mergedInputRef = useMergedRefs<HTMLInputElement>(
     props.inputRef,
@@ -141,10 +142,7 @@ const AmountInput = memo(function AmountInput({
     inputType: string,
   ) => {
     const typed = formatTypedAmount(rawText, caret ?? rawText.length, {
-      decimals:
-        format.currency.decimalPlaces === 0 || String(hideFraction) === 'true'
-          ? 0
-          : 2,
+      decimals: !format.hasCents ? 0 : 2,
       inputType,
     });
     if (caret !== null) {
@@ -261,9 +259,10 @@ export const FocusableAmountInput = memo(function FocusableAmountInput({
   onFocus,
   onBlur,
   onChangeValue,
+  currencyCode,
   ...props
 }: FocusableAmountInputProps) {
-  const format = useFormat();
+  const format = useEditFormat(currencyCode);
   const [isNegative, setIsNegative] = useState(true);
   const [liveValue, setLiveValue] = useState(Math.abs(value));
   const [prevValue, setPrevValue] = useState(value);
@@ -306,6 +305,7 @@ export const FocusableAmountInput = memo(function FocusableAmountInput({
   return (
     <View>
       <AmountInput
+        currencyCode={currencyCode}
         {...props}
         value={value}
         onFocus={onFocus}

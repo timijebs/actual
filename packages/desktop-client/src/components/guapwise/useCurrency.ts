@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
 
 import { listen } from '@actual-app/core/platform/client/connection';
-import { getCurrency } from '@actual-app/core/shared/currencies';
+import {
+  getCurrency,
+  getDecimalPlaces,
+} from '@actual-app/core/shared/currencies';
 import type { Currency } from '@actual-app/core/shared/currencies';
 import {
   ACCOUNT_CURRENCY_PREF,
@@ -21,13 +24,14 @@ import type {
 } from '@actual-app/core/shared/guapwise-currency';
 import * as monthUtils from '@actual-app/core/shared/months';
 import { q, Query } from '@actual-app/core/shared/query';
-import { integerToCurrency } from '@actual-app/core/shared/util';
+import { integerToCurrencyWithDecimal } from '@actual-app/core/shared/util';
 import type { AccountEntity } from '@actual-app/core/types/models';
 
 import { useAccountBalances } from '#hooks/useAccountBalances';
 import { useAccounts } from '#hooks/useAccounts';
 import { useFormat } from '#hooks/useFormat';
 import { useQuery } from '#hooks/useQuery';
+import { useSyncedPref } from '#hooks/useSyncedPref';
 import { saveSyncedPrefs } from '#prefs/prefsSlice';
 import { aqlQuery } from '#queries/aqlQuery';
 import { useDispatch, useSelector, useStore } from '#redux';
@@ -125,7 +129,8 @@ export function useFx(): Fx {
 /** An amount written with a currency's own symbol, e.g. ₦1,250,000.00. */
 export function formatIn(amount: number, code: string): string {
   const currency: Currency = getCurrency(code);
-  const number = integerToCurrency(Math.abs(amount));
+  // Cents stay in sight, also when a naira budget hides its own
+  const number = integerToCurrencyWithDecimal(Math.abs(amount));
   const sign = amount < 0 ? '-' : '';
   if (!currency.symbol) return `${sign}${number} ${code}`;
   return currency.symbolFirst
@@ -141,6 +146,26 @@ export function useAccountFormat(
   const code = useFx().currencyOf(accountId)?.code;
   return amount =>
     code ? formatIn(amount, code) : format(amount, 'financial');
+}
+
+/**
+ * For typing an amount of an account: how it looks in the field, and whether
+ * it has cents. A naira budget without kobo still takes 12.50 euros.
+ */
+export function useEditFormat(currencyCode?: string) {
+  const format = useFormat();
+  const [hideFraction] = useSyncedPref('hideFraction');
+  if (currencyCode) {
+    return {
+      forEdit: (amount: number) => integerToCurrencyWithDecimal(amount),
+      hasCents: getDecimalPlaces(currencyCode) !== 0,
+    };
+  }
+  return {
+    forEdit: format.forEdit,
+    hasCents:
+      String(hideFraction) !== 'true' && format.currency.decimalPlaces !== 0,
+  };
 }
 
 /**
@@ -326,7 +351,7 @@ export function useFxRatesKeeper() {
         soon = setTimeout(update, 1000);
       }
     });
-    const timer = setInterval(update, RETRY_AFTER);
+    const timer = setInterval(update, 60 * 1000);
     document.addEventListener('visibilitychange', update);
     return () => {
       stop();

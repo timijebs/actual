@@ -368,6 +368,7 @@ export function QuickAddSheet({
             <Keypad
               sum={sum}
               onChange={setSum}
+              currencyCode={currencyCode}
               onEnter={() => void save(false, close)}
             >
               <IconButton

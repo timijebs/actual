@@ -101,7 +101,11 @@ function DiscoverSchedulesTable({
         <Field width="auto" title={recurDescription} style={{ flex: 1.5 }}>
           {recurDescription}
         </Field>
-        <ScheduleAmountCell amount={item.amount} op={amountOp} />
+        <ScheduleAmountCell
+          amount={item.amount}
+          op={amountOp}
+          accountId={item.account}
+        />
       </Row>
     );
   }

@@ -13,7 +13,7 @@ export function ExchangeSheet({ month }: { month: string }) {
       title={t('Exchange rates')}
       isTitleHidden
     >
-      {() => <ExchangeDetails month={month} />}
+      {({ close }) => <ExchangeDetails month={month} onDone={close} />}
     </PhoneSheet>
   );
 }

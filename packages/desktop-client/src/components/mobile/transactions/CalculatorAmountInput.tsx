@@ -34,9 +34,8 @@ import { css, cx } from '@emotion/css';
 
 import { makeAmountFullStyle } from '#components/budget/util';
 import { formatTypedAmount } from '#components/guapwise/typedAmount';
+import { useEditFormat } from '#components/guapwise/useCurrency';
 import { getInputType, useCaretAfterRender } from '#hooks/useCaretAfterRender';
-import { useFormat } from '#hooks/useFormat';
-import { useSyncedPref } from '#hooks/useSyncedPref';
 
 import { CalculatorKeyboard } from './CalculatorKeyboard';
 
@@ -83,6 +82,8 @@ export type CalculatorAmountInputProps = {
   autoFocusDelay?: number;
   autoFocusIndirect?: boolean;
   disabled?: boolean;
+  /** GuapWise: for an account kept in another currency than the budget. */
+  currencyCode?: string;
 };
 
 const placeholderClassName = css({
@@ -116,6 +117,7 @@ export const CalculatorAmountInput = memo(function CalculatorAmountInput({
   onEnter,
   variant = 'normal',
   keyboardHeader,
+  currencyCode,
   ...props
 }: CalculatorAmountInputProps) {
   const { t } = useTranslation();
@@ -128,14 +130,10 @@ export const CalculatorAmountInput = memo(function CalculatorAmountInput({
     isIOS ? !(autoFocusIndirect && value === 0) : true,
   );
 
-  const format = useFormat();
-  const [hideFraction] = useSyncedPref('hideFraction');
-  const autoDecimals =
-    String(hideFraction) !== 'true' && format.currency.decimalPlaces !== 0;
+  const { forEdit, hasCents: autoDecimals } = useEditFormat(currencyCode);
   const formatAmount = useCallback(
-    (amount: number) =>
-      amount === 0 ? '' : format.forEdit(amountToInteger(amount)),
-    [format],
+    (amount: number) => (amount === 0 ? '' : forEdit(amountToInteger(amount))),
+    [forEdit],
   );
   const setCaret = useCaretAfterRender(inputRef);
 
@@ -298,7 +296,7 @@ export const CalculatorAmountInput = memo(function CalculatorAmountInput({
       SINGLE_NUMBER.test(pasted)
         ? currencyToInteger(pasted)
         : null;
-    const inserted = amount === null ? pasted : format.forEdit(amount);
+    const inserted = amount === null ? pasted : forEdit(amount);
     setCaret(from + inserted.length);
     onChangeExpression(text.slice(0, from) + inserted + text.slice(to));
   };

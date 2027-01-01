@@ -31,7 +31,7 @@ export type TransactionHandlers = {
   'transactions-parse-file': typeof parseTransactionsFile;
   'transactions-export': typeof exportTransactions;
   'transactions-export-query': typeof exportTransactionsQuery;
-  'guapwise/transfer-add': typeof addTransferWithArrived;
+  'guapwise/quick-add': typeof quickAdd;
   'transactions-merge': typeof handleMergeTransactions;
   'get-earliest-transaction': typeof getEarliestTransaction;
   'get-latest-transaction': typeof getLatestTransaction;
@@ -70,29 +70,40 @@ async function handleBatchUpdateTransactions({
 }
 
 /**
- * GuapWise: a transfer between two currencies with both amounts typed: what
- * left, and what arrived after the bank's own rate and fees.
+ * GuapWise: a payment from the gold +. Screens that show payments follow at
+ * once. Between two currencies both amounts can be typed: what left, and
+ * what arrived after the bank's own rate and fees.
  */
-async function addTransferWithArrived({
+async function quickAdd({
   transaction,
-  arrived,
+  arrived = null,
 }: {
   transaction: TransactionEntity;
   /** In the other account's currency, always positive. */
-  arrived: number;
+  arrived?: number | null;
 }) {
-  await handleBatchUpdateTransactions({ added: [transaction] });
-  const saved = await db.getTransaction(transaction.id);
-  const other = saved?.transfer_id
-    ? await db.getTransaction(saved.transfer_id)
-    : null;
-  // What the bank itself brought in is already right
-  if (other && !other.imported_id) {
-    await handleBatchUpdateTransactions({
-      updated: [{ id: other.id, amount: arrived }],
-      runTransfers: false,
-    });
+  await handleBatchUpdateTransactions({
+    added: [transaction],
+    learnCategories: true,
+  });
+  if (arrived != null) {
+    const saved = await db.getTransaction(transaction.id);
+    const other = saved?.transfer_id
+      ? await db.getTransaction(saved.transfer_id)
+      : null;
+    // What the bank itself brought in is already right
+    if (other && !other.imported_id) {
+      await handleBatchUpdateTransactions({
+        updated: [{ id: other.id, amount: arrived }],
+        runTransfers: false,
+      });
+    }
   }
+  connection.send('sync-event', {
+    type: 'success',
+    tables: ['transactions'],
+    syncDisabled: false,
+  });
   return {};
 }
 
@@ -213,7 +224,7 @@ app.method(
   'transactions-batch-update',
   mutator(undoable(handleBatchUpdateTransactions)),
 );
-app.method('guapwise/transfer-add', mutator(undoable(addTransferWithArrived)));
+app.method('guapwise/quick-add', mutator(undoable(quickAdd)));
 app.method('transactions-merge', mutator(undoable(handleMergeTransactions)));
 
 app.method('transaction-add', mutator(addTransaction));
