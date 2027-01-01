@@ -149,7 +149,7 @@ Enable Banking is a regulated company that connects apps to European banks. In i
 
 ## Part 6. Link your own AI (optional)
 
-Ask Claude or ChatGPT "where did my money go this month?" or send it a photo of a receipt and say "add this". It works from your real budget, with the AI account you already have.
+Ask Claude or ChatGPT "where did my money go this month?" or send it a photo of a receipt and say "add this". Allow changes, and it can also sort your payments, set up bills and targets, and tidy your categories, payees and rules. It asks you first before it removes, merges or closes anything. It works from your real budget, with the AI account you already have.
 
 1. In GuapWise, open Settings, then **Connect your AI**, and switch it on.
 2. **Claude:** press **Connect Claude** and confirm there. Its free plan takes one linked app.
