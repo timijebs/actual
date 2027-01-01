@@ -60,8 +60,13 @@ export function MonthWheel({
   const restRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Where a tap sends the wheel; null while a finger has it. */
   const goalRef = useRef<number | null>(null);
+  /** The month the wheel rests on, or was sent to. */
+  const homeRef = useRef(0);
   /** Where the wheel was still turning to when a finger came down. */
   const turningRef = useRef<number | null>(null);
+  const isTouchedRef = useRef(false);
+  /** Whether what moves the wheel is a finger on it, or its last push. */
+  const isHandRef = useRef(false);
   /** The month this wheel itself asked for. */
   const askedRef = useRef<string | null>(null);
   const startRef = useRef<string | null>(null);
@@ -81,11 +86,16 @@ export function MonthWheel({
     }
   };
 
+  const isAt = (place: number) =>
+    Math.abs((wheelRef.current?.scrollLeft ?? 0) - scrollFor(place)) < 1.5;
+
   const turnTo = (place: number, isSmooth: boolean) => {
     const isStill =
       !isSmooth ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    goalRef.current = place;
+    homeRef.current = place;
+    // Already there, no scrolling will tell that it arrived
+    goalRef.current = isAt(place) ? null : place;
     wheelRef.current?.scrollTo({
       left: scrollFor(place),
       behavior: isStill ? 'instant' : 'smooth',
@@ -116,17 +126,22 @@ export function MonthWheel({
   const onScroll = () => {
     const wheel = wheelRef.current;
     if (!wheel) return;
+    if (goalRef.current === null && !isHandRef.current) {
+      // Chrome can finish a swipe that a tap cut short long after, at the next
+      // touch anywhere: the wheel stays where it was
+      if (!isAt(homeRef.current)) turnTo(homeRef.current, false);
+      draw();
+      return;
+    }
     draw();
     const next = monthAt(wheel.scrollLeft, months.length);
     if (next !== front) {
       setFront(next);
       hapticKeyPress();
     }
-    if (goalRef.current !== null) {
-      if (Math.abs(wheel.scrollLeft - scrollFor(goalRef.current)) < 1) {
-        goalRef.current = null;
-      }
-      return;
+    if (goalRef.current !== null && isAt(goalRef.current)) {
+      goalRef.current = null;
+      isHandRef.current = isTouchedRef.current;
     }
     rest(wheel.scrollLeft);
   };
@@ -136,12 +151,23 @@ export function MonthWheel({
     clearTimeout(restRef.current);
     restRef.current = setTimeout(() => {
       const now = wheelRef.current?.scrollLeft ?? scrolled;
+      const place = monthAt(now, months.length);
       if (Math.abs(now - scrolled) >= 1) {
         rest(now);
+      } else if (goalRef.current !== null) {
+        // Stopped on its way
+        turnTo(goalRef.current, false);
       } else {
-        ask(monthAt(now, months.length));
+        homeRef.current = place;
+        if (isAt(place) && !isTouchedRef.current) isHandRef.current = false;
+        ask(place);
       }
     }, REST_MS);
+  };
+
+  const letGo = () => {
+    isTouchedRef.current = false;
+    if (wheelRef.current) rest(wheelRef.current.scrollLeft);
   };
 
   const onTap = (place: number, event: MouseEvent<HTMLButtonElement>) => {
@@ -171,6 +197,16 @@ export function MonthWheel({
       onPointerDown={() => {
         turningRef.current = goalRef.current;
         goalRef.current = null;
+      }}
+      onTouchStart={() => {
+        isTouchedRef.current = true;
+        isHandRef.current = true;
+      }}
+      onTouchEnd={letGo}
+      onTouchCancel={letGo}
+      onWheel={() => {
+        goalRef.current = null;
+        isHandRef.current = true;
       }}
       className={wheelClass}
     >

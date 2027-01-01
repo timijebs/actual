@@ -19,7 +19,10 @@ const unassigned = (amount: string) =>
 const available = (name: string) =>
   page.getByRole('button', { name: new RegExp(`^${name}: .* available`) });
 
-/** One finger over a part of the screen, from one side to the other. */
+/**
+ * One finger over a part of the screen, from one side to the other. It slows
+ * down before it lets go: after a quick flick the months would spin on.
+ */
 async function swipe(over: Locator, from: number, to: number) {
   const box = (await over.boundingBox())!;
   const y = box.y + box.height / 2;
@@ -31,7 +34,10 @@ async function swipe(over: Locator, from: number, to: number) {
   await send('touchStart', [{ x: from, y }]);
   for (let step = 1; step <= 6; step++) {
     await send('touchMove', [{ x: from + ((to - from) * step) / 6, y }]);
+    await page.waitForTimeout(30);
   }
+  await page.waitForTimeout(150);
+  await send('touchMove', [{ x: to, y }]);
   await send('touchEnd', []);
 }
 
