@@ -1,0 +1,481 @@
+/* guapwise.eu/guides, on top of home.css. The pages are made by
+   packages/desktop-client/src/components/guapwise/guides/website. */
+html:not(.has-script) .needs-script {
+  display: none;
+}
+
+/* Steps for a laptop or a phone */
+[data-for='phone'] {
+  display: none;
+}
+[data-device='phone'] [data-for='phone'] {
+  display: block;
+}
+[data-device='phone'] [data-for='laptop'] {
+  display: none;
+}
+.device {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: 28px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.device button {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: none;
+  color: var(--soft);
+}
+.device [aria-pressed='true'] {
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+/* The list of everything */
+.library {
+  padding-block: clamp(24px, 4vw, 48px) clamp(72px, 10vw, 128px);
+}
+.library h1,
+.guide h1 {
+  font-size: clamp(36px, 5vw, 56px);
+  line-height: 1.06;
+}
+.library .lead {
+  margin-top: 16px;
+}
+.search {
+  display: block;
+  max-width: 640px;
+  margin-top: 32px;
+}
+.search span {
+  position: absolute;
+  left: -9999px;
+}
+.search input {
+  width: 100%;
+  height: 60px;
+  padding: 0 22px;
+  border: 1px solid #6d5a7c;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+.search input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+.nothing {
+  margin-top: 24px;
+  color: var(--soft);
+}
+.first {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px;
+  margin-top: 24px;
+  padding: 0;
+  list-style: none;
+}
+.first a {
+  display: block;
+  height: 100%;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--raised);
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.first b {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+.first a:hover,
+.rows a:hover {
+  background: #4a385a;
+}
+.shelf {
+  margin-top: 56px;
+}
+.shelf h2 {
+  max-width: none;
+  font-size: clamp(25px, 3vw, 32px);
+}
+.shelf h2 + p {
+  margin-top: 6px;
+}
+.rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+  gap: 4px 20px;
+  margin-top: 16px;
+  padding: 0;
+  list-style: none;
+}
+.rows a {
+  display: block;
+  margin: 0 -14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.rows small {
+  display: block;
+  color: var(--quiet);
+  font-size: 15.5px;
+  font-weight: 400;
+}
+
+/* One guide, with the list of all of them beside it */
+.book {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 64px;
+  align-items: start;
+  padding-block: clamp(16px, 3vw, 40px) clamp(72px, 10vw, 128px);
+}
+.guide {
+  max-width: 720px;
+}
+.guide.wide {
+  max-width: none;
+}
+.back {
+  display: inline-block;
+  padding: 10px 0;
+  font-size: 16px;
+}
+.back::before {
+  content: '← ' / '';
+}
+.guide .lead {
+  margin-top: 16px;
+}
+.guide-text {
+  margin-top: 28px;
+}
+.guide-text,
+.guide-text div {
+  line-height: 1.6;
+}
+.guide-text p,
+.guide-text ul,
+.guide-text ol,
+.guide-text figure,
+.guide-text .table,
+.guide-text pre {
+  margin: 18px 0 0;
+}
+.guide-text :is(p, li, dd, td) {
+  color: var(--soft);
+}
+.guide-text strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.guide-text h2 {
+  max-width: none;
+  margin-top: 52px;
+  font-size: clamp(24px, 2.8vw, 30px);
+  line-height: 1.2;
+}
+.guide-text h3 {
+  margin-top: 32px;
+  font-size: 19px;
+  font-weight: 600;
+}
+.guide-text ul {
+  padding-left: 1.2em;
+}
+.guide-text :is(ul, ol) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.guide-text ul > li::marker {
+  color: var(--gold);
+}
+.guide-text ol {
+  padding-left: 1.6em;
+}
+.guide-text ol > li::marker {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+.guide-text .example {
+  padding-left: 18px;
+  border-left: 3px solid var(--gold);
+}
+.guide-text details {
+  margin: 0;
+}
+.guide-text :not(details) + details {
+  margin-top: 36px;
+}
+.guide-text details > div {
+  padding-bottom: 24px;
+}
+.guide-text details > div > :first-child,
+.guide-text [data-for] > :first-child {
+  margin-top: 0;
+}
+.guide-text :not(details) + [data-for]:not(figure),
+.guide-text [data-for]:not(figure):not(:first-child) {
+  margin-top: 18px;
+}
+.guide-text summary {
+  min-height: 60px;
+  color: var(--text);
+  font-size: 18px;
+}
+.guide-text figure {
+  margin-top: 32px;
+}
+.guide-text img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.guide-text .phone img {
+  width: 300px;
+  border: 6px solid var(--raised);
+  border-radius: 34px;
+}
+.guide-text code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--card);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+.guide-text pre {
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--card);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+.guide-text pre code {
+  padding: 0;
+  background: none;
+  overflow-wrap: normal;
+}
+.guide-text hr {
+  display: none;
+}
+.onward {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+  margin-top: 48px;
+}
+.onward a {
+  padding: 10px 0;
+  font-weight: 600;
+}
+.onward .next {
+  padding: 14px 22px;
+  border-radius: 18px;
+  background: var(--raised);
+  color: var(--text);
+  text-decoration: none;
+}
+.onward .next:hover {
+  background: #4a385a;
+}
+.onward small {
+  display: block;
+  color: var(--quiet);
+  font-size: 15px;
+  font-weight: 400;
+}
+.contents {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  font-size: 15.5px;
+}
+.contents summary {
+  min-height: 52px;
+  font-size: 16px;
+}
+.contents ul {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.contents a {
+  display: block;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: var(--soft);
+  line-height: 1.35;
+  text-decoration: none;
+}
+.contents a:hover {
+  color: var(--text);
+}
+.contents [aria-current] {
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Problems and words, each with its answer */
+.guide-text .answers {
+  margin: 0;
+}
+.answers div {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.answers dt {
+  font-weight: 600;
+}
+.answers dd {
+  margin: 4px 0 0;
+}
+.read-on {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  font-size: 16px;
+}
+.read-on a {
+  padding: 6px 0;
+}
+
+/* Everything GuapWise does */
+.feature {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 24px 40px;
+  align-items: center;
+  margin-top: clamp(48px, 7vw, 80px);
+}
+.feature h2 {
+  margin-top: 0;
+}
+.feature p + p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 10px;
+}
+.feature p + p a {
+  padding: 8px 0;
+  font-weight: 600;
+}
+.guide-text .feature .tall {
+  width: 300px;
+  justify-self: center;
+}
+
+/* Tables that stay readable on a phone */
+.guide-text table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 17px;
+  line-height: 1.45;
+}
+.guide-text :is(th, td) {
+  padding: 14px 20px 14px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.guide-text th {
+  font-weight: 600;
+}
+
+/* A picture with numbers on it */
+.pins {
+  overflow-x: auto;
+}
+.pins > div {
+  position: relative;
+  min-width: 640px;
+}
+.guide-text .pins img {
+  width: 100%;
+}
+.pins b {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--lilac);
+  color: #2a1145;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+}
+.colours {
+  padding: 0;
+  list-style: none;
+}
+.colours i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 10px;
+  border-radius: 4px;
+}
+.colours .green {
+  background: var(--green);
+}
+.colours .gold {
+  background: var(--gold);
+}
+.colours .red {
+  background: #ff6b7a;
+}
+.colours .grey {
+  background: #7d6b8a;
+}
+
+@media (max-width: 960px) {
+  .book {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .contents {
+    position: static;
+    max-height: none;
+  }
+}
+@media (max-width: 720px) {
+  /* Without the script the size of the screen decides */
+  html:not([data-device]) [data-for='phone'] {
+    display: block;
+  }
+  html:not([data-device]) [data-for='laptop'] {
+    display: none;
+  }
+  .guide-text :is(th, td) {
+    padding-right: 12px;
+  }
+  .guide-text table {
+    font-size: 16px;
+  }
+}

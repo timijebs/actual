@@ -1,0 +1,200 @@
+/* guapwise.eu/compare, on top of home.css */
+.compare {
+  padding-block: clamp(32px, 6vw, 72px) clamp(56px, 8vw, 96px);
+}
+.compare section {
+  margin-top: clamp(64px, 9vw, 112px);
+}
+.compare :is(p, li) {
+  color: var(--soft);
+}
+.compare section > p {
+  max-width: 40em;
+}
+.compare b {
+  color: var(--text);
+  font-weight: 600;
+}
+.compare h1 {
+  font-size: clamp(42px, 6.4vw, 76px);
+}
+.compare h2 {
+  font-size: clamp(30px, 3.8vw, 44px);
+}
+.compare h3 {
+  font: 700 22px/1.25 var(--display);
+  text-wrap: balance;
+}
+.compare :is(ul, ol) {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0 0;
+  padding-left: 1.3em;
+}
+.compare ul > li::marker {
+  color: var(--gold);
+}
+.compare ol > li::marker {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+.compare img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.compare .maker {
+  margin-top: 14px;
+  color: var(--quiet);
+  font-size: 16px;
+}
+.compare .more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-top: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.compare .more a {
+  padding: 8px 0;
+}
+
+/* Which one is for you */
+.compare .choose {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 20px;
+  margin-top: 44px;
+}
+.choose > div {
+  padding: clamp(24px, 3.4vw, 40px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+}
+.choose .ours {
+  border-color: var(--card);
+  background: var(--card);
+}
+.choose h2 {
+  font-size: clamp(25px, 2.6vw, 32px);
+}
+.choose .demo {
+  margin-top: 28px;
+}
+.choose ul + .maker {
+  margin-top: 28px;
+}
+
+/* What both do */
+.both {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 32px 64px;
+  align-items: center;
+}
+.both p {
+  margin-top: 16px;
+}
+
+/* One question, two answers */
+.versus {
+  display: grid;
+  grid-template-columns: 1.05fr 1.5fr 1.3fr;
+  gap: 8px 40px;
+  padding: 30px 0;
+  border-top: 1px solid var(--line);
+}
+.versus:last-child {
+  border-bottom: 1px solid var(--line);
+}
+:not(.versus) + .versus {
+  margin-top: 36px;
+}
+.versus small {
+  color: var(--quiet);
+  font-size: 15px;
+}
+.versus .short {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.versus .short + p:not(.more) {
+  margin-top: 4px;
+}
+
+/* What GuapWise adds */
+.extra {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 28px 64px;
+  align-items: center;
+  margin-top: clamp(40px, 6vw, 64px);
+}
+.extra h3 {
+  font-size: clamp(24px, 2.6vw, 30px);
+}
+.extra p {
+  margin-top: 12px;
+}
+.extra .there {
+  padding-left: 16px;
+  border-left: 3px solid var(--line);
+}
+.extra img {
+  max-width: 520px;
+}
+
+/* Already using YNAB */
+.moving {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 48px 64px;
+  margin-top: 40px;
+}
+.moving table {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+}
+.moving :is(th, td) {
+  width: 50%;
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
+  text-align: left;
+}
+.moving th {
+  color: var(--quiet);
+  font-size: 16px;
+  font-weight: 400;
+}
+.moving td + td {
+  color: var(--text);
+  font-weight: 600;
+}
+.moving p {
+  margin-top: 18px;
+}
+.last .demo {
+  margin-top: 24px;
+}
+.compare .sources {
+  font-size: 16px;
+}
+.sources h2 {
+  font-size: 24px;
+}
+.sources p {
+  margin-top: 12px;
+}
+
+@media (max-width: 860px) {
+  .versus {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}

@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Made by website.test.tsx from the app's guides: see CLAUDE.md. Don't change it here. -->
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Set up your own server, step by step · GuapWise</title>
+    <meta name="description" content="From nothing to bank payments that arrive by themselves." />
+    <meta name="theme-color" content="#181020" />
+    <link rel="canonical" href="https://guapwise.eu/guides/server-setup/" />
+    <meta property="og:title" content="Set up your own server, step by step · GuapWise" />
+    <meta property="og:description" content="From nothing to bank payments that arrive by themselves." />
+    <meta property="og:image" content="https://guapwise.eu/pictures/share.png" />
+    <link rel="icon" href="../../pictures/logo.svg?v=2" type="image/svg+xml" />
+    <link rel="icon" href="../../favicon.ico?v=2" sizes="48x48" />
+    <link rel="apple-touch-icon" href="../../pictures/apple-touch-icon.png?v=2" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../guides/guides.css" />
+    <script src="../../guides/guides.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the page</a>
+    <header class="wrap top">
+      <a class="brand" href="../../">
+        <img src="../../pictures/logo.svg" alt="" width="44" height="44" />GuapWise
+      </a>
+      <nav aria-label="Main">
+        <a href="../../guides/">Guides</a>
+        <a href="../../compare/">Compared with YNAB</a>
+        <a class="demo-small" href="https://app.guapwise.eu/?demo">Try the demo</a>
+      </nav>
+    </header>
+    
+<div class="wrap book">
+      <main id="main" class="guide">
+        <a class="back" href="../">All guides</a>
+        <h1>Set up your own server, step by step</h1>
+        <p class="lead">From nothing to bank payments that arrive by themselves.</p>
+        
+        <div class="guide-text">
+<p>This guide takes you from nothing to a GuapWise server of your own, reachable from your laptop and phone, with automatic bank sync and, if you like, your own Claude or ChatGPT to ask about it. You do not need to have done anything like this before. Every step says what it is, why you do it, and what to expect.</p>
+<p><strong>How long:</strong> about 1 to 2 hours, plus waiting time if Oracle has no free server available (see Part 1).
+<strong>Cost:</strong> nothing, if you stay inside the free limits described below. Check them again on the day you start; they change.</p>
+<h2>Read this first: is this for you?</h2>
+<p>GuapWise works without any server. Your budget then lives in your browser on one device. A server is worth it only if you want:</p>
+<ul>
+<li>the same budget on your laptop and your phone, kept in step automatically,</li>
+<li>automatic bank sync (payments arrive by themselves),</li>
+<li>your own AI linked to it, to ask where your money went or to add a receipt from a photo, or</li>
+<li>live prices for your shares, funds and coins.</li>
+</ul>
+<p>If you only want to try GuapWise, skip this guide.</p>
+<p><strong>What you will have at the end</strong></p>
+<pre><code> your laptop / phone  --https--&gt;  your address (mybudget.duckdns.org)
+                                       |
+                              your small free server
+                      (GuapWise + Caddy for HTTPS, one folder of data)
+                                       |
+                      Enable Banking  --&gt;  your bank (read-only)
+                      your own AI     --&gt;  only if you link it (Part 6)
+</code></pre>
+<p><strong>Honest limits</strong></p>
+<ul>
+<li>You are the administrator. If the server breaks, you fix it or restore a backup. This guide covers the common cases.</li>
+<li>Bank access is granted by you at your bank and expires, often after 90 to 180 days. You renew it with two clicks. GuapWise shows a banner before it runs out.</li>
+<li>Bank sync here uses Enable Banking’s free mode for <strong>your own accounts only</strong>. It cannot be shared with other people.</li>
+<li>No new person has followed this guide from start to finish yet. The author’s own working setup is the model, and the script was adapted from it. Where a provider’s page may have changed, the text says so. If a screen looks different, trust the screen and the provider’s current instructions, then tell us what changed.</li>
+</ul>
+<p><strong>Words you will meet</strong></p>
+<ul>
+<li><strong>Server</strong>: a computer that is always on, somewhere else, that holds your budget and answers your devices.</li>
+<li><strong>VM</strong> (virtual machine): a slice of a big computer rented out as a small server.</li>
+<li><strong>SSH</strong>: a safe way to type commands on the server from your own computer.</li>
+<li><strong>DNS</strong>: the internet’s phone book. It turns a name like <code>mybudget.duckdns.org</code> into the server’s number (its IP address).</li>
+<li><strong>HTTPS</strong>: the padlock. It scrambles traffic so nobody on the way can read it. Needed by browsers and by Enable Banking.</li>
+<li><strong>Docker</strong>: a tool that runs programs in tidy boxes (containers) so installing them is one command.</li>
+</ul>
+<hr/>
+<h2>Part 1. Get a free server</h2>
+<p>Any small always-on Linux server works (Ubuntu 22.04 or 24.04, 1 GB memory is enough). Oracle Cloud’s &quot;Always Free&quot; tier is the only well-known one that costs nothing, so the steps below use it. If you already have a server or a cheap VPS, skip to Part 2.</p>
+<h3>What Oracle gives for free (checked against Oracle’s page on 30 Dec 2026)</h3>
+<ul>
+<li>Up to <strong>2 small AMD servers</strong> (&quot;E2.1.Micro&quot;: 1/8 of a CPU that can burst, 1 GB memory). One is plenty for GuapWise.</li>
+<li>Arm servers (&quot;A1&quot;): <strong>2 CPUs and 12 GB in total</strong> as of June 2026. They were 4 CPUs and 24 GB before that; guides older than mid-2026 may say otherwise. You do not need these for GuapWise.</li>
+<li>200 GB of disk in total, 20 GB of file storage, for as long as the account exists.</li>
+<li>The servers must be in your <strong>home region</strong>, chosen when you sign up. It cannot be changed afterwards, so choose carefully.</li>
+</ul>
+<h3>Two warnings before you start</h3>
+<ol>
+<li><strong>Free servers can be out of stock in popular regions.</strong> In the author’s own sign-up, Paris (France Central) had no free Arm capacity at all, and the AMD one took a while too. Oracle shows &quot;Out of host capacity&quot;. It is a shortage, not a mistake of yours. Choose a less crowded home region if you have a choice, and try again at different times of day. Waiting a few days is normal.</li>
+<li><strong>Oracle may delete idle free servers.</strong> A free server counts as idle if over 7 days its CPU, and its network use, both stay below 20%. A budget app on its own can look idle. If Oracle reclaims it, you restore from a backup onto a new server (Part 7). So make backups and keep a copy off the server.</li>
+</ol>
+<h3>If Oracle has no free server for you</h3>
+<p>This is common, so plan for it. Try again at different times of day for a few days. If it still fails and you do not want to wait, a small paid server does the same job. Example: Hetzner Cloud’s cheapest plan starts at about 5.49 euros a month excluding VAT, with servers in Germany and Finland (check <a href="https://www.hetzner.com/cloud/">hetzner.com/cloud</a> for today’s price and plan sizes; 1 GB of memory is enough, 2 GB is more comfortable). Create it with Ubuntu 24.04 and an SSH key, then continue at Part 2; Part 1 step 6 (Oracle’s ingress rules) does not apply, but if the provider has its own firewall, open ports 80 and 443 there.</p>
+<p>Managed hosts that only run the standard Actual Budget app (for example PikaPods, from about 2 dollars a month) are <strong>not</strong> a GuapWise server: they cannot run the GuapWise image, so you would lose GuapWise’s own screens and features.</p>
+<h3>Steps (Oracle sign-up; screens change, so follow the labels)</h3>
+<ol>
+<li>Go to <code>cloud.oracle.com/free</code> and create an account. Oracle asks for a payment card to prove you are a real person. With the free tier it is not charged.</li>
+<li>Pick your <strong>home region</strong> (see above). Not tried from scratch for this guide: check Oracle’s current sign-up page.</li>
+<li>Create a <strong>server</strong>: Menu, then Compute, then Instances, then Create instance.
+<ul>
+<li>Image: <strong>Ubuntu 24.04</strong> (or 22.04).</li>
+<li>Shape: choose the AMD &quot;VM.Standard.E2.1.Micro&quot; labelled Always Free.</li>
+<li>Networking: keep &quot;assign a public IPv4 address&quot; on.</li>
+<li>SSH keys: choose &quot;generate a key pair&quot; and <strong>download the private key</strong>. This file is the only way to log in. Keep it safe and never share it.</li>
+</ul>
+</li>
+<li>If you see &quot;Out of host capacity&quot;, try again later (or another availability domain if the page offers one).</li>
+<li>When it is running, write down the <strong>public IP address</strong> shown on the instance page.</li>
+<li>Open the server’s network door for web visitors: Networking, then your virtual network, then your subnet, then Security List, then add two <strong>ingress rules</strong> from source <code>0.0.0.0/0</code>, TCP, destination ports <code>80</code> and <code>443</code>. Why: Oracle blocks everything except SSH until you open ports. 80 is used once to prove to a certificate authority that the address is yours; 443 is the padlocked web.</li>
+</ol>
+<h2>Part 2. Give the server a name</h2>
+<p>Browsers and Enable Banking need a name with HTTPS, not a bare number.</p>
+<p><strong>Free option:</strong> DuckDNS. Sign in at <code>duckdns.org</code>, choose a name such as <code>mybudget</code>, and paste the server’s public IP next to it. Your address becomes <code>mybudget.duckdns.org</code>. DuckDNS has been free for years; confirm on their page that it still is.</p>
+<p><strong>If you own a domain:</strong> add an <code>A</code> record pointing a name such as <code>budget.yourdomain.com</code> at the server’s IP. Same result.</p>
+<h2>Part 3. Install GuapWise on the server</h2>
+<ol>
+<li>
+<p>Log in with SSH. On Windows 10/11, macOS and Linux a terminal already has it. Replace the path and IP with yours:</p>
+<pre><code>ssh -i path/to/your-private-key.key ubuntu@YOUR_SERVER_IP
+</code></pre>
+<p>On the first connection it asks about a fingerprint: answer <code>yes</code>. On Windows, if it complains the key file is too open, right-click the key, Properties, Security, and remove every user except yourself.</p>
+</li>
+<li>
+<p>Download the setup script and run it (replace the address with yours):</p>
+<pre><code>curl -fsSLO https://raw.githubusercontent.com/timijebs/guapwise/master/scripts/guapwise/server/setup-own-server.sh
+sudo bash setup-own-server.sh mybudget.duckdns.org
+</code></pre>
+<p>It does seven things, and prints each: checks your name points at this server, adds spare memory (small servers run short), installs Docker, opens ports 80 and 443 on the server’s own firewall, writes the app’s settings to <code>/opt/guapwise</code>, sets up a nightly backup, and starts everything. The first download is about 300 MB, so give it a few minutes.</p>
+<p>Near the end it asks you to <strong>choose the server password</strong> (at least 12 characters; a few random words is best). Store it in a password manager. Why here and not in the browser: a new address is noticed by strangers within minutes, and an open server without a password belongs to whoever gets there first.</p>
+</li>
+<li>
+<p>At the end it says <code>SUCCESS</code>. Open <code>https://mybudget.duckdns.org</code> in your browser. You should see the GuapWise sign-in page with the padlock. Sign in with the password you chose.</p>
+</li>
+<li>
+<p>There is no email reset. If you lose the password, set a new one on the server: <code>cd /opt/guapwise &amp;&amp; sudo docker compose exec actual node build/scripts/reset-password.js</code>. Your data stays; every device and connected AI has to sign in again.</p>
+</li>
+</ol>
+<p><strong>If it does not say SUCCESS</strong></p>
+<ul>
+<li>&quot;does not point at this machine yet&quot;: the DNS step is not finished. Wait ten minutes, check the IP in DuckDNS, run again.</li>
+<li>Page does not load but the script was fine: the Oracle ingress rules (Part 1, step 6) are the usual cause.</li>
+<li>Certificate error: Caddy needs up to a minute. Check with <code>cd /opt/guapwise &amp;&amp; sudo docker compose logs caddy</code>.</li>
+</ul>
+<p>The script can be run again at any time; it never touches your data.</p>
+<h2>Part 4. Move your data in</h2>
+<ul>
+<li><strong>From your previous budgeting app:</strong> choose <strong>Bring my budget over</strong>, then <strong>Online budgeting app</strong>, and paste a personal access token created in that app’s account settings. The screen shows how to get one. This is the easiest path.</li>
+<li><strong>From a GuapWise budget in your browser:</strong> open it, go to Settings, General, and press <strong>Export data</strong>. Then on the server’s page choose <strong>Bring my budget over</strong>, then <strong>GuapWise backup</strong>.</li>
+<li>Do this on the server’s address, not on app.guapwise.eu, otherwise the budget stays in that browser.</li>
+</ul>
+<p>Then sign in on your phone with the same address and password and open the budget there. On iPhone, use Share, then Add to Home Screen, for an app icon.</p>
+<h2>Part 5. Bank sync with Enable Banking (free, your own accounts)</h2>
+<p>Enable Banking is a regulated company that connects apps to European banks. In its free &quot;restricted production&quot; mode you can link <strong>your own</strong> accounts to an app you register yourself. Check that your bank is on their list for your country first: <code>enablebanking.com</code>, then the country list.</p>
+<ol>
+<li>Create an account at <code>enablebanking.com/cp/</code> (it signs you in by emailed link).</li>
+<li><strong>Applications, then Register a new application.</strong> Choose <strong>Production</strong> (not Sandbox, which has fake banks).
+<ul>
+<li>Name: anything, such as <code>My budget</code>.</li>
+<li><strong>Redirect URL</strong>: exactly <code>https://mybudget.duckdns.org/enablebanking/auth_callback</code> with your address. Why: after you approve at your bank, Enable Banking sends you back here. It must be <code>https://</code> and match to the letter.</li>
+<li>Privacy policy and terms links: if you fill them in, include the full <code>https://</code>.</li>
+</ul>
+</li>
+<li>Registering downloads a <strong>private key file (.pem)</strong>. Treat it like a password: do not email it or put it in a shared folder. It is also what proves your server is the app you registered.</li>
+<li>Copy the <strong>Application ID</strong> shown on the app.</li>
+<li>In the control panel’s <strong>Link accounts</strong> for that app, add each bank account you want to sync, and approve at your bank. Why: restricted mode can only read accounts you have linked here first. If you skip it, GuapWise will show no banks.</li>
+<li>In GuapWise, open Settings, then Bank connections, then the Enable Banking card, Set up: paste the Application ID and choose the .pem file. <strong>Use a normal browser (Chrome, Edge, Firefox, Safari), not an app wrapper</strong>; the redirect needs a normal web address.</li>
+<li>Link an account: open an account, Link bank, pick your country and bank, approve in your bank’s app, then for each account choose Create new account (or match an existing one) and confirm.</li>
+<li>Use one Enable Banking app per server. Registering a second one replaces the first, and links made through the first stop working.</li>
+</ol>
+<p><strong>Renewing:</strong> your bank decides how long access lasts, often 90 to 180 days. When it is close, GuapWise shows a banner. Click Reconnect and approve again at your bank. Nothing else is lost.</p>
+<h2>Part 6. Link your own AI (optional)</h2>
+<p>Ask Claude or ChatGPT &quot;where did my money go this month?&quot; or send it a photo of a receipt and say &quot;add this&quot;. Allow changes, and it can also sort your payments, set up bills and targets, and tidy your categories, payees and rules. It asks you first before it removes, merges or closes anything. It works from your real budget, with the AI account you already have.</p>
+<ol>
+<li>In GuapWise, open Settings, then <strong>Connect your AI</strong>, and switch it on.</li>
+<li><strong>Claude:</strong> press <strong>Connect Claude</strong> and confirm there. Its free plan takes one linked app.
+<strong>ChatGPT:</strong> copy the address and follow the steps shown under it, on the ChatGPT website. Not every plan allows it.
+<strong>Gemini:</strong> Google allows this only in the US for now, for adults, in English. Nobody has tried it with GuapWise yet.</li>
+<li>Sign in on the page that opens (it is your own server), choose the budget, and choose <strong>Only look</strong> or <strong>Look and change</strong>.</li>
+</ol>
+<p>You stay in charge: hide any account from it, see every change it made and undo it, or disconnect it, all in the same place. What it looks up goes to the company behind that AI. An AI can be wrong, so check anything that matters.</p>
+<h2>Part 7. Backups, updates and recovery</h2>
+<p><strong>Backups.</strong> The script makes one backup every night at about 02:30 UTC in <code>/opt/guapwise/backups</code> (the last 14 are kept). That protects against a mistake, <strong>not</strong> against losing the server. Copy a backup to your own computer now and then (or set a reminder monthly):</p>
+<p>On the server, put the newest one where you can fetch it (only the administrator can open the backups folder, because your whole budget is in it):</p>
+<pre><code>sudo sh -c &#x27;cp &quot;$(ls -1t /opt/guapwise/backups/*.tar.gz | head -1)&quot; /home/ubuntu/ &amp;&amp; chown ubuntu /home/ubuntu/guapwise-data-*.tar.gz &amp;&amp; chmod 600 /home/ubuntu/guapwise-data-*.tar.gz&#x27;
+</code></pre>
+<p>On your own computer:</p>
+<pre><code>scp -i path/to/your-private-key.key ubuntu@YOUR_SERVER_IP:guapwise-data-*.tar.gz .
+</code></pre>
+<p>Then remove that extra copy on the server: <code>rm ~/guapwise-data-*.tar.gz</code>.</p>
+<p>(Newer GuapWise versions can also write copies of your budget to a folder on your own computer; that is a good second copy.)</p>
+<p><strong>Run a backup now:</strong> <code>sudo /usr/local/bin/guapwise-backup</code>.</p>
+<p><strong>Update GuapWise</strong> when a new version is published:</p>
+<pre><code>cd /opt/guapwise &amp;&amp; sudo /usr/local/bin/guapwise-backup &amp;&amp; sudo docker compose pull &amp;&amp; sudo docker compose up -d
+</code></pre>
+<p>It backs up first, downloads the new version, and restarts in a few seconds.</p>
+<p><strong>Restore on a new server.</strong> Do Parts 1 to 3 on the new machine, then:</p>
+<pre><code>cd /opt/guapwise &amp;&amp; sudo docker compose stop actual
+sudo tar -xzf ~/guapwise-data-YYYY-MM-DD_HHMMSS.tar.gz -C /opt/guapwise
+sudo docker compose start actual
+</code></pre>
+<p>Then point your DuckDNS name at the new IP. The password is the one from the old server again. Bank links come back with the data. If your bank asks, reconnect it.</p>
+<p><strong>Check it is healthy:</strong> <code>https://your-address/health</code> should show <code>{&quot;status&quot;:&quot;UP&quot;}</code>.</p>
+<h2>Part 8. Keeping it safe and free</h2>
+<ul>
+<li>Keep the Oracle SSH key and the Enable Banking .pem in a password manager or a private folder, not in email.</li>
+<li>The backups in <code>/opt/guapwise/backups</code> hold your whole budget and your bank key, and are not encrypted. Keep the copies you download somewhere only you can open.</li>
+<li>Update about once a month (Part 7). It also updates Caddy, the program that faces the internet.</li>
+<li>If a phone or laptop is lost, sign it out from another device: Settings, General, <strong>Signed-in devices</strong>. If someone may know the password, change it too: click the cloud at the top right, then <strong>Change password</strong>. That signs out every device and every connected AI at once.</li>
+<li>Do not share your server address and password. This server is for you; bank access is yours alone.</li>
+<li>Free-tier warning signs: an email from Oracle about an idle server, or the Oracle console showing the server stopped. Log in once a month.</li>
+<li>Cost watch: in Oracle’s billing page set a <strong>budget alert</strong> of 1 euro, so you hear about any charge. A pure free-tier setup should show 0.</li>
+</ul>
+<h2>What was and was not checked</h2>
+<ul>
+<li><strong>Checked on 30 Dec 2026 against provider pages:</strong> Oracle’s Always Free limits and idle rule; Enable Banking’s restricted production mode and redirect-URL rule (their page and Actual’s setup page).</li>
+<li><strong>Taken from the author’s own working setup (Dec 2026):</strong> the script’s steps, the firewall and swap details, the nightly backup, the Enable Banking flow.</li>
+<li><strong>Tried on 31 Dec 2026 on a clean Ubuntu 24.04 machine</strong> (not an Oracle one, and with the address check and the Docker install skipped because that machine already had Docker): spare memory, firewall rules, folders, download of the image, the password prompt (set once, then the server is closed to strangers), sign-in with that password, a backup, and a restore from that backup all worked. The <code>reset-password.js</code> script mentioned in Part 3 exists in the image.</li>
+<li><strong>Still not tried from scratch by a new user:</strong> Oracle sign-up screens, creating a server there, DuckDNS sign-up, the address check (step 1 of the script), the HTTPS certificate on a real address, Enable Banking sign-up and bank linking, linking an AI, and the Hetzner example above. Treat the first person to follow this as a tester.</li>
+<li><strong>Checked on 31 Dec 2026:</strong> the GuapWise server image the script downloads is public, so it can be pulled without signing in.</li>
+</ul></div>
+        <p class="onward"><a class="next" href="../not-yet/"><small>Next</small>What GuapWise can’t do yet</a><a href="https://app.guapwise.eu/?demo">Try it in the demo</a></p>
+      </main>
+      <nav class="contents" aria-label="All guides">
+<details>
+<summary>Money basics</summary>
+<ul>
+<li><a href="../what-a-budget-is/">What a budget is, and what it is not</a></li>
+<li><a href="../money-by-purpose/">Why plan money by purpose</a></li>
+<li><a href="../four-kinds/">The four kinds of money</a></li>
+<li><a href="../cost-kinds/">Fixed, variable and irregular costs</a></li>
+<li><a href="../accounts/">Accounts: where your money lives</a></li>
+</ul>
+</details>
+<details>
+<summary>How this way of budgeting works</summary>
+<ul>
+<li><a href="../money-with-a-purpose/">Give all your money a purpose</a></li>
+<li><a href="../only-real-money/">Plan only with money you have</a></li>
+<li><a href="../categories/">Categories: start small</a></li>
+<li><a href="../overspending/">Overspent? What the red means</a></li>
+<li><a href="../changing-the-plan/">When life changes the plan</a></li>
+<li><a href="../buffer-days/">Buffer days: how far ahead your money reaches</a></li>
+<li><a href="../money-for-later/">Money for costs that come once in a while</a></li>
+</ul>
+</details>
+<details>
+<summary>Setting up GuapWise</summary>
+<ul>
+<li><a href="../first-account/">Add your first account</a></li>
+<li><a href="../bring-transactions/">Bring in your transactions</a></li>
+<li><a href="../import-file/">Import a file from your bank</a></li>
+<li><a href="../sort-transactions/">Sort transactions into categories</a></li>
+<li><a href="../first-budget/">Make your first budget</a></li>
+<li><a href="../scheduled-bills/">Scheduled bills</a></li>
+<li><a href="../reconcile/">Check your balance against your bank</a></li>
+<li><a href="../weekly-five/">The weekly five minutes</a></li>
+</ul>
+</details>
+<details>
+<summary>What GuapWise can do</summary>
+<ul>
+<li><a href="../targets/">Targets</a></li>
+<li><a href="../pause-target/">Pause a target in a tight month</a></li>
+<li><a href="../moving-money/">Move money between categories</a></li>
+<li><a href="../months-ahead/">Fill next month already</a></li>
+<li><a href="../transfers/">Transfers between your own accounts</a></li>
+<li><a href="../credit-cards/">Credit cards</a></li>
+<li><a href="../splitting/">Split one payment over several categories</a></li>
+<li><a href="../rules/">Rules: let GuapWise do the sorting</a></li>
+<li><a href="../payees/">Tidy up your payees</a></li>
+<li><a href="../find-payments/">Find a payment</a></li>
+<li><a href="../usual-accounts/">Which account pays for what</a></li>
+<li><a href="../pay-in-n/">Pay in 3 or 4</a></li>
+<li><a href="../refunds/">Refunds</a></li>
+<li><a href="../loans/">Loans, and savings for a loan</a></li>
+<li><a href="../currencies/">Accounts in other currencies</a></li>
+<li><a href="../investments/">Investments and live prices</a></li>
+<li><a href="../forecast/">Forecast and the bills calendar</a></li>
+<li><a href="../insights/">What each chart in Insights answers</a></li>
+<li><a href="../privacy-phone/">Hide amounts, and GuapWise on your phone</a></li>
+<li><a href="../laptop-and-phone/">The same budget on laptop and phone</a></li>
+<li><a href="../own-server/">Your own GuapWise server</a></li>
+<li><a href="../bank-link-ends/">When your bank link ends</a></li>
+</ul>
+</details>
+<details>
+<summary>Switching, and when something goes wrong</summary>
+<ul>
+<li><a href="../switching/">Coming from another budgeting app</a></li>
+<li><a href="../fixing-mistakes/">Fixing mistakes</a></li>
+<li><a href="../backups/">Keeping a copy of your budget</a></li>
+<li><a href="../connect-ai/">Your own AI, and receipts</a></li>
+</ul>
+</details>
+<details open>
+<summary>Everything about GuapWise</summary>
+<ul>
+<li><a href="../everything/">Everything GuapWise does</a></li>
+<li><a href="../budget-numbers/">What every number on Budget means</a></li>
+<li><a href="../browser-or-server/">In your browser, or on your own server?</a></li>
+<li><a href="../your-data/">Where your budget is kept, and who can see it</a></li>
+<li><a href="../server-setup/" aria-current="page">Set up your own server, step by step</a></li>
+<li><a href="../not-yet/">What GuapWise can’t do yet</a></li>
+</ul>
+</details>
+<details>
+<summary>Quick help</summary>
+<ul>
+<li><a href="../stuck/">I’m stuck</a></li>
+<li><a href="../words/">What the words mean</a></li>
+</ul>
+</details></nav>
+    </div>
+    <footer>
+      <div class="wrap">
+        <div class="small">
+          <a href="../../">Back to the home page</a>
+          <nav aria-label="Small print">
+            <a href="../../guides/">All guides</a>
+            <a href="../../privacy.html">Privacy</a>
+            <a href="../../legal.html">Legal notice</a>
+            <a href="mailto:hello@guapwise.eu">hello@guapwise.eu</a>
+          </nav>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

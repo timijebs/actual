@@ -6,6 +6,11 @@
 // Once the server works: node scripts/guapwise/home-page-with-sync.mjs
 // It changes the files in home-page/. Then merge, publish, and delete this
 // file. It stops when a line it wants to change is no longer there.
+//
+// The public guides (home-page/guides) are made from the app's own, so change
+// them there: in packages/desktop-client/src/components/guapwise/guides, swap
+// WithSync and WithoutSync in WebsiteGuideText.tsx, put "Devices" and "One:
+// laptop and phone" right in websitePages/, and run website.test.tsx with -u.
 
 // oxlint-disable actual/typography -- the home page has curly quotes
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -63,7 +68,14 @@ const CHANGES = {
       text.replace('PRIVACY', '../privacy.html#signing-in'),
     ),
   ],
-  'compare/index.html': [['No, one device', 'Yes, if you sign in']],
+  'compare/index.html': [
+    [
+      `<p class="short">With your own server</p>
+            <p>In your browser, a budget stays on one device for now.</p>`,
+      `<p class="short">Yes</p>
+            <p>You sign in on both with your email.</p>`,
+    ],
+  ],
   'privacy.html': [
     [
       'No cookies, no trackers, and your budget stays on your device."',
@@ -145,6 +157,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   });
   for (const [file, text] of pages) writeFileSync(file, text);
   console.log(
-    'Changed. Set "Last changed" in privacy.html to today, look at it, then publish.',
+    'Changed. Set "Last changed" in privacy.html to today, look at it, then publish. The guides change at their own place: see the top of this file.',
   );
 }
