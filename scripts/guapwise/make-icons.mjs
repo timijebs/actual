@@ -2,7 +2,8 @@
 // from the logo the app itself shows: logo.svg in
 // packages/desktop-client/src/components/guapwise. To change the logo,
 // replace that SVG and run: node scripts/guapwise/make-icons.mjs
-import { readFileSync } from 'node:fs';
+// It also writes the copies the home page (home-page/) uses.
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,6 +13,7 @@ import { chromium } from '@playwright/test';
 const here = dirname(fileURLToPath(import.meta.url));
 const client = join(here, '../../packages/desktop-client');
 const folder = join(client, 'public/guapwise');
+const homePage = join(here, '../../home-page');
 const art = readFileSync(
   join(client, 'src/components/guapwise/logo.svg'),
   'utf8',
@@ -23,6 +25,7 @@ const BACKGROUND = '#2C1F35';
 const ICONS = [
   ['icon-16.png', 16, 0.9],
   ['icon-32.png', 32, 0.86],
+  ['icon-48.png', 48, 0.84],
   ['apple-touch-icon.png', 180, 0.66],
   ['icon-192.png', 192, 0.7],
   ['icon-512.png', 512, 0.7],
@@ -52,3 +55,31 @@ for (const [file, size, share] of ICONS) {
   console.log('wrote', file);
 }
 await browser.close();
+
+// favicon.ico, for whoever asks for that name only (Google does): a list of
+// the sizes, then the PNG files themselves
+const sizes = [16, 32, 48];
+const images = sizes.map(size =>
+  readFileSync(join(folder, `icon-${size}.png`)),
+);
+const head = Buffer.alloc(6 + 16 * sizes.length);
+head.writeUInt16LE(1, 2);
+head.writeUInt16LE(sizes.length, 4);
+let start = head.length;
+for (const [index, size] of sizes.entries()) {
+  const entry = 6 + 16 * index;
+  head.writeUInt8(size, entry);
+  head.writeUInt8(size, entry + 1);
+  head.writeUInt16LE(1, entry + 4);
+  head.writeUInt16LE(24, entry + 6);
+  head.writeUInt32LE(images[index].length, entry + 8);
+  head.writeUInt32LE(start, entry + 12);
+  start += images[index].length;
+}
+const favicon = Buffer.concat([head, ...images]);
+writeFileSync(join(client, 'public/favicon.ico'), favicon);
+writeFileSync(join(homePage, 'favicon.ico'), favicon);
+for (const file of ['icon-32.png', 'icon-192.png', 'apple-touch-icon.png']) {
+  copyFileSync(join(folder, file), join(homePage, 'pictures', file));
+}
+console.log('wrote favicon.ico and the home page copies');
