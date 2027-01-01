@@ -2,11 +2,12 @@
 <html lang="en-NG">
   <head>
     <meta charset="utf-8" />
+    <script src="../place.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GuapWise Nigeria: a zero-based budget in naira</title>
+    <title>GuapWise Nigeria: a zero-based budget in any currency</title>
     <meta
       name="description"
-      content="Salary comes every month, rent comes once a year. GuapWise is a free zero-based budgeting app in naira: rent, light, data, family and ajo get their share, until there’s ₦0 left to hand out."
+      content="Salary comes every month, rent comes once a year. GuapWise is a free zero-based budgeting app in naira, euros or any currency: rent, light, data, family and ajo get their share, until there’s ₦0 left to hand out."
     />
     <meta name="theme-color" content="#181020" />
     <link rel="canonical" href="https://guapwise.eu/ng/" />
@@ -17,7 +18,7 @@
     <meta property="og:title" content="GuapWise Nigeria" />
     <meta
       property="og:description"
-      content="Salary comes every month. Rent comes once a year. A free zero-based budget in naira."
+      content="Salary comes every month. Rent comes once a year. A free zero-based budget in any currency."
     />
     <meta
       property="og:image"
@@ -48,6 +49,10 @@
   </head>
   <body>
     <a class="skip" href="#main">Skip to the page</a>
+    <p class="wrap place">
+      You’re on the page for Nigeria.
+      <a href="../?page=eu">See the one for Europe</a>
+    </p>
     <header class="wrap top">
       <a class="brand" href="./">
         <img src="../pictures/logo.svg" alt="" width="44" height="44" />GuapWise
@@ -68,9 +73,9 @@
       <section class="wrap opening">
         <h1>Salary comes every month. Rent comes once a year.</h1>
         <p class="lead">
-          GuapWise is a zero-based budget in naira: rent, light, data, family
-          and ajo each get their share of your money, until there’s ₦0 left to
-          hand out.
+          GuapWise is a zero-based budget in any currency: rent, light, data,
+          family and ajo each get their share of your money, until there’s ₦0
+          left to hand out. Money in Europe? It counts beside your naira.
         </p>
         <div class="start">
           <a class="demo" href="https://app.guapwise.eu/?country=ng&amp;demo"
@@ -254,6 +259,43 @@
               >Try it with a whole budget</a
             >
           </div>
+        </div>
+      </section>
+
+      <section class="wrap gap pair" id="currencies">
+        <div>
+          <h2>Naira here. Euros there.</h2>
+          <p>
+            Budget in the currency you live in: naira, euros, pounds, dollars.
+            Savings and shares abroad keep their own, and count in what you own
+            at today’s rate.
+          </p>
+          <ul class="facts">
+            <li>You spend in two currencies? Keep a budget for each</li>
+            <li>Reads files from European banks too</li>
+            <li>
+              On your own server, European banks send payments by themselves
+            </li>
+          </ul>
+        </div>
+        <div>
+          <ul class="pots accounts">
+            <li>
+              <span>In the bank in Lagos</span>
+              <span class="money">₦1,762,800</span>
+            </li>
+            <li>
+              <span>Savings in France</span>
+              <span class="money">€850.00 <small>about ₦1,255,136</small></span>
+            </li>
+            <li>
+              <span>Together</span>
+              <b class="money">₦3,017,936</b>
+            </li>
+          </ul>
+          <p class="accounts-note">
+            An example, at ₦1,476.63 to the euro (1 January 2027).
+          </p>
         </div>
       </section>
 
@@ -533,7 +575,7 @@
           </div>
           <div>
             <dt>Money abroad</dt>
-            <dd>A dollar or euro account, counted at today’s rate.</dd>
+            <dd>Savings in euros or dollars, counted at today’s rate.</dd>
           </div>
           <div>
             <dt>Insights</dt>
@@ -591,6 +633,7 @@
               <li>One budget on laptop and phone</li>
               <li>Your own AI, linked to it</li>
               <li>Shares and funds at today’s price</li>
+              <li>Payments from European banks, by themselves</li>
               <li>No automatic link to Nigerian banks yet</li>
               <li>A step-by-step guide in the app</li>
             </ul>
@@ -623,9 +666,9 @@
           <details>
             <summary>Does it connect to my bank?</summary>
             <p>
-              Not automatically: no Nigerian bank can be linked yet. You can
-              drop in the Excel or CSV statement your bank gives you. A PDF
-              doesn’t work.
+              A European one, yes, on your own server. No Nigerian bank can be
+              linked yet: drop in the Excel or CSV statement yours gives you. A
+              PDF doesn’t work.
             </p>
           </details>
           <details>
@@ -686,7 +729,7 @@
             licence). Not affiliated with it.</span
           >
           <nav aria-label="Small print">
-            <a href="../">In euros</a>
+            <a href="../?page=eu">For Europe</a>
             <a href="../privacy.html">Privacy</a>
             <a href="../legal.html">Legal notice</a>
             <a href="mailto:hello@guapwise.eu">hello@guapwise.eu</a>

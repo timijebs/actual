@@ -140,15 +140,17 @@ describe('Enable Banking Express routes', () => {
 
   describe('POST /aspsps', () => {
     it('returns ASPSP list for a country', async () => {
-      mockFetchResponse([
-        { name: 'Nordea', country: 'FI' },
-        { name: 'OP', country: 'FI' },
-      ]);
+      mockFetchResponse({
+        aspsps: [
+          { name: 'Nordea', country: 'FI' },
+          { name: 'OP', country: 'FI' },
+        ],
+      });
 
       const res = await request(app).post('/aspsps').send({ country: 'FI' });
 
       expect(res.body.status).toBe('ok');
-      expect(res.body.data).toHaveLength(2);
+      expect(res.body.data.aspsps).toHaveLength(2);
     });
 
     it('handles API errors gracefully', async () => {
@@ -167,13 +169,16 @@ describe('Enable Banking Express routes', () => {
       });
 
     it('hands over the small version of the logo', async () => {
-      mockFetchResponse([
-        {
-          name: 'Nordea',
-          country: 'FI',
-          logo: 'https://enablebanking.com/brands/FI/Nordea/',
-        },
-      ]);
+      // Their real answer: the list sits in an object, not on its own
+      mockFetchResponse({
+        aspsps: [
+          {
+            name: 'Nordea',
+            country: 'FI',
+            logo: 'https://enablebanking.com/brands/FI/Nordea/',
+          },
+        ],
+      });
       mockFetch.mockResolvedValueOnce(picture('image/png'));
 
       const res = await request(app)
@@ -190,7 +195,7 @@ describe('Enable Banking Express routes', () => {
       ['another address', 'https://example.com/logo.png', 'image/png'],
       ['no picture', 'https://enablebanking.com/brands/FI/OP/', 'text/html'],
     ])('has no logo for %s', async (_, logo, type) => {
-      mockFetchResponse([{ name: 'OP', country: 'FI', logo }]);
+      mockFetchResponse({ aspsps: [{ name: 'OP', country: 'FI', logo }] });
       mockFetch.mockResolvedValueOnce(picture(type));
 
       const res = await request(app).post('/bank-logo').send({ name: 'OP' });

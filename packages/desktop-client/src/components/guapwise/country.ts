@@ -5,6 +5,8 @@ import {
 import type { GwCountry } from '@actual-app/core/shared/guapwise-country';
 
 const KEY = 'guapwise-country';
+/** Saved when someone asked for none of them, whatever their clock says. */
+const NO_COUNTRY = 'none';
 
 /** What a country changes for someone who starts there. */
 const COUNTRIES: Record<
@@ -21,7 +23,8 @@ export function countryDetails(country: GwCountry) {
 /**
  * A home page made for a country opens the app with its code: /?country=ng.
  * This device remembers it, for the budget someone starts there later. The
- * other home page's demo (/?demo) forgets it again. A demo's address keeps the
+ * other home page's demo (/?demo) forgets it again, and /?country=eu turns the
+ * touches off on a device that is on Lagos time. A demo's address keeps the
  * code until the demo is open (demoHasOpened), so a refresh opens the same one.
  */
 export function rememberCountryFromAddress() {
@@ -33,6 +36,8 @@ export function rememberCountryFromAddress() {
   const country = readCountry(asked);
   if (country) {
     window.localStorage.setItem(KEY, country);
+  } else if (asked?.toLowerCase() === 'eu') {
+    window.localStorage.setItem(KEY, NO_COUNTRY);
   } else {
     window.localStorage.removeItem(KEY);
   }
@@ -50,8 +55,12 @@ export function rememberCountryFromAddress() {
 export function currentCountry(
   timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): GwCountry | null {
+  const saved = window.localStorage.getItem(KEY);
+  if (saved === NO_COUNTRY) {
+    return null;
+  }
   return (
-    readCountry(window.localStorage.getItem(KEY)) ??
+    readCountry(saved) ??
     GW_COUNTRIES.find(country =>
       COUNTRIES[country].timeZones.includes(timeZone),
     ) ??

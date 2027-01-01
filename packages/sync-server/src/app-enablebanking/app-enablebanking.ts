@@ -428,7 +428,8 @@ app.post(
     try {
       logo = await getBankLogo(name, country == null ? null : String(country));
     } catch (error) {
-      debug('could not fetch a bank logo: %o', error);
+      // Only a picture, but without a word here nobody would know why
+      console.log('Could not fetch a bank logo:', error);
     }
     res.send({ status: 'ok', data: { logo } });
   }),
