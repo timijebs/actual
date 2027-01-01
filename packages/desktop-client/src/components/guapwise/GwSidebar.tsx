@@ -10,14 +10,10 @@ import { useHotkeys } from 'react-hotkeys-hook';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useMatch } from 'react-router';
 
-import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { styles } from '@actual-app/components/styles';
 import { Tooltip } from '@actual-app/components/tooltip';
 import { css } from '@emotion/css';
 
-import { closeBudget } from '#budgetfiles/budgetfilesSlice';
-import { GuapwiseLogoTile } from '#components/guapwise/GuapwiseLogo';
 import { gw } from '#components/guapwise/tokens';
 import { AccountsSection } from '#components/sidebar/redesign/AccountsSection';
 import { SidebarBudgetName } from '#components/sidebar/redesign/SidebarBudgetName';
@@ -31,9 +27,9 @@ import { useLocalPref } from '#hooks/useLocalPref';
 import { useSidebarMenu } from '#hooks/useSidebarMenu';
 import { replaceModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
-import { isTouchDevice } from '#util/isTouchDevice';
 
 import { setBarPopup, useBarPopup } from './barStore';
+import { BudgetMenu } from './BudgetMenu';
 import {
   LineAccount,
   LineAddAccount,
@@ -88,6 +84,7 @@ export function GwSidebar() {
   const { sidebarItems } = useSidebarMenu();
   const itemDetails = useSidebarMenuItemDetails();
   const [isEditingName, setIsEditingName] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [dragWidth, setDragWidth] = useState<number | null>(null);
 
   const barRef = useRef<HTMLElement>(null);
@@ -213,7 +210,7 @@ export function GwSidebar() {
         zIndex: 1,
       }}
     >
-      {/* Logo (Switch file) in the icon column, the file's name beside it. */}
+      {/* Logo (New budget, All budgets) in the icon column, the file's name beside it. */}
       <div
         style={{
           display: 'flex',
@@ -223,32 +220,12 @@ export function GwSidebar() {
           flexShrink: 0,
         }}
       >
-        <Tooltip
-          content={t('Switch file')}
-          placement="right"
-          style={styles.tooltip}
-          triggerProps={{ delay: 500, isDisabled: isTouchDevice() }}
-        >
-          <Button
-            variant="bare"
-            aria-label={t('Switch file')}
-            data-guide="switch-file"
-            className={css({
-              backgroundColor: 'transparent',
-              '&[data-hovered], &[data-focus-visible]': {
-                backgroundColor: gw.tile,
-              },
-            })}
-            style={{ padding: 4, flexShrink: 0 }}
-            onPress={() => void dispatch(closeBudget())}
-          >
-            <GuapwiseLogoTile />
-          </Button>
-        </Tooltip>
+        <BudgetMenu isOpen={isMenuOpen} onOpenChange={setIsMenuOpen} />
         <Fade isOpen={isOpen} style={{ flex: 1, position: 'relative' }}>
           <SidebarBudgetName
             isEditing={isEditingName}
             onEditingChange={setIsEditingName}
+            onOpenMenu={() => setIsMenuOpen(true)}
           />
           <div style={{ visibility: isEditingName ? 'hidden' : undefined }}>
             <SyncStatusLine />

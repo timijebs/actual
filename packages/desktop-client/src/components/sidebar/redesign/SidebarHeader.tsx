@@ -1,20 +1,12 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 
-import { Button } from '@actual-app/components/button';
-import { styles } from '@actual-app/components/styles';
 import { theme } from '@actual-app/components/theme';
 import { spacing } from '@actual-app/components/tokens';
-import { Tooltip } from '@actual-app/components/tooltip';
 import { View } from '@actual-app/components/view';
-import { css } from '@emotion/css';
 
-import { closeBudget } from '#budgetfiles/budgetfilesSlice';
-import { GuapwiseLogoTile } from '#components/guapwise/GuapwiseLogo';
+import { BudgetMenu } from '#components/guapwise/BudgetMenu';
 import { hasMacOSWindowButtons } from '#components/sidebar/SidebarShell';
-import { useDispatch } from '#redux';
-import { isTouchDevice } from '#util/isTouchDevice';
 
 import { SidebarBudgetName } from './SidebarBudgetName';
 import { SyncStatusLine } from './SyncStatusLine';
@@ -26,9 +18,8 @@ type SidebarHeaderProps = {
 };
 
 export function SidebarHeader({ children }: SidebarHeaderProps) {
-  const { t } = useTranslation();
-  const dispatch = useDispatch();
   const [isEditingName, setIsEditingName] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
     <View
@@ -45,35 +36,12 @@ export function SidebarHeader({ children }: SidebarHeaderProps) {
         flexShrink: 0,
       }}
     >
-      <Tooltip
-        content={t('Switch file')}
-        placement="bottom start"
-        style={styles.tooltip}
-        triggerProps={{ delay: 500, isDisabled: isTouchDevice() }}
-      >
-        <Button
-          variant="bare"
-          aria-label={t('Switch file')}
-          className={css({
-            backgroundColor: 'transparent',
-            '&[data-hovered], &[data-focus-visible]': {
-              backgroundColor: theme.sidebarControlBackground,
-            },
-          })}
-          style={{
-            padding: spacing.xs,
-            margin: -spacing.xs,
-            flexShrink: 0,
-          }}
-          onPress={() => void dispatch(closeBudget())}
-        >
-          <GuapwiseLogoTile />
-        </Button>
-      </Tooltip>
+      <BudgetMenu isOpen={isMenuOpen} onOpenChange={setIsMenuOpen} />
       <View style={{ position: 'relative', minWidth: 0, flex: 1 }}>
         <SidebarBudgetName
           isEditing={isEditingName}
           onEditingChange={setIsEditingName}
+          onOpenMenu={() => setIsMenuOpen(true)}
         />
         <View style={{ visibility: isEditingName ? 'hidden' : undefined }}>
           <SyncStatusLine />

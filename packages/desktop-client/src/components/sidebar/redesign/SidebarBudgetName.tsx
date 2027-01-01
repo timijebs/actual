@@ -14,6 +14,7 @@ import { View } from '@actual-app/components/view';
 import { isElectron } from '@actual-app/core/shared/environment';
 import { css, cx } from '@emotion/css';
 
+import { PhoneIcon } from '#components/guapwise/phone/icons';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
@@ -22,11 +23,14 @@ import { isTouchDevice } from '#util/isTouchDevice';
 type SidebarBudgetNameProps = {
   isEditing: boolean;
   onEditingChange: (isEditing: boolean) => void;
+  /** The name opens the same menu as the logo beside it. */
+  onOpenMenu: () => void;
 };
 
 export function SidebarBudgetName({
   isEditing,
   onEditingChange,
+  onOpenMenu,
 }: SidebarBudgetNameProps) {
   const { t } = useTranslation();
   const [budgetName, setBudgetNamePref] = useMetadataPref('budgetName');
@@ -66,17 +70,31 @@ export function SidebarBudgetName({
           },
         }}
       >
-        <Text
-          data-testid="budget-name"
+        <Button
+          variant="bare"
+          aria-haspopup="dialog"
           style={{
+            padding: 0,
+            gap: spacing.xs,
+            minWidth: 0,
+            backgroundColor: 'transparent',
             color: theme.sidebarBudgetName,
-            fontSize: 13,
-            fontWeight: 600,
-            ...styles.ellipsisText,
           }}
+          onPress={onOpenMenu}
         >
-          {budgetName || t('Unnamed')}
-        </Text>
+          <Text
+            data-testid="budget-name"
+            style={{
+              color: theme.sidebarBudgetName,
+              fontSize: 13,
+              fontWeight: 600,
+              ...styles.ellipsisText,
+            }}
+          >
+            {budgetName || t('Unnamed')}
+          </Text>
+          <PhoneIcon name="down" size={14} />
+        </Button>
         <Button
           variant="bare"
           className={iconButtonClassName}

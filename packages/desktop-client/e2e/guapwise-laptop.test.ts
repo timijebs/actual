@@ -303,6 +303,29 @@ test('a new budget, from the first account to the first category', async ({
   await expect(unassigned()).toContainText('1,100.00');
 });
 
+test('the logo starts a new budget or shows all of them', async ({
+  browser,
+}) => {
+  ({ page, problems } = await openBudget(browser));
+  const logo = page.getByRole('button', { name: 'Your budgets' });
+  const name = page.getByTestId('budget-name');
+  const firstName = await name.innerText();
+  await goTo('All accounts');
+
+  await logo.click();
+  await page.getByRole('button', { name: 'New budget', exact: true }).click();
+  await expect(name).toBeVisible();
+  await expect(name).not.toHaveText(firstName);
+  await expect(page).toHaveURL(/\/budget$/);
+  const secondName = await name.innerText();
+
+  await logo.click();
+  await page.getByRole('button', { name: 'All budgets', exact: true }).click();
+  await expect(page.getByText(secondName, { exact: true })).toBeVisible();
+  await page.getByText(firstName, { exact: true }).click();
+  await expect(name).toHaveText(firstName);
+});
+
 test('every screen opens', async ({ browser }) => {
   ({ page, problems } = await openApp(browser, 'laptop'));
   await openEveryScreen(page);

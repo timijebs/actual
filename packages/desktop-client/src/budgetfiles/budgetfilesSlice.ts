@@ -337,6 +337,15 @@ export const closeAndLoadBudget = createAppAsyncThunk(
   },
 );
 
+/** GuapWise: leaves the open budget as it is and starts a new one. */
+export const closeAndCreateBudget = createAppAsyncThunk(
+  `${sliceName}/closeAndCreateBudget`,
+  async (_, { dispatch }) => {
+    await dispatch(closeBudget());
+    await dispatch(createBudget({}));
+  },
+);
+
 type CloseAndDownloadBudgetPayload = {
   cloudFileId: string;
   localId?: string;
@@ -544,6 +553,7 @@ export const actions = {
   importBudget,
   importBudgetFromToken,
   uploadBudget,
+  closeAndCreateBudget,
   closeAndLoadBudget,
   closeAndDownloadBudget,
   downloadBudget,

@@ -49,9 +49,9 @@ export function Switching() {
           <li>
             <Trans>
               On a new device, choose <strong>Bring my budget over</strong>.
-              Already in GuapWise? On a computer press the logo, on a phone{' '}
-              <strong>More</strong> and then <strong>Switch</strong>. Then{' '}
-              <strong>Import file</strong>.
+              Already in GuapWise? On a computer press the logo and{' '}
+              <strong>All budgets</strong>, on a phone <strong>More</strong> and
+              then <strong>Switch</strong>. Then <strong>Import file</strong>.
             </Trans>
           </li>
           <li>
@@ -157,9 +157,10 @@ export function FixingMistakes() {
       <More title={<Trans>I want to start again</Trans>}>
         <P>
           <Trans>
-            On a computer press the logo at the top of the sidebar, on a phone{' '}
-            <strong>More</strong> and then <strong>Switch</strong>. Then choose{' '}
-            <strong>Create new file</strong>. Your old budget stays in the list.
+            On a computer press the logo at the top of the sidebar and then{' '}
+            <strong>New budget</strong>. On a phone press <strong>More</strong>,{' '}
+            <strong>Switch</strong> and then <strong>Create new file</strong>.
+            Your old budget stays in the list.
           </Trans>
         </P>
       </More>
@@ -229,9 +230,9 @@ export function BackupsGuide() {
         <Steps>
           <li>
             <Trans>
-              On a computer press the logo at the top of the sidebar, on a phone{' '}
-              <strong>More</strong> and then <strong>Switch</strong>. Then{' '}
-              <strong>Import file</strong>.
+              On a computer press the logo at the top of the sidebar and{' '}
+              <strong>All budgets</strong>, on a phone <strong>More</strong> and
+              then <strong>Switch</strong>. Then <strong>Import file</strong>.
             </Trans>
           </li>
           <li>
