@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Trans } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
@@ -41,6 +41,10 @@ export function WelcomeScreen() {
   const serverURL = useServerURL();
   const sharedServer = useSharedServer();
   const openSync = useOpenSync();
+  const [isWithoutAccount, setIsWithoutAccount] = useState(false);
+  // Where a shared server answers, signing in comes first: the same budget
+  // on every device is the default
+  const isSignInFirst = sharedServer != null && !serverURL && !isWithoutAccount;
   const { isNarrowWidth } = useResponsive();
   const isReducedMotion = useReducedMotion();
 
@@ -96,9 +100,17 @@ export function WelcomeScreen() {
         <Paragraph
           style={{ textAlign: 'center', maxWidth: 400, marginBottom: 0 }}
         >
-          <Trans>
-            Start fresh, or bring your budget over in about a minute.
-          </Trans>
+          {isSignInFirst ? (
+            <Trans>
+              Sign in with your email and see your budget on laptop and phone.
+            </Trans>
+          ) : isWithoutAccount ? (
+            <Trans>Your budget stays on this device only.</Trans>
+          ) : (
+            <Trans>
+              Start fresh, or bring your budget over in about a minute.
+            </Trans>
+          )}
         </Paragraph>
       </View>
 
@@ -112,39 +124,67 @@ export function WelcomeScreen() {
           marginTop: 10,
         }}
       >
-        <Button
-          variant="primary"
-          autoFocus={!isNarrowWidth}
-          style={buttonStyle}
-          onPress={() => dispatch(createBudget({}))}
-        >
-          <Trans>Start a new budget</Trans>
-        </Button>
-        <Button
-          variant="primary"
-          style={buttonStyle}
-          onPress={() => dispatch(pushModal({ modal: { name: 'import' } }))}
-        >
-          <Trans>Bring my budget over</Trans>
-        </Button>
-        <Button
-          style={buttonStyle}
-          onPress={() => dispatch(createBudget({ demoMode: true }))}
-        >
-          <Trans>Try the demo</Trans>
-        </Button>
-        {sharedServer && !serverURL && (
-          <Button style={buttonStyle} onPress={() => openSync()}>
-            <Trans>I already use GuapWise</Trans>
-          </Button>
-        )}
-        {!serverURL && !sharedServer && (
-          <Button
-            style={buttonStyle}
-            onPress={() => navigate('/config-server')}
-          >
-            <Trans>Connect to my own server</Trans>
-          </Button>
+        {isSignInFirst ? (
+          <>
+            <Button
+              variant="primary"
+              autoFocus={!isNarrowWidth}
+              style={buttonStyle}
+              onPress={() => openSync()}
+            >
+              <Trans>Sign in with my email</Trans>
+            </Button>
+            <Button
+              style={buttonStyle}
+              onPress={() => dispatch(createBudget({ demoMode: true }))}
+            >
+              <Trans>Try the demo</Trans>
+            </Button>
+            <Button
+              variant="bare"
+              style={{ ...buttonStyle, color: theme.pageTextLight }}
+              onPress={() => setIsWithoutAccount(true)}
+            >
+              <Trans>Use without an account</Trans>
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              variant="primary"
+              autoFocus={!isNarrowWidth}
+              style={buttonStyle}
+              onPress={() => dispatch(createBudget({}))}
+            >
+              <Trans>Start a new budget</Trans>
+            </Button>
+            <Button
+              variant="primary"
+              style={buttonStyle}
+              onPress={() => dispatch(pushModal({ modal: { name: 'import' } }))}
+            >
+              <Trans>Bring my budget over</Trans>
+            </Button>
+            <Button
+              style={buttonStyle}
+              onPress={() => dispatch(createBudget({ demoMode: true }))}
+            >
+              <Trans>Try the demo</Trans>
+            </Button>
+            {sharedServer && !serverURL && (
+              <Button style={buttonStyle} onPress={() => openSync()}>
+                <Trans>Sign in with my email instead</Trans>
+              </Button>
+            )}
+            {!serverURL && !sharedServer && (
+              <Button
+                style={buttonStyle}
+                onPress={() => navigate('/config-server')}
+              >
+                <Trans>Connect to my own server</Trans>
+              </Button>
+            )}
+          </>
         )}
       </View>
 

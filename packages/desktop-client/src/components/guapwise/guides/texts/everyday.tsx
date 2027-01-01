@@ -775,8 +775,7 @@ export function LaptopAndPhone() {
           <li>
             <Trans>
               On the other device, open the same address, choose{' '}
-              <strong>I already use GuapWise</strong> and sign in with the same
-              email.
+              <strong>Sign in with my email</strong> and use the same email.
             </Trans>
           </li>
         </Steps>
