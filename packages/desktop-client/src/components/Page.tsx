@@ -139,7 +139,7 @@ export function MobilePageHeader({
         }}
       >
         {/* First, so that nothing else moves when it comes and goes */}
-        <PhoneUndo />
+        <PhoneUndo hasRedo={!hasLeft} />
         {rightContent}
         {/* GuapWise: help is on every phone screen, as on the desktop */}
         <HelpMenu />

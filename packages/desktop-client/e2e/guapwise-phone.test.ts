@@ -19,6 +19,21 @@ const unassigned = (amount: string) =>
 const available = (name: string) =>
   page.getByRole('button', { name: new RegExp(`^${name}: .* available`) });
 
+/** One finger over the list of categories, from one side to the other. */
+async function swipe(from: number, to: number) {
+  const y = (await available('Groceries').boundingBox())!.y + 10;
+  const touch = await page.context().newCDPSession(page);
+  const send = (
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    touchPoints: Array<{ x: number; y: number }>,
+  ) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await send('touchStart', [{ x: from, y }]);
+  for (let step = 1; step <= 6; step++) {
+    await send('touchMove', [{ x: from + ((to - from) * step) / 6, y }]);
+  }
+  await send('touchEnd', []);
+}
+
 test('the budget shows the same numbers as on a laptop', async ({
   browser,
 }) => {
@@ -45,6 +60,28 @@ test('assigning money', async ({ browser }) => {
   await expect(sheet).toBeHidden();
   await expect(available('Trips')).toHaveText('180.00');
   await expect(unassigned('1,800.00')).toBeVisible();
+});
+
+test('swiping to another month, and Undo beside Redo', async ({ browser }) => {
+  ({ page, problems } = await openBudget(browser, 'phone'));
+  const month = page.locator('button[data-month]');
+  await expect(month).toHaveAttribute('data-month', '2017-01');
+  await swipe(300, 90);
+  await expect(month).toHaveAttribute('data-month', '2017-02');
+  await swipe(90, 300);
+  await expect(month).toHaveAttribute('data-month', '2017-01');
+
+  await available('Trips').click();
+  const sheet = page.getByRole('dialog', { name: 'Assign to Trips' });
+  await pressKeys(sheet, '180');
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(available('Trips')).toHaveText('180.00');
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  const redo = page.getByRole('button', { name: 'Redo', exact: true });
+  await undo.click();
+  await expect(available('Trips')).toHaveText('0.00');
+  await redo.click();
+  await expect(available('Trips')).toHaveText('180.00');
 });
 
 test('a payment with quick add', async ({ browser }) => {

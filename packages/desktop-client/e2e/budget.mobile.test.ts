@@ -45,9 +45,9 @@ test.describe('Mobile Budget', () => {
 
   test('goes from month to month', async () => {
     expect(await budgetPage.getSelectedMonth()).toBe('2017-01');
-    await expect(budgetPage.heading).toHaveText('January');
+    await expect(budgetPage.monthButton).toHaveText('Jan');
     expect(await budgetPage.goToPreviousMonth()).toBe('2016-12');
-    await expect(budgetPage.heading).toHaveText('Dec 2016');
+    await expect(budgetPage.monthButton).toHaveText('Dec 2016');
     expect(await budgetPage.goToNextMonth()).toBe('2017-01');
     expect(await budgetPage.goToNextMonth()).toBe('2017-02');
   });
@@ -56,7 +56,7 @@ test.describe('Mobile Budget', () => {
     const sheet = await budgetPage.openMonthSheet();
     await sheet.getByRole('button', { name: 'March 2017' }).click();
     await expect(sheet).toBeHidden();
-    await expect(budgetPage.heading).toHaveText('March');
+    await expect(budgetPage.monthButton).toHaveText('Mar');
   });
 
   test('assigns an amount typed on the keypad', async () => {

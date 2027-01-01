@@ -262,9 +262,7 @@ export function MonthsAhead() {
       <OnPhone>
         <Steps>
           <li>
-            <Trans>
-              On Budget, tap the arrow to the next month at the top.
-            </Trans>
+            <Trans>On Budget, swipe to the left: that is next month.</Trans>
           </li>
           <li>
             <Trans>
