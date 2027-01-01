@@ -94,7 +94,7 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
       {
         name: 'account-currency',
         text: t('Currency'),
-        hidden: isClosed || !account.offbudget || !openTypeMenu,
+        hidden: isClosed || !openTypeMenu,
         onClick: () => openTypeMenu?.(account, rowElement, 'currency'),
       },
       {

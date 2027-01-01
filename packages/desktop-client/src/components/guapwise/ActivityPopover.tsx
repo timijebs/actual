@@ -15,11 +15,16 @@ import { aqlQuery } from '#queries/aqlQuery';
 import { GwPopover } from './GwPopover';
 import { splitEmoji } from './planUtils';
 import { gw, rightAlignedPrivacy, scrollAreaClass } from './tokens';
+import { formatIn, useFx } from './useCurrency';
 
 type ActivityRow = {
   id: string;
   date: string;
+  /** In the budget's currency. */
   amount: number;
+  /** As typed, in the account's own currency. */
+  ownAmount: number;
+  accountId: string;
   notes: string | null;
   accountName: string | null;
   payeeName: string | null;
@@ -83,6 +88,11 @@ function ActivityBody({
   onViewAll,
 }: Omit<ActivityPopoverProps, 'triggerRef' | 'isOpen'>) {
   const { t } = useTranslation();
+  const fx = useFx();
+  const ownText = (row: ActivityRow) => {
+    const code = fx.currencyOf(row.accountId)?.code;
+    return code ? formatIn(row.ownAmount, code) : undefined;
+  };
   const { data: rows } = useQuery({
     queryKey: ['guapwise-plan', 'activity', categoryId, month],
     gcTime: 0,
@@ -100,7 +110,9 @@ function ActivityBody({
           .select([
             'id',
             'date',
-            'amount',
+            { amount: { $budgetAmount: '$amount' } },
+            { ownAmount: 'amount' },
+            { accountId: 'account' },
             'notes',
             { accountName: 'account.name' },
             { payeeName: 'payee.name' },
@@ -120,6 +132,7 @@ function ActivityBody({
         id: row.id,
         date: row.date,
         amount: row.amount,
+        inOwnCurrency: ownText(row),
         account: row.accountName,
         payee: row.payeeName || row.importedPayee || '',
         memo: row.notes,
@@ -159,6 +172,8 @@ export type SheetRow = {
   id: string;
   date: string;
   amount: number;
+  /** The amount as typed, for an account in another currency. */
+  inOwnCurrency?: string;
   account: string | null;
   payee: string;
   memo: string | null;
@@ -308,6 +323,18 @@ export function TransactionsSheet({
                 >
                   <PrivacyFilter style={rightAlignedPrivacy}>
                     {format(row.amount, 'financial-with-sign')}
+                    {row.inOwnCurrency && (
+                      <span
+                        style={{
+                          display: 'block',
+                          fontSize: 11.5,
+                          fontWeight: 500,
+                          color: gw.muted,
+                        }}
+                      >
+                        {row.inOwnCurrency}
+                      </span>
+                    )}
                   </PrivacyFilter>
                 </td>
               </tr>

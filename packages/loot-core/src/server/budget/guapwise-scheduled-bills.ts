@@ -28,6 +28,7 @@ import {
 } from '#shared/schedules';
 import type { ScheduleEntity } from '#types/models';
 
+import { inBudgetCurrency } from './guapwise-exchange';
 import { cachedForPlan } from './guapwise-plan-cache';
 
 export type ScheduledBills = {
@@ -110,8 +111,13 @@ export async function getScheduledBills(
         lookups,
       );
       const category: unknown = transaction?.category;
-      const amount: unknown = transaction?.amount;
-      if (typeof category !== 'string' || typeof amount !== 'number') continue;
+      const typed: unknown = transaction?.amount;
+      if (typeof category !== 'string' || typeof typed !== 'number') continue;
+      const amount = inBudgetCurrency(
+        schedule._account,
+        typed,
+        date < today ? date : today,
+      );
       const entry = bills.get(category) ?? { upcoming: 0, month: 0 };
       entry.month += amount;
       // Like the Budget's rows: nothing before today, or before the

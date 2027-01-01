@@ -6,6 +6,7 @@ import type { Database } from '#platform/server/sqlite';
 import { sheetForMonth } from '#shared/months';
 import * as Platform from '#shared/platform';
 
+import { loadCurrencies } from './budget/guapwise-exchange';
 import type * as DbModule from './db';
 import type {
   DbPreference,
@@ -118,6 +119,9 @@ export async function loadSpreadsheet(
     sameDbCache?: boolean;
   } = {},
 ): Promise<Spreadsheet> {
+  // GuapWise: spending is added up at the rates of this budget
+  loadCurrencies();
+
   const cacheEnabled = process.env.NODE_ENV !== 'test';
   const mainDb = db.getDatabase();
   let cacheDb;

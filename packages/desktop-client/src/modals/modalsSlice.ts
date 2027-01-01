@@ -229,6 +229,16 @@ export type Modal =
       options: PhoneCategoryOptions;
     }
   | {
+      // GuapWise phone layout: the currency an account holds.
+      name: 'guapwise-phone-currency';
+      options: { accountId: AccountEntity['id'] };
+    }
+  | {
+      // GuapWise phone layout: what exchange rates did this month.
+      name: 'guapwise-phone-exchange';
+      options: { month: string };
+    }
+  | {
       // GuapWise phone layout: pick a month, and what belongs to it.
       name: 'guapwise-phone-month';
       options: { month: string; onEditOrder: () => void };

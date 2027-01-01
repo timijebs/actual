@@ -16,6 +16,7 @@ import {
   hasNothingToFillFrom,
   useAutoAssignPreview,
 } from './AutoAssign';
+import { ExchangeRatesLine } from './ExchangeRates';
 import { ExpectedMoneyCard, ForecastTag } from './forecast/ForecastControls';
 import { useForecast } from './forecast/forecastStore';
 import { GwPopover } from './GwPopover';
@@ -186,6 +187,13 @@ export function UnassignedCard({
             </div>
           ))}
         </dl>
+      )}
+      {hasTotals && (
+        <ExchangeRatesLine
+          month={month}
+          colour={quiet}
+          line={isOver ? gw.overButton : gw.surfaceRaised}
+        />
       )}
     </section>
   );

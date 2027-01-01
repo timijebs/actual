@@ -5,6 +5,7 @@
  * what was chosen before. Rules and the user's own choices always win.
  */
 import { aqlQuery } from '#server/aql';
+import { accountCurrencies } from '#server/budget/guapwise-exchange';
 import * as db from '#server/db';
 import { setNextDate, updateSchedule } from '#server/schedules/app';
 import { batchUpdateTransactions } from '#server/transactions';
@@ -414,7 +415,7 @@ async function linkTransfers(
   const pairs = matchTransfers(
     halves.filter(({ id }) => added.has(id)),
     halves,
-    { accountNames, past: entries },
+    { accountNames, currencies: accountCurrencies(), past: entries },
   );
 
   let count = 0;

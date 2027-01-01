@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 
+import { listen } from '@actual-app/core/platform/client/connection';
 import { getCurrency } from '@actual-app/core/shared/currencies';
 import type { Currency } from '@actual-app/core/shared/currencies';
 import {
@@ -80,8 +81,9 @@ export type Fx = {
   /** The same for a currency by its code, from the saved daily rates. */
   codeRateOn: (code: string, day?: string) => number | null;
   /**
-   * An amount of the account in the budget's currency (unchanged for
-   * accounts in the budget's currency, or while no rate is known).
+   * An amount of the account in the budget's currency: unchanged for
+   * accounts already in it, and nothing while no rate is known (better
+   * missing than a thousand times off; the budget does the same).
    */
   toBase: (accountId: string, amount: number, day?: string) => number;
 };
@@ -115,7 +117,7 @@ export function useFx(): Fx {
     toBase: (accountId, amount, day) => {
       if (!foreign.has(accountId)) return amount;
       const rate = rateFor(accountId, day);
-      return rate == null ? amount : toBase(amount, rate);
+      return rate == null ? 0 : toBase(amount, rate);
     },
   };
 }
@@ -168,7 +170,15 @@ export function useFxAdjustment(
  * The same for any query that adds up transactions over several accounts,
  * such as the balances above "All accounts". Null adds nothing.
  */
-export function useFxQueryAdjustment(query: Query | null): number {
+export function useFxQueryAdjustment(
+  query: Query | null,
+  {
+    atDayRates = false,
+  }: {
+    /** Each payment at its own day's rate, as the budget counts it. */
+    atDayRates?: boolean;
+  } = {},
+): number {
   const fx = useFx();
   const ids = [...fx.foreign.keys()].sort();
   // As text, so the same question isn't asked again on every render.
@@ -177,17 +187,25 @@ export function useFxQueryAdjustment(query: Query | null): number {
       ? query
           .filter({ account: { $oneof: ids } })
           .groupBy('account')
-          .select(['account', { amount: { $sum: '$amount' } }])
+          .select([
+            'account',
+            { amount: { $sum: '$amount' } },
+            { counted: { $sum: { $budgetAmount: '$amount' } } },
+          ])
           .serializeAsString()
       : null;
-  const { data } = useQuery<{ account: string; amount: number | null }>(
-    () => (key ? new Query(JSON.parse(key)) : null),
-    [key],
-  );
+  const { data } = useQuery<{
+    account: string;
+    amount: number | null;
+    counted: number | null;
+  }>(() => (key ? new Query(JSON.parse(key)) : null), [key]);
   if (!key) return 0;
   let adjustment = 0;
-  for (const { account, amount } of data ?? []) {
-    adjustment += fx.toBase(account, amount ?? 0) - (amount ?? 0);
+  for (const { account, amount, counted } of data ?? []) {
+    const inBase = atDayRates
+      ? (counted ?? 0)
+      : fx.toBase(account, amount ?? 0);
+    adjustment += inBase - (amount ?? 0);
   }
   return adjustment;
 }
@@ -206,9 +224,10 @@ async function firstDay(accountIds: string[]): Promise<string | null> {
   return rows[0]?.date ?? null;
 }
 
-// Each currency is fetched at most once a day per session, even when
-// Frankfurter can't be reached, so a failure isn't retried on every render.
-const attempted = new Set<string>();
+// When each currency was last asked for, so that a failure isn't tried again
+// on every render.
+const attempted = new Map<string, number>();
+const RETRY_AFTER = 20 * 60 * 1000;
 
 /**
  * Brings the saved rates of a currency up to date for the given accounts,
@@ -232,12 +251,16 @@ export async function ensureRates({
 }): Promise<FxTable | null> {
   const today = monthUtils.currentDay();
   const table = readFxTable(prefs[`${FX_RATES_PREF}${code}`], base);
-  const from = (await firstDay(accountIds)) ?? today;
+  const first = accountIds.length > 0 ? await firstDay(accountIds) : null;
+  // A payment dated ahead has no rate of its own yet
+  const from = first && first < today ? first : today;
   const known = Object.keys(table.rates).length > 0 ? table : null;
-  const key = `${base}:${code}:${today}`;
+  const key = `${base}:${code}:${today}:${from}`;
   if (!needsRefresh(table, from, today)) return table;
-  if (!force && attempted.has(key)) return known;
-  attempted.add(key);
+  if (!force && Date.now() - (attempted.get(key) ?? 0) < RETRY_AFTER) {
+    return known;
+  }
+  attempted.set(key, Date.now());
   try {
     const fresh = await fetchRates(url => fetch(url), table, code, from, today);
     if (!fresh) return known;
@@ -256,8 +279,8 @@ export function useSavePref() {
 }
 
 /**
- * Keeps the rates of every currency in use up to date, once a day. Mounted
- * once, with the sidebar.
+ * Keeps the rates of every currency in use up to date, once a day, also
+ * while the app stays open for days. Mounted once, with the sidebar.
  */
 export function useFxRatesKeeper() {
   const fx = useFx();
@@ -278,15 +301,38 @@ export function useFxRatesKeeper() {
 
   useEffect(() => {
     if (!fx.base || key === '') return;
-    for (const part of key.split(';')) {
-      const [code, ids] = part.split('=');
-      void ensureRates({
-        prefs: store.getState().prefs.synced as SyncedPrefs,
-        base: fx.base,
-        code,
-        accountIds: ids.split(','),
-        save,
-      });
-    }
+    const update = () => {
+      if (document.visibilityState === 'hidden') return;
+      for (const part of key.split(';')) {
+        const [code, ids] = part.split('=');
+        void ensureRates({
+          prefs: store.getState().prefs.synced as SyncedPrefs,
+          base: fx.base,
+          code,
+          accountIds: ids.split(','),
+          save,
+        });
+      }
+    };
+    update();
+    // Older payments that were just added need the rates of their days
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const stop = listen('sync-event', event => {
+      if (
+        (event.type === 'success' || event.type === 'applied') &&
+        event.tables.includes('transactions')
+      ) {
+        clearTimeout(soon);
+        soon = setTimeout(update, 1000);
+      }
+    });
+    const timer = setInterval(update, RETRY_AFTER);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      stop();
+      clearTimeout(soon);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
   }, [fx.base, key, save, store]);
 }

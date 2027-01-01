@@ -1,3 +1,4 @@
+import { budgetAmountSql } from '#server/budget/guapwise-exchange';
 import { getNormalisedString } from '#shared/normalisation';
 import type { QueryState } from '#shared/query';
 
@@ -602,6 +603,21 @@ const compileFunction = saveStack('function', (state, func) => {
       valArray(state, args, ['integer', 'integer']);
       return typed(
         `(${val(state, args[0])} / ${val(state, args[1])})`,
+        args[0].type,
+      );
+    }
+
+    // GuapWise: an amount of transactions in the budget's currency, for
+    // accounts that hold another one
+    case '$budgetAmount': {
+      validateArgLength(args, 1);
+      const [amount] = valArray(state, args, ['float']);
+      return typed(
+        budgetAmountSql(
+          amount,
+          val(state, transformField(state, 'account')),
+          val(state, transformField(state, 'date')),
+        ),
         args[0].type,
       );
     }

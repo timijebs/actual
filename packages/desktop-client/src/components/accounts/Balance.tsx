@@ -96,7 +96,9 @@ export function SelectedBalance({
   });
   // GuapWise: over several accounts, the ones in another currency count in
   // the budget's currency.
-  const adjustment = useFxQueryAdjustment(account ? null : selectedQuery);
+  const adjustment = useFxQueryAdjustment(account ? null : selectedQuery, {
+    atDayRates: true,
+  });
 
   let scheduleBalance = 0;
 
@@ -157,6 +159,7 @@ function FilteredBalance({
   const fx = useFx();
   const adjustment = useFxQueryAdjustment(
     account ? null : (filteredQuery ?? null),
+    { atDayRates: true },
   );
 
   return (

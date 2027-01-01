@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { send } from '@actual-app/core/platform/client/connection';
+import { convertAmount } from '@actual-app/core/shared/guapwise-currency';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { AccountEntity, PayeeEntity } from '@actual-app/core/types/models';
 import { v4 as uuidv4 } from 'uuid';
 
 import { usePayeeHabits } from '#components/guapwise/phone/usePayeeHabits';
 import { isUnassignedCategory } from '#components/guapwise/unassignedCategory';
+import { formatIn, useFx } from '#components/guapwise/useCurrency';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategories } from '#hooks/useCategories';
 import { useFormat } from '#hooks/useFormat';
@@ -66,6 +68,8 @@ export function useQuickAdd({
   const [date, setDate] = useState(monthUtils.currentDay());
   const [memo, setMemo] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const fx = useFx();
+  const [arrivedText, setArrivedText] = useState('');
 
   const exactPayee = payees.find(
     payee =>
@@ -97,6 +101,26 @@ export function useQuickAdd({
     each => each.id === toAccountId && each.id !== account?.id,
   );
   const signed = kind === 'received' ? amount : -amount;
+  // Between two currencies the bank decides what arrives: today's rate is
+  // only a guess, which the typed amount replaces
+  const fromCode = fx.currencyOf(account?.id)?.code ?? fx.base;
+  const toCode = fx.currencyOf(toAccount?.id)?.code ?? fx.base;
+  const isExchange =
+    isTransfer && account != null && toAccount != null && fromCode !== toCode;
+  const fromRate = isExchange ? fx.rateOn(account.id, date) : null;
+  const toRate = isExchange ? fx.rateOn(toAccount.id, date) : null;
+  const typedArrived = Math.abs(format.fromEdit(arrivedText, 0) ?? 0);
+  const arrives = isExchange
+    ? {
+        code: toCode,
+        guess:
+          fromRate != null && toRate != null && amount > 0
+            ? formatIn(convertAmount(amount, fromRate, toRate), toCode)
+            : '',
+        text: arrivedText,
+        setText: setArrivedText,
+      }
+    : null;
   // Money that leaves the budget needs a category; between two accounts on
   // the same side it only changes place
   const takesCategory =
@@ -164,25 +188,33 @@ export function useQuickAdd({
           payee = await send('payee-create', { name });
         }
       }
-      await send('transactions-batch-update', {
-        added: [
-          {
-            id: uuidv4(),
-            account: account.id,
-            date,
-            amount: signed,
-            payee,
-            category: category?.id,
-            notes: memo?.trim() || undefined,
-            cleared: false,
-          },
-        ],
-        learnCategories: true,
-      });
+      const transaction = {
+        id: uuidv4(),
+        account: account.id,
+        date,
+        amount: signed,
+        payee,
+        category: category?.id,
+        notes: memo?.trim() || undefined,
+        cleared: false,
+      };
+      if (isExchange && typedArrived > 0) {
+        await send('guapwise/transfer-add', {
+          transaction,
+          arrived: typedArrived,
+        });
+      } else {
+        await send('transactions-batch-update', {
+          added: [transaction],
+          learnCategories: true,
+        });
+      }
       localStorage.setItem(LAST_ACCOUNT_KEY, account.id);
       setLastAccountId(account.id);
       return t('Added {{amount}} {{payee}}', {
-        amount: format(signed, 'financial'),
+        amount: fx.currencyOf(account.id)
+          ? formatIn(signed, fromCode)
+          : format(signed, 'financial'),
         payee: isTransfer
           ? t('to {{name}}', { name: toAccount?.name })
           : name
@@ -200,6 +232,7 @@ export function useQuickAdd({
     setPayeeId(null);
     setCategoryId(undefined);
     setMemo(null);
+    setArrivedText('');
   }
 
   return {
@@ -227,6 +260,8 @@ export function useQuickAdd({
     setAccountId,
     toAccount,
     setToAccountId,
+    /** What arrives, when the two accounts hold different currencies. */
+    arrives,
     date,
     setDate,
     memo,

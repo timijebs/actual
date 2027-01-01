@@ -280,6 +280,8 @@ type TransferHalf = Pick<
 
 export type TransferContext = {
   accountNames: Map<string, string>;
+  /** Accounts in another currency: 100 there is not 100 here. */
+  currencies?: Map<string, string>;
   /** Newest first. */
   past: PastEntry[];
 };
@@ -408,6 +410,8 @@ export function matchTransfers(
           other.account !== entry.account &&
           entry.amount !== 0 &&
           other.amount === -entry.amount &&
+          context.currencies?.get(other.account) ===
+            context.currencies?.get(entry.account) &&
           Math.abs(daysBetween(other.date, entry.date)) <= TRANSFER_DAYS,
       )
       .map(other => ({

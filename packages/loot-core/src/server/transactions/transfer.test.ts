@@ -348,4 +348,57 @@ describe('Transfer', () => {
     other = await db.getTransaction(transaction.transfer_id);
     expect(other.amount).toBe(29500000);
   });
+
+  test('GuapWise: links the other half a bank brought in, in its currency', async () => {
+    await prepareDatabase();
+    await db.insert('preferences', { id: 'defaultCurrencyCode', value: 'NGN' });
+    await db.insert('preferences', {
+      id: 'guapwise-account-currency-two',
+      value: JSON.stringify({ code: 'EUR', rate: 1 / 1500, base: 'NGN' }),
+    });
+    const transferTwo = await db.first<db.DbPayee>(
+      "SELECT * FROM payees WHERE transfer_acct = 'two'",
+    );
+    // The bank gave 98.10 euros for 150,000 naira, and something else came in
+    await db.insertTransaction({
+      id: 'arrived',
+      account: 'two',
+      amount: 9810,
+      date: '2017-01-04',
+      imported_id: 'bank-1',
+    });
+    await db.insertTransaction({
+      id: 'salary',
+      account: 'two',
+      amount: 200000,
+      date: '2017-01-04',
+      imported_id: 'bank-2',
+    });
+    const id = await db.insertTransaction({
+      account: 'one',
+      amount: -15000000,
+      payee: transferTwo.id,
+      date: '2017-01-03',
+    });
+    await transfer.onInsert(await db.getTransaction(id));
+
+    const sent = await db.getTransaction(id);
+    expect(sent.transfer_id).toBe('arrived');
+    expect((await db.getTransaction('arrived')).amount).toBe(9810);
+
+    // Changing what left moves what arrived to the rate of the day
+    const changed = { ...sent, amount: -30000000 };
+    await db.updateTransaction(changed);
+    await transfer.onUpdate(changed, { id, amount: -30000000 });
+    expect((await db.getTransaction('arrived')).amount).toBe(20000);
+
+    // Correcting what arrived never changes what left
+    const arrived = await db.getTransaction('arrived');
+    await db.updateTransaction({ ...arrived, amount: 19500 });
+    await transfer.onUpdate(
+      { ...arrived, amount: 19500 },
+      { id: 'arrived', amount: 19500 },
+    );
+    expect((await db.getTransaction(id)).amount).toBe(-30000000);
+  });
 });

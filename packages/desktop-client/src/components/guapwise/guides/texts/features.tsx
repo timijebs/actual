@@ -505,41 +505,86 @@ export function Currencies() {
     <>
       <P>
         <Trans>
-          Savings in naira, shares in dollars: a loan or tracking account can
-          have its own currency.
+          Naira here, euros there: every account can hold its own currency, in
+          one budget.
         </Trans>
       </P>
+      <OnComputer>
+        <Steps>
+          <li>
+            <Trans>
+              New account: choose its <strong>Currency</strong> when you add it.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              One you already have: right-click it in the sidebar and choose{' '}
+              <strong>Currency</strong>.
+            </Trans>
+          </li>
+        </Steps>
+      </OnComputer>
       <OnPhone>
-        <P>
-          <Trans>Set it up on a computer:</Trans>
-        </P>
+        <Steps>
+          <li>
+            <Trans>
+              New account: choose its <strong>Currency</strong> when you add it.
+            </Trans>
+          </li>
+          <li>
+            <Trans>
+              One you already have: open it, tap its name and choose{' '}
+              <strong>Currency</strong>.
+            </Trans>
+          </li>
+        </Steps>
       </OnPhone>
-      <Steps>
-        <li>
-          <Trans>
-            Choose your budget&apos;s own currency in <strong>Settings</strong>,{' '}
-            <strong>General</strong>.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Open the account and press <strong>Currency</strong> beside its
-            balance.
-          </Trans>
-        </li>
-        <li>
-          <Trans>
-            Choose the currency, and daily rates or a rate of your own.
-          </Trans>
-        </li>
-      </Steps>
       <P>
-        <Trans>Totals and net worth are turned into your currency.</Trans>
+        <Trans>
+          You type what you paid. Your budget counts it in its own currency, at
+          that day&apos;s rate.
+        </Trans>
       </P>
-      <More title={<Trans>Can my current account have another one?</Trans>}>
+      <More title={<Trans>Why did Unassigned change by itself?</Trans>}>
         <P>
           <Trans>
-            No. Accounts you budget from always use your budget&apos;s currency.
+            Rates move after money arrived. Every Monday GuapWise counts the
+            difference and puts it in Unassigned, as{' '}
+            <strong>Exchange rates</strong>. What your categories have never
+            changes by itself.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>How do I move money to another currency?</Trans>}>
+        <P>
+          <Trans>
+            Add a <strong>Transfer</strong>, type what left, and under Arrived
+            what your bank says came in. What the exchange cost you shows in
+            Exchange rates.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>Where do the rates come from?</Trans>}>
+        <P>
+          <Trans>
+            From Frankfurter, every day, free. Under Currency you can also type
+            your own rate: it counts from that day on.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>What does not work there yet?</Trans>}>
+        <P>
+          <Trans>
+            Pay in N and refunds need an account in your budget&apos;s own
+            currency. Targets are always in that currency too.
+          </Trans>
+        </P>
+      </More>
+      <More title={<Trans>How do I choose my budget&apos;s currency?</Trans>}>
+        <P>
+          <Trans>
+            In <strong>Settings</strong>, <strong>General</strong>. Choose the
+            one you live in.
           </Trans>
         </P>
       </More>

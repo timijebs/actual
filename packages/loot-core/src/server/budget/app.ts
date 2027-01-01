@@ -19,6 +19,7 @@ import * as cleanupActions from './cleanup-template';
 import { storeNoteCleanups } from './cleanup-template-notes';
 import * as goalActions from './goal-template';
 import * as guapwiseAutoAssign from './guapwise-auto-assign';
+import * as guapwiseExchange from './guapwise-exchange';
 import { saveTarget } from './guapwise-target-save';
 import { sortCategories } from './sort-categories';
 import * as goalNoteActions from './template-notes';
@@ -27,6 +28,8 @@ export type BudgetHandlers = {
   'guapwise/auto-assign-preview': typeof guapwiseAutoAssign.previewAutoAssign;
   'guapwise/auto-assign': typeof guapwiseAutoAssign.applyAutoAssign;
   'guapwise/target-save': typeof saveTarget;
+  'guapwise/exchange-status': typeof guapwiseExchange.getExchangeStatus;
+  'guapwise/exchange-count': typeof guapwiseExchange.countExchangeNow;
   'budget/budget-amount': typeof actions.setBudget;
   'budget/copy-previous-month': typeof actions.copyPreviousMonth;
   'budget/copy-single-month': typeof actions.copySinglePreviousMonth;
@@ -88,6 +91,11 @@ app.method(
   mutator(undoable(guapwiseAutoAssign.applyAutoAssign)),
 );
 app.method('guapwise/target-save', mutator(undoable(saveTarget)));
+app.method('guapwise/exchange-status', guapwiseExchange.getExchangeStatus);
+app.method(
+  'guapwise/exchange-count',
+  mutator(undoable(guapwiseExchange.countExchangeNow)),
+);
 
 app.method('budget/budget-amount', mutator(undoable(actions.setBudget)));
 app.method(

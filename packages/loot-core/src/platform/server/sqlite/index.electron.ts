@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { getDataDir, readFile, removeFile } from '#platform/server/fs';
 import { logger } from '#platform/server/log';
 
+import { budgetAmount } from './guapwiseBudgetAmount';
 import { normalise } from './normalise';
 import { regexp } from './regexp';
 import type { FileStoreKind } from './storage/types';
@@ -198,6 +199,7 @@ export function openDatabase(pathOrBuffer: string | Buffer): Database {
   db.function('UNICODE_LIKE', { deterministic: true }, unicodeLike);
   db.function('REGEXP', { deterministic: true }, regexp);
   db.function('NORMALISE', { deterministic: true }, normalise);
+  db.function('GW_BUDGET_AMOUNT', budgetAmount);
   return db as unknown as Database;
 }
 

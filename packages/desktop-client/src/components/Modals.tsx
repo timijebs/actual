@@ -15,6 +15,8 @@ import {
   CategorySheet,
   TargetSheet,
 } from '#components/guapwise/phone/CategorySheet';
+import { CurrencySheet } from '#components/guapwise/phone/CurrencySheet';
+import { ExchangeSheet } from '#components/guapwise/phone/ExchangeSheet';
 import { MonthSheet } from '#components/guapwise/phone/MonthSheet';
 import { MoveSheet } from '#components/guapwise/phone/MoveSheet';
 import { SyncModal } from '#components/guapwise/sync/SyncModal';
@@ -263,6 +265,12 @@ export function Modals() {
               <MoveSheet {...modal.options} />
             </SheetNameProvider>
           );
+
+        case 'guapwise-phone-currency':
+          return <CurrencySheet key={key} {...modal.options} />;
+
+        case 'guapwise-phone-exchange':
+          return <ExchangeSheet key={key} {...modal.options} />;
 
         case 'guapwise-phone-target':
           return (

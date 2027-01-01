@@ -37,6 +37,7 @@ import { errorText } from './errorText';
 import { GwPopover } from './GwPopover';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw } from './tokens';
+import { useFx } from './useCurrency';
 
 type PayLaterAccount = { id: string; name: string };
 
@@ -388,9 +389,13 @@ function PayInNForm({
         : t('The first payment must be less than the total.');
   }
 
+  const fx = useFx();
   const bankAccounts = accounts.filter(
     (a: AccountEntity) =>
-      !a.closed && !a.offbudget && !payLaterAccounts?.some(p => p.id === a.id),
+      !a.closed &&
+      !a.offbudget &&
+      !fx.currencyOf(a.id) &&
+      !payLaterAccounts?.some(p => p.id === a.id),
   );
 
   const onSubmit = async (event: FormEvent) => {

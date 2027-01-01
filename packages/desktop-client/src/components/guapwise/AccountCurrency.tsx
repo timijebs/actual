@@ -5,14 +5,16 @@ import { Trans, useTranslation } from 'react-i18next';
 import { send } from '@actual-app/core/platform/client/connection';
 import { currencies, getCurrency } from '@actual-app/core/shared/currencies';
 import {
-  FX_RATES_PREF,
+  emptyFxTable,
+  fetchRates,
   rateOn,
-  readFxTable,
   serializeAccountCurrency,
+  withRateFrom,
 } from '@actual-app/core/shared/guapwise-currency';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { AccountEntity } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
+import { useQuery } from '@tanstack/react-query';
 
 import { useStore } from '#redux';
 
@@ -39,8 +41,12 @@ const smallButtonClass = css({
   '&:hover': { background: gw.tile, color: gw.text },
 });
 
-/** Shows a rate the way people read it: 1 € = ₦1,491.71. */
-function rateText(base: string, code: string, rate: number) {
+/**
+ * Shows a rate the way people read it, from the stronger currency:
+ * 1 € = ₦1,491.71, whichever of the two is the budget's.
+ */
+function rateText(base: string, code: string, rate: number): string {
+  if (rate < 1) return rateText(code, base, 1 / rate);
   const baseCurrency = getCurrency(base);
   const currency = getCurrency(code);
   const number = rate.toLocaleString(undefined, {
@@ -56,15 +62,66 @@ function rateText(base: string, code: string, rate: number) {
 }
 
 /**
- * The account header's currency button, for loans and tracking accounts
- * (accounts on the budget side stay in the budget's currency for now).
+ * The rate of today, also for a currency no account holds yet. `isLoading`
+ * until it is known, or known to be out of reach.
+ */
+function useLatestRate(base: string, code: string) {
+  const fx = useFx();
+  const known = fx.codeRateOn(code);
+  const today = monthUtils.currentDay();
+  const { data, isLoading } = useQuery({
+    queryKey: ['guapwise-latest-rate', base, code, today],
+    enabled: base !== '' && code !== base && known == null,
+    retry: false,
+    staleTime: Infinity,
+    queryFn: async () => {
+      const from = monthUtils.subDays(today, 7);
+      const table = await fetchRates(
+        url => fetch(url),
+        emptyFxTable(base),
+        code,
+        from,
+        today,
+      ).catch(() => null);
+      return table ? rateOn(table, today) : null;
+    },
+  });
+  return { rate: known ?? data ?? null, isLoading };
+}
+
+/** "1 € = ₦1,491.71" for a currency picked for an account, when known. */
+export function LatestRate({ code }: { code: string }) {
+  const { base } = useFx();
+  const { rate } = useLatestRate(base, code);
+  return rate == null ? null : rateText(base, code, rate);
+}
+
+/** Every currency an account can hold, the budget's own one marked. */
+export function CurrencyOptions({ base }: { base: string }) {
+  const { t } = useTranslation();
+  return currencies
+    .filter(currency => currency.code !== '')
+    .map(currency => (
+      <option key={currency.code} value={currency.code}>
+        {currency.code} · {currency.name}
+        {currency.code === base ? ` (${t('budget')})` : ''}
+      </option>
+    ));
+}
+
+/**
+ * The account header's currency button. An account you budget from only
+ * shows it once the budget has a second currency; before that the
+ * account's right-click menu has it.
  */
 export function AccountCurrencyButton({ account }: { account: AccountEntity }) {
   const { t } = useTranslation();
   const fx = useFx();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
-  if (!account.offbudget || account.closed) return null;
+  if (account.closed || (!account.offbudget && fx.foreign.size === 0)) {
+    return null;
+  }
   const code = fx.currencyOf(account.id)?.code ?? fx.base;
   const currency = getCurrency(code);
 
@@ -122,10 +179,14 @@ export function AccountCurrencyPopover({
   );
 }
 
-function CurrencyForm({
+/** The form itself, in the pop-up or in a sheet on the phone. */
+export function CurrencyForm({
   account,
   onOpenChange,
-}: Omit<AccountCurrencyPopoverProps, 'isOpen'>) {
+  hasTitle = true,
+}: Pick<AccountCurrencyPopoverProps, 'account' | 'onOpenChange'> & {
+  hasTitle?: boolean;
+}) {
   const { t } = useTranslation();
   const fx = useFx();
   const store = useStore();
@@ -134,18 +195,20 @@ function CurrencyForm({
   const base = fx.base;
   const [code, setCode] = useState(current?.code ?? base);
   const [ownRate, setOwnRate] = useState(current?.rate != null);
-  const [rateInput, setRateInput] = useState(
-    current?.rate != null ? String(current.rate) : '',
-  );
+  // Typed from the stronger currency (1 € = 1,500), null until touched
+  const [rateInput, setRateInput] = useState<string | null>(null);
+  const { rate: latest, isLoading } = useLatestRate(base, code);
   const [convert, setConvert] = useState(true);
   const [state, setState] = useState<'idle' | 'saving' | 'no-rate'>('idle');
 
   if (!base) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <h3 style={titleStyle}>
-          <Trans>Currency</Trans>
-        </h3>
+        {hasTitle && (
+          <h3 style={titleStyle}>
+            <Trans>Currency</Trans>
+          </h3>
+        )}
         <span style={noteStyle}>
           <Trans>
             Pick your budget's own currency first, in Settings under Currency.
@@ -159,32 +222,34 @@ function CurrencyForm({
   const oldCode = current?.code ?? base;
   const isForeign = code !== base;
   const changesCurrency = code !== oldCode;
-  const typedRate = Number(rateInput.replace(/\s/g, '').replace(',', '.'));
-  const hasTypedRate = Number.isFinite(typedRate) && typedRate > 0;
-  const table = isForeign
-    ? readFxTable(
-        (store.getState().prefs.synced as Record<string, string | undefined>)[
-          `${FX_RATES_PREF}${code}`
-        ],
-        base,
-      )
-    : null;
-  const latest = table ? rateOn(table, monthUtils.currentDay()) : null;
+  const saved = changesCurrency ? null : (current?.rate ?? null);
+  const isFlipped = (latest ?? saved ?? 1) < 1;
+  const flip = (rate: number) => (isFlipped ? 1 / rate : rate);
+  const shownRate =
+    rateInput ??
+    (saved != null ? String(Number(flip(saved).toPrecision(8))) : '');
+  const typed = Number(shownRate.replace(/\s/g, '').replace(',', '.'));
+  const hasTypedRate = Number.isFinite(typed) && typed > 0;
+  const typedRate = rateInput == null && saved != null ? saved : flip(typed);
   const canSave = !isForeign || !ownRate || hasTypedRate;
   const baseName = getCurrency(base).name;
   const codeName = getCurrency(code).name;
 
   const onSave = async () => {
     setState('saving');
-    const value = isForeign
-      ? serializeAccountCurrency({
-          code,
-          rate: ownRate && hasTypedRate ? typedRate : null,
-        })
-      : '';
+    const rate = ownRate && hasTypedRate ? typedRate : null;
+    let value = '';
+    if (isForeign) {
+      value = serializeAccountCurrency(
+        current && !changesCurrency
+          ? // Payments until now keep the rate they were counted at
+            withRateFrom(current, rate, monthUtils.currentDay(), base)
+          : { code, rate, base },
+      );
+    }
     const willConvert = changesCurrency && convert;
-    // Turning past amounts into the new currency needs its rates first.
-    if (willConvert && isForeign && !ownRate) {
+    // Without a rate the budget can't count this money.
+    if (isForeign && !ownRate) {
       const rates = await ensureRates({
         prefs: store.getState().prefs.synced as Record<
           string,
@@ -221,26 +286,22 @@ function CurrencyForm({
       }}
       style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
     >
-      <h3 style={titleStyle}>
-        <Trans>Currency</Trans>
-      </h3>
+      {hasTitle && (
+        <h3 style={titleStyle}>
+          <Trans>Currency</Trans>
+        </h3>
+      )}
       <Field label={t('This account holds')}>
         <select
           value={code}
           onChange={event => {
             setCode(event.target.value);
+            setRateInput(null);
             setState('idle');
           }}
           className={inputClass}
         >
-          {currencies
-            .filter(currency => currency.code !== '')
-            .map(currency => (
-              <option key={currency.code} value={currency.code}>
-                {currency.code} · {currency.name}
-                {currency.code === base ? ` (${t('budget')})` : ''}
-              </option>
-            ))}
+          <CurrencyOptions base={base} />
         </select>
       </Field>
 
@@ -285,25 +346,39 @@ function CurrencyForm({
               }}
             >
               <span style={{ fontSize: 14, whiteSpace: 'nowrap' }}>
-                {rateText(base, code, 1).split('=')[0]}=
+                {t('1 {{currency}} =', { currency: isFlipped ? code : base })}
               </span>
               <input
                 aria-label={t('Units of {{code}} for one {{base}}', {
-                  code,
-                  base,
+                  code: isFlipped ? base : code,
+                  base: isFlipped ? code : base,
                 })}
+                // Which way round it is typed depends on the rate of today
+                disabled={isLoading}
                 inputMode="decimal"
-                value={rateInput}
-                placeholder={latest != null ? String(latest) : '0'}
+                value={shownRate}
+                placeholder={
+                  latest != null
+                    ? String(Number(flip(latest).toPrecision(6)))
+                    : '0'
+                }
                 onChange={event => setRateInput(event.target.value)}
                 className={inputClass}
                 style={{ minHeight: 34 }}
               />
-              <span style={{ fontSize: 14 }}>{code}</span>
+              <span style={{ fontSize: 14 }}>{isFlipped ? base : code}</span>
             </div>
           )}
         </div>
       )}
+
+      {isForeign &&
+        !changesCurrency &&
+        (rateInput != null || ownRate !== (saved != null)) && (
+          <span style={noteStyle}>
+            <Trans>Counts from today. Older payments keep their rate.</Trans>
+          </span>
+        )}
 
       {changesCurrency && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -342,10 +417,15 @@ function CurrencyForm({
 
       <span style={noteStyle}>
         {isForeign
-          ? t(
-              'Amounts in this account stay in {{currency}}. Totals, net worth and the sidebar show them in {{base}}.',
-              { currency: codeName, base: baseName },
-            )
+          ? account.offbudget
+            ? t(
+                'Amounts in this account stay in {{currency}}. Totals, net worth and the sidebar show them in {{base}}.',
+                { currency: codeName, base: baseName },
+              )
+            : t(
+                "You type {{currency}} here. Your budget counts each payment in {{base}}, at that day's rate.",
+                { currency: codeName, base: baseName },
+              )
           : t("This account uses the budget's currency, {{base}}.", {
               base: baseName,
             })}

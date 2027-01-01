@@ -1,6 +1,10 @@
 // A small made-up budget for tests, and the one check that matters most:
 // every cent in the bank is somewhere in the budget, once.
 import * as budget from '#server/budget/base';
+import {
+  countExchangeNow,
+  inBudgetCurrency,
+} from '#server/budget/guapwise-exchange';
 import * as db from '#server/db';
 import { loadMappings } from '#server/db/mappings';
 import { runMutator } from '#server/mutators';
@@ -96,6 +100,77 @@ export async function liveExpenses() {
      ORDER BY sort_order, id`,
   );
   return rows.map(row => row.id);
+}
+
+/**
+ * Keeps an account in another currency, from day one: what a unit of the
+ * budget's currency (euros here) costs on each day there is a rate for.
+ */
+export async function holdCurrency(
+  account: string,
+  rates: Record<string, number>,
+  code = 'NGN',
+) {
+  await runMutator(async () => {
+    for (const [id, value] of [
+      ['defaultCurrencyCode', 'EUR'],
+      [
+        `guapwise-fx-${code}`,
+        JSON.stringify({ base: 'EUR', fetched: '2017-01-01', rates }),
+      ],
+      [
+        `guapwise-account-currency-${account}`,
+        JSON.stringify({ code, rate: null }),
+      ],
+    ]) {
+      await db.update('preferences', { id, value });
+    }
+  });
+  await sheet.waitOnSpreadsheet();
+}
+
+/**
+ * With accounts in other currencies: counts rates up to today, then checks
+ * that the categories and Unassigned hold what all the accounts are really
+ * worth, payments dated later at their own day's rate.
+ */
+export async function expectWorthAccountedFor() {
+  const { end } = await budget.createAllBudgets();
+  const today = monthUtils.currentDay();
+  await runMutator(() => countExchangeNow());
+  await sheet.waitOnSpreadsheet();
+  const rows = await db.all<{
+    account: string;
+    amount: number;
+    date: number;
+    unsorted: number;
+  }>(
+    `SELECT t.account, t.amount, t.date,
+            t.category IS NULL AND oa.id IS NULL AS unsorted
+     FROM v_transactions_internal_alive t
+     JOIN accounts a ON a.id = t.account
+     LEFT JOIN transactions o ON o.id = t.transfer_id AND o.tombstone = 0
+     LEFT JOIN accounts oa ON oa.id = o.acct AND oa.offbudget = 0
+     WHERE a.offbudget = 0 AND t.is_parent = 0`,
+  );
+  const balances = new Map<string, number>();
+  let worth = 0;
+  let unsorted = 0;
+  for (const { account, amount, date, unsorted: isUnsorted } of rows) {
+    const day = db.fromDateRepr(date);
+    const value = inBudgetCurrency(account, amount, day);
+    if (isUnsorted) unsorted += value;
+    if (day > today) worth += value;
+    else balances.set(account, (balances.get(account) ?? 0) + amount);
+  }
+  for (const [account, balance] of balances) {
+    worth += inBudgetCurrency(account, balance, today);
+  }
+  const held = (await liveExpenses()).reduce(
+    (total, id) => total + cell(end, `leftover-${id}`),
+    0,
+  );
+  expect(cell(end, 'to-budget') + held + unsorted).toBe(worth);
 }
 
 async function sum(where: string) {

@@ -5,7 +5,7 @@ import * as monthUtils from '@actual-app/core/shared/months';
 import type { CategoryEntity } from '@actual-app/core/types/models';
 
 import { useEnvelopeSheetValue } from '#components/budget/envelope/EnvelopeBudgetComponents';
-import { FieldRow } from '#components/guapwise/phone/FormRows';
+import { FieldRow, TextRow } from '#components/guapwise/phone/FormRows';
 import { PhoneIcon } from '#components/guapwise/phone/icons';
 import {
   KEY_HEIGHT,
@@ -83,6 +83,7 @@ export function QuickAddSheet({
     setAccountId,
     toAccount,
     setToAccountId,
+    arrives,
     date,
     setDate,
     memo,
@@ -279,6 +280,18 @@ export function QuickAddSheet({
                   placeholder={t('Choose an account')}
                   onPress={() => setPicking('toAccount')}
                 />
+                {arrives && (
+                  <TextRow
+                    icon="accounts"
+                    label={t('Arrived, in {{currency}}', {
+                      currency: arrives.code,
+                    })}
+                    inputMode="decimal"
+                    value={arrives.text}
+                    placeholder={arrives.guess && `≈ ${arrives.guess}`}
+                    onChange={arrives.setText}
+                  />
+                )}
               </>
             ) : (
               <FieldRow

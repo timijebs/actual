@@ -4,7 +4,9 @@ import {
   budgetState,
   closeTestBudget,
   expectEveryCentAccountedFor,
+  expectWorthAccountedFor,
   EXPENSES,
+  holdCurrency,
   liveExpenses,
   openTestBudget,
 } from '#server/tests/guapwise-budget';
@@ -213,6 +215,32 @@ describe('using the app at random', () => {
         try {
           await expectEveryCentAccountedFor();
           await expectWholeTransfers();
+        } catch (error) {
+          throw new Error(`After ${done.join(', ')}`, { cause: error });
+        }
+      }
+    },
+    30000,
+  );
+
+  it.each([21, 22, 23, 24])(
+    'always holds what accounts in two currencies are worth (%i)',
+    async seed => {
+      await openTestBudget();
+      // The crash of June 2023: a third of the naira's value in two weeks
+      await holdCurrency('savings', {
+        '2016-10-03': 496.83,
+        '2016-12-05': 574.97,
+        '2016-12-12': 770.32,
+        '2016-12-28': 830.39,
+        '2017-01-16': 700,
+      });
+      const doSomething = makeUser(seed, 'a');
+      const done: string[] = [];
+      for (let i = 0; i < 60; i++) {
+        done.push(await doSomething());
+        try {
+          await expectWorthAccountedFor();
         } catch (error) {
           throw new Error(`After ${done.join(', ')}`, { cause: error });
         }

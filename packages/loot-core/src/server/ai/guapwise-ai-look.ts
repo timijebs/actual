@@ -3,6 +3,11 @@
 import { aqlQuery } from '#server/aql';
 import { createAllBudgets } from '#server/budget/base';
 import { getCategoryNeeds } from '#server/budget/guapwise-auto-assign';
+import {
+  budgetAmountSql,
+  EXCHANGE_CELL,
+  inBudgetCurrency,
+} from '#server/budget/guapwise-exchange';
 import { getPaidScheduleIds } from '#server/budget/guapwise-scheduled-bills';
 import * as db from '#server/db';
 import { app as forecastApp } from '#server/forecast/app';
@@ -199,8 +204,7 @@ export async function listAccounts(
         closed: account.closed === 1,
         balance: toAmount(balance),
         notes: notes.get(`account-${account.id}`),
-        currency:
-          account.currency === context.currency ? null : account.currency,
+        ...otherCurrency(context, account.id, balance, monthUtils.currentDay()),
         bank_sync: account.account_sync_source ? true : null,
         last_bank_sync:
           account.last_sync && Number(account.last_sync) > 0
@@ -231,6 +235,25 @@ export async function listAccounts(
         ? `The user hid ${hiddenCount} account(s) from you. Category amounts still include what was spent from them.`
         : null,
   });
+}
+
+/**
+ * For an amount in an account that holds another currency: which one, and
+ * what it is in the budget's currency, the way the budget counts it.
+ */
+function otherCurrency(
+  context: AiContext,
+  accountId: string,
+  cents: number,
+  day: string,
+) {
+  const currency = context.accounts.get(accountId)?.currency;
+  return currency && currency !== context.currency
+    ? {
+        currency,
+        in_budget_currency: toAmount(inBudgetCurrency(accountId, cents, day)),
+      }
+    : {};
 }
 
 /** As `monthNoteId` in the app's CategoryPane. */
@@ -316,6 +339,7 @@ export async function getBudgetMonth(
     groups: [...groups].map(([name, categories]) => ({ name, categories })),
     income,
     ...compact({
+      exchange_rates: toAmount(cell(month, EXCHANGE_CELL)) || null,
       notes: notes.get(`budget-${month}`),
       hidden_categories: hidden,
     }),
@@ -363,6 +387,12 @@ function describeTransaction(
     account: row.is_child ? null : accountName(context, row.account),
     payee,
     amount: toAmount(row.amount),
+    ...otherCurrency(
+      context,
+      row.account,
+      row.amount,
+      db.fromDateRepr(row.date),
+    ),
     category: row.category_name,
     needs_category: row.needs_category === 1,
     notes: row.notes,
@@ -520,6 +550,7 @@ export async function getSpending(
     only = ' AND t.category = ?';
     params.push(findCategory(context, args.category).id);
   }
+  const amount = budgetAmountSql('t.amount', 't.account', 't.date');
   // Money sent out of the budget with a category (a loan payment) is
   // spending; other transfers only move money around.
   const rows = await db.all<{
@@ -529,8 +560,8 @@ export async function getSpending(
     count: number;
   }>(
     `SELECT ${key} AS name,
-       SUM(CASE WHEN IFNULL(c.is_income, 0) = 0 THEN t.amount ELSE 0 END) AS spent,
-       SUM(CASE WHEN c.is_income = 1 THEN t.amount ELSE 0 END) AS received,
+       SUM(CASE WHEN IFNULL(c.is_income, 0) = 0 THEN ${amount} ELSE 0 END) AS spent,
+       SUM(CASE WHEN c.is_income = 1 THEN ${amount} ELSE 0 END) AS received,
        COUNT(*) AS count
      FROM ${ALIVE} t ${JOINS}
      WHERE t.is_parent = 0 AND a.offbudget = 0 AND t.date >= ? AND t.date <= ?
@@ -621,6 +652,12 @@ export async function listBills(
             payeeName(context, payees.get(schedule._payee)) ||
             'Scheduled transaction',
           amount: toAmount(amount),
+          ...otherCurrency(
+            context,
+            schedule._account,
+            amount,
+            date < today ? date : today,
+          ),
           account: accountName(context, schedule._account),
           category: context.categories.get(ruled?.category ?? '')?.name,
           repeats: dateCond ? scheduleIsRecurring(dateCond) : false,

@@ -7,6 +7,7 @@ import type {
 
 import { logger } from '#platform/server/log';
 
+import { budgetAmount } from './guapwiseBudgetAmount';
 import { normalise } from './normalise';
 import { regexp } from './regexp';
 import { unicodeLike } from './unicodeLike';
@@ -108,10 +109,11 @@ function defineFunction(
   name: string,
   arity: number,
   fn: ScalarFunction,
+  deterministic = true,
 ) {
   db.createFunction(name, {
     arity,
-    deterministic: true,
+    deterministic,
     xFunc: (_context, ...args) => {
       const result = fn(...(args as Array<string | null>));
       // SQL NULL is `null`; `undefined` is not a valid result
@@ -130,6 +132,16 @@ export function installUserFunctions(db: WasmDatabase) {
   );
   defineFunction(db, 'REGEXP', 2, (pattern, text) => regexp(pattern, text));
   defineFunction(db, 'NORMALISE', 1, value => normalise(value));
+  // GuapWise: an amount in the budget's currency. Its answer changes with
+  // the exchange rates, so SQLite must not take it for a constant.
+  defineFunction(
+    db,
+    'GW_BUDGET_AMOUNT',
+    3,
+    (account, date, amount) =>
+      budgetAmount(String(account), Number(date), Number(amount)),
+    false,
+  );
 }
 
 function pointerOf(db: WasmDatabase): number {

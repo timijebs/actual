@@ -19,6 +19,10 @@ import { prewarmMonth } from '#components/budget/util';
 import { BackupBanner } from '#components/guapwise/BackupBanner';
 import { BankLinkBanner } from '#components/guapwise/BankLinkBanner';
 import { categoryHint, hintColours } from '#components/guapwise/categoryHint';
+import {
+  ExchangeBanner,
+  ExchangeRatesLine,
+} from '#components/guapwise/ExchangeRates';
 import { DemoCard } from '#components/guapwise/guides/DemoTour';
 import { FirstMonthCard } from '#components/guapwise/guides/FirstMonthCard';
 import { ImportCheckCard } from '#components/guapwise/ImportCheckCard';
@@ -374,6 +378,12 @@ function UnassignedCard({ month }: { month: string }) {
           </div>
         ))}
       </dl>
+      <ExchangeRatesLine
+        month={month}
+        isPhone
+        colour={words}
+        line={look?.line ?? gw.surfaceRaised}
+      />
     </PhoneCard>
   );
 }
@@ -430,6 +440,7 @@ function Notices() {
           />
         </PhoneCard>
       )}
+      <ExchangeBanner compact />
       <AddressBanner compact />
       <BankLinkBanner />
       <ImportCheckCard />

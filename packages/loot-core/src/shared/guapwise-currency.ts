@@ -23,6 +23,14 @@ export type AccountCurrency = {
   code: string;
   /** A rate typed by hand; it replaces the fetched rates for this account. */
   rate: number | null;
+  /**
+   * Rates used before, oldest first: each one counts for the days before
+   * `until` (null: the daily rates). A new rate never changes what older
+   * payments were worth.
+   */
+  earlier?: Array<{ until: string; rate: number | null }>;
+  /** The budget's currency a typed rate was given against. */
+  base?: string;
 };
 
 export type FxTable = {
@@ -50,11 +58,32 @@ export function readAccountCurrency(
   try {
     const parsed: unknown = JSON.parse(value);
     if (typeof parsed !== 'object' || parsed == null) return null;
-    const { code, rate } = parsed as { code?: unknown; rate?: unknown };
+    const { code, rate, earlier, base } = parsed as Record<string, unknown>;
     if (typeof code !== 'string' || code === '' || code === baseCode) {
       return null;
     }
-    return { code, rate: isPositiveNumber(rate) ? rate : null };
+    // A rate typed while the budget had another currency means nothing now
+    if (typeof base === 'string' && base !== baseCode) {
+      return { code, rate: null };
+    }
+    const before = (Array.isArray(earlier) ? earlier : []).flatMap(
+      (entry: { until?: unknown; rate?: unknown } | null) =>
+        typeof entry?.until === 'string' &&
+        monthUtils.isValidYearMonthDay(entry.until)
+          ? [
+              {
+                until: entry.until,
+                rate: isPositiveNumber(entry.rate) ? entry.rate : null,
+              },
+            ]
+          : [],
+    );
+    return {
+      code,
+      rate: isPositiveNumber(rate) ? rate : null,
+      ...(before.length > 0 ? { earlier: before } : {}),
+      ...(typeof base === 'string' ? { base } : {}),
+    };
   } catch {
     return null;
   }
@@ -64,6 +93,29 @@ export function serializeAccountCurrency(
   currency: AccountCurrency | null,
 ): string {
   return currency ? JSON.stringify(currency) : '';
+}
+
+/**
+ * The setting with a new typed rate (null: back to the daily rates) that
+ * counts from `day` on, so payments before it keep the rate they had.
+ */
+export function withRateFrom(
+  current: AccountCurrency,
+  rate: number | null,
+  day: string,
+  base: string,
+): AccountCurrency {
+  const kept = (current.earlier ?? []).filter(entry => entry.until < day);
+  const sameDay = current.earlier?.find(entry => entry.until === day);
+  const before = sameDay ? sameDay.rate : current.rate;
+  const earlier =
+    before === rate ? kept : [...kept, { until: day, rate: before }];
+  return {
+    code: current.code,
+    rate,
+    base,
+    ...(earlier.length > 0 ? { earlier } : {}),
+  };
 }
 
 export function emptyFxTable(base: string): FxTable {
@@ -138,7 +190,9 @@ export function accountRateOn(
   table: FxTable | null,
   day: string,
 ): number | null {
-  if (currency.rate != null) return currency.rate;
+  const before = currency.earlier?.find(entry => day < entry.until);
+  const own = before ? before.rate : currency.rate;
+  if (own != null) return own;
   return table ? rateOn(table, day) : null;
 }
 
@@ -152,13 +206,16 @@ export function fromBase(amount: number, rate: number): number {
   return Math.round(amount * rate);
 }
 
-/** Adds fetched rates to a table; newer values win. */
+/**
+ * Adds fetched rates to a table. A day that already has a rate keeps it:
+ * payments of that day were counted with it, and must not change later.
+ */
 export function mergeRates(
   table: FxTable,
   rates: Record<string, number>,
   fetched: string,
 ): FxTable {
-  return { ...table, fetched, rates: { ...table.rates, ...rates } };
+  return { ...table, fetched, rates: { ...rates, ...table.rates } };
 }
 
 /** Days kept day by day; anything older is kept weekly to stay small. */
@@ -187,10 +244,12 @@ export function ratesRequests(
     return [`${api}?from=${since}&to=${today}&${pair}`];
   }
   const requests: string[] = [];
+  // A week early: weekends and holidays have no rate of their own
+  const early = monthUtils.subDays(from, 7);
   if (from < dailyFrom) {
-    requests.push(`${api}?from=${from}&to=${dailyFrom}&${pair}&group=week`);
+    requests.push(`${api}?from=${early}&to=${dailyFrom}&${pair}&group=week`);
   }
-  const start = from < dailyFrom ? dailyFrom : from;
+  const start = from < dailyFrom ? dailyFrom : early;
   requests.push(`${api}?from=${start}&to=${today}&${pair}`);
   return requests;
 }
