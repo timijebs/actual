@@ -805,77 +805,6 @@ footer .wrap {
   background: var(--gold-text);
 }
 
-/* Side by side with another app */
-.text.compare {
-  max-width: 1160px;
-}
-.compare > p,
-.compare > ul {
-  max-width: 42em;
-}
-.compare table {
-  width: 100%;
-  margin-top: 40px;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: 17px;
-  line-height: 1.4;
-}
-.compare th,
-.compare td {
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
-}
-.compare thead td {
-  border: 0;
-}
-.compare thead th {
-  border-bottom: 0;
-  font: 700 21px/1.2 var(--display);
-}
-.compare thead small {
-  display: block;
-  margin-top: 4px;
-  color: var(--quiet);
-  font:
-    400 15px/1.3 Inter,
-    system-ui,
-    sans-serif;
-}
-.compare tbody th {
-  width: 21%;
-  padding-left: 0;
-  font-weight: 600;
-}
-.compare td {
-  width: 26%;
-  color: var(--soft);
-}
-.compare .ours {
-  background: var(--card);
-}
-.compare thead .ours {
-  border-radius: 18px 18px 0 0;
-}
-.compare .best {
-  color: var(--text);
-  font-weight: 600;
-}
-.compare .best::before {
-  content: '';
-  float: left;
-  width: 10px;
-  height: 10px;
-  margin: 0.43em 9px 0 0;
-  border-radius: 3px;
-  background: var(--green);
-}
-.compare .sources {
-  font-size: 15px;
-}
-
 /* Forecast: blue, as in the app */
 .forecast {
   border-block: 2px solid var(--gold);
@@ -1237,49 +1166,6 @@ details p {
 
 @media (max-width: 720px) {
   /* One block a row, each answer under the name it belongs to */
-  .compare table,
-  .compare tbody,
-  .compare tr,
-  .compare th,
-  .compare td {
-    display: block;
-    width: auto;
-  }
-  .compare thead {
-    display: none;
-  }
-  .compare tr {
-    margin-bottom: 14px;
-    padding: 18px 20px;
-    border-radius: 18px;
-    background: var(--card);
-  }
-  .compare tbody th,
-  .compare td {
-    position: relative;
-    padding: 0;
-    border: 0;
-  }
-  .compare tbody th {
-    width: auto;
-    font-size: 19px;
-  }
-  .compare td {
-    min-height: 40px;
-    margin-top: 14px;
-    padding-left: 118px;
-  }
-  .compare td::after {
-    content: attr(data-of);
-    position: absolute;
-    top: 2px;
-    left: 0;
-    width: 104px;
-    color: var(--quiet);
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 1.3;
-  }
   .top nav a:not(.demo-small) {
     display: none;
   }

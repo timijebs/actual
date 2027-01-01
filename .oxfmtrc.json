@@ -4,6 +4,7 @@
   "trailingComma": "all",
   "arrowParens": "avoid",
   "printWidth": 80,
+  "ignorePatterns": ["home-page/guides/**/index.html"],
   "experimentalSortImports": {
     "groups": [
       "react",
