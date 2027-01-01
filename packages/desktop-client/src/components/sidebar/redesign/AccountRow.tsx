@@ -15,10 +15,12 @@ import { css } from '@emotion/css';
 
 import { useReopenAccountMutation, useUpdateAccountMutation } from '#accounts';
 import { BankLogo } from '#components/guapwise/BankLogo';
+import { DayPercent } from '#components/guapwise/Holdings';
 import {
   useBankAccountStatus,
   useBankText,
 } from '#components/guapwise/useBankStatus';
+import { useDayChange, useHoldings } from '#components/guapwise/useHoldings';
 import { useContextMenu } from '#hooks/useContextMenu';
 import { useUpdatedAccounts } from '#hooks/useUpdatedAccounts';
 import { openAccountCloseModal, pushModal } from '#modals/modalsSlice';
@@ -131,6 +133,7 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
     status == null || status === 'pending'
       ? undefined
       : bankText.tooltip(account, bankStatus, bankLink);
+  const day = useDayChange(useHoldings(account.id));
   const dotLabel = useSyncDotLabel(status);
   const statusLabel = statusTitle ?? dotLabel;
 
@@ -213,6 +216,9 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
               )}
               {statusLabel != null && (
                 <Text style={styles.visuallyHidden}>{statusLabel}</Text>
+              )}
+              {!isClosed && !isEditing && day && (
+                <DayPercent percent={day.percent} size={11.5} />
               )}
               <SidebarBalance
                 binding={bindings.accountBalance(account.id)}

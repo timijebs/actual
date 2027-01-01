@@ -7,12 +7,15 @@ import { send } from '@actual-app/core/platform/client/connection';
 import { currencies, getCurrency } from '@actual-app/core/shared/currencies';
 import {
   convertCents,
+  dayPercent,
+  isExampleTicker,
   isTracked,
   liveSymbols,
   parseDecimal,
   priceDigits,
   priceOf,
   STALE_MS,
+  tickerOf,
   writeDecimal,
 } from '@actual-app/core/shared/guapwise-holdings';
 import type {
@@ -36,7 +39,7 @@ import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw, scrollAreaClass } from './tokens';
 import { useBankText } from './useBankStatus';
 import { formatIn, useFx } from './useCurrency';
-import { useCanHaveHoldings, useHoldings } from './useHoldings';
+import { useCanHaveHoldings, useDayChange, useHoldings } from './useHoldings';
 import type { AccountHoldings } from './useHoldings';
 import { useNow } from './useNow';
 
@@ -98,6 +101,54 @@ function usePriceAge({ holdings, checked, pricedAt }: AccountHoldings) {
       };
 }
 
+/** "+0.6%" in green, "-1.2%" in red. */
+export function DayPercent({
+  percent,
+  size = 12,
+}: {
+  percent: number;
+  size?: number;
+}) {
+  const rounded = Number(percent.toFixed(1));
+  const { write } = useDecimals();
+  return (
+    <FinancialText
+      style={{
+        fontSize: size,
+        fontWeight: 600,
+        whiteSpace: 'nowrap',
+        color: dayColour(rounded),
+      }}
+    >
+      {rounded > 0 && '+'}
+      {write(rounded)}%
+    </FinancialText>
+  );
+}
+
+export function dayColour(change: number) {
+  return change > 0 ? gw.green : change < 0 ? gw.red : gw.muted;
+}
+
+/** "+€17.20 today", or null when there is no live price to go by. */
+export function useDayText(data: AccountHoldings) {
+  const { pricedAt, currency } = data;
+  const day = useDayChange(data);
+  const { t } = useTranslation();
+  const { money } = useMoney();
+  const now = useNow();
+  if (!day || pricedAt == null) return null;
+  const change = (day.change > 0 ? '+' : '') + money(day.change, currency);
+  // At the weekend the exchanges are closed: what stands is Friday's
+  const isToday = new Date(pricedAt).toDateString() === now.toDateString();
+  return {
+    colour: dayColour(day.change),
+    text: isToday
+      ? t('{{change}} today', { change })
+      : t('{{change}} last trading day', { change }),
+  };
+}
+
 /** The account header's Holdings button, for investments and the like. */
 export function HoldingsButton({ account }: { account: AccountEntity }) {
   const canHave = useCanHaveHoldings(account);
@@ -108,7 +159,7 @@ export function HoldingsButton({ account }: { account: AccountEntity }) {
 export function MobileHoldings({ account }: { account: AccountEntity }) {
   const canHave = useCanHaveHoldings(account);
   return canHave ? (
-    <div style={{ padding: '8px 12px 0' }}>
+    <div style={{ padding: '8px 12px' }}>
       <HoldingsTrigger account={account} isWide />
     </div>
   ) : null;
@@ -126,6 +177,7 @@ function HoldingsTrigger({
   const [isOpen, setIsOpen] = useState(false);
   const data = useHoldings(account.id);
   const age = usePriceAge(data);
+  const dayText = useDayText(data);
 
   const ageText = age && (
     <span
@@ -137,6 +189,15 @@ function HoldingsTrigger({
     >
       {age.text}
     </span>
+  );
+  const dayLine = dayText && (
+    <PrivacyFilter>
+      <FinancialText
+        style={{ fontSize: 13, fontWeight: 600, color: dayText.colour }}
+      >
+        {dayText.text}
+      </FinancialText>
+    </PrivacyFilter>
   );
 
   return (
@@ -153,9 +214,10 @@ function HoldingsTrigger({
         <span>
           <Trans>Holdings</Trans>
         </span>
-        {isWide && ageText}
+        {isWide && (dayLine || ageText)}
         <ChevronDownIcon />
       </button>
+      {!isWide && dayLine}
       {!isWide && ageText}
       <HoldingsPopover
         account={account}
@@ -309,7 +371,12 @@ function HoldingsList({
   const [problem, setProblem] = useState<PriceProblem>();
   const problemText = useProblemText();
   const source = usePriceSource();
-  const hasLive = liveSymbols([holdings]).length > 0;
+  const live = liveSymbols([holdings]);
+  const hasLive = live.length > 0;
+  // The demo's own tickers: made up, and no server is asked for them
+  const isExample = hasLive && live.every(isExampleTicker);
+  const canRefresh = isExample || serverStatus === 'online';
+  const dayText = useDayText(data);
   const tracked = isTracked(holdings);
   const isForeign = currency !== fx.base;
 
@@ -358,6 +425,8 @@ function HoldingsList({
           {holdings.holdings.map(holding => {
             const price = priceOf(holding, prices);
             const value = valuation.values[holding.id];
+            const ticker = tickerOf(holding);
+            const percent = dayPercent(holding, prices);
             return (
               <button
                 key={holding.id}
@@ -369,7 +438,7 @@ function HoldingsList({
                 <span style={nameStyle}>
                   <span style={ellipsis}>{holding.name}</span>
                   <span style={{ ...ellipsis, ...subStyle }}>
-                    {holding.symbol && `${holding.symbol} · `}
+                    {ticker && `${ticker} · `}
                     <PrivacyFilter>{write(holding.quantity)}</PrivacyFilter>
                     {' × '}
                     {price
@@ -378,7 +447,15 @@ function HoldingsList({
                     {holding.price != null && ` · ${t('typed by hand')}`}
                   </span>
                 </span>
-                <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                <span
+                  style={{
+                    ...nameStyle,
+                    flex: 'none',
+                    alignItems: 'flex-end',
+                    fontWeight: 600,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
                   {value == null ? (
                     '…'
                   ) : (
@@ -386,6 +463,7 @@ function HoldingsList({
                       <FinancialText>{money(value, currency)}</FinancialText>
                     </PrivacyFilter>
                   )}
+                  {percent != null && <DayPercent percent={percent} />}
                 </span>
               </button>
             );
@@ -426,6 +504,20 @@ function HoldingsList({
                     ≈ {money(fx.toBase(account.id, valuation.total), fx.base)}
                   </FinancialText>
                 )}
+                {dayText && (
+                  <FinancialText
+                    style={{
+                      ...subStyle,
+                      display: 'block',
+                      marginTop: 2,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: dayText.colour,
+                    }}
+                  >
+                    {dayText.text}
+                  </FinancialText>
+                )}
               </PrivacyFilter>
             )}
           </span>
@@ -440,7 +532,15 @@ function HoldingsList({
           </Trans>
         </span>
       )}
-      {hasLive && serverStatus !== 'online' && (
+      {isExample && (
+        <span style={noteStyle}>
+          <Trans>
+            These prices are made up, and move when you refresh. With your own
+            GuapWise server they are the real ones.
+          </Trans>
+        </span>
+      )}
+      {hasLive && !canRefresh && (
         <span style={{ ...noteStyle, color: gw.gold }}>
           {serverStatus === 'no-server' ? (
             <Trans>
@@ -477,7 +577,7 @@ function HoldingsList({
       <div style={{ display: 'flex', gap: 8 }}>
         {hasLive && (
           <EditorButton
-            isDisabled={refreshing === 'busy' || serverStatus !== 'online'}
+            isDisabled={refreshing === 'busy' || !canRefresh}
             onPress={() => void onRefresh()}
           >
             {refreshing === 'busy' ? (
@@ -492,13 +592,16 @@ function HoldingsList({
         </EditorButton>
       </div>
 
-      <button type="button" onClick={onSource} className={linkClass}>
-        {source.provider === 'twelvedata' ? (
-          <Trans>Prices from Twelve Data, with your key. Change</Trans>
-        ) : (
-          <Trans>Prices from Yahoo. Use your own price key instead</Trans>
-        )}
-      </button>
+      {/* Without a server there is nowhere to get a price from */}
+      {serverStatus !== 'no-server' && (
+        <button type="button" onClick={onSource} className={linkClass}>
+          {source.provider === 'twelvedata' ? (
+            <Trans>Prices from Twelve Data, with your key. Change</Trans>
+          ) : (
+            <Trans>Prices from Yahoo. Use your own price key instead</Trans>
+          )}
+        </button>
+      )}
     </div>
   );
 }
@@ -887,7 +990,7 @@ function EditHolding({
         <h3 style={titleStyle}>{holding.name}</h3>
         {holding.symbol && (
           <span style={subStyle}>
-            {holding.symbol}
+            {tickerOf(holding)}
             {holding.exchange && ` · ${holding.exchange}`}
           </span>
         )}

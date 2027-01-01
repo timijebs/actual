@@ -1145,9 +1145,9 @@ class AccountInternal extends PureComponent<
 
     if (!account) {
       if (id === 'onbudget') {
-        return t('On Budget Accounts');
+        return t('Budget accounts');
       } else if (id === 'offbudget') {
-        return t('Off Budget Accounts');
+        return t('Tracking accounts');
       } else if (id === 'uncategorized') {
         return t('Uncategorized');
       } else if (!id) {

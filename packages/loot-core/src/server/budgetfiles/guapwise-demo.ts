@@ -4,6 +4,7 @@
 // left to place and one category a little short, so there is something to do.
 import { v4 as uuidv4 } from 'uuid';
 
+import { applyMarketChanges } from '#server/accounts/guapwise-holdings';
 import * as budgetActions from '#server/budget/actions';
 import * as budget from '#server/budget/base';
 import * as db from '#server/db';
@@ -18,12 +19,24 @@ import {
   updateRule,
 } from '#server/transactions/transaction-rules';
 import type { GwCountry } from '#shared/guapwise-country';
+import { FX_RATES_PREF, serializeFxTable } from '#shared/guapwise-currency';
+import {
+  exampleTicker,
+  HOLDINGS_PREF,
+  marketChangeId,
+  priceDigits,
+  PRICES_PREF,
+} from '#shared/guapwise-holdings';
+import type { Holdings, SavedPrices } from '#shared/guapwise-holdings';
 import { instalmentDates } from '#shared/guapwise-pay-in-n';
 import * as monthUtils from '#shared/months';
 import type { SyncedPrefs } from '#types/prefs';
 
 import { demoPlan, INCOME, PAST_MONTHS } from './guapwise-demo-plans';
 import type { DemoPlan } from './guapwise-demo-plans';
+
+/** What GuapWise itself calls a day's rise or fall. */
+const MARKET_CHANGE = 'Market change';
 
 type DemoAccount = keyof DemoPlan['accounts'];
 type DemoPayment = {
@@ -47,6 +60,41 @@ function randomNumbers() {
   return () => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
     return seed / 2147483648;
+  };
+}
+
+/** About what a dollar costs in naira; the real rate comes the day after. */
+const NAIRA_PER_DOLLAR = 1400;
+
+/**
+ * What the investments are made of, worth `worth` at yesterday's prices.
+ * Cash makes up for what the prices can't divide.
+ */
+function demoHoldings({ holdings, currency }: DemoPlan, worth: number) {
+  const rate = (code: string) => (code === currency ? 1 : NAIRA_PER_DOLLAR);
+  const others = holdings.reduce(
+    (sum, { quantity, price = 0, currency: code }) =>
+      sum + quantity * price * 100 * rate(code),
+    0,
+  );
+  const [first] = holdings;
+  const firstPrice =
+    Math.floor(
+      ((worth - others) * 0.98) / (first.quantity * rate(first.currency)),
+    ) / 100;
+  const priced = holdings.map(holding => ({
+    ...holding,
+    price: holding.price ?? firstPrice,
+  }));
+  const invested = priced.reduce(
+    (sum, { quantity, price, currency: code }) =>
+      sum + Math.round(quantity * price * 100 * rate(code)),
+    0,
+  );
+  return {
+    holdings: priced,
+    cash: worth - invested,
+    rates: { USD: 1 / NAIRA_PER_DOLLAR },
   };
 }
 
@@ -149,9 +197,13 @@ export function demoBudget(today: string, country: GwCountry | null = null) {
       account: 'investments',
       date: monthUtils.addDays(month + '-01', 27),
       amount: between(plan.growth),
-      payee: 'Change in value',
+      payee: MARKET_CHANGE,
     });
   });
+
+  const worth = all
+    .filter(({ account, date }) => account === 'investments' && date <= today)
+    .reduce((sum, { amount }) => sum + amount, 0);
 
   // One monthly bill's next date: later than today, the day it falls on
   const next = (day: number) => {
@@ -181,7 +233,57 @@ export function demoBudget(today: string, country: GwCountry | null = null) {
       monthly: 'day' in when,
     })),
     payInFour,
+    ...demoHoldings(plan, worth),
   };
+}
+
+/** The settings that make an account follow the demo's made-up prices. */
+function investmentPrefs(
+  { holdings, cash, currency, rates }: ReturnType<typeof demoBudget>,
+  accountId: string,
+): Record<string, string> {
+  const now = Date.now();
+  const today = monthUtils.currentDay();
+  const prices: SavedPrices = {};
+  const held: Holdings = {
+    holdings: holdings.map(holding => {
+      const { name, ticker, quantity, price, today: moved = 0 } = holding;
+      if (ticker) {
+        const latest = price * (1 + moved / 100);
+        prices[exampleTicker(ticker)] = {
+          price: Number(latest.toFixed(priceDigits(latest))),
+          previous: price,
+          currency: holding.currency,
+          time: now,
+          checked: now,
+        };
+      }
+      return {
+        id: uuidv4(),
+        name,
+        symbol: ticker ? exampleTicker(ticker) : null,
+        exchange: '',
+        quantity,
+        currency: holding.currency,
+        price: ticker ? null : price,
+      };
+    }),
+    cash: { amount: cash, currency },
+  };
+  const prefs: Record<string, string> = {
+    [`${HOLDINGS_PREF}${accountId}`]: JSON.stringify(held),
+    [PRICES_PREF]: JSON.stringify(prices),
+  };
+  for (const [code, rate] of Object.entries(rates)) {
+    if (holdings.some(holding => holding.currency === code)) {
+      prefs[`${FX_RATES_PREF}${code}`] = serializeFxTable({
+        base: currency,
+        fetched: today,
+        rates: { [today]: rate },
+      });
+    }
+  }
+  return prefs;
 }
 
 /** Fills a new, empty budget file with the demo. */
@@ -246,7 +348,10 @@ export async function fillDemoBudget(
       await runMutator(() =>
         batchUpdateTransactions({
           added: demo.payments.map(payment => ({
-            id: uuidv4(),
+            id:
+              payment.payee === MARKET_CHANGE
+                ? marketChangeId(accountIds.investments, payment.date)
+                : uuidv4(),
             account: accountIds[payment.account],
             date: payment.date,
             amount: payment.amount,
@@ -266,6 +371,8 @@ export async function fillDemoBudget(
           defaultCurrencyCode: demo.currency,
           currencySymbolPosition: 'before',
           hideFraction: String(demo.hidesCents),
+          [`guapwise-account-type-${accountIds.savings}`]: 'savings',
+          ...investmentPrefs(demo, accountIds.investments),
         };
         for (const group of demo.groups) {
           for (const category of group.categories) {
@@ -322,6 +429,7 @@ export async function fillDemoBudget(
           bankAccount: accountIds.current,
           category: categoryIds[demo.payInFour.category],
         });
+        await applyMarketChanges();
       });
     },
     { immediate: true },

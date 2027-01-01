@@ -63,6 +63,7 @@ const CHANGES = {
       text.replace('PRIVACY', '../privacy.html#signing-in'),
     ),
   ],
+  'compare/index.html': [['No, one device', 'Yes, if you sign in']],
   'privacy.html': [
     [
       'No cookies, no trackers, and your budget stays on your device."',

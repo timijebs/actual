@@ -18,6 +18,8 @@ export type TwelveQuote = {
   price: number;
   currency: string;
   time: number;
+  /** The price the trading day before closed at, when it is known. */
+  previous?: number;
 };
 
 export type TwelveHit = {
@@ -68,6 +70,7 @@ export function parseQuote(body: unknown): TwelveQuote | null {
   if (!isRecord(body) || body.status === 'error') return null;
   const { symbol, currency } = body;
   const price = Number(body.close);
+  const previous = Number(body.previous_close);
   if (
     typeof symbol !== 'string' ||
     typeof currency !== 'string' ||
@@ -84,6 +87,7 @@ export function parseQuote(body: unknown): TwelveQuote | null {
     currency,
     time:
       typeof body.timestamp === 'number' ? body.timestamp * 1000 : Date.now(),
+    ...(previous > 0 && Number.isFinite(previous) ? { previous } : {}),
   };
 }
 

@@ -10,6 +10,7 @@ import * as db from '#server/db';
 import { handlers } from '#server/main';
 import { runHandler } from '#server/mutators';
 import * as sheet from '#server/sheet';
+import { marketChangeId } from '#shared/guapwise-holdings';
 import { evaluateTarget } from '#shared/guapwise-targets';
 import * as monthUtils from '#shared/months';
 import { q } from '#shared/query';
@@ -63,6 +64,27 @@ describe.each([
         const rest = amounts.find(({ name }) => name === '🛟 Rainy days');
         expect(rest?.amount, `${month}, on ${today}`).toBeGreaterThan(0);
       }
+    }
+  });
+
+  it('has investments worth what their account says', () => {
+    for (const today of DAYS) {
+      const { payments, holdings, cash, rates } = demoBudget(today, country);
+      const worth = payments
+        .filter(({ account }) => account === 'investments')
+        .reduce((sum, { amount }) => sum + amount, 0);
+      const invested = holdings.reduce(
+        (sum, { quantity, price, currency }) =>
+          sum +
+          Math.round(
+            (quantity * price * 100) / (currency === 'USD' ? rates.USD : 1),
+          ),
+        0,
+      );
+      expect(invested + cash, today).toBe(worth);
+      expect(cash, today).toBeGreaterThan(0);
+      expect(cash, today).toBeLessThan(worth * 0.05);
+      expect(holdings.every(({ price }) => price > 0)).toBe(true);
     }
   });
 
@@ -157,6 +179,17 @@ describe('the demo budget', () => {
       for (const bill of bills) {
         expect(bill._amount).not.toBeNull();
       }
+      // The investments followed their prices as soon as the demo was there
+      const investments = accounts.find(({ name }) => name === 'Investments');
+      const change = await db.first<{ amount: number }>(
+        'SELECT amount FROM transactions WHERE id = ?',
+        [marketChangeId(investments?.id ?? '', monthUtils.currentDay())],
+      );
+      expect(change?.amount).toBeGreaterThan(0);
+      // Refreshing moves them on, without asking any server
+      expect(
+        await runHandler(handlers['guapwise/market-refresh'], { minAgeMs: 0 }),
+      ).toEqual({ status: 'ok' });
       const plans = await runHandler(handlers['guapwise/pay-in-n-list']);
       expect(plans).toHaveLength(1);
       expect(plans[0]).toMatchObject({ paidCount: 1, leftAmount: 8700 });

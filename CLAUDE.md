@@ -15,6 +15,8 @@ for something not covered here. Ignore the upstream skills in `.claude/skills/`
   Insights (Reflect), Buffer days (Age of money), Money moves (Recent moves),
   What my month costs (Cost to be me), Set aside for later months. Never write
   "YNAB" in the UI or in marketing ("alternative to YNAB" is fine elsewhere).
+  One exception, on Ibk's word: the fair comparison in `home-page/compare/`
+  (plain facts with their date, where YNAB is better too) and links to it.
 - **Never merge a PR** until Ibk says so. Every PR carries its Vercel preview link.
 - Features are planned with Ibk (text or sketch) before building. Keep threads
   short, test the main flows, and take only a few key screenshots. One full
@@ -80,6 +82,9 @@ Settings live in synced prefs (`guapwise-*` keys, typed in `types/prefs.ts`).
 Phone: swiping the Budget changes the month (`gw/phone/MonthSwipe.tsx`), and
 `gw/phone/phoneSize.ts` draws everything at 90%, so sizes in the code are a
 tenth bigger than what a phone shows.
+The demo's investments have tickers that don't exist (`exampleTicker`): their
+made-up prices move on each refresh, and no server is asked. The home pages show
+the same holdings as the demo on 1 January 2027; change them together.
 
 ## Run it and look at it (about 1 minute, verified)
 

@@ -66,6 +66,7 @@ describe('GuapWise prices', () => {
       currency: 'GBp',
       regularMarketPrice: 126.3,
       regularMarketTime: 1797945270,
+      chartPreviousClose: 125,
       longName: 'Vodafone Group',
       fullExchangeName: 'LSE',
     });
@@ -76,6 +77,7 @@ describe('GuapWise prices', () => {
       price: 1.263,
       currency: 'GBP',
       time: 1797945270000,
+      previous: 1.25,
     });
     expect(
       parseChart(

@@ -30,10 +30,12 @@ import type { AccountCurrency } from '#shared/guapwise-currency';
 import {
   currenciesToConvert,
   HOLDINGS_PREF,
+  isExampleTicker,
   isTracked,
   liveSymbols,
   marketChangeId,
   marketNote,
+  nextExamplePrice,
   PRICE_SOURCE_PREF,
   PRICES_PREF,
   readHoldings,
@@ -46,6 +48,7 @@ import type {
   Holdings,
   PriceProblem,
   PriceSource,
+  SavedPrice,
   SavedPrices,
 } from '#shared/guapwise-holdings';
 import * as monthUtils from '#shared/months';
@@ -66,10 +69,14 @@ export type PriceListing = {
   price: number;
   currency: string;
   time: number;
+  /** What the trading day before closed at; older servers don't say. */
+  previous?: number;
 };
 
+type Quote = Pick<PriceListing, 'price' | 'currency' | 'time' | 'previous'>;
+
 type ServerQuotes = {
-  quotes: Record<string, PriceListing>;
+  quotes: Record<string, Quote>;
   missing: string[];
   failed: string[];
   /** Why the provider refused, when it did (wrong key, limit used up). */
@@ -158,16 +165,22 @@ async function refreshPrices(
   };
   if (!symbols.some(isDue)) return { status: 'ok' };
 
-  let answer: ServerQuotes | null;
-  try {
-    answer = await askServer<ServerQuotes>('/quotes', { symbols });
-  } catch (error) {
-    logger.log('GuapWise prices could not be fetched', error);
-    return { status: 'failed' };
+  const real = symbols.filter(symbol => !isExampleTicker(symbol));
+  let answer: ServerQuotes | null = { quotes: {}, missing: [], failed: [] };
+  if (real.length > 0) {
+    try {
+      answer = await askServer<ServerQuotes>('/quotes', { symbols: real });
+    } catch (error) {
+      logger.log('GuapWise prices could not be fetched', error);
+      return { status: 'failed' };
+    }
+    if (!answer) return { status: 'no-server' };
   }
-  if (!answer) return { status: 'no-server' };
 
-  const { quotes } = answer;
+  const quotes = {
+    ...answer.quotes,
+    ...exampleQuotes(symbols.filter(isDue), saved, now),
+  };
   await runMutator(async () => {
     if (isForecastActive()) return;
     // Read again: another device's prices may have arrived meanwhile.
@@ -187,11 +200,13 @@ async function refreshPrices(
         currency: quote.currency,
         time: quote.time,
         checked: now,
+        ...(quote.previous ? { previous: quote.previous } : {}),
       };
       isWorthSaving ||=
         !old ||
         old.price !== quote.price ||
         old.currency !== quote.currency ||
+        old.previous !== quote.previous ||
         now - old.checked >= SAVE_UNCHANGED_MS;
     }
     if (isWorthSaving) {
@@ -202,12 +217,28 @@ async function refreshPrices(
       notify();
     }
   });
-  return symbols.every(symbol => quotes[symbol])
+  return real.every(symbol => quotes[symbol])
     ? { status: 'ok' }
     : {
         status: 'failed',
         ...(answer.problem ? { problem: answer.problem } : {}),
       };
+}
+
+/** The demo's made-up prices, one step further. */
+function exampleQuotes(symbols: string[], saved: SavedPrices, now: number) {
+  const quotes: Record<string, Quote> = {};
+  for (const symbol of symbols.filter(isExampleTicker)) {
+    const old: SavedPrice | undefined = saved[symbol];
+    if (!old) continue;
+    quotes[symbol] = {
+      price: nextExamplePrice(old, Math.random()),
+      currency: old.currency,
+      time: now,
+      previous: old.previous ?? old.price,
+    };
+  }
+  return quotes;
 }
 
 const rateAttempts = new Map<string, number>();

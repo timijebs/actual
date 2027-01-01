@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent } from 'react';
 import { send } from '@actual-app/core/platform/client/connection';
 import { ACCOUNT_CURRENCY_PREF } from '@actual-app/core/shared/guapwise-currency';
 import {
+  dayChange,
   HIDE_MARKET_PREF,
   HOLDINGS_PREF,
   isTracked,
@@ -12,6 +13,7 @@ import {
   readHoldings,
   readPrices,
   serializeHoldings,
+  STALE_MS,
   valueHoldings,
 } from '@actual-app/core/shared/guapwise-holdings';
 import type {
@@ -29,6 +31,7 @@ import { accountBalance } from '#spreadsheet/bindings';
 
 import { accountTypeOf } from './accountTypes';
 import { useFx } from './useCurrency';
+import { useNow } from './useNow';
 
 type SyncedPrefs = Record<string, string | undefined>;
 
@@ -77,6 +80,22 @@ export function useHoldings(accountId: string): AccountHoldings {
       });
     },
   };
+}
+
+/**
+ * What the last trading day did to an account; null without live prices, and
+ * once they are too old to say anything about today.
+ */
+export function useDayChange({
+  holdings,
+  prices,
+  valuation,
+  checked,
+}: AccountHoldings) {
+  const now = useNow().getTime();
+  return checked == null || now - checked >= STALE_MS
+    ? null
+    : dayChange(holdings, prices, valuation);
 }
 
 /** Whether an account offers Holdings: tracking accounts that are assets. */

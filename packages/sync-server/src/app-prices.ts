@@ -57,6 +57,8 @@ export type PriceQuote = {
   currency: string;
   /** When the exchange last gave this price (epoch ms). */
   time: number;
+  /** The price the trading day before closed at, when it is known. */
+  previous?: number;
 };
 
 type SearchHit = {
@@ -144,18 +146,25 @@ export function parseChart(body: unknown): PriceQuote | null {
     return null;
   }
   const whole = HUNDREDTHS[currency];
+  const inWhole = (price: number) =>
+    whole ? Number((price / 100).toFixed(6)) : price;
+  // Asked for one day, so this is the close of the day before it
+  const { chartPreviousClose: previous } = meta;
   return {
     symbol,
     name: text(meta.longName) || text(meta.shortName) || symbol,
     exchange: text(meta.fullExchangeName) || text(meta.exchangeName),
-    price: whole
-      ? Number((regularMarketPrice / 100).toFixed(6))
-      : regularMarketPrice,
+    price: inWhole(regularMarketPrice),
     currency: whole ?? currency,
     time:
       typeof regularMarketTime === 'number'
         ? regularMarketTime * 1000
         : Date.now(),
+    ...(typeof previous === 'number' &&
+    Number.isFinite(previous) &&
+    previous > 0
+      ? { previous: inWhole(previous) }
+      : {}),
   };
 }
 

@@ -1,7 +1,11 @@
 import {
+  dayChange,
+  exampleTicker,
+  isExampleTicker,
   isTracked,
   keyHint,
   marketNote,
+  nextExamplePrice,
   NO_HOLDINGS,
   parseDecimal,
   priceDigits,
@@ -10,6 +14,7 @@ import {
   readPriceSource,
   serializeHoldings,
   serializePriceSource,
+  tickerOf,
   valueHoldings,
   writeDecimal,
 } from './guapwise-holdings';
@@ -93,6 +98,62 @@ describe('what holdings are worth', () => {
       valueHoldings(noRate, prices, 'EUR', code => (code === 'EUR' ? 1 : null))
         .total,
     ).toBeNull();
+  });
+});
+
+describe('the day so far', () => {
+  const held = (symbol: string, quantity: number, price: number | null) => ({
+    id: symbol,
+    name: symbol,
+    symbol,
+    exchange: '',
+    quantity,
+    currency: 'EUR',
+    price,
+  });
+  const price = (now: number, previous?: number) => ({
+    price: now,
+    currency: 'EUR',
+    time: 1,
+    checked: 1,
+    previous,
+  });
+
+  it('compares live prices with the close before, and nothing else', () => {
+    const holdings = {
+      holdings: [
+        held('UP', 10, null),
+        held('DOWN', 1, null),
+        held('OWN', 1, 50),
+      ],
+      cash: { amount: 4000, currency: 'EUR' },
+    };
+    const prices = { UP: price(102, 100), DOWN: price(90, 100) };
+    const valuation = valueHoldings(holdings, prices, 'EUR', () => null);
+    const day = dayChange(holdings, prices, valuation);
+    expect(day?.change).toBe(1000);
+    // 10 on the 1,190 there was: 1,000 + 100 + 50 + 40
+    expect(day?.percent).toBeCloseTo(0.84, 2);
+  });
+
+  it('says nothing when no close is known', () => {
+    const holdings = { holdings: [held('UP', 10, null)], cash: null };
+    const prices = { UP: price(102) };
+    const valuation = valueHoldings(holdings, prices, 'EUR', () => null);
+    expect(dayChange(holdings, prices, valuation)).toBeNull();
+  });
+
+  it('keeps made-up prices near where they began, under a plain name', () => {
+    let now = price(100, 100);
+    for (let i = 0; i < 50; i++) {
+      now = { ...now, price: nextExamplePrice(now, 1) };
+    }
+    expect(now.price).toBe(103);
+    expect(nextExamplePrice(now, 0)).toBeLessThan(103);
+    const symbol = exampleTicker('WORLD');
+    expect(isExampleTicker(symbol)).toBe(true);
+    expect(tickerOf(held(symbol, 1, null))).toBe('WORLD');
+    expect(tickerOf(held('VWCE.DE', 1, null))).toBe('VWCE.DE');
   });
 });
 
