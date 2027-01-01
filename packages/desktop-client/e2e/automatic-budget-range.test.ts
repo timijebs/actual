@@ -40,8 +40,9 @@ test.describe('Automatic budget range', () => {
     const selected = budgetPage.monthButton;
 
     async function expectLastMonth(month: string) {
-      await expect(budgetPage.nextMonthButton).toBeDisabled();
       await expect(selected).toHaveAttribute('data-month', month);
+      // The wheel of months ends here
+      await expect(budgetPage.nextMonthButton).toBeHidden();
     }
 
     // The test clock is January 2017, so the default range ends 12 months later

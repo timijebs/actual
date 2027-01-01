@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { openApp, openBudget, openEveryScreen } from './guapwise-app';
@@ -19,9 +19,13 @@ const unassigned = (amount: string) =>
 const available = (name: string) =>
   page.getByRole('button', { name: new RegExp(`^${name}: .* available`) });
 
-/** One finger over the list of categories, from one side to the other. */
-async function swipe(from: number, to: number) {
-  const y = (await available('Groceries').boundingBox())!.y + 10;
+/**
+ * One finger over a part of the screen, from one side to the other. It slows
+ * down before it lets go: after a quick flick the months would spin on.
+ */
+async function swipe(over: Locator, from: number, to: number) {
+  const box = (await over.boundingBox())!;
+  const y = box.y + box.height / 2;
   const touch = await page.context().newCDPSession(page);
   const send = (
     type: 'touchStart' | 'touchMove' | 'touchEnd',
@@ -30,7 +34,10 @@ async function swipe(from: number, to: number) {
   await send('touchStart', [{ x: from, y }]);
   for (let step = 1; step <= 6; step++) {
     await send('touchMove', [{ x: from + ((to - from) * step) / 6, y }]);
+    await page.waitForTimeout(30);
   }
+  await page.waitForTimeout(150);
+  await send('touchMove', [{ x: to, y }]);
   await send('touchEnd', []);
 }
 
@@ -62,13 +69,23 @@ test('assigning money', async ({ browser }) => {
   await expect(unassigned('1,800.00')).toBeVisible();
 });
 
-test('swiping to another month, and Undo beside Redo', async ({ browser }) => {
+test('turning the wheel of months, and Undo beside Redo', async ({
+  browser,
+}) => {
   ({ page, problems } = await openBudget(browser, 'phone'));
   const month = page.locator('button[data-month]');
   await expect(month).toHaveAttribute('data-month', '2017-01');
-  await swipe(300, 90);
+  const wheel = page.getByTestId('month-wheel');
+  await swipe(wheel, 200, 130);
   await expect(month).toHaveAttribute('data-month', '2017-02');
-  await swipe(90, 300);
+  await expect(month).toHaveText('Feb');
+  await swipe(wheel, 60, 205);
+  await expect(month).toHaveAttribute('data-month', '2016-12');
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await expect(month).toHaveAttribute('data-month', '2017-01');
+  // Only the wheel turns: a finger over the categories changes nothing
+  await swipe(available('Groceries'), 300, 90);
+  await page.waitForTimeout(400);
   await expect(month).toHaveAttribute('data-month', '2017-01');
 
   await available('Trips').click();

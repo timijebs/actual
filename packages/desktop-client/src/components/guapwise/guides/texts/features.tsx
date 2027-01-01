@@ -205,7 +205,7 @@ export function MovingMoney() {
         <OnComputer>
           <P>
             <Trans>
-              <strong>Money moves</strong>, above the right-hand panel, lists
+              <strong>Money trail</strong>, above the right-hand panel, lists
               every move. <strong>Undo</strong> and <strong>Redo</strong> are
               beside it.
             </Trans>
@@ -215,7 +215,7 @@ export function MovingMoney() {
           <P>
             <Trans>
               Tap the month at the top of Budget, then{' '}
-              <strong>Money moves</strong>.
+              <strong>Money trail</strong>.
             </Trans>
           </P>
         </OnPhone>

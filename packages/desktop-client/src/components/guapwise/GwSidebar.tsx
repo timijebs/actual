@@ -213,62 +213,13 @@ export function GwSidebar() {
         zIndex: 1,
       }}
     >
-      {/* The arrow: rest on it to peek, click to keep open or to collapse. */}
-      <div style={{ display: 'flex', padding: '10px 12px 2px', flexShrink: 0 }}>
-        <Tooltip
-          content={
-            isPinned ? t('Collapse the sidebar') : t('Keep the sidebar open')
-          }
-          placement="right"
-        >
-          <button
-            type="button"
-            aria-label={isPinned ? t('Unpin sidebar') : t('Pin sidebar')}
-            aria-expanded={isOpen}
-            onPointerEnter={e => {
-              if (e.pointerType !== 'mouse' || isOpen || !canPeek.current) {
-                return;
-              }
-              cancelPeek();
-              peekTimer.current = setTimeout(
-                () => setHidden(false),
-                PEEK_DELAY_MS,
-              );
-            }}
-            onPointerLeave={() => {
-              canPeek.current = true;
-              cancelPeek();
-            }}
-            onClick={onToggle}
-            className={css({
-              display: 'grid',
-              placeItems: 'center',
-              width: 40,
-              height: 30,
-              borderRadius: 10,
-              border: 0,
-              background: 'transparent',
-              color: gw.muted,
-              cursor: 'pointer',
-              '&:hover': { background: gw.tile, color: gw.text },
-            })}
-          >
-            {isPinned ? (
-              <PhoneIcon name="collapse" size={18} />
-            ) : (
-              <PhoneIcon name="expand" size={18} />
-            )}
-          </button>
-        </Tooltip>
-      </div>
-
       {/* Logo (Switch file) in the icon column, the file's name beside it. */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: 10,
-          padding: '4px 12px 0 11px',
+          padding: '14px 12px 0 11px',
           flexShrink: 0,
         }}
       >
@@ -386,6 +337,42 @@ export function GwSidebar() {
           Icon={LineSettings}
           to="/settings"
         />
+        {/* Rest on it to peek, click to keep open or to collapse. */}
+        <Tooltip
+          content={
+            isPinned ? t('Collapse the sidebar') : t('Keep the sidebar open')
+          }
+          placement="right"
+          triggerProps={{ isDisabled: isOpen }}
+        >
+          <button
+            type="button"
+            aria-label={isPinned ? t('Unpin sidebar') : t('Pin sidebar')}
+            aria-expanded={isOpen}
+            onPointerEnter={e => {
+              if (e.pointerType !== 'mouse' || isOpen || !canPeek.current) {
+                return;
+              }
+              cancelPeek();
+              peekTimer.current = setTimeout(
+                () => setHidden(false),
+                PEEK_DELAY_MS,
+              );
+            }}
+            onPointerLeave={() => {
+              canPeek.current = true;
+              cancelPeek();
+            }}
+            onClick={onToggle}
+            className={rowClass(false)}
+          >
+            <RowContent
+              isOpen={isOpen}
+              title={isPinned ? t('Collapse') : t('Keep open')}
+              Icon={isPinned ? CollapseIcon : ExpandIcon}
+            />
+          </button>
+        </Tooltip>
       </div>
 
       {isPinned && (
@@ -406,6 +393,9 @@ export function GwSidebar() {
     </nav>
   );
 }
+
+const CollapseIcon = () => <PhoneIcon name="collapse" size={20} />;
+const ExpandIcon = () => <PhoneIcon name="expand" size={20} />;
 
 /** The gold +: adds a payment from any screen. Q opens it too. */
 function QuickAddButton({ isOpen }: { isOpen: boolean }) {

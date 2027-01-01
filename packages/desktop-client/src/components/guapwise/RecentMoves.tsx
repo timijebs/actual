@@ -10,7 +10,7 @@ import { IconTile } from './IconTile';
 import { gw } from './tokens';
 
 /**
- * YNAB's "Recent moves": every time money moves between categories this
+ * The money trail: every time money moves between categories this
  * month, a line is kept, newest first.
  */
 export function RecentMoves({ month }: { month: string }) {
@@ -29,7 +29,7 @@ export function RecentMoves({ month }: { month: string }) {
       <IconTile
         ref={triggerRef}
         icon="clock"
-        label={t('Money moves')}
+        label={t('Money trail')}
         guide="money-moves"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
@@ -45,7 +45,7 @@ export function RecentMoves({ month }: { month: string }) {
         style={{ padding: 14 }}
       >
         <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>
-          {t('Moves in {{month}}', {
+          {t('Money trail, {{month}}', {
             month: monthUtils.format(month, 'MMMM yyyy'),
           })}
         </h3>

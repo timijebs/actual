@@ -865,7 +865,7 @@ async function addMovementNotes({
 }) {
   const displayAmount = integerToCurrencyWithDecimal(amount, currencyCode);
 
-  // GuapWise: moves are kept in their own note, shown as "Recent moves",
+  // GuapWise: moves are kept in their own note, shown as "Money trail",
   // so the month's own note stays the user's.
   const monthBudgetNotesId = `budget-moves-${month}`;
   const existingMonthBudgetNotes = addNewLine(

@@ -61,7 +61,22 @@ export class MobileBudgetPage {
     const month = await this.getSelectedMonth();
     await button.click();
     await expect(this.monthButton).not.toHaveAttribute('data-month', month);
+    await this.#wheelRests();
     return this.getSelectedMonth();
+  }
+
+  /** The months are a wheel, and a button can't be pressed while it turns. */
+  async #wheelRests() {
+    const wheel = this.page.getByTestId('month-wheel');
+    await expect
+      .poll(() =>
+        wheel.evaluate(async element => {
+          const before = element.scrollLeft;
+          await new Promise(resolve => setTimeout(resolve, 80));
+          return element.scrollLeft === before;
+        }),
+      )
+      .toBe(true);
   }
 
   /** What is left in a category; a tap on it opens the keypad. */

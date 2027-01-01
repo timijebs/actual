@@ -24,7 +24,7 @@ import { useWords } from './words';
  * never appear in GuapWise.
  */
 const NOT_OURS =
-  /ynab|you need a budget|ready to assign|auto-?assign|underfunded|snooz|age of money|cost to be me|recent moves|every (dollar|euro|pound|cent)|roll with|embrace your|true expenses|\ba job\b/i;
+  /ynab|you need a budget|ready to assign|auto-?assign|underfunded|snooz|age of money|cost to be me|recent moves|money moves|every (dollar|euro|pound|cent)|roll with|embrace your|true expenses|\ba job\b/i;
 
 /** Bold words that stress something, and are not on a button. */
 const EMPHASIS = new Set([

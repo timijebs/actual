@@ -89,7 +89,7 @@ export function useWords(): WordInfo[] {
       guide: 'find-payments',
     },
     {
-      word: t('Money moves'),
+      word: t('Money trail'),
       meaning: t('The list of money you moved between categories.'),
       guide: 'moving-money',
     },
