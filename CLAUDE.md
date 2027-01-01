@@ -12,7 +12,7 @@ for something not covered here. Ignore the upstream skills in `.claude/skills/`
   slogans, help text, icons, artwork or distinctive labels. Use GuapWise's own
   words: Unassigned (not Ready to Assign), Quick fill (Auto-Assign), Fund
   targets / Needs money (Underfunded), Pause (Snooze), Budget (Plan),
-  Insights (Reflect), Buffer days (Age of money), Money moves (Recent moves),
+  Insights (Reflect), Buffer days (Age of money), Money trail (Recent moves, Money moves),
   What my month costs (Cost to be me), Set aside for later months. Never write
   "YNAB" in the UI or in marketing ("alternative to YNAB" is fine elsewhere).
   One exception, on Ibk's word: the fair comparison in `home-page/compare/`

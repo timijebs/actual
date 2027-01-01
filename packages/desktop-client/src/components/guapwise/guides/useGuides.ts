@@ -184,7 +184,7 @@ export function useGuideInfo(): Record<GuideId, GuideInfo> {
     'moving-money': {
       title: t('Move money between categories'),
       line: t('Click the Available amount. That is all.'),
-      words: t('move cover undo money moves transfer category'),
+      words: t('move cover undo money trail transfer category'),
     },
     'months-ahead': {
       title: t('Fill next month already'),

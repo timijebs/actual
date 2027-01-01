@@ -1892,7 +1892,7 @@ type PlanToolbarProps = {
 };
 
 /**
- * Undo, Redo, Money moves and the compact toggle. They sit in the strip
+ * Undo, Redo, Money trail and the compact toggle. They sit in the strip
  * above the side pane, level with the filters, so the table starts straight
  * with its column headings.
  */

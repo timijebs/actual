@@ -29,7 +29,7 @@ export type DemoFacts = {
   /** Integer cents. */
   unassigned: number;
   payments: number;
-  /** Lines in this month's list of money moves. */
+  /** Lines in this month's money trail. */
   moves: number;
 };
 
