@@ -26,6 +26,7 @@ import { Money } from './phone/ui';
 import { ChevronDownIcon, spentText } from './PlanTable';
 import { BoltIcon } from './SideCards';
 import { gw } from './tokens';
+import { HeroButton, TotalsTray, unassignedColours } from './UnassignedLook';
 import { useUnassigned } from './useUnassigned';
 
 type UnassignedCardProps = {
@@ -67,14 +68,17 @@ export function UnassignedCard({
       : isZero
         ? t('Everything is assigned')
         : t('Unassigned');
-  const quiet = isOver ? gw.white : gw.muted;
+  const colours = unassignedColours(toBudget);
   // What came in from last month, so the four add up:
   // carried over + assigned - spent = available.
   const totals = [
-    [t('Carried over'), format(available - assigned - spent, 'financial')],
-    [t('Assigned'), format(assigned, 'financial')],
-    [t('Spent'), spentText(format, spent)],
-    [t('Available'), format(available, 'financial')],
+    {
+      label: t('Carried over'),
+      amount: format(available - assigned - spent, 'financial'),
+    },
+    { label: t('Assigned'), amount: format(assigned, 'financial') },
+    { label: t('Spent'), amount: spentText(format, spent) },
+    { label: t('Available'), amount: format(available, 'financial') },
   ];
 
   return (
@@ -83,10 +87,8 @@ export function UnassignedCard({
       style={{
         flexShrink: 0,
         padding: 18,
-        borderRadius: 20,
-        background: isOver ? gw.overBg : gw.surface,
-        color: isOver ? gw.white : gw.text,
-        transition: 'background 200ms',
+        borderRadius: 22,
+        ...colours.card,
       }}
     >
       <div
@@ -104,34 +106,37 @@ export function UnassignedCard({
               alignItems: 'center',
               gap: 8,
               fontSize: 14,
-              fontWeight: 500,
-              color: quiet,
+              fontWeight: 600,
+              color: colours.words,
             }}
           >
             {label}
             <ForecastTag />
           </div>
           <Money
-            size={32}
+            size={34}
             weight={700}
-            colour={isOver ? gw.white : isZero ? gw.text : gw.green}
-            style={{ letterSpacing: '-0.02em', lineHeight: 1.25 }}
+            colour={colours.amount}
+            style={{
+              display: 'block',
+              marginTop: 9,
+              letterSpacing: '-0.025em',
+              lineHeight: 1.1,
+            }}
           >
             {format(toBudget, 'financial')}
           </Money>
         </div>
         {isEmpty ? (
-          <button
-            type="button"
+          <HeroButton
             onClick={() =>
               dispatch(
                 replaceModal({ modal: { name: 'add-account', options: {} } }),
               )
             }
-            className={heroButtonClass}
           >
             <Trans>Add account</Trans>
-          </button>
+          </HeroButton>
         ) : isZero ? (
           <span
             style={{
@@ -166,56 +171,18 @@ export function UnassignedCard({
         </div>
       )}
       {hasTotals && (
-        <dl
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '10px 20px',
-            margin: '14px 0 0',
-            paddingTop: 14,
-            borderTop: `1px solid ${isOver ? gw.overButton : gw.surfaceRaised}`,
-          }}
-        >
-          {totals.map(([name, amount]) => (
-            <div key={name}>
-              <dt style={{ fontSize: 13, color: quiet }}>{name}</dt>
-              <dd style={{ margin: '1px 0 0' }}>
-                <Money size={15} colour={isOver ? gw.white : gw.text}>
-                  {amount}
-                </Money>
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <TotalsTray totals={totals} columns={2} colours={colours} />
       )}
       {hasTotals && (
         <ExchangeRatesLine
           month={month}
-          colour={quiet}
-          line={isOver ? gw.overButton : gw.surfaceRaised}
+          colour={colours.words}
+          line={colours.line}
         />
       )}
     </section>
   );
 }
-
-const heroButtonClass = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  flexShrink: 0,
-  height: 44,
-  padding: '0 16px',
-  borderRadius: 14,
-  border: 0,
-  background: gw.gold,
-  color: gw.onGold,
-  font: 'inherit',
-  fontSize: 15,
-  fontWeight: 700,
-  cursor: 'pointer',
-  '&:hover': { background: gw.goldHover },
-});
 
 /** Opens the ways to assign: Quick fill, or an amount by hand. */
 function AssignButton({
@@ -236,9 +203,8 @@ function AssignButton({
 
   return (
     <>
-      <button
+      <HeroButton
         ref={triggerRef}
-        type="button"
         data-guide="assign-button"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
@@ -248,11 +214,10 @@ function AssignButton({
           setTab(isOver || hasNothingToFillFrom(preview) ? 'manual' : 'auto');
           setIsOpen(true);
         }}
-        className={heroButtonClass}
       >
         {isOver ? <Trans>Fix</Trans> : <Trans>Assign</Trans>}
         <ChevronDownIcon />
-      </button>
+      </HeroButton>
       <GwPopover
         triggerRef={triggerRef}
         isOpen={isOpen}

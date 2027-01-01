@@ -57,6 +57,9 @@ export const gw = {
   gold: '#DDB02E',
   onGold: '#2A1C00',
   goldHover: '#E8C04F',
+  /** A gold button that stands out: lit from above. */
+  goldLit: 'linear-gradient(180deg, #F0CB62, #D9A925)',
+  goldLitHover: 'linear-gradient(180deg, #F7D87C, #E6B93A)',
   /** The gold rule under the Budget's column headings, and its glow. */
   goldRule: 'rgba(221, 176, 46, 0.55)',
   goldGlow: 'rgba(221, 176, 46, 0.25)',
@@ -69,7 +72,12 @@ export const gw = {
   onGreen: '#0E1505',
   readyBg: '#346011',
   readyButton: '#508316',
+  /** The light in the corner of a green or red card, and its soft glow. */
+  readyLight: '#477D1B',
+  readyGlow: 'rgba(80, 131, 22, 0.28)',
   overBg: '#7A1E2B',
+  overLight: '#99303F',
+  overGlow: 'rgba(158, 43, 59, 0.28)',
   overButton: '#9E2B3B',
   red: '#FF6B7A',
   /** Behind a red amount: what is overspent. */
@@ -78,6 +86,13 @@ export const gw = {
   // YNAB's overspent red: white text sits on it.
   overspent: '#BF2E3B',
   white: '#FFFFFF',
+  /** A sunken part of a card, whatever the card's colour. */
+  sunken: 'rgba(0, 0, 0, 0.2)',
+  /** The light along the upper edge of something raised. */
+  edgeLight: 'rgba(255, 255, 255, 0.14)',
+  edgeLightStrong: 'rgba(255, 255, 255, 0.45)',
+  /** Right under something raised. */
+  liftShadow: 'rgba(0, 0, 0, 0.32)',
   shadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
   font: "'Inter Variable', system-ui, sans-serif",
 } as const;
