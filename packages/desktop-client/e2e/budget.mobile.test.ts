@@ -47,7 +47,7 @@ test.describe('Mobile Budget', () => {
     expect(await budgetPage.getSelectedMonth()).toBe('2017-01');
     await expect(budgetPage.monthButton).toHaveText('Jan');
     expect(await budgetPage.goToPreviousMonth()).toBe('2016-12');
-    await expect(budgetPage.monthButton).toHaveText('Dec 2016');
+    await expect(budgetPage.monthButton).toHaveText(/Dec\s*2016/);
     expect(await budgetPage.goToNextMonth()).toBe('2017-01');
     expect(await budgetPage.goToNextMonth()).toBe('2017-02');
   });

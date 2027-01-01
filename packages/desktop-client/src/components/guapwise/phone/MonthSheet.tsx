@@ -56,7 +56,7 @@ export function MonthSheet({
     return (
       <PhoneSheet
         name="guapwise-phone-month"
-        title={t('Money moves in {{month}}', { month: name })}
+        title={t('Money trail, {{month}}', { month: name })}
       >
         {() => (
           <>
@@ -193,7 +193,7 @@ export function MonthSheet({
             />
             <LinkRow
               icon="move"
-              title={t('Money moves')}
+              title={t('Money trail')}
               note={
                 moves.length === 0
                   ? t('None this month')

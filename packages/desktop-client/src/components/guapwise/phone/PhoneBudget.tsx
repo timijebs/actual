@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { AnimatedLoading } from '@actual-app/components/icons/AnimatedLoading';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type {
@@ -33,6 +31,11 @@ import { matchesFilter, splitEmoji } from '#components/guapwise/planUtils';
 import type { PlanFilter } from '#components/guapwise/planUtils';
 import { AddressBanner } from '#components/guapwise/sync/AddressBanner';
 import { gw, noticesClass } from '#components/guapwise/tokens';
+import {
+  HeroButton,
+  TotalsTray,
+  unassignedColours,
+} from '#components/guapwise/UnassignedLook';
 import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
@@ -40,7 +43,6 @@ import { MobilePageHeader, Page } from '#components/Page';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategories } from '#hooks/useCategories';
 import { useFormat } from '#hooks/useFormat';
-import { useLocale } from '#hooks/useLocale';
 import { useLocalPref } from '#hooks/useLocalPref';
 import { useNavigate } from '#hooks/useNavigate';
 import { SheetNameProvider } from '#hooks/useSheetName';
@@ -53,7 +55,7 @@ import { envelopeBudget, uncategorizedCount } from '#spreadsheet/bindings';
 
 import { EditCategories } from './EditCategories';
 import { PhoneIcon } from './icons';
-import { MonthStrip, ownSwipe, useMonthSwipe } from './MonthSwipe';
+import { MonthWheel } from './MonthWheel';
 import {
   CategoryRing,
   chipRow,
@@ -76,9 +78,6 @@ import { useCategoryMenus } from './useCategoryMenus';
  * what it gets.
  */
 export function PhoneBudget() {
-  const { t } = useTranslation();
-  const locale = useLocale();
-  const { width } = useResponsive();
   const dispatch = useDispatch();
   const spreadsheet = useSpreadsheet();
   const currentMonth = monthUtils.currentMonth();
@@ -92,12 +91,6 @@ export function PhoneBudget() {
   const wanted = bounds ? clampMonth(monthPref, bounds) : null;
   const start = bounds?.start ?? '';
   const end = bounds?.end ?? '';
-  const { titleRef, pageRef, titleSwipe, pageSwipe } = useMonthSwipe({
-    month,
-    start,
-    end,
-    onChange: setMonthPref,
-  });
 
   useEffect(() => {
     if (!wanted) return;
@@ -105,7 +98,7 @@ export function PhoneBudget() {
     void prewarmMonth('envelope', spreadsheet, wanted).then(() => {
       if (!isCurrent) return;
       setMonth(wanted);
-      // The months beside it, so that a swipe finds them ready
+      // The months beside it, so that the wheel finds them ready
       for (const step of [1, -1]) {
         const beside = monthUtils.addMonths(wanted, step);
         if (beside >= start && beside <= end) {
@@ -118,7 +111,7 @@ export function PhoneBudget() {
     };
   }, [spreadsheet, wanted, start, end]);
 
-  if (!month || !bounds || !categories) {
+  if (!month || !wanted || !bounds || !categories) {
     return (
       <div style={{ flex: 1, display: 'grid', placeItems: 'center' }}>
         <AnimatedLoading width={25} height={25} />
@@ -135,65 +128,29 @@ export function PhoneBudget() {
     );
   }
 
-  const isThisYear = month.slice(0, 4) === currentMonth.slice(0, 4);
-  const longName = monthUtils.format(month, 'MMMM', locale);
-  // The whole name where it fits beside its neighbours, Undo, Redo and Help
-  const isRoomy = longName.length * 14.5 + 26 <= width - 272;
-  const name = isThisYear
-    ? isRoomy
-      ? longName
-      : monthUtils.format(month, 'MMM', locale)
-    : monthUtils.format(month, 'MMM yyyy', locale);
-
   return (
     <Page
       padding={0}
       header={
         <MobilePageHeader
-          swipe={titleSwipe}
           title={
-            <MonthStrip
-              ref={titleRef}
+            <MonthWheel
               month={month}
+              wanted={wanted}
               start={start}
               end={end}
               onChange={setMonthPref}
-            >
-              <button
-                type="button"
-                data-month={month}
-                aria-label={t('{{month}}: choose a month and more', {
-                  month: monthUtils.format(month, 'MMMM yyyy', locale),
-                })}
-                onClick={() =>
-                  dispatch(
-                    pushModal({
-                      modal: {
-                        name: 'guapwise-phone-month',
-                        options: {
-                          month,
-                          onEditOrder: () => setIsEditing(true),
-                        },
-                      },
-                    }),
-                  )
-                }
-                className={pressable}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  flexShrink: 0,
-                  fontSize: 'min(25px, 6.2vw)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {name}
-                <span style={{ color: gw.muted }}>
-                  <PhoneIcon name="down" size={20} weight={2.4} />
-                </span>
-              </button>
-            </MonthStrip>
+              onOpen={() =>
+                dispatch(
+                  pushModal({
+                    modal: {
+                      name: 'guapwise-phone-month',
+                      options: { month, onEditOrder: () => setIsEditing(true) },
+                    },
+                  }),
+                )
+              }
+            />
           }
         />
       }
@@ -204,31 +161,27 @@ export function PhoneBudget() {
             await dispatch(sync());
           }}
         >
-          {/* Sideways belongs to the months */}
-          <div {...pageSwipe} style={{ touchAction: 'pan-y' }}>
-            <div
-              ref={pageRef}
-              data-testid="budget-table"
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 14,
-                minHeight: '100vh',
-                boxSizing: 'border-box',
-                padding: `4px ${PAGE_SIDE}px ${MOBILE_NAV_SPACE}`,
-                background: gw.page,
-                color: gw.text,
-                fontFamily: gw.font,
-              }}
-            >
-              <UnassignedCard month={month} />
-              <Notices />
-              <CategoryGroups
-                month={month}
-                groups={categories.grouped}
-                onEdit={() => setIsEditing(true)}
-              />
-            </div>
+          <div
+            data-testid="budget-table"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              minHeight: '100vh',
+              boxSizing: 'border-box',
+              padding: `4px ${PAGE_SIDE}px ${MOBILE_NAV_SPACE}`,
+              background: gw.page,
+              color: gw.text,
+              fontFamily: gw.font,
+            }}
+          >
+            <UnassignedCard month={month} />
+            <Notices />
+            <CategoryGroups
+              month={month}
+              groups={categories.grouped}
+              onEdit={() => setIsEditing(true)}
+            />
           </div>
         </PullToRefresh>
       </SheetNameProvider>
@@ -252,14 +205,7 @@ function UnassignedCard({ month }: { month: string }) {
   // as being done
   const { data: accounts } = useAccounts();
   const isEmpty = unassigned === 0 && accounts?.length === 0;
-  // The whole card says how things stand: red for too much given out, green
-  // for money to give, and plain once everything has its purpose.
-  const look = isOver
-    ? { background: gw.overBg, line: gw.overButton }
-    : unassigned > 0
-      ? { background: gw.readyBg, line: gw.readyButton }
-      : null;
-  const words = look ? gw.white : gw.muted;
+  const colours = unassignedColours(unassigned);
   const amount = format(unassigned, 'financial');
   const totals = [
     { label: t('Assigned'), amount: format(assigned, 'financial') },
@@ -273,9 +219,7 @@ function UnassignedCard({ month }: { month: string }) {
       style={{
         padding: 18,
         borderRadius: 24,
-        background: look?.background ?? gw.surface,
-        color: look ? gw.white : gw.text,
-        transition: 'background 250ms',
+        ...colours.card,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -303,8 +247,8 @@ function UnassignedCard({ month }: { month: string }) {
             style={{
               display: 'block',
               fontSize: 14,
-              fontWeight: 500,
-              color: words,
+              fontWeight: 600,
+              color: colours.words,
             }}
           >
             {isOver ? (
@@ -319,12 +263,14 @@ function UnassignedCard({ month }: { month: string }) {
           </span>{' '}
           <Money
             weight={700}
-            colour={look ? gw.white : gw.text}
+            colour={colours.amount}
             style={{
+              display: 'block',
+              marginTop: 8,
               // As big as fits beside the button, whatever the amount
               fontSize: `clamp(18px, calc((100vw - 215px) / ${amount.length * 0.56}), 36px)`,
-              letterSpacing: '-0.02em',
-              lineHeight: 1.2,
+              letterSpacing: '-0.025em',
+              lineHeight: 1.1,
             }}
           >
             {amount}
@@ -332,7 +278,7 @@ function UnassignedCard({ month }: { month: string }) {
         </button>
         {unassigned > 0 && (
           <HeroButton
-            onPress={() =>
+            onClick={() =>
               open({ name: 'guapwise-mobile-quick-fill', options: { month } })
             }
           >
@@ -342,7 +288,7 @@ function UnassignedCard({ month }: { month: string }) {
         )}
         {isOver && (
           <HeroButton
-            onPress={() =>
+            onClick={() =>
               open({
                 name: 'guapwise-phone-move',
                 options: { categoryId: null, month },
@@ -354,7 +300,7 @@ function UnassignedCard({ month }: { month: string }) {
         )}
         {isEmpty && (
           <HeroButton
-            onPress={() => open({ name: 'add-account', options: {} })}
+            onClick={() => open({ name: 'add-account', options: {} })}
           >
             <Trans>Add account</Trans>
           </HeroButton>
@@ -375,67 +321,14 @@ function UnassignedCard({ month }: { month: string }) {
           </span>
         )}
       </div>
-      <dl
-        style={{
-          display: 'flex',
-          gap: 8,
-          margin: '14px 0 0',
-          paddingTop: 12,
-          borderTop: `1px solid ${look?.line ?? gw.surfaceRaised}`,
-        }}
-      >
-        {totals.map(({ label, amount: total }) => (
-          <div key={label} style={{ flex: '1 1 auto', minWidth: 0 }}>
-            <dt style={{ fontSize: 13, color: words }}>{label}</dt>
-            <dd style={{ margin: '2px 0 0' }}>
-              {/* All three in one size, small enough for the longest */}
-              <Money
-                size={totals.some(each => each.amount.length > 10) ? 13.5 : 15}
-              >
-                {total}
-              </Money>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <TotalsTray totals={totals} columns={3} colours={colours} />
       <ExchangeRatesLine
         month={month}
         isPhone
-        colour={words}
-        line={look?.line ?? gw.surfaceRaised}
+        colour={colours.words}
+        line={colours.line}
       />
     </PhoneCard>
-  );
-}
-
-function HeroButton({
-  onPress,
-  children,
-}: {
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onPress}
-      className={pressable}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        flexShrink: 0,
-        height: 48,
-        padding: '0 16px 0 13px',
-        borderRadius: 16,
-        background: gw.gold,
-        color: gw.onGold,
-        fontSize: 15,
-        fontWeight: 700,
-      }}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -540,7 +433,6 @@ function CategoryGroups({
   return (
     <>
       <div
-        {...ownSwipe}
         className={chipRow}
         // Nothing to narrow down yet in a new budget
         style={{ display: filters.length === 0 ? 'none' : undefined }}
