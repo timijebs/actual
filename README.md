@@ -34,7 +34,7 @@ The server guide starts from nothing: [Set up your own GuapWise server](docs/gua
 
 ## Your own AI
 
-On your own server you can link the AI you already use and ask it about your budget, or hand it a photo of a receipt. It can only look until you allow changes, you can hide accounts from it, and every change it makes has its own undo. Details are in the [server guide](docs/guapwise/own-server-guide.md#part-6-link-your-own-ai-optional).
+On your own server you can link the AI you already use and ask it about your budget, or hand it a photo of a receipt. Let it, and it also sorts your payments, adds your bills and tidies your categories. It can only look until you allow changes, it asks before it removes or closes anything, you can hide accounts from it, and every change it makes has its own undo. Details are in the [server guide](docs/guapwise/own-server-guide.md#part-6-link-your-own-ai-optional).
 
 ## Work on it
 
