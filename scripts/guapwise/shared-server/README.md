@@ -24,6 +24,10 @@ somebody's own server.
    whose network still has the old record. Budgets saved in a browser stay,
    because the address stays the same.
 
+The home page guapwise.eu can live here too: copy its files to
+`/opt/guapwise/site`, then `sudo bash add-home-page.sh` (again after each
+`setup.sh`, which rewrites the Caddy settings).
+
 Invite people with `https://app.guapwise.eu/?invite=<code>`.
 
 Settings are in `/opt/guapwise/shared.env`. After a change:
