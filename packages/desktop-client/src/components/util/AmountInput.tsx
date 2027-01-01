@@ -17,6 +17,7 @@ import { View } from '@actual-app/components/view';
 import type { IntegerAmount } from '@actual-app/core/shared/util';
 import { css, cx } from '@emotion/css';
 
+import { formatIn, useEditFormat } from '#components/guapwise/useCurrency';
 import { useFormat } from '#hooks/useFormat';
 import { useMergedRefs } from '#hooks/useMergedRefs';
 
@@ -39,6 +40,8 @@ type AmountInputProps = {
   inputClassName?: string;
   focused?: boolean;
   disabled?: boolean;
+  /** GuapWise: for an account kept in another currency than the budget. */
+  currencyCode?: string;
 };
 
 export function AmountInput({
@@ -57,9 +60,18 @@ export function AmountInput({
   inputClassName,
   focused,
   disabled = false,
+  currencyCode,
 }: AmountInputProps) {
   const { t } = useTranslation();
   const format = useFormat();
+  const { forEdit } = useEditFormat(currencyCode);
+  const show = useCallback(
+    (amount: number) =>
+      currencyCode
+        ? formatIn(amount, currencyCode)
+        : format(amount, 'financial'),
+    [currencyCode, format],
+  );
   const [symbol, setSymbol] = useState<'+' | '-'>(() => {
     if (sign) return sign;
     return initialValue === 0 ? zeroSign : initialValue > 0 ? '+' : '-';
@@ -70,11 +82,9 @@ export function AmountInput({
   const getDisplayValue = useCallback(
     (value: number, isEditing: boolean) => {
       const absoluteValue = Math.abs(value || 0);
-      return isEditing
-        ? format.forEdit(absoluteValue)
-        : format(absoluteValue, 'financial');
+      return isEditing ? forEdit(absoluteValue) : show(absoluteValue);
     },
-    [format],
+    [forEdit, show],
   );
 
   const [value, setValue] = useState(getDisplayValue(initialValue, false));
@@ -152,7 +162,7 @@ export function AmountInput({
         setSymbol('-');
       }
     }
-    setValue(format(Math.abs(amount), 'financial'));
+    setValue(show(Math.abs(amount)));
   }
 
   function onInputAmountBlur(e) {
@@ -215,7 +225,7 @@ export function AmountInput({
         )}
         onFocus={e => {
           setIsFocused(true);
-          setValue(format.forEdit(Math.abs(initialValue ?? 0)));
+          setValue(forEdit(Math.abs(initialValue ?? 0)));
           setTimeout(() => innerRef.current?.select(), 0);
           onFocus?.(e);
         }}

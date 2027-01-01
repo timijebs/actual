@@ -19,6 +19,7 @@ export type SplitAmountInputProps = {
   keyboardHeader?: ReactNode;
   autoFocus?: boolean;
   disabled?: boolean;
+  currencyCode?: string;
 };
 
 export const SplitAmountInput = memo(function SplitAmountInput({
@@ -31,6 +32,7 @@ export const SplitAmountInput = memo(function SplitAmountInput({
   onFocus,
   value,
   keyboardHeader,
+  currencyCode,
 }: SplitAmountInputProps) {
   const mobileCalculatorEnabled = useFeatureFlag('mobileCalculator');
   const [focused, setFocused] = useState(autoFocus);
@@ -44,6 +46,7 @@ export const SplitAmountInput = memo(function SplitAmountInput({
   if (mobileCalculatorEnabled) {
     return (
       <CalculatorAmountInput
+        currencyCode={currencyCode}
         autoFocus={autoFocus}
         disabled={disabled}
         keyboardHeader={keyboardHeader}
@@ -65,6 +68,7 @@ export const SplitAmountInput = memo(function SplitAmountInput({
 
   return (
     <LegacyAmountInput
+      currencyCode={currencyCode}
       disabled={disabled}
       focused={focused}
       inputStyle={{

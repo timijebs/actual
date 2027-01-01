@@ -379,7 +379,7 @@ function LatestPayments({
         .select([
           'id',
           'date',
-          'amount',
+          { amount: { $budgetAmount: '$amount' } },
           { accountName: 'account.name' },
           { payeeName: 'payee.name' },
           { importedPayee: 'imported_payee' },

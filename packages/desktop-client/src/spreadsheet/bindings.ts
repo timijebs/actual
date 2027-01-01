@@ -115,7 +115,7 @@ export function categoryBalance(
         date: { $transform: '$month', $eq: month },
       })
       .options({ splits: 'inline' })
-      .calculate({ $sum: '$amount' }),
+      .calculate({ $sum: { $budgetAmount: '$amount' } }),
   } satisfies Binding<'category', 'balance'>;
 }
 
@@ -132,7 +132,7 @@ export function categoryBalanceCleared(
         cleared: true,
       })
       .options({ splits: 'inline' })
-      .calculate({ $sum: '$amount' }),
+      .calculate({ $sum: { $budgetAmount: '$amount' } }),
   } satisfies Binding<'category', 'balanceCleared'>;
 }
 
@@ -149,7 +149,7 @@ export function categoryBalanceUncleared(
         cleared: false,
       })
       .options({ splits: 'inline' })
-      .calculate({ $sum: '$amount' }),
+      .calculate({ $sum: { $budgetAmount: '$amount' } }),
   } satisfies Binding<'category', 'balanceUncleared'>;
 }
 

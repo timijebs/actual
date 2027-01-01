@@ -107,10 +107,10 @@ describe('SelectedBalance – normal transactions', () => {
         }),
       }),
     );
-    // 20.00 in euros, and 160,000.00 naira worth 100.00 euros.
+    // 20.00 in euros, and 160,000.00 naira that counted as 100.00 euros.
     mockSelectedSum(2000 + 16000000);
     vi.mocked(useQuery).mockReturnValue({
-      data: [{ account: 'naira', amount: 16000000 }],
+      data: [{ account: 'naira', amount: 16000000, counted: 10000 }],
       isLoading: false,
     });
 
@@ -169,5 +169,32 @@ describe('SelectedBalance – preview (scheduled) transactions', () => {
     );
 
     expect(screen.getByText('-100.00')).toBeInTheDocument();
+  });
+
+  test('counts a bill in another currency in the currency of the budget', () => {
+    const store = createTestAppStore();
+    store.dispatch(
+      mergeSyncedPrefs({
+        defaultCurrencyCode: 'EUR',
+        'guapwise-account-currency-naira': JSON.stringify({
+          code: 'NGN',
+          rate: 1600,
+        }),
+      }),
+    );
+    const selectedItems = new Set(['preview/schedule-abc/2026-03-24']);
+    vi.mocked(useSelectedItems).mockReturnValue(selectedItems);
+    vi.mocked(useCachedSchedules).mockReturnValue(
+      mockedSchedules([makeSchedule('schedule-abc', -16000000, 'naira')]),
+    );
+    vi.mocked(useQuery).mockReturnValue({ data: [], isLoading: false });
+
+    render(
+      <TestProviders store={store}>
+        <SelectedBalance selectedItems={selectedItems} />
+      </TestProviders>,
+    );
+
+    expect(screen.getByText(/-.*100\.00/)).toBeInTheDocument();
   });
 });

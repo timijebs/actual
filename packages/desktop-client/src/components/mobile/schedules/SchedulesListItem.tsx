@@ -12,9 +12,9 @@ import type { WithRequired } from '@actual-app/core/types/util';
 
 import { Money, RowText, RowTile } from '#components/guapwise/phone/ui';
 import { gw } from '#components/guapwise/tokens';
+import { useAccountFormat } from '#components/guapwise/useCurrency';
 import { ActionableGridListItem } from '#components/mobile/ActionableGridListItem';
 import { useAccount } from '#hooks/useAccount';
-import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
 import { usePayeesById } from '#hooks/usePayees';
 import { getStatusLabel } from '#util/schedule';
@@ -38,7 +38,7 @@ export function SchedulesListItem({
   ...props
 }: SchedulesListItemProps) {
   const { t } = useTranslation();
-  const format = useFormat();
+  const format = useAccountFormat(schedule._account);
   const locale = useLocale();
   const account = useAccount(schedule._account ?? '');
   const { data: payees } = usePayeesById();
@@ -50,7 +50,7 @@ export function SchedulesListItem({
       ? '~'
       : '') +
     (amount > 0 ? '+' : '') +
-    format(Math.abs(amount || 0), 'financial');
+    format(Math.abs(amount || 0));
 
   // Most schedules have no name of their own: who is paid says enough
   const title =

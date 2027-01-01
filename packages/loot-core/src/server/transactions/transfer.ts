@@ -5,7 +5,6 @@ import * as monthUtils from '#shared/months';
 
 import {
   accountCurrency,
-  isForeignAccount,
   transferAmountFor,
 } from './guapwise-transfer-currency';
 import { runRules } from './transaction-rules';
@@ -57,10 +56,18 @@ async function clearCategory(transaction, transferAcct) {
  * or split yet. The closest date wins. Only bank entries, as in YNAB: a
  * pretend or hand-made entry is never taken over.
  */
-async function findTransferCounterpart(transaction, transferredAccount) {
+async function findTransferCounterpart(
+  transaction,
+  transferredAccount,
+  otherAmount: number | null,
+) {
   if (!transaction.amount || !transaction.date || !transaction.id) {
     return null;
   }
+  const expected = otherAmount ?? -transaction.amount;
+  // Between two currencies the bank's own rate decides what arrived, so it
+  // only has to be close to what the daily rate says
+  const spread = otherAmount == null ? 0 : Math.abs(otherAmount) * 0.1;
   const from = db.toDateRepr(monthUtils.subDays(transaction.date, 7));
   const to = db.toDateRepr(monthUtils.addDays(transaction.date, 7));
   return db.first<{ id: string }>(
@@ -68,22 +75,24 @@ async function findTransferCounterpart(transaction, transferredAccount) {
      LEFT JOIN payee_mapping pm ON pm.id = t.description
      LEFT JOIN payees p ON p.id = pm.targetId
      WHERE t.acct = ? AND t.tombstone = 0 AND t.id != ?
-       AND t.amount = ? AND t.date BETWEEN ? AND ?
+       AND t.amount BETWEEN ? AND ? AND t.date BETWEEN ? AND ?
        AND t.transferred_id IS NULL AND t.financial_id IS NOT NULL
        AND COALESCE(t.isParent, 0) = 0 AND COALESCE(t.isChild, 0) = 0
        AND COALESCE(t.starting_balance_flag, 0) = 0
        AND p.transfer_acct IS NULL
      ORDER BY ABS(julianday(substr(t.date, 1, 4) || '-' || substr(t.date, 5, 2)
                   || '-' || substr(t.date, 7, 2)) - julianday(?)),
-              t.sort_order DESC
+              ABS(t.amount - ?), t.sort_order DESC
      LIMIT 1`,
     [
       transferredAccount,
       transaction.id,
-      -transaction.amount,
+      expected - spread,
+      expected + spread,
       from,
       to,
       transaction.date,
+      expected,
     ],
   );
 }
@@ -111,12 +120,11 @@ export async function addTransfer(transaction, transferredAccount) {
     -transaction.amount,
     transaction.date,
   );
-  // GuapWise: two currencies never mirror each other's amount, so there is
-  // no counterpart to look for.
-  const counterpart =
-    otherAmount == null
-      ? await findTransferCounterpart(transaction, transferredAccount)
-      : null;
+  const counterpart = await findTransferCounterpart(
+    transaction,
+    transferredAccount,
+    otherAmount,
+  );
   if (counterpart) {
     await db.updateTransaction({
       id: counterpart.id,
@@ -242,9 +250,9 @@ export async function onBankEntryRemoved(transaction) {
 
 /**
  * GuapWise: the other side's amount when the two accounts hold different
- * currencies. A change typed in the budget's currency (euros sent) moves
- * the other side to that day's rate; a change typed in the other currency
- * (naira received) is a correction of that side only, so the euros stay.
+ * currencies. A change to what left moves the other side to that day's rate;
+ * a change to what arrived is a correction of that side only, because the
+ * bank decides what arrives.
  * Other edits (a note, a date) leave both amounts alone, unless the transfer
  * now goes to an account in another currency than before. Undefined means
  * "leave it"; null means the accounts share a currency.
@@ -266,7 +274,7 @@ async function crossCurrencyAmount(transaction, transferredAccount, changed) {
     if (before?.code !== after?.code) return otherAmount;
   }
   const amountChanged = !changed || 'amount' in changed || 'account' in changed;
-  if (!amountChanged || (await isForeignAccount(transaction.account))) {
+  if (!amountChanged || transaction.amount > 0) {
     return undefined;
   }
   return otherAmount;

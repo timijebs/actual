@@ -16,6 +16,7 @@ import * as sqlite from '#platform/server/sqlite';
 import type { Database } from '#platform/server/sqlite';
 import { setBudget, setBuffer } from '#server/budget/actions';
 import * as budget from '#server/budget/base';
+import { inBudgetCurrency } from '#server/budget/guapwise-exchange';
 import * as db from '#server/db';
 import * as mappings from '#server/db/mappings';
 import { runMutator } from '#server/mutators';
@@ -660,7 +661,14 @@ export async function getForecastStatus(): Promise<ForecastStatus> {
     notes: state.notes,
     savedId: state.savedId,
     inflows,
-    inflowTotal: inflows.reduce((sum, inflow) => sum + inflow.amount, 0),
+    inflowTotal: inflows.reduce(
+      (sum, inflow) =>
+        sum +
+        (inflow.accountId == null
+          ? inflow.amount
+          : inBudgetCurrency(inflow.accountId, inflow.amount, inflow.date)),
+      0,
+    ),
     switchMs: lastSwitchMs,
   };
 }

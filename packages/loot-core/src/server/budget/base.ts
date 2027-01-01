@@ -10,6 +10,11 @@ import type { CategoryGroupEntity } from '#types/models';
 
 import * as budgetActions from './actions';
 import * as envelopeBudget from './envelope';
+import {
+  budgetAmountSql,
+  onBudgetChanges,
+  updateExchangeCells,
+} from './guapwise-exchange';
 import * as trackingBudget from './tracking';
 
 // How far ahead budget months are available. Planning past the minimum
@@ -113,7 +118,7 @@ function getSumAmountsByMonth(
   const rows = db.runQuery<{ month: number; category: string; amount: number }>(
     `SELECT t.category AS category,
             t.date / 100 AS month,
-            SUM(t.amount) AS amount
+            SUM(${budgetAmountSql('t.amount', 't.account', 't.date')}) AS amount
        FROM v_transactions_internal_alive t
        LEFT JOIN accounts a ON a.id = t.account
       WHERE t.date >= ${rangeStart} AND t.date <= ${rangeEnd}
@@ -176,7 +181,8 @@ export function createCategory(cat, sheetName, prevSheetName, start, end) {
     run: () => {
       // Making this sync is faster!
       const rows = db.runQuery<{ amount: number }>(
-        `SELECT SUM(amount) as amount FROM v_transactions_internal_alive t
+        `SELECT SUM(${budgetAmountSql('t.amount', 't.account', 't.date')}) as amount
+           FROM v_transactions_internal_alive t
            LEFT JOIN accounts a ON a.id = t.account
          WHERE t.date >= ${start} AND t.date <= ${end}
            AND category = '${cat.id}' AND a.offbudget = 0`,
@@ -343,6 +349,7 @@ export function triggerBudgetChanges(oldValues, newValues) {
         }
       });
     });
+    onBudgetChanges(oldValues, newValues);
   } finally {
     sheet.endTransaction();
   }
@@ -498,6 +505,10 @@ export async function createAllBudgets() {
       lastMonth = month;
     }
   }
+
+  // GuapWise: rates are counted on Mondays, which come with the app closed too
+  updateExchangeCells();
+  await sheet.waitOnSpreadsheet();
 
   return { start, end: lastMonth };
 }

@@ -72,6 +72,7 @@ import {
   amountToInteger,
   currencyToAmount,
   integerToCurrency,
+  integerToCurrencyWithDecimal,
   titleFirst,
 } from '@actual-app/core/shared/util';
 import type { IntegerAmount } from '@actual-app/core/shared/util';
@@ -2387,7 +2388,10 @@ const Transaction = memo(function Transaction({
               // reformat value so since we might have kept decimals
               value ? (
                 withBudgetValue(
-                  amountToCurrency(currencyToAmount(value) || 0),
+                  // Cents stay in sight, also when the budget hides its own
+                  isForeignRow
+                    ? value
+                    : amountToCurrency(currencyToAmount(value) || 0),
                   value,
                 )
               ) : isTemporaryId(transaction.id) && credit === '' ? (
@@ -2433,7 +2437,10 @@ const Transaction = memo(function Transaction({
               // reformat value so since we might have kept decimals
               value ? (
                 withBudgetValue(
-                  amountToCurrency(currencyToAmount(value) || 0),
+                  // Cents stay in sight, also when the budget hides its own
+                  isForeignRow
+                    ? value
+                    : amountToCurrency(currencyToAmount(value) || 0),
                   value,
                 )
               ) : isTemporaryId(transaction.id) && debit === '' ? (
@@ -2472,7 +2479,9 @@ const Transaction = memo(function Transaction({
             value={
               runningBalance == null || isChild || isTemporaryId(id)
                 ? ''
-                : integerToCurrency(runningBalance)
+                : isForeignRow
+                  ? integerToCurrencyWithDecimal(runningBalance)
+                  : integerToCurrency(runningBalance)
             }
             valueStyle={{
               color:

@@ -1,5 +1,10 @@
 import { addMonths, format } from 'date-fns';
 
+import {
+  budgetAmountSql,
+  holdsOtherCurrency,
+  inBudgetCurrency,
+} from '#server/budget/guapwise-exchange';
 import * as db from '#server/db';
 import * as monthUtils from '#shared/months';
 import type {
@@ -84,6 +89,25 @@ async function openOnBudgetAccounts(accountIds?: string[]) {
   );
 }
 
+/** Balances and amounts in the budget's currency, at today's rate. */
+function inOneCurrency(points: ForecastResult['dataPoints']) {
+  const day = today();
+  return points.map(point => {
+    if (!holdsOtherCurrency(point.accountId)) return point;
+    const convert = (amount: number) =>
+      inBudgetCurrency(point.accountId, amount, day);
+    return {
+      ...point,
+      balance: convert(point.balance),
+      recordedAmount: convert(point.recordedAmount ?? 0),
+      transactions: point.transactions.map(move => ({
+        ...move,
+        amount: convert(move.amount),
+      })),
+    };
+  });
+}
+
 const daysApart = (a: string, b: string) =>
   Math.abs(monthUtils.differenceInCalendarDays(a, b));
 
@@ -151,7 +175,7 @@ export async function getOutlook(
 
   // A scheduled inflow that was added as expected money is counted there:
   // leave that occurrence out here, and the balances that follow it.
-  const points = [...result.dataPoints].sort((a, b) =>
+  const points = inOneCurrency(result.dataPoints).sort((a, b) =>
     a.date.localeCompare(b.date),
   );
   const skipped = expectedElsewhere(points);
@@ -279,7 +303,7 @@ export async function getIncomeSuggestions(
       includeLate: true,
     });
     const seen = new Set<string>();
-    const points = [...result.dataPoints].sort((a, b) =>
+    const points = inOneCurrency(result.dataPoints).sort((a, b) =>
       a.date.localeCompare(b.date),
     );
     // Occurrences already added as expected money are not offered again
@@ -335,7 +359,7 @@ async function typicalIncome(): Promise<IncomeSuggestions['typical']> {
   }
 
   const rows = await db.all<{ amount: number; acct: string }>(
-    `SELECT t.amount, t.acct
+    `SELECT ${budgetAmountSql('t.amount', 't.acct', 't.date')} AS amount, t.acct
      FROM transactions t
      JOIN categories c ON c.id = t.category
      JOIN accounts a ON a.id = t.acct

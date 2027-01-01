@@ -33,6 +33,7 @@ import {
 import type { RepeatKey } from './scheduledPayment';
 import { EditorButton, Field, inputClass } from './TargetEditor';
 import { gw } from './tokens';
+import { useFx } from './useCurrency';
 
 type LoadedSchedule = ScheduleEntity & {
   _payee: string | null;
@@ -96,6 +97,7 @@ function ScheduledTransactionEditor({
   const [isPicking, setIsPicking] = useState(false);
 
   const [account, setAccount] = useState('');
+  const code = useFx().currencyOf(account)?.code;
   const [date, setDate] = useState('');
   const [repeat, setRepeat] = useState<RepeatKey>('never');
   const [payeeName, setPayeeName] = useState('');
@@ -358,7 +360,13 @@ function ScheduledTransactionEditor({
             />
           </Field>
           <div style={rowStyle}>
-            <Field label={t('Outflow')}>
+            <Field
+              label={
+                code
+                  ? t('Outflow in {{currency}}', { currency: code })
+                  : t('Outflow')
+              }
+            >
               <input
                 inputMode="decimal"
                 value={outflow}
@@ -370,7 +378,13 @@ function ScheduledTransactionEditor({
                 style={{ textAlign: 'right' }}
               />
             </Field>
-            <Field label={t('Inflow')}>
+            <Field
+              label={
+                code
+                  ? t('Inflow in {{currency}}', { currency: code })
+                  : t('Inflow')
+              }
+            >
               <input
                 inputMode="decimal"
                 value={inflow}

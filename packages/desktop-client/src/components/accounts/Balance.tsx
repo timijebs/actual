@@ -96,7 +96,9 @@ export function SelectedBalance({
   });
   // GuapWise: over several accounts, the ones in another currency count in
   // the budget's currency.
-  const adjustment = useFxQueryAdjustment(account ? null : selectedQuery);
+  const adjustment = useFxQueryAdjustment(account ? null : selectedQuery, {
+    atDayRates: true,
+  });
 
   let scheduleBalance = 0;
 
@@ -118,10 +120,15 @@ export function SelectedBalance({
         isExactBalance = false;
       }
 
-      if (!account || account.id === schedule._account) {
-        scheduleBalance += getScheduledAmount(schedule._amount);
+      const amount = getScheduledAmount(schedule._amount);
+      if (account?.id === schedule._account) {
+        scheduleBalance += amount;
       } else {
-        scheduleBalance -= getScheduledAmount(schedule._amount);
+        // GuapWise: a bill of an account in another currency
+        const inBudget = fx.toBase(schedule._account, amount);
+        scheduleBalance += account
+          ? -Math.round(inBudget * (fx.rateOn(account.id) ?? 0))
+          : inBudget;
       }
     }
   }
@@ -157,6 +164,7 @@ function FilteredBalance({
   const fx = useFx();
   const adjustment = useFxQueryAdjustment(
     account ? null : (filteredQuery ?? null),
+    { atDayRates: true },
   );
 
   return (

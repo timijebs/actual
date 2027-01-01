@@ -5,6 +5,7 @@
  * what was chosen before. Rules and the user's own choices always win.
  */
 import { aqlQuery } from '#server/aql';
+import { accountCurrencies } from '#server/budget/guapwise-exchange';
 import * as db from '#server/db';
 import { setNextDate, updateSchedule } from '#server/schedules/app';
 import { batchUpdateTransactions } from '#server/transactions';
@@ -285,6 +286,7 @@ export type BillPaymentChoice = {
   date: string;
   amount: number;
   account: string;
+  accountId: string;
   payee: string;
 };
 
@@ -325,6 +327,7 @@ export async function findBillPayments({
       date: entry.date,
       amount: entry.amount,
       account: accounts.get(entry.account) ?? '',
+      accountId: entry.account,
       payee:
         (entry.transferAccount && accounts.get(entry.transferAccount)) ||
         entry.payeeName ||
@@ -414,7 +417,7 @@ async function linkTransfers(
   const pairs = matchTransfers(
     halves.filter(({ id }) => added.has(id)),
     halves,
-    { accountNames, past: entries },
+    { accountNames, currencies: accountCurrencies(), past: entries },
   );
 
   let count = 0;

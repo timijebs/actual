@@ -119,11 +119,14 @@ export function createSummary(groups, categories, prevSheetName, sheetName) {
     run: amount => amount,
   });
 
+  // GuapWise: what exchange rates did to money in other currencies
+  sheet.get().createStatic(sheetName, 'exchange-rates', 0);
+
   sheet.get().createDynamic(sheetName, 'available-funds', {
     initialValue: 0,
-    dependencies: ['total-income', 'from-last-month'],
-    run: (income, fromLastMonth) =>
-      safeNumber(number(income) + number(fromLastMonth)),
+    dependencies: ['total-income', 'from-last-month', 'exchange-rates'],
+    run: (income, fromLastMonth, exchange) =>
+      safeNumber(number(income) + number(fromLastMonth) + number(exchange)),
   });
 
   sheet.get().createDynamic(sheetName, 'last-month-overspent', {

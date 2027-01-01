@@ -4,6 +4,7 @@ import type { Database, SqlJsStatic, Statement } from '@jlongster/sql.js';
 
 import { logger } from '#platform/server/log';
 
+import { budgetAmount } from './guapwiseBudgetAmount';
 import { normalise } from './normalise';
 import { regexp } from './regexp';
 import { BudgetInUseError, StorageUnavailableError } from './storage/errors';
@@ -234,6 +235,7 @@ export async function openDatabase(pathOrBuffer?: string | Uint8Array) {
   db.create_function('UNICODE_LIKE', unicodeLike);
   db.create_function('REGEXP', regexp);
   db.create_function('NORMALISE', normalise);
+  db.create_function('GW_BUDGET_AMOUNT', budgetAmount);
   return db;
 }
 

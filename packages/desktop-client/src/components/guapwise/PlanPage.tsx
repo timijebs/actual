@@ -21,6 +21,7 @@ import { BackupBanner } from './BackupBanner';
 import { BankLinkBanner } from './BankLinkBanner';
 import { CarryOverCard } from './CarryOverCard';
 import { CategoryPane } from './CategoryPane';
+import { ExchangeBanner } from './ExchangeRates';
 import { FilterChips } from './FilterChips';
 import { DemoCard } from './guides/DemoTour';
 import { FirstMonthCard } from './guides/FirstMonthCard';
@@ -275,6 +276,7 @@ function EnvelopePlan() {
 
           <div className={noticesClass}>
             <DemoCard />
+            <ExchangeBanner />
             <AddressBanner />
             <BankLinkBanner />
             <ImportCheckCard />

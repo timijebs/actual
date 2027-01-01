@@ -7,6 +7,7 @@
 // `guapwise-refund-<purchaseId>`.
 import { v4 as uuidv4 } from 'uuid';
 
+import { holdsOtherCurrency } from '#server/budget/guapwise-exchange';
 import * as db from '#server/db';
 import { batchUpdateTransactions } from '#server/transactions';
 import {
@@ -302,12 +303,19 @@ async function optionsFor(
   inflow: Row,
   records: Map<string, RefundRecord>,
 ): Promise<RefundOption[]> {
+  if (holdsOtherCurrency(inflow.account)) {
+    return [];
+  }
   const taken = linkedIds(records);
   const options: RefundOption[] = [];
   const purchases = await rowsById([...records.keys()]);
   for (const [id, record] of records) {
     const purchase = purchases.get(id) ?? null;
-    if (!isPurchase(purchase) || purchase.date > inflow.date) {
+    if (
+      !isPurchase(purchase) ||
+      purchase.date > inflow.date ||
+      holdsOtherCurrency(purchase.account)
+    ) {
       continue;
     }
     const status = await statusFor(purchase, record, taken);
@@ -338,6 +346,7 @@ async function optionsFor(
     const isBigger = row.amount !== -inflow.amount;
     if (
       records.has(row.id) ||
+      holdsOtherCurrency(row.account) ||
       (isBigger &&
         !namesMatch(
           [row.payee_name, row.imported_payee],
@@ -426,6 +435,18 @@ async function refundedSoFar(record: RefundRecord) {
   );
 }
 
+/**
+ * Refunds are followed in the budget's currency only: amounts in another one
+ * would be compared and added up as if they were the same money.
+ */
+function checkCurrency(...rows: Row[]) {
+  if (rows.some(row => holdsOtherCurrency(row.account))) {
+    throw new Error(
+      'Refunds only work in accounts that use the currency of the budget',
+    );
+  }
+}
+
 /** Marks a purchase as "refund due", for all of it or part of it. */
 export async function expectRefund({
   transactionId,
@@ -439,6 +460,7 @@ export async function expectRefund({
   if (!isPurchase(purchase)) {
     throw new Error('Pick a purchase (money going out)');
   }
+  checkCurrency(purchase);
   const records = await loadRecords();
   const existing = records.get(purchase.id);
   const refunded = existing ? await refundedSoFar(existing) : 0;
@@ -483,6 +505,7 @@ export async function splitOffOwed({
   if (purchase.offbudget) {
     throw new Error('Only purchases from a budget account can be split');
   }
+  checkCurrency(purchase);
   const total = -purchase.amount;
   if (!Number.isInteger(owed) || owed <= 0 || owed > total) {
     throw new Error(
@@ -553,6 +576,7 @@ export async function linkRefund({
   if (!isInflow(refund)) {
     throw new Error('Pick money coming back');
   }
+  checkCurrency(purchase, refund);
   const records = await loadRecords();
   if (linkedIds(records).has(refund.id)) {
     throw new Error('This is already linked to a purchase');

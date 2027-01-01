@@ -50,6 +50,7 @@ import { LoanPanel } from '#components/guapwise/LoanPanel';
 import { PayInNPopover } from '#components/guapwise/PayInN';
 import { UndoRedoButtons } from '#components/guapwise/PlanTable';
 import { gw } from '#components/guapwise/tokens';
+import { useFx } from '#components/guapwise/useCurrency';
 import { ViewOptions } from '#components/guapwise/ViewOptions';
 import type { ViewRange, ViewSettings } from '#components/guapwise/ViewOptions';
 import { NotesButton } from '#components/NotesButton';
@@ -949,7 +950,8 @@ function PayInNButton({ account }: { account: AccountEntity }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [type] = useSyncedPref(`guapwise-account-type-${account.id}`);
-  if (type === 'pay-later') {
+  const isForeign = useFx().currencyOf(account.id) != null;
+  if (type === 'pay-later' || isForeign) {
     return null;
   }
   return (

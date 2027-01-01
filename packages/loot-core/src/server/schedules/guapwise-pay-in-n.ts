@@ -16,6 +16,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { createPayee } from '#server/accounts/payees';
 import { aqlQuery } from '#server/aql';
+import { holdsOtherCurrency } from '#server/budget/guapwise-exchange';
 import * as db from '#server/db';
 import { runMutator } from '#server/mutators';
 import { batchUpdateTransactions } from '#server/transactions';
@@ -477,6 +478,11 @@ export async function createPayInNPlan(
     (await createPayLaterAccount());
   if (payLaterAccount === bankAccount) {
     throw new Error('Pay from a bank account, not from "Pay later"');
+  }
+  if ([bankAccount, payLaterAccount].some(holdsOtherCurrency)) {
+    throw new Error(
+      'Pay in N only works in accounts that use the currency of the budget',
+    );
   }
   await savePref(`${ACCOUNT_TYPE_PREF}${payLaterAccount}`, PAY_LATER_TYPE);
   const toPayLater = await transferPayeeFor(payLaterAccount);

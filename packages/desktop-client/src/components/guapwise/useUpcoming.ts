@@ -15,6 +15,7 @@ import type { ScheduleEntity } from '@actual-app/core/types/models';
 import { useSchedules } from '#hooks/useSchedules';
 import { getShownScheduleName } from '#util/schedule-names';
 
+import { useFx } from './useCurrency';
 import { usePayInNMonth } from './usePayInNMonth';
 
 /** One scheduled transaction still to come in a month. */
@@ -48,6 +49,7 @@ export function useUpcoming(month: string) {
   );
   const { schedules, statuses, isLoading } = useSchedules({ query });
   const payInN = usePayInNMonth(month);
+  const fx = useFx();
   const [byCategory, setByCategory] = useState<Map<string, Upcoming[]>>(
     () => new Map(),
   );
@@ -133,7 +135,18 @@ export function useUpcoming(month: string) {
     };
   }, [occurrences, payInN.byCategory]);
 
-  return byCategory;
+  // Bills from an account in another currency count in the budget's
+  if (fx.foreign.size === 0) return byCategory;
+  return new Map(
+    [...byCategory].map(([category, list]) => [
+      category,
+      list.map(item =>
+        item.account
+          ? { ...item, amount: fx.toBase(item.account, item.amount) }
+          : item,
+      ),
+    ]),
+  );
 }
 
 /** Each schedule's dates from today (or the month's start) to its end. */

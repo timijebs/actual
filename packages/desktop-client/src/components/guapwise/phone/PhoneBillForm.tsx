@@ -16,6 +16,7 @@ import {
 } from '#components/guapwise/scheduledPayment';
 import type { RepeatKey } from '#components/guapwise/scheduledPayment';
 import { gw } from '#components/guapwise/tokens';
+import { useEditFormat, useFx } from '#components/guapwise/useCurrency';
 import { CustomUpcomingLength } from '#components/schedules/CustomUpcomingLength';
 import type {
   ScheduleEditFormDispatch,
@@ -89,6 +90,7 @@ export function PhoneBillForm({
   );
   const amountOp = (fields.amountOp ?? 'isapprox') as AmountOp;
   const range = normalizeAmountRange(fields.amount);
+  const currencyCode = useFx().currencyOf(fields.account)?.code;
   const signed = (amount: number, isIn = isIncome) =>
     isIn ? Math.abs(amount) : -Math.abs(amount);
 
@@ -170,6 +172,7 @@ export function PhoneBillForm({
           label={amountOp === 'isbetween' ? t('Lowest amount') : t('Amount')}
           amount={range.num1}
           isHalf={amountOp === 'isbetween'}
+          currencyCode={currencyCode}
           onChange={amount => setAmount(amount, range.num2)}
         />
         {amountOp === 'isbetween' && (
@@ -179,10 +182,12 @@ export function PhoneBillForm({
               label={t('Highest amount')}
               amount={range.num2}
               isHalf
+              currencyCode={currencyCode}
               onChange={amount => setAmount(range.num1, amount)}
             />
           </>
         )}
+        {currencyCode && <span>{currencyCode}</span>}
       </div>
 
       <div style={{ display: 'flex' }}>
@@ -348,17 +353,20 @@ function BigAmount({
   label,
   amount,
   isHalf,
+  currencyCode,
   onChange,
 }: {
   label: string;
   /** In cents; the sign is chosen above it. */
   amount: number;
   isHalf: boolean;
+  currencyCode?: string;
   onChange: (amount: number) => void;
 }) {
   const format = useFormat();
+  const { forEdit } = useEditFormat(currencyCode);
   const shown = (value: number) =>
-    value === 0 ? '' : format.forEdit(Math.abs(value));
+    value === 0 ? '' : forEdit(Math.abs(value));
   const [text, setText] = useState(() => shown(amount));
   return (
     <input
@@ -367,7 +375,7 @@ function BigAmount({
       autoComplete="off"
       aria-label={label}
       value={text}
-      placeholder={format.forEdit(0)}
+      placeholder={forEdit(0)}
       onFocus={event => event.target.select()}
       onChange={event => {
         setText(event.target.value);

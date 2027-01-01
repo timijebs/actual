@@ -277,7 +277,7 @@ export const AI_TOOLS: AiTool[] = [
     name: 'list_accounts',
     title: 'Accounts and loans',
     description:
-      'Every open account with its type and balance, loan terms, holdings of investment accounts, notes, and whether a bank syncs it. An account can hold another currency than the budget; its amounts are then in that currency.',
+      'Every open account with its type and balance, loan terms, holdings of investment accounts, notes, and whether a bank syncs it. An account can hold another currency than the budget; its amounts are then in that currency, with in_budget_currency beside them.',
     isChange: false,
     inputSchema: object({
       closed: { type: 'boolean', description: 'Also list closed accounts.' },
@@ -876,7 +876,7 @@ export const AI_TOOLS: AiTool[] = [
         balance: {
           type: 'number',
           description:
-            'What is in it today, or what is owed. 0 if left out. In the budget, this becomes money to assign.',
+            'What is in it today, or what is owed, in the currency of the budget. 0 if left out. In the budget, this becomes money to assign. The user picks another currency for an account in GuapWise.',
         },
         loan: LOAN,
       },

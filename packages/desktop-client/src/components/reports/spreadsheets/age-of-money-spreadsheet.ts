@@ -527,7 +527,12 @@ export function createAgeOfMoneySpreadsheet({
           ...transferFilter,
           amount: { $gt: 0 },
         })
-        .select(['id', 'date', 'amount']);
+        .select([
+          'id',
+          'date',
+          // GuapWise: accounts in another currency count in the budget's
+          { amount: { $budgetAmount: '$amount' } },
+        ]);
     }
 
     // Query for ALL expense transactions up to the end date
@@ -546,7 +551,12 @@ export function createAgeOfMoneySpreadsheet({
           ...transferFilter,
           amount: { $lt: 0 },
         })
-        .select(['id', 'date', 'amount']);
+        .select([
+          'id',
+          'date',
+          // GuapWise: accounts in another currency count in the budget's
+          { amount: { $budgetAmount: '$amount' } },
+        ]);
     }
 
     return runAll([makeIncomeQuery(), makeExpenseQuery()], data => {

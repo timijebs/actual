@@ -89,7 +89,7 @@ export function useCategoryRows(filters: ReflectFilters) {
         .select([
           { month: { $month: '$date' } },
           'category',
-          { amount: { $sum: '$amount' } },
+          { amount: { $sum: { $budgetAmount: '$amount' } } },
         ]);
       const { data } = await aqlQuery(query);
       return data as MonthCategoryRow[];
@@ -206,10 +206,10 @@ export function useLargestOutflows(filters: ReflectFilters) {
     queryFn: async () => {
       const query = q('transactions')
         .filter({ $and: [...rangeFilters(filters), { amount: { $lt: 0 } }] })
-        .orderBy({ amount: 'asc' })
+        .orderBy({ $budgetAmount: '$amount' })
         .limit(25)
         .select([
-          'amount',
+          { amount: { $budgetAmount: '$amount' } },
           'category',
           { payeeName: 'payee.name' },
           { importedPayee: 'imported_payee' },
@@ -257,7 +257,7 @@ export function useIncomePayeeRows(
         .select([
           { month: { $month: '$date' } },
           'payee',
-          { amount: { $sum: '$amount' } },
+          { amount: { $sum: { $budgetAmount: '$amount' } } },
         ]);
       const { data } = await aqlQuery(query);
       return data as MonthPayeeRow[];
@@ -291,7 +291,7 @@ export function useCategoryFlowRows(filters: ReflectFilters) {
           .select([
             { month: { $month: '$date' } },
             'category',
-            { amount: { $sum: '$amount' } },
+            { amount: { $sum: { $budgetAmount: '$amount' } } },
           ]);
         const { data } = await aqlQuery(query);
         return data as MonthCategoryRow[];
@@ -327,7 +327,7 @@ export function useCategoryMonths(
         .groupBy([{ $month: '$date' }])
         .select([
           { month: { $month: '$date' } },
-          { amount: { $sum: '$amount' } },
+          { amount: { $sum: { $budgetAmount: '$amount' } } },
         ]);
       const { data } = await aqlQuery(query);
       return data as Array<{ month: string; amount: number }>;

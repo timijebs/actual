@@ -9,7 +9,9 @@ import { useAccount } from '#hooks/useAccount';
 import { useAccounts } from '#hooks/useAccounts';
 import { useNotes } from '#hooks/useNotes';
 import { useSyncedPref } from '#hooks/useSyncedPref';
+import { pushModal } from '#modals/modalsSlice';
 import type { Modal as ModalType } from '#modals/modalsSlice';
+import { useDispatch } from '#redux';
 
 type AccountMenuModalProps = Extract<
   ModalType,
@@ -27,6 +29,7 @@ export function AccountMenuModal({
   onImport,
 }: AccountMenuModalProps) {
   const { t } = useTranslation();
+  const dispatch = useDispatch();
   const account = useAccount(accountId);
   const { data: accounts = [] } = useAccounts();
   const notes = useNotes(`account-${accountId}`);
@@ -80,6 +83,22 @@ export function AccountMenuModal({
                 label={t('Import a bank file')}
                 guide="phone-import"
                 onPress={() => onImport()}
+              />
+            )}
+            {!account.closed && (
+              <MobileSheetRow
+                label={t('Currency')}
+                guide="phone-currency"
+                onPress={() =>
+                  dispatch(
+                    pushModal({
+                      modal: {
+                        name: 'guapwise-phone-currency',
+                        options: { accountId: account.id },
+                      },
+                    }),
+                  )
+                }
               />
             )}
             <MobileSheetRow

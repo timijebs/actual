@@ -13,6 +13,8 @@ import { Input } from '@actual-app/components/input';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
+import { send } from '@actual-app/core/platform/client/connection';
+import { serializeAccountCurrency } from '@actual-app/core/shared/guapwise-currency';
 import {
   amountToInteger,
   integerToAmount,
@@ -28,6 +30,10 @@ import {
   ModalTitle,
 } from '#components/common/Modal';
 import {
+  CurrencyOptions,
+  LatestRate,
+} from '#components/guapwise/AccountCurrency';
+import {
   ACCOUNT_FAMILIES,
   ACCOUNT_TYPES,
   familyOf,
@@ -42,6 +48,11 @@ import {
   LoanSetupFields,
   useFinishLoanSetup,
 } from '#components/guapwise/LoanSetup';
+import {
+  ensureRates,
+  useBaseCurrencyCode,
+  useSavePref,
+} from '#components/guapwise/useCurrency';
 import { CalculatorAmountInput } from '#components/mobile/transactions/CalculatorAmountInput';
 import { CALCULATOR_KEYBOARD_HEIGHT } from '#components/mobile/transactions/CalculatorKeyboard';
 import { validateAccountName } from '#components/util/accountValidation';
@@ -51,7 +62,20 @@ import { useNavigate } from '#hooks/useNavigate';
 import { useOwnServerStatus } from '#hooks/useOwnServerStatus';
 import { closeModal } from '#modals/modalsSlice';
 import { saveSyncedPrefs } from '#prefs/prefsSlice';
-import { useDispatch } from '#redux';
+import { useDispatch, useStore } from '#redux';
+
+const selectStyle = {
+  flex: 1,
+  minWidth: 0,
+  height: 32,
+  padding: '0 8px',
+  borderRadius: 10,
+  border: `1px solid ${theme.formInputBorder}`,
+  background: theme.formInputBackground,
+  color: theme.formInputText,
+  font: 'inherit',
+  colorScheme: 'dark',
+} as const;
 
 export function CreateLocalAccountModal() {
   const { t } = useTranslation();
@@ -70,6 +94,14 @@ export function CreateLocalAccountModal() {
     familyOf(accountType) === 'loan' && accountType !== 'pay-later';
   const [loanDraft, setLoanDraft] = useState(emptyLoanDraft);
   const finishLoanSetup = useFinishLoanSetup();
+  // GuapWise: money in another currency than the budget's.
+  const baseCode = useBaseCurrencyCode();
+  const [pickedCurrency, setPickedCurrency] = useState<string | null>(null);
+  const currencyCode = pickedCurrency ?? baseCode;
+  const isForeign = currencyCode !== baseCode;
+  const [hasRateError, setHasRateError] = useState(false);
+  const store = useStore();
+  const savePref = useSavePref();
   const [balance, setBalance] = useState('0');
   const { isNarrowWidth } = useResponsive();
   const isCalculatorEnabled =
@@ -102,6 +134,22 @@ export function CreateLocalAccountModal() {
 
     if (!nameError && !balanceError) {
       const typed = toRelaxedNumber(balance);
+      if (isForeign) {
+        // The budget can only count this money once it knows a rate
+        const rates = await ensureRates({
+          prefs: store.getState().prefs.synced as Record<
+            string,
+            string | undefined
+          >,
+          base: baseCode,
+          code: currencyCode,
+          accountIds: [],
+          save: savePref,
+          force: true,
+        });
+        setHasRateError(!rates);
+        if (!rates) return;
+      }
       createAccount.mutate(
         {
           name,
@@ -116,6 +164,17 @@ export function CreateLocalAccountModal() {
                 prefs: { [`guapwise-account-type-${id}`]: accountType },
               }),
             );
+            if (isForeign) {
+              await send('guapwise/account-currency-set', {
+                accountId: id,
+                value: serializeAccountCurrency({
+                  code: currencyCode,
+                  rate: null,
+                  base: baseCode,
+                }),
+                convert: false,
+              });
+            }
             if (isLoan) {
               await finishLoanSetup(id, name, loanDraft);
             }
@@ -198,18 +257,7 @@ export function CreateLocalAccountModal() {
                     const value = event.target.value;
                     if (isAccountType(value)) setAccountType(value);
                   }}
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    height: 32,
-                    padding: '0 8px',
-                    borderRadius: 10,
-                    border: `1px solid ${theme.formInputBorder}`,
-                    background: theme.formInputBackground,
-                    color: theme.formInputText,
-                    font: 'inherit',
-                    colorScheme: 'dark',
-                  }}
+                  style={selectStyle}
                 >
                   {ACCOUNT_FAMILIES.map(family => (
                     <optgroup key={family} label={typeLabels.families[family]}>
@@ -244,6 +292,48 @@ export function CreateLocalAccountModal() {
                 )}
               </Text>
 
+              {baseCode !== '' && (
+                <>
+                  <InlineField label={t('Currency')} width="100%">
+                    <select
+                      name="currency"
+                      aria-label={t('Currency of this account')}
+                      value={currencyCode}
+                      onChange={event => {
+                        setPickedCurrency(event.target.value);
+                        setHasRateError(false);
+                      }}
+                      style={selectStyle}
+                    >
+                      <CurrencyOptions base={baseCode} />
+                    </select>
+                  </InlineField>
+                  {isForeign && !hasRateError && (
+                    <Text
+                      style={{
+                        display: 'block',
+                        textAlign: 'right',
+                        fontSize: '0.8em',
+                        color: theme.pageTextLight,
+                        margin: '3px 0 10px',
+                      }}
+                    >
+                      <LatestRate code={currencyCode} />
+                    </Text>
+                  )}
+                  {hasRateError && (
+                    <FormError
+                      style={{ marginLeft: 75, color: theme.warningText }}
+                    >
+                      <Trans>
+                        GuapWise couldn't get rates for this currency right now.
+                        Try again in a moment.
+                      </Trans>
+                    </FormError>
+                  )}
+                </>
+              )}
+
               {isLoan && (
                 <LoanSetupFields draft={loanDraft} onChange={setLoanDraft} />
               )}
@@ -255,6 +345,7 @@ export function CreateLocalAccountModal() {
                 {isCalculatorEnabled ? (
                   <CalculatorAmountInput
                     variant="signed"
+                    currencyCode={isForeign ? currencyCode : undefined}
                     value={toRelaxedNumber(balance)}
                     // Whole cents with two decimals read the same in every
                     // number format

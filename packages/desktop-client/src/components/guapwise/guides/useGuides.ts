@@ -243,7 +243,7 @@ export function useGuideInfo(): Record<GuideId, GuideInfo> {
     },
     currencies: {
       title: t('Accounts in other currencies'),
-      line: t('Naira, dollars or pounds beside your own money.'),
+      line: t('Naira, euros and dollars in one budget.'),
       words: t('foreign exchange rate abroad dollar naira pound'),
     },
     investments: {

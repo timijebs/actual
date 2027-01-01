@@ -195,12 +195,14 @@ export function TextRow({
   label,
   value,
   placeholder,
+  inputMode,
   onChange,
 }: {
   icon: PhoneIconName;
   label: string;
   value: string;
   placeholder?: string;
+  inputMode?: 'text' | 'decimal';
   onChange: (value: string) => void;
 }) {
   return (
@@ -208,6 +210,7 @@ export function TextRow({
       <Start icon={icon} label={label} />
       <input
         type="text"
+        inputMode={inputMode}
         autoComplete="off"
         value={value}
         placeholder={placeholder}

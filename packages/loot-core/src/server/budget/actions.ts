@@ -10,6 +10,7 @@ import { integerToCurrencyWithDecimal, safeNumber } from '#shared/util';
 import type { IntegerAmount } from '#shared/util';
 import type { CategoryEntity } from '#types/models';
 
+import { budgetAmountSql } from './guapwise-exchange';
 import {
   getWeeklyAverageWindow,
   trimWeeklyAverageWindow,
@@ -525,7 +526,7 @@ export async function getCategoryWeeklyAverage({
   // Same filters as the `sum-amount` cells so weekly and monthly averages
   // agree on which transactions count.
   const total = await db.first<{ amount: number | null }>(
-    `SELECT SUM(t.amount) AS amount
+    `SELECT SUM(${budgetAmountSql('t.amount', 't.account', 't.date')}) AS amount
        FROM v_transactions_internal_alive t
        LEFT JOIN accounts a ON a.id = t.account
       WHERE t.category = ?

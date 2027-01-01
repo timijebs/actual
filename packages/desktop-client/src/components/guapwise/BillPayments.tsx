@@ -14,6 +14,7 @@ import { errorText } from './errorText';
 import { GwPopover } from './GwPopover';
 import { inputClass } from './TargetEditor';
 import { gw } from './tokens';
+import { formatIn, useFx } from './useCurrency';
 
 type Found = Awaited<ReturnType<typeof findPayments>>;
 
@@ -61,6 +62,7 @@ export function BillPayments({
 }) {
   const { t } = useTranslation();
   const format = useFormat();
+  const fx = useFx();
   const locale = useLocale();
   const [found, setFound] = useState<Found | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +111,12 @@ export function BillPayments({
     );
   }
 
+  const amountOf = (payment: { amount: number; accountId: string }) => {
+    const code = fx.currencyOf(payment.accountId)?.code;
+    return code
+      ? formatIn(payment.amount, code)
+      : format(payment.amount, 'financial');
+  };
   const day = (date: string) => monthUtils.format(date, 'd MMM', locale);
   const words = search.trim().toLowerCase();
   const fits = found.payments.filter(payment =>
@@ -116,7 +124,7 @@ export function BillPayments({
       payment.payee,
       payment.account,
       day(payment.date),
-      format(Math.abs(payment.amount), 'financial'),
+      amountOf({ ...payment, amount: Math.abs(payment.amount) }),
     ].some(text => text.toLowerCase().includes(words)),
   );
 
@@ -169,7 +177,7 @@ export function BillPayments({
             <span
               style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
             >
-              {format(payment.amount, 'financial')}
+              {amountOf(payment)}
             </span>
           </PrivacyFilter>
         </button>

@@ -8,9 +8,8 @@ import {
 } from '@actual-app/core/shared/util';
 
 import { gw } from '#components/guapwise/tokens';
-import { formatIn } from '#components/guapwise/useCurrency';
+import { formatIn, useEditFormat } from '#components/guapwise/useCurrency';
 import { useFormat } from '#hooks/useFormat';
-import { useSyncedPref } from '#hooks/useSyncedPref';
 
 import { PhoneIcon } from './icons';
 import { pressKey, sumValue } from './keypadSum';
@@ -31,6 +30,8 @@ type KeypadProps = {
   onChange: (sum: KeypadSum) => void;
   /** Enter on a real keyboard. */
   onEnter: () => void;
+  /** For an account kept in another currency than the budget. */
+  currencyCode?: string;
   /** What sits beside the 0: the button that saves. */
   children: ReactNode;
 };
@@ -39,9 +40,15 @@ type KeypadProps = {
  * GuapWise's own keypad: big keys that never cover the screen, with + and −
  * to change an amount instead of typing it again.
  */
-export function Keypad({ sum, onChange, onEnter, children }: KeypadProps) {
+export function Keypad({
+  sum,
+  onChange,
+  onEnter,
+  currencyCode,
+  children,
+}: KeypadProps) {
   const { t } = useTranslation();
-  const decimals = useKeypadDecimals();
+  const decimals = useKeypadDecimals(currencyCode);
   const { decimalSeparator } = getNumberFormat({ hideFraction: false });
   const press = (key: KeypadKey) => onChange(pressKey(sum, key, decimals));
 
@@ -148,11 +155,10 @@ function keyFrom(key: string): KeypadKey | null {
   return null;
 }
 
-export function useKeypadDecimals(): KeypadDecimals {
-  const format = useFormat();
-  const [hideFraction] = useSyncedPref('hideFraction');
-  const places = format.currency.decimalPlaces;
-  return { places, typed: String(hideFraction) === 'true' ? 0 : places };
+export function useKeypadDecimals(currencyCode?: string): KeypadDecimals {
+  const { hasCents } = useEditFormat(currencyCode);
+  // Amounts are kept in hundredths, also for money without cents
+  return { places: 2, typed: hasCents ? 2 : 0 };
 }
 
 /** The amount as it grows: exactly what was typed, with its currency. */
@@ -171,7 +177,7 @@ export function KeypadAmount({
   const format = useFormat();
   const money = (amount: number) =>
     currencyCode ? formatIn(amount, currencyCode) : format(amount, 'financial');
-  const { places } = useKeypadDecimals();
+  const { places } = useKeypadDecimals(currencyCode);
   const total = money(sumValue(sum, places));
   const typed = typedText(money(0), sum.typed);
   const shown = sum.op || sum.typed === '' ? total : typed;

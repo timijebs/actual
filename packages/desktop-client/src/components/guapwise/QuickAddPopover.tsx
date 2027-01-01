@@ -230,6 +230,23 @@ function QuickAddForm({
         </div>
       )}
 
+      {entry.arrives && (
+        <Field
+          label={t('Arrived, in {{currency}}', {
+            currency: entry.arrives.code,
+          })}
+        >
+          <input
+            inputMode="decimal"
+            autoComplete="off"
+            value={entry.arrives.text}
+            placeholder={entry.arrives.guess && `≈ ${entry.arrives.guess}`}
+            onChange={event => entry.arrives?.setText(event.target.value)}
+            className={inputClass}
+          />
+        </Field>
+      )}
+
       {entry.takesCategory && (
         <Field label={t('Category')}>
           <CategorySelect

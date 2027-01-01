@@ -21,6 +21,7 @@ import {
   canSplitOffOwed,
   SplitOwedPopover,
 } from '#components/guapwise/SplitOwed';
+import { useFx } from '#components/guapwise/useCurrency';
 import { SelectedItemsButton } from '#components/table';
 import { useSchedules } from '#hooks/useSchedules';
 import { useSelectedDispatch, useSelectedItems } from '#hooks/useSelected';
@@ -92,6 +93,8 @@ export function SelectedTransactionsButton({
   // under way, every payment made so far, all from the same account.
   // Offered for any selection of payments going out; the Pay in N pop-up
   // explains anything that stops them from becoming a plan.
+  // Not for accounts in another currency: plans and refunds add up amounts.
+  const fx = useFx();
   const payInNCandidate = (() => {
     if (
       selectedIds.length === 0 ||
@@ -107,7 +110,8 @@ export function SelectedTransactionsButton({
         !transaction ||
         transaction.amount >= 0 ||
         transaction.is_parent ||
-        transaction.is_child
+        transaction.is_child ||
+        fx.currencyOf(transaction.account)
       ) {
         return null;
       }
@@ -124,7 +128,10 @@ export function SelectedTransactionsButton({
       return null;
     }
     const transaction = getTransaction(selectedIds[0]);
-    return transaction && transaction.amount !== 0 && !transaction.transfer_id
+    return transaction &&
+      transaction.amount !== 0 &&
+      !transaction.transfer_id &&
+      !fx.currencyOf(transaction.account)
       ? transaction
       : null;
   })();

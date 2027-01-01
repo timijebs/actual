@@ -6,6 +6,7 @@ import {
   emptyFxTable,
   fetchRates,
   fromBase,
+  mergeRates,
   needsRefresh,
   parseRates,
   rateOn,
@@ -15,6 +16,7 @@ import {
   serializeAccountCurrency,
   serializeFxTable,
   toBase,
+  withRateFrom,
 } from './guapwise-currency';
 import type { FxTable } from './guapwise-currency';
 
@@ -85,6 +87,47 @@ describe('rate tables', () => {
   });
 });
 
+describe('a typed rate that changes', () => {
+  const bank = { code: 'NGN', rate: 1400 };
+
+  it('counts from its day on, older payments keep theirs', () => {
+    const changed = withRateFrom(bank, 1500, '2026-06-01', 'EUR');
+    expect(accountRateOn(changed, null, '2026-05-31')).toBe(1400);
+    expect(accountRateOn(changed, null, '2026-06-01')).toBe(1500);
+    const daily = withRateFrom(changed, null, '2026-07-01', 'EUR');
+    const rates = table({ '2026-01-05': 1600 });
+    expect(accountRateOn(daily, rates, '2026-05-31')).toBe(1400);
+    expect(accountRateOn(daily, rates, '2026-06-30')).toBe(1500);
+    expect(accountRateOn(daily, rates, '2026-07-01')).toBe(1600);
+    expect(readAccountCurrency(serializeAccountCurrency(daily), 'EUR')).toEqual(
+      daily,
+    );
+  });
+
+  it('can be corrected the same day', () => {
+    const typo = withRateFrom(bank, 15000, '2026-06-01', 'EUR');
+    const fixed = withRateFrom(typo, 1500, '2026-06-01', 'EUR');
+    expect(fixed.earlier).toEqual([{ until: '2026-06-01', rate: 1400 }]);
+    expect(withRateFrom(typo, 1400, '2026-06-01', 'EUR').earlier).toBe(
+      undefined,
+    );
+  });
+
+  it('means nothing once the budget has another currency', () => {
+    const typed = withRateFrom(bank, 1500, '2026-06-01', 'EUR');
+    expect(readAccountCurrency(serializeAccountCurrency(typed), 'USD')).toEqual(
+      { code: 'NGN', rate: null },
+    );
+  });
+});
+
+it('never changes a rate a day already has', () => {
+  expect(
+    mergeRates(table({ '2026-01-05': 1600 }), { '2026-01-05': 1601 }, 'x')
+      .rates,
+  ).toEqual({ '2026-01-05': 1600 });
+});
+
 describe('converting amounts', () => {
   it('turns naira into euros and back, in cents', () => {
     // 1,491,710.00 NGN at 1,491.71 NGN per euro is 1,000.00 EUR
@@ -105,7 +148,7 @@ describe('fetching rates', () => {
   it('asks weekly for old history and daily for the last three months', () => {
     const urls = ratesRequests(table({}), 'NGN', '2025-01-10', '2026-12-19');
     expect(urls).toEqual([
-      'https://api.frankfurter.dev/v2/rates?from=2025-01-10&to=2026-09-20&base=EUR&quotes=NGN&group=week',
+      'https://api.frankfurter.dev/v2/rates?from=2025-01-03&to=2026-09-20&base=EUR&quotes=NGN&group=week',
       'https://api.frankfurter.dev/v2/rates?from=2026-09-20&to=2026-12-19&base=EUR&quotes=NGN',
     ]);
   });

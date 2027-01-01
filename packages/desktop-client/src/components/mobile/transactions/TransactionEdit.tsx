@@ -72,6 +72,7 @@ import { NoteInsertHashButton } from '#components/autocomplete/NoteInsertHashBut
 import { NoteTagAutocomplete } from '#components/autocomplete/NoteTagAutocomplete';
 import { PhoneIcon } from '#components/guapwise/phone/icons';
 import { ruleFromPayment } from '#components/guapwise/ruleFromPayment';
+import { useFx } from '#components/guapwise/useCurrency';
 import { MobileBackButton } from '#components/mobile/MobileBackButton';
 import {
   FieldLabel,
@@ -452,6 +453,7 @@ const ChildTransactionEdit = forwardRef<
     const { t } = useTranslation();
     const { editingField, onRequestActiveEdit, onClearActiveEdit } =
       useSingleActiveEditForm()!;
+    const currencyCode = useFx().currencyOf(transaction.account)?.code;
     const noteRef = useRef<HTMLInputElement | null>(null);
 
     const prettyPayee = getPrettyPayee({
@@ -502,6 +504,7 @@ const ChildTransactionEdit = forwardRef<
           >
             <FieldLabel title={t('Amount')} style={{ padding: 0 }} />
             <SplitAmountInput
+              currencyCode={currencyCode}
               keyboardHeader={keyboardHeader}
               disabled={
                 !!editingField &&
@@ -676,6 +679,8 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
     }, []);
 
     const [transaction, ...childTransactions] = transactions;
+    // GuapWise: the account's own currency, when it isn't the budget's
+    const currencyCode = useFx().currencyOf(transaction.account)?.code;
 
     const isFuture =
       unserializedTransactions.length > 0 &&
@@ -1265,9 +1270,18 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
               alignItems: 'center',
             }}
           >
-            <FieldLabel title={t('Amount')} flush style={{ marginBottom: 0 }} />
+            <FieldLabel
+              title={
+                currencyCode
+                  ? t('Amount in {{currency}}', { currency: currencyCode })
+                  : t('Amount')
+              }
+              flush
+              style={{ marginBottom: 0 }}
+            />
             <AmountInput
               value={transaction.amount}
+              currencyCode={currencyCode}
               negate
               disabled={
                 !!editingField &&

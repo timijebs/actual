@@ -77,8 +77,3 @@ export async function transferAmountFor(
   if (fromRate == null || toRate == null) return null;
   return convertAmount(amount, fromRate, toRate);
 }
-
-/** Whether an account holds another currency than the budget. */
-export async function isForeignAccount(accountId: string): Promise<boolean> {
-  return (await accountCurrency(accountId)) != null;
-}
