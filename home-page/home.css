@@ -149,6 +149,15 @@ button {
 }
 
 /* Header and footer */
+.place {
+  padding-block: 12px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+.place a {
+  color: var(--soft);
+  white-space: nowrap;
+}
 .top {
   display: flex;
   align-items: center;
@@ -532,6 +541,25 @@ footer .wrap {
 .pots .short {
   background: rgb(255 107 122 / 16%);
   color: #ff8a96;
+}
+.accounts small {
+  display: block;
+  color: var(--quiet);
+  font-size: 15px;
+  font-weight: 400;
+}
+.accounts li {
+  padding: 10px 0;
+}
+.accounts .money {
+  flex: none;
+  text-align: right;
+}
+.accounts-note {
+  margin-top: 14px;
+  padding: 0 24px;
+  color: var(--quiet);
+  font-size: 15px;
 }
 .says {
   display: flex;

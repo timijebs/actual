@@ -6,7 +6,7 @@
 
 **Your bank balance isn't what you can spend.** GuapWise is a free zero-based budgeting app: every bill, trip and dinner gets its share, until there is nothing left to hand out.
 
-[Try the demo](https://app.guapwise.eu/?demo) (no sign-up, a short guide shows you around) · [Start your own budget](https://app.guapwise.eu/) · [guapwise.eu](https://guapwise.eu) · [In naira](https://guapwise.eu/ng/)
+[Try the demo](https://app.guapwise.eu/?demo) (no sign-up, a short guide shows you around) · [Start your own budget](https://app.guapwise.eu/) · [guapwise.eu](https://guapwise.eu) · [For Nigeria](https://guapwise.eu/ng/)
 
 ![The GuapWise budget on a laptop](home-page/pictures/budget.webp)
 

@@ -34,6 +34,15 @@ describe('the country of a new budget', () => {
     expect(currentCountry('Africa/Accra')).toBeNull();
   });
 
+  it('is none for a device there that came from the page for Europe', () => {
+    openAt('/?country=eu&demo');
+    expect(currentCountry('Africa/Lagos')).toBeNull();
+    openAt('/');
+    expect(currentCountry('Africa/Lagos')).toBeNull();
+    openAt('/?country=ng');
+    expect(currentCountry('Europe/Paris')).toBe('NG');
+  });
+
   it('ignores a country without touches of its own', () => {
     openAt('/?country=fr');
     expect(currentCountry('Europe/Paris')).toBeNull();
