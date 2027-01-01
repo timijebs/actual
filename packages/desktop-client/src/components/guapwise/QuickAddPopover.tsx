@@ -77,7 +77,7 @@ function QuickAddForm({
   // last ones used. Once it is one of them there is nothing left to offer.
   const suggestions = entry.exactPayee
     ? []
-    : suggestPayees(entry.payees, [...entry.habits.keys()], payeeText, 5);
+    : suggestPayees(entry.payees, entry.recentPayeeIds, payeeText, 5);
 
   async function save(addAnother: boolean) {
     const added = await entry.save();

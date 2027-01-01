@@ -11,6 +11,40 @@ import type { AiAccess } from '#shared/guapwise-ai';
 /** A mistake the AI can read and fix; anything else is a real error. */
 export class AiToolError extends Error {}
 
+/**
+ * For steps that are hard to miss once done: says what would happen and
+ * changes nothing. The same call with `confirmed` then does it.
+ */
+export function askFirst(
+  would: string,
+  details: Record<string, unknown> = {},
+): { change: null; result: object } {
+  return {
+    change: null,
+    result: {
+      nothing_changed_yet: true,
+      after_a_yes: would,
+      ...details,
+      next: 'Tell the user this and ask. Only after their yes, send the same call again with confirmed: true.',
+    },
+  };
+}
+
+/**
+ * Runs a part of the app that refuses in plain words, and passes those on.
+ * Anything more special than an Error is a real one.
+ */
+export async function inWords<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof Error && error.constructor === Error) {
+      throw new AiToolError(error.message);
+    }
+    throw error;
+  }
+}
+
 export const HIDDEN_NAME = 'Hidden account';
 
 export type AiAccount = {
@@ -138,7 +172,11 @@ function plainName(name: string): string {
     .replace(/\s+/g, ' ');
 }
 
-function find<T extends { id: string; name: string }>(
+export function isSameName(a: string, b: string): boolean {
+  return plainName(a) !== '' && plainName(a) === plainName(b);
+}
+
+export function find<T extends { id: string; name: string }>(
   items: T[],
   wanted: string,
   kind: string,

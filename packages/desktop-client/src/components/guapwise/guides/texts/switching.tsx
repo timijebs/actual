@@ -104,8 +104,9 @@ export function FixingMistakes() {
       <OnPhone>
         <P>
           <Trans>
-            You cannot break anything here. Whatever went wrong, you can put it
-            right.
+            You cannot break anything here. The arrow beside Help takes back
+            your last changes, one by one. It is <strong>Undo</strong>, and{' '}
+            <strong>More</strong> has it too.
           </Trans>
         </P>
       </OnPhone>
@@ -267,8 +268,8 @@ export function ConnectAiGuide() {
     <>
       <P>
         <Trans>
-          Let your own Claude or ChatGPT see your budget. Ask where your money
-          went, or send a photo of a receipt and say: add this.
+          Let your own Claude or ChatGPT see your budget. Ask if you can afford
+          something, or send a photo of a receipt and say: add this.
         </Trans>
       </P>
       <Steps>
@@ -292,6 +293,27 @@ export function ConnectAiGuide() {
           <GuideLink to="own-server">your own GuapWise server</GuideLink>.
         </Trans>
       </P>
+      <More title={<Trans>What can it do?</Trans>}>
+        <P>
+          <Trans>
+            Look: your month, bills, debts, net worth, and what a purchase would
+            do to the weeks ahead.
+          </Trans>
+        </P>
+        <P>
+          <Trans>
+            Change: payments, splits, money between categories, targets, bills,
+            refunds, Pay in N, categories, payees, rules, notes and accounts. It
+            can close an account, never delete one. Before bigger changes it
+            shows you what would happen and asks.
+          </Trans>
+        </P>
+        <P>
+          <Trans>
+            For a start, see <strong>Things to ask</strong> in Settings.
+          </Trans>
+        </P>
+      </More>
       <More title={<Trans>ChatGPT or Gemini?</Trans>}>
         <P>
           <Trans>

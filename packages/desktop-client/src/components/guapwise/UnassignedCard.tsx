@@ -272,6 +272,7 @@ function AssignButton({
             <AssignTab
               isActive={tab === 'manual'}
               onPress={() => setTab('manual')}
+              guide="assign-by-hand"
             >
               <Trans>By hand</Trans>
             </AssignTab>
@@ -300,14 +301,18 @@ function AssignButton({
 function AssignTab({
   isActive,
   onPress,
+  guide,
   children,
 }: {
   isActive: boolean;
   onPress: () => void;
+  /** The mark the guides point at. */
+  guide?: string;
   children: ReactNode;
 }) {
   return (
     <button
+      data-guide={guide}
       type="button"
       role="tab"
       aria-selected={isActive}

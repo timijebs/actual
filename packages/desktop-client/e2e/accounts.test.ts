@@ -87,7 +87,7 @@ test.describe('Accounts', () => {
     });
 
     await accountPage.rightClickNthTransaction(0);
-    const menu = page.getByRole('menu');
+    const menu = page.getByRole('group', { name: 'What to do with them' });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole('button', { name: 'Delete' })).toBeVisible();
   });

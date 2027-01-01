@@ -7,6 +7,8 @@ import { setBudget, transferCategory } from '#server/budget/actions';
 import { getCategoryTargets } from '#server/budget/guapwise-auto-assign';
 import { saveTarget } from '#server/budget/guapwise-target-save';
 import * as db from '#server/db';
+import { listPayInNPlans } from '#server/schedules/guapwise-pay-in-n';
+import { settleRefunds } from '#server/schedules/guapwise-refunds';
 import * as sheet from '#server/sheet';
 import { batchMessages } from '#server/sync';
 import { batchUpdateTransactions } from '#server/transactions';
@@ -29,6 +31,7 @@ import type { PayeeEntity, TransactionEntity } from '#types/models';
 import { recordChange } from './guapwise-ai-changes';
 import {
   AiToolError,
+  askFirst,
   findAccount,
   findCategory,
   findExpenseCategory,
@@ -51,7 +54,7 @@ type SplitLine = { amount: number; category?: string; notes?: string };
 type Summary = { summary: string; accounts?: string[] };
 
 /** Runs a change, waits for the budget to add up again, and keeps a record. */
-async function change<T>(
+export async function change<T>(
   { summary, accounts = [] }: Summary,
   run: () => Promise<T>,
 ) {
@@ -60,11 +63,15 @@ async function change<T>(
   return { summary, accounts: [...new Set(accounts)], cells };
 }
 
-function accountMoney(context: AiContext, account: AiAccount, cents: number) {
+export function accountMoney(
+  context: AiContext,
+  account: AiAccount,
+  cents: number,
+) {
   return money(cents, account.currency || context.currency);
 }
 
-function monthName(month: string) {
+export function monthName(month: string) {
   return monthUtils.format(month, 'MMMM yyyy');
 }
 
@@ -128,7 +135,7 @@ function checkDate(date: string, where: string) {
 }
 
 /** Finds payees by name, and makes the missing ones inside the change. */
-function payeeMaker() {
+export function payeeMaker() {
   const made = new Map<string, Promise<PayeeEntity['id']>>();
   return (name: string): Promise<PayeeEntity['id']> => {
     const key = name.trim().toLowerCase();
@@ -144,7 +151,7 @@ function payeeMaker() {
   };
 }
 
-async function transferPayee(account: AiAccount): Promise<string> {
+export async function transferPayee(account: AiAccount): Promise<string> {
   const payee = await db.first<{ id: string }>(
     'SELECT id FROM payees WHERE transfer_acct = ? AND tombstone = 0',
     [account.id],
@@ -336,6 +343,7 @@ export type UpdateArgs = {
     id: string;
     category?: string | null;
     payee?: string;
+    transfer_to?: string;
     notes?: string;
     date?: string;
     amount?: number;
@@ -344,13 +352,36 @@ export type UpdateArgs = {
   }>;
 };
 
-type Loaded = {
+export type Loaded = {
   row: TransactionEntity;
   /** The whole split it belongs to: the parent, then its lines. */
   split: TransactionEntity[];
   payeeName: string | null;
   transferAccount: string | null;
 };
+
+/** One transaction the AI may see, by its id. */
+export async function getLoaded(
+  context: AiContext,
+  id: string,
+): Promise<Loaded> {
+  const found = (await loadTransactions([id])).get(id);
+  // The same words for a hidden account, so nothing leaks
+  if (!found || context.accounts.get(found.row.account)?.isHidden !== false) {
+    throw new AiToolError(
+      `Transaction ${id} does not exist. Use the ids list_transactions gives.`,
+    );
+  }
+  return found;
+}
+
+/** Whether money can go from an account, or between two of them. */
+export function checkMayMove(account: AiAccount, target: AiAccount | null) {
+  if (account.closed) throw new AiToolError(`"${account.name}" is closed.`);
+  if (target && (target.id === account.id || target.closed)) {
+    throw new AiToolError('A transfer goes to another open account.');
+  }
+}
 
 async function loadTransactions(ids: string[]): Promise<Map<string, Loaded>> {
   const loaded = new Map<string, Loaded>();
@@ -445,6 +476,25 @@ export async function updateTransactions(context: AiContext, args: UpdateArgs) {
         `${where} is locked: the user checked it against the bank.`,
       );
     }
+    if (item.transfer_to) {
+      const target = findAccount(context, item.transfer_to);
+      if (target.id === account.id || target.closed) {
+        throw new AiToolError(
+          `${where}: a transfer goes to another open account.`,
+        );
+      }
+      if (item.payee || item.splits || row.is_parent) {
+        throw new AiToolError(
+          `${where}: a transfer has no payee and no splits.`,
+        );
+      }
+      if (item.category && !target.offbudget) {
+        throw new AiToolError(
+          `${where}: a transfer between two budget accounts has no category; the money stays in the budget.`,
+        );
+      }
+      touched.push(target.id);
+    }
     if (item.category !== undefined) {
       if (account.offbudget) {
         throw new AiToolError(
@@ -487,7 +537,11 @@ export async function updateTransactions(context: AiContext, args: UpdateArgs) {
       if (!found) continue;
       const { row, split } = found;
       const account = findAccount(context, row.account);
-      const payee = item.payee?.trim() ? await getPayee(item.payee) : row.payee;
+      const payee = item.transfer_to
+        ? await transferPayee(findAccount(context, item.transfer_to))
+        : item.payee?.trim()
+          ? await getPayee(item.payee)
+          : row.payee;
       const next: TransactionEntity = {
         ...row,
         payee,
@@ -549,6 +603,12 @@ export async function updateTransactions(context: AiContext, args: UpdateArgs) {
       ),
       detectOrphanPayees: false,
     });
+    // A refund follows the payments it was made of
+    await settleRefunds(
+      args.transactions.flatMap(({ id, amount }) =>
+        amount == null ? [] : [id],
+      ),
+    );
   });
   const ids = args.transactions.map(({ id }) => {
     const found = loaded.get(id);
@@ -589,6 +649,9 @@ function describeUpdate(
   if (item.splits) {
     return `Split ${what} over ${categoryList(context, item.splits)}`;
   }
+  if (item.transfer_to) {
+    return `Made ${what} a transfer with ${findAccount(context, item.transfer_to).name}`;
+  }
   if (item.category) {
     return `Put ${what} in ${findCategory(context, item.category).name}`;
   }
@@ -596,7 +659,73 @@ function describeUpdate(
   return `Edited ${what} (${fields.join(', ')})`;
 }
 
-async function leftToAssign() {
+export type RemoveArgs = { ids: string[]; confirmed?: boolean };
+
+/** Takes out payments that should not be there, such as doubles. */
+export async function removeTransactions(context: AiContext, args: RemoveArgs) {
+  const ids = [...new Set(args.ids)];
+  const plans = await listPayInNPlans();
+  const deleted: Array<{ id: string }> = [];
+  const touched: string[] = [];
+  for (const id of ids) {
+    const { row, split, transferAccount } = await getLoaded(context, id);
+    const where = `Transaction ${id}`;
+    if (row.is_child) {
+      throw new AiToolError(
+        `${where} is a line of a split. Send new "splits" for ${split[0].id} with update_transactions instead.`,
+      );
+    }
+    if (split.some(each => each.reconciled)) {
+      throw new AiToolError(
+        `${where} is locked: the user checked it against the bank. Only they can remove it, in GuapWise.`,
+      );
+    }
+    if (
+      plans.some(({ plan }) =>
+        [plan.purchaseId, plan.firstPaymentId].includes(id),
+      )
+    ) {
+      throw new AiToolError(
+        `${where} is what a Pay in N plan was made from, so it stays.`,
+      );
+    }
+    touched.push(row.account);
+    if (transferAccount) {
+      const other = context.accounts.get(transferAccount);
+      const half = row.transfer_id
+        ? await db.first<{ reconciled: number }>(
+            'SELECT reconciled FROM v_transactions_internal_alive WHERE id = ?',
+            [row.transfer_id],
+          )
+        : null;
+      if (other?.isHidden || half?.reconciled) {
+        throw new AiToolError(
+          `${where} is a transfer whose other side can't be removed.`,
+        );
+      }
+      touched.push(transferAccount);
+    }
+    deleted.push(...split.map(each => ({ id: each.id })));
+  }
+  const gone = await describeTransactions(context, ids);
+  const summary =
+    ids.length === 1
+      ? `Removed ${[gone[0]?.payee ?? 'a transaction', gone[0]?.amount, gone[0]?.date].join(', ')}`
+      : `Removed ${ids.length} transactions`;
+  if (!args.confirmed) {
+    return askFirst(summary, {
+      transactions: gone,
+      careful: 'The other side of a transfer goes too.',
+    });
+  }
+  const done = await change({ summary, accounts: touched }, async () => {
+    await batchUpdateTransactions({ deleted, detectOrphanPayees: false });
+    await settleRefunds([]);
+  });
+  return { change: done, result: { done: summary, ...(await leftToAssign()) } };
+}
+
+export async function leftToAssign() {
   const left = await unassignedNow();
   return {
     unassigned_now: toAmount(left),

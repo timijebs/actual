@@ -264,6 +264,18 @@ export function useAutomaticBankSync() {
   useServerRecovery(serverStatus);
   useBudgetSync(serverStatus === 'online' && !isForecast);
 
+  // The logo of a bank that was just linked, or linked before we kept logos
+  const linkedBanks = accounts
+    .filter(account => account.account_sync_source === 'enableBanking')
+    .map(account => account.bank)
+    .sort()
+    .join(' ');
+  useEffect(() => {
+    if (hasBankServer && !isForecast && linkedBanks !== '') {
+      void send('guapwise/bank-logos');
+    }
+  }, [hasBankServer, isForecast, linkedBanks]);
+
   const maybeSync = useEffectEvent(async (gapMs: number = intervalMs) => {
     const now = Date.now();
     const isDue = (candidates: AccountEntity[]) =>

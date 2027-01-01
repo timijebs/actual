@@ -86,6 +86,8 @@ export type SyncedPrefs = Partial<
     // GuapWise: when a linked account's bank link stops working, plus how to
     // reconnect it (JSON), keyed by account id.
     | `guapwise-bank-link-${string}`
+    // GuapWise: a linked bank's own logo (a small data URL), one per bank.
+    | `guapwise-bank-logo-${string}`
     // GuapWise: a Pay in N plan (JSON), keyed by its schedule id.
     | `guapwise-payinn-${string}`
     // GuapWise: what a screen does with the sidebar when it opens

@@ -145,7 +145,7 @@ export function PhoneBudget() {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
-                fontSize: 'min(28px, 7.2vw)',
+                fontSize: 'min(25px, 6.2vw)',
                 whiteSpace: 'nowrap',
               }}
             >

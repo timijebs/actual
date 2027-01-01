@@ -30,12 +30,25 @@ const CAPTION_ROOM = 190;
 
 type Box = { top: number; left: number; width: number; height: number };
 
-/** The first one on screen: hidden and folded-away copies are passed over. */
-function findTarget(target: GuideTarget): HTMLElement | null {
+/** What an open pop-up hides from everybody: the screen behind it. */
+const BEHIND = '[aria-hidden="true"], [inert]';
+
+/**
+ * The first one on screen: hidden and folded-away copies are passed over, and
+ * so is what lies behind an open pop-up.
+ */
+function findTarget(
+  target: GuideTarget,
+  { isBehind = false }: { isBehind?: boolean } = {},
+): HTMLElement | null {
   const found = document.querySelectorAll<HTMLElement>(GUIDE_TARGETS[target]);
   for (const element of found) {
     const { width, height } = element.getBoundingClientRect();
-    if (width > 0 && height > 0 && !element.closest('[aria-hidden="true"]')) {
+    if (
+      width > 0 &&
+      height > 0 &&
+      (element.closest(BEHIND) !== null) === isBehind
+    ) {
       return element;
     }
   }
@@ -99,6 +112,9 @@ function Spotlight({
   const [box, setBox] = useState<Box | null>(null);
   const [isMissing, setIsMissing] = useState(false);
 
+  // Something to do, rather than to read
+  const isTask = step.isClick || step.isTask;
+
   const openAccounts = accounts?.filter(account => !account.closed) ?? [];
   const firstAccount =
     openAccounts.find(account => !account.offbudget) ?? openAccounts[0];
@@ -156,11 +172,14 @@ function Spotlight({
 
   // The last thing pointed at is gone after it was used, such as a form that
   // was sent: there is nothing left to show.
+  // In the demo that goes for every step: its guide points at it again.
   const finishIfLast = useEffectEvent(() => {
-    if (!next) {
+    if (!next || isDemo) {
       stop('used');
     }
   });
+
+  const isShowing = useEffectEvent(() => box !== null || isMissing);
 
   useEffect(() => {
     openScreen();
@@ -209,6 +228,13 @@ function Spotlight({
         );
       } else {
         setBox(null);
+        // They opened something else on top: wait until that is closed
+        if (findTarget(step.target, { isBehind: true })) {
+          lostAt = null;
+          setIsMissing(false);
+          frame = requestAnimationFrame(follow);
+          return;
+        }
         lostAt ??= performance.now();
         if (isFound && performance.now() - lostAt > FINISHED_MS) {
           finishIfLast();
@@ -226,7 +252,8 @@ function Spotlight({
   useEffect(() => {
     const onClick = (event: MouseEvent) => onTargetClick(event);
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && event.isTrusted) {
+      // While it waits behind something else, Escape closes only that
+      if (event.key === 'Escape' && event.isTrusted && isShowing()) {
         stopShowMe({ isPhone: isNarrowWidth });
       }
     };
@@ -314,9 +341,9 @@ function Spotlight({
             </GuideButton>
           )}
           <GuideButton
-            kind={step.isClick && box ? 'plain' : 'gold'}
+            kind={isTask && box ? 'plain' : 'gold'}
             onClick={() => {
-              if (isDemo && step.isClick) {
+              if (isDemo && (isTask || !box)) {
                 stop('read');
                 return;
               }
@@ -324,7 +351,7 @@ function Spotlight({
               moveOn('read');
             }}
           >
-            {step.isClick && box && (next || isDemo) ? (
+            {isTask && box && (next || isDemo) ? (
               <Trans>Skip</Trans>
             ) : !next && !isDemo ? (
               <Trans>Done</Trans>

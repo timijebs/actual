@@ -208,7 +208,7 @@ function AppInner() {
     }
   }, [budgetId, forecast.active]);
   // Each demo is a new budget, so its guide starts again too
-  useEffect(() => restartDemoTour(), [budgetId]);
+  useEffect(() => restartDemoTour(budgetId === DEMO_BUDGET_ID), [budgetId]);
   // Closing the budget ends its forecast, and with it the forecast colours
   useEffect(() => {
     if (!budgetId) {

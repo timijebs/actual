@@ -21,6 +21,7 @@ import { useAccounts } from '#hooks/useAccounts';
 import { usePayees } from '#hooks/usePayees';
 import { aqlQuery } from '#queries/aqlQuery';
 
+import { BillPayments } from './BillPayments';
 import { CategorySelect } from './CategorySelect';
 import { GwPopover } from './GwPopover';
 import {
@@ -92,6 +93,7 @@ function ScheduledTransactionEditor({
   const { data: payees = [] } = usePayees();
   const [schedule, setSchedule] = useState<LoadedSchedule | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isPicking, setIsPicking] = useState(false);
 
   const [account, setAccount] = useState('');
   const [date, setDate] = useState('');
@@ -232,6 +234,10 @@ function ScheduledTransactionEditor({
   };
 
   const hasCustomRepeat = repeat === 'custom';
+
+  if (isPicking) {
+    return <BillPayments billId={id} onDone={onClose} />;
+  }
 
   return (
     <div>
@@ -390,17 +396,10 @@ function ScheduledTransactionEditor({
           >
             <button
               type="button"
-              onClick={() => void onDelete(onClose)}
-              className={linkClass(gw.red)}
-            >
-              <Trans>Delete</Trans>
-            </button>
-            <button
-              type="button"
-              onClick={() => void onSkip(onClose)}
+              onClick={() => setIsPicking(true)}
               className={linkClass(gw.lilac)}
             >
-              <Trans>Skip next</Trans>
+              <Trans>Already paid</Trans>
             </button>
             <button
               type="button"
@@ -409,7 +408,23 @@ function ScheduledTransactionEditor({
             >
               <Trans>Enter now</Trans>
             </button>
+            <button
+              type="button"
+              onClick={() => void onSkip(onClose)}
+              className={linkClass(gw.lilac)}
+            >
+              <Trans>Skip next</Trans>
+            </button>
             <span style={{ flex: 1 }} />
+            <button
+              type="button"
+              onClick={() => void onDelete(onClose)}
+              className={linkClass(gw.red)}
+            >
+              <Trans>Delete</Trans>
+            </button>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <div style={{ display: 'flex', gap: 8, width: 200 }}>
               <EditorButton onPress={onClose}>
                 <Trans>Cancel</Trans>

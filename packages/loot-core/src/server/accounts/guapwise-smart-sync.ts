@@ -10,9 +10,11 @@ import { setNextDate, updateSchedule } from '#server/schedules/app';
 import { batchUpdateTransactions } from '#server/transactions';
 import { runRules } from '#server/transactions/transaction-rules';
 import {
+  byFitToBill,
   guessCategory,
   guessPayee,
   guessTransferAccount,
+  isForDate,
   matchBills,
   matchTransfers,
 } from '#shared/guapwise-smart-sync';
@@ -38,6 +40,7 @@ const PAST_DAYS = 400;
 type Entry = PastEntry & {
   notes: string | null;
   isSplit: boolean;
+  isChild: boolean;
   isFromBank: boolean;
   isStartingBalance: boolean;
   offbudget: boolean;
@@ -90,6 +93,7 @@ async function loadEntries(): Promise<Entry[]> {
     transferAccount: row.transfer_acct,
     notes: row.notes,
     isSplit: row.is_parent === 1 || row.is_child === 1,
+    isChild: row.is_child === 1,
     isFromBank: row.imported_id != null,
     isStartingBalance: row.starting_balance_flag === 1,
     offbudget: row.offbudget === 1,
@@ -117,9 +121,9 @@ export async function createPayeeFinder(accountId: string) {
   };
 }
 
-async function loadOpenBills(): Promise<
-  Array<{ bill: OpenBill; schedule: ScheduleEntity }>
-> {
+type Bill = { bill: OpenBill; schedule: ScheduleEntity };
+
+async function loadOpenBills(): Promise<Bill[]> {
   const today = monthUtils.currentDay();
   const { data }: { data: ScheduleEntity[] } = await aqlQuery(
     q('schedules')
@@ -133,11 +137,15 @@ async function loadOpenBills(): Promise<
     getHasTransactionsQuery(data),
   );
   const paidIds = new Set(paid.filter(Boolean).map(row => row.schedule));
+  return describeBills(data.filter(schedule => !paidIds.has(schedule.id)));
+}
+
+async function describeBills(schedules: ScheduleEntity[]): Promise<Bill[]> {
   const payees = await db.getPayees();
   const categories = await db.getCategories();
 
-  return data.flatMap(schedule => {
-    if (paidIds.has(schedule.id) || !schedule.next_date) return [];
+  return schedules.flatMap(schedule => {
+    if (!schedule.next_date) return [];
     const amount = schedule._amount;
     if (amount == null) return [];
     const [from, to] =
@@ -148,15 +156,16 @@ async function loadOpenBills(): Promise<
     const categoryAction = schedule._actions?.find(
       action => action.op === 'set' && action.field === 'category',
     );
+    const category = categories.find(
+      ({ id }) =>
+        categoryAction &&
+        'value' in categoryAction &&
+        id === categoryAction.value,
+    );
     const names = [
       payees.find(payee => payee.id === schedule._payee)?.name,
       schedule.name,
-      categories.find(
-        category =>
-          categoryAction &&
-          'value' in categoryAction &&
-          category.id === categoryAction.value,
-      )?.name,
+      category?.name,
     ].filter((name): name is string => !!name);
     return [
       {
@@ -172,6 +181,7 @@ async function loadOpenBills(): Promise<
           nextDate: dateCond
             ? getNextDateAfter(dateCond, schedule.next_date)
             : null,
+          category: category?.id ?? null,
         },
       },
     ];
@@ -205,34 +215,162 @@ async function settleBills(entries: Entry[]): Promise<number> {
     const payment = payments.find(({ id }) => id === match.payment);
     if (!schedule || !payment) continue;
 
-    const payee = schedule._payee ?? payment.payee;
-    // The bill's own rule says which category it belongs to
-    const ruled: Partial<TransactionEntity> = await runRules({
-      id: payment.id,
-      account: payment.account,
-      date: payment.date,
-      amount: payment.amount,
-      imported_payee: payment.bankName,
-      notes: payment.notes,
-      category: payment.category,
-      payee,
-      schedule: schedule.id,
-    });
-    await batchUpdateTransactions({
-      updated: [
-        {
-          id: payment.id,
-          schedule: schedule.id,
-          payee,
-          ...(payment.category == null && ruled.category
-            ? { category: ruled.category }
-            : {}),
-        },
-      ],
-    });
+    // A shop that is also paid other sums keeps its own name
+    const isShop = entries.some(
+      entry =>
+        entry.id !== payment.id &&
+        entry.payee != null &&
+        entry.payee === payment.payee &&
+        entry.schedule !== schedule.id &&
+        Math.abs(entry.amount - payment.amount) >
+          Math.abs(payment.amount) * 0.02,
+    );
+    await payBillWith(
+      schedule,
+      payment,
+      isShop ? payment.payee : (schedule._payee ?? payment.payee),
+    );
     await moveBillOn(schedule);
   }
   return matches.length;
+}
+
+/** Puts a payment under a bill, with the category the bill has. */
+async function payBillWith(
+  schedule: ScheduleEntity,
+  payment: Entry,
+  payee: string | null,
+) {
+  // The bill's own rule says which category it belongs to
+  const ruled: Partial<TransactionEntity> = await runRules({
+    id: payment.id,
+    account: payment.account,
+    date: payment.date,
+    amount: payment.amount,
+    imported_payee: payment.bankName,
+    notes: payment.notes,
+    category: payment.category,
+    payee,
+    schedule: schedule.id,
+  });
+  await batchUpdateTransactions({
+    updated: [
+      {
+        id: payment.id,
+        schedule: schedule.id,
+        payee,
+        ...(payment.category == null &&
+        payment.transferAccount == null &&
+        !payment.isSplit &&
+        ruled.category
+          ? { category: ruled.category }
+          : {}),
+      },
+    ],
+  });
+}
+
+async function getBill(id: string): Promise<Bill> {
+  const { data }: { data: ScheduleEntity[] } = await aqlQuery(
+    q('schedules').filter({ id }).select('*'),
+  );
+  const [bill] = await describeBills(data);
+  if (!bill) throw new Error('This bill is not there any more.');
+  return bill;
+}
+
+/** A payment that may have paid a bill, as the list to pick from shows it. */
+export type BillPaymentChoice = {
+  id: string;
+  date: string;
+  amount: number;
+  account: string;
+  payee: string;
+};
+
+const CHOICE_DAYS = 45;
+
+/**
+ * The payments someone can pick from when GuapWise did not see by itself
+ * that a bill was paid: around its date, the likeliest first.
+ */
+export async function findBillPayments({
+  id,
+}: {
+  id: string;
+}): Promise<{ dueDate: string; payments: BillPaymentChoice[] }> {
+  const { bill } = await getBill(id);
+  const middle = (bill.amountFrom + bill.amountTo) / 2;
+  const first = monthUtils.subDays(bill.dueDate, CHOICE_DAYS);
+  const last = monthUtils.addDays(bill.dueDate, CHOICE_DAYS);
+  const payments = (await loadEntries())
+    .filter(
+      entry =>
+        entry.schedule == null &&
+        !entry.isStartingBalance &&
+        !entry.isChild &&
+        entry.amount !== 0 &&
+        entry.amount < 0 === middle < 0 &&
+        entry.date >= first &&
+        entry.date <= last,
+    )
+    .sort(byFitToBill(bill));
+  const accounts = new Map(
+    (await db.getAccounts()).map(account => [account.id, account.name]),
+  );
+  return {
+    dueDate: bill.dueDate,
+    payments: payments.map(entry => ({
+      id: entry.id,
+      date: entry.date,
+      amount: entry.amount,
+      account: accounts.get(entry.account) ?? '',
+      payee:
+        (entry.transferAccount && accounts.get(entry.transferAccount)) ||
+        entry.payeeName ||
+        entry.bankName ||
+        '',
+    })),
+  };
+}
+
+/**
+ * Puts payments the user picked under a bill. When one of them paid the date
+ * the bill is waiting for, the bill moves on to its next date. Next time the
+ * bank's name for it is known.
+ */
+export async function linkBillPayments({
+  id,
+  transactionIds,
+  isForOpenDate = false,
+}: {
+  id: string;
+  transactionIds: string[];
+  /** The user said so; otherwise the day decides. */
+  isForOpenDate?: boolean;
+}): Promise<void> {
+  const { schedule, bill } = await getBill(id);
+  const payments = (await loadEntries()).filter(entry =>
+    transactionIds.includes(entry.id),
+  );
+  for (const payment of payments) {
+    await payBillWith(schedule, payment, payment.payee);
+  }
+  // Older than the entries looked through: only the link itself
+  const older = transactionIds.filter(
+    each => !payments.some(payment => payment.id === each),
+  );
+  if (older.length > 0) {
+    await batchUpdateTransactions({
+      updated: older.map(each => ({ id: each, schedule: id })),
+    });
+  }
+  if (
+    !schedule.completed &&
+    (isForOpenDate || payments.some(payment => isForDate(bill, payment.date)))
+  ) {
+    await moveBillOn(schedule);
+  }
 }
 
 /**

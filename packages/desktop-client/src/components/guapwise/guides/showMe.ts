@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
+import { useFormat } from '#hooks/useFormat';
+
 import type { DemoStepId } from './demoTour';
 import type { GuideId } from './guideIds';
 
@@ -11,6 +13,7 @@ import type { GuideId } from './guideIds';
 export const GUIDE_TARGETS = {
   unassigned: '[data-guide="unassigned"]',
   'assign-button': '[data-guide="assign-button"]',
+  'assign-by-hand': '[data-guide="assign-by-hand"]',
   'assign-ways': '[data-guide="assign-ways"]',
   'budget-table': '[data-guide="budget-table"]',
   'category-row': '[data-guide="category-row"]',
@@ -20,6 +23,7 @@ export const GUIDE_TARGETS = {
   available: '[data-guide="available"]',
   overspent: '[data-guide="available"][data-overspent="true"]',
   'move-form': '[data-guide="move-form"]',
+  'target-card': '[data-guide="target-card"]',
   'target-button': '[data-guide="target-button"]',
   'pause-target': '[data-guide="pause-target"]',
   filters: '[data-guide="filters"]',
@@ -55,6 +59,7 @@ export const GUIDE_TARGETS = {
   'phone-overspent': '[data-guide="category-name"][data-overspent="true"]',
   'phone-move': '[data-guide="phone-move"]',
   'phone-hide-amounts': '[data-guide="phone-hide-amounts"]',
+  'phone-undo': '[data-guide="phone-undo"]',
   'phone-bills': '[data-guide="phone-bills"]',
   'phone-import': '[data-guide="phone-import"]',
   'phone-reconcile': '[data-guide="phone-reconcile"]',
@@ -73,11 +78,15 @@ export const GUIDE_TARGETS = {
   'quick-add-form': '[data-guide="quick-add-form"]',
   'forecast-on': '[data-guide="forecast"][aria-checked="true"]',
   'forecast-leave': '[data-guide="forecast-leave"]',
-  // Two categories every demo has
+  // Categories of the demo: two that every one has, and the big cost of each
   'demo-rainy-days': '[data-guide="available"][aria-label*="Rainy days"]',
   'demo-eating-out': '[data-guide="available"][aria-label*="Eating out"]',
   'phone-demo-eating-out':
     '[data-guide="category-name"][aria-label*="Eating out"]',
+  'demo-lisbon': '[data-guide="category-row"]:has([aria-label*="Lisbon"])',
+  'demo-rent': '[data-guide="category-row"]:has([aria-label*="Rent"])',
+  'phone-demo-lisbon': '[data-guide="category-name"][aria-label*="Lisbon"]',
+  'phone-demo-rent': '[data-guide="category-name"][aria-label*="Rent"]',
 } as const;
 
 export type GuideTarget = keyof typeof GUIDE_TARGETS;
@@ -103,6 +112,8 @@ export type ShowMeStep = {
   tab?: 'breakdown' | 'age-of-money' | 'outlook';
   /** The user clicks the target themselves, which moves on. */
   isClick?: boolean;
+  /** Something to do there, so the button to go on says Skip. */
+  isTask?: boolean;
   /** What a click opens: with it open already, the step is passed over. */
   opens?: GuideTarget;
   /** Said instead when the target isn't there. */
@@ -116,6 +127,9 @@ type ShowMeScripts = Partial<Record<ShowMeId, ShowMeStep[]>>;
 /** The steps "Show me" walks through, for the guides that have them. */
 export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
   const { t } = useTranslation();
+  const format = useFormat();
+  // The demo of Nigeria pays its rent once a year; the other saves for a trip
+  const isNaira = format.currency.code === 'NGN';
 
   const noAccount = t(
     'There is no account to show yet. Add one first, then try this again.',
@@ -153,6 +167,21 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
       'When two names look like the same shop, a line above the list says so. Right now, none do.',
     ),
   };
+  const bigCost = isNaira
+    ? t(
+        'Its target asks for {{part}} a month, so the whole {{whole}} is there when it is due. School fees and December work the same way.',
+        {
+          part: format(10_000_000, 'financial'),
+          whole: format(120_000_000, 'financial'),
+        },
+      )
+    : t(
+        'Its target asks for {{part}} a month, so the whole {{whole}} is there before you leave. Presents and repairs work the same way.',
+        {
+          part: format(10_000, 'financial'),
+          whole: format(120_000, 'financial'),
+        },
+      );
   const addRule: ShowMeStep = {
     go: '/settings/rules',
     target: 'add-rule',
@@ -260,6 +289,15 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
           text: t('Payments that come back live here. Add yours with +.'),
         },
       ],
+      'fixing-mistakes': [
+        {
+          go: '/more',
+          target: 'phone-undo',
+          text: t(
+            'Undo takes back your last change. Once there is one, its arrow also sits at the top of every screen.',
+          ),
+        },
+      ],
       'first-account': [
         {
           go: '/accounts',
@@ -315,6 +353,17 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
           isClick: true,
         },
       ],
+      'demo-later': [
+        {
+          go: '/budget',
+          target: isNaira ? 'phone-demo-rent' : 'phone-demo-lisbon',
+          text: isNaira
+            ? t('This rent is paid once a year, all at once. Tap it.')
+            : t('This trip is a big cost, months away. Tap it.'),
+          isClick: true,
+        },
+        { target: 'target-button', text: bigCost },
+      ],
       'demo-buy': [
         {
           go: '/budget',
@@ -335,7 +384,9 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         },
         {
           target: 'phone-move',
-          text: t('Tap here, then tap where the money should go instead.'),
+          text: t(
+            'Tap here, then where the money should go. The pencil changes how much.',
+          ),
           isClick: true,
         },
       ],
@@ -343,7 +394,7 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         {
           ...outlookTab,
           text: t(
-            'What you will have in the coming weeks. Below it, a calendar shows every bill and what is left each evening.',
+            'Your bills and your pay in the coming weeks, and what is left each evening. No surprises.',
           ),
         },
       ],
@@ -351,7 +402,7 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         {
           ...insightsTabs,
           text: t(
-            'Each tab answers one question. This one shows where your money went.',
+            'Afterwards you see where your money really went. Use it to plan next month a little better.',
           ),
         },
       ],
@@ -772,13 +823,36 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
       },
     ],
     'demo-place': [
-      { ...unassigned, ...assign, go: '/budget', opens: 'assign-pop-up' },
+      {
+        go: '/budget',
+        target: 'assign-button',
+        text: t('This money has no purpose yet. Click here to give it one.'),
+        isClick: true,
+        opens: 'assign-pop-up',
+      },
+      {
+        target: 'assign-by-hand',
+        text: t(
+          'Quick fill hands money out for you. This time, do it By hand.',
+        ),
+        isClick: true,
+      },
       {
         target: 'assign-pop-up',
-        text: t(
-          'Quick fill tops up what is short. Or press By hand, choose Rainy days and give it everything.',
-        ),
+        text: t('Choose Rainy days, then press Assign.'),
+        isTask: true,
       },
+    ],
+    'demo-later': [
+      {
+        go: '/budget',
+        target: isNaira ? 'demo-rent' : 'demo-lisbon',
+        text: isNaira
+          ? t('This rent is paid once a year, all at once. Click it.')
+          : t('This trip is a big cost, months away. Click it.'),
+        isClick: true,
+      },
+      { target: 'target-card', text: bigCost },
     ],
     'demo-buy': [
       {
@@ -792,6 +866,7 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
         text: t(
           'Type an amount, pick a shop and save. Its category is filled in for you.',
         ),
+        isTask: true,
       },
     ],
     'demo-move': [
@@ -805,34 +880,22 @@ export function useShowMeSteps(isPhone: boolean): ShowMeScripts {
       {
         target: 'move-form',
         text: t('Say how much and where it goes instead, then press OK.'),
+        isTask: true,
       },
     ],
     'demo-ahead': [
       {
-        go: '/budget',
-        target: 'forecast',
-        text: t('Switch on Forecast and watch the colours.'),
-        isClick: true,
-        opens: 'forecast-on',
-      },
-      {
-        target: 'forecast-on',
+        ...outlookTab,
         text: t(
-          'Blue means you are in a copy. Add pay you expect, plan next month, try anything. Then switch it off.',
+          'Your bills and your pay in the coming weeks, and what is left each evening. Forecast, above the budget, lets you try things out on a copy.',
         ),
-        isClick: true,
-        opens: 'forecast-leave',
-      },
-      {
-        target: 'forecast-leave',
-        text: t('Keep the forecast for later, or throw it away.'),
       },
     ],
     'demo-insights': [
       {
         ...insightsTabs,
         text: t(
-          'Each tab answers one question. This one shows where your money went.',
+          'Afterwards you see where your money really went. Use it to plan next month a little better.',
         ),
       },
     ],

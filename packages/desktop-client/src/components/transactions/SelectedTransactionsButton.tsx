@@ -14,6 +14,7 @@ import { isPreviewId } from '@actual-app/core/shared/transactions';
 import { validForTransfer } from '@actual-app/core/shared/transfer';
 import type { TransactionEntity } from '@actual-app/core/types/models';
 
+import { BillPaymentsPopover } from '#components/guapwise/BillPayments';
 import { PayInNPopover } from '#components/guapwise/PayInN';
 import { RefundPopover } from '#components/guapwise/Refunds';
 import {
@@ -134,6 +135,9 @@ export function SelectedTransactionsButton({
     refundCandidate && canSplitOffOwed(refundCandidate)
       ? refundCandidate
       : null;
+
+  // GuapWise: a bill that was paid without GuapWise seeing it
+  const [paidBillId, setPaidBillId] = useState<string | null>(null);
 
   const scheduleIds = useMemo(() => {
     return selectedIds
@@ -384,6 +388,12 @@ export function SelectedTransactionsButton({
         items={[
           ...(!types.trans
             ? [
+                isBar &&
+                  selectedIds.length === 1 &&
+                  ({
+                    name: 'bill-paid',
+                    text: t('Already paid'),
+                  } as const),
                 {
                   name: 'view-schedule',
                   text: t('See the bill'),
@@ -414,7 +424,14 @@ export function SelectedTransactionsButton({
                       } as const,
                     ]
                   : []),
-                { name: 'show', text: t('Show'), key: 'F' } as const,
+                {
+                  name: 'show',
+                  text:
+                    selectedIds.length === 1
+                      ? t('Show only this one')
+                      : t('Show only these'),
+                  key: 'F',
+                } as const,
                 {
                   name: 'duplicate',
                   text: t('Duplicate'),
@@ -510,6 +527,9 @@ export function SelectedTransactionsButton({
             case 'refund':
               setRefundId(refundCandidate?.id ?? null);
               break;
+            case 'bill-paid':
+              setPaidBillId(scheduleIds[0] ?? null);
+              break;
             case 'split-owed':
               setSplitOwed(splitOwedCandidate);
               break;
@@ -561,6 +581,16 @@ export function SelectedTransactionsButton({
           }
         }}
       />
+      {paidBillId && (
+        <BillPaymentsPopover
+          billId={paidBillId}
+          triggerRef={barRef}
+          onClose={() => {
+            setPaidBillId(null);
+            dispatchSelected({ type: 'select-none' });
+          }}
+        />
+      )}
       {payInNPayments && (
         <PayInNPopover
           triggerRef={barRef}

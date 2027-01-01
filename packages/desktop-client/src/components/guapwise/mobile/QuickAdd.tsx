@@ -70,6 +70,7 @@ export function QuickAddSheet({
     signed,
     payees,
     habits,
+    recentPayeeIds,
     payeeText,
     pickPayee,
     typePayee,
@@ -185,7 +186,7 @@ export function QuickAddSheet({
     );
   }
 
-  const suggestions = suggestPayees(payees, [...habits.keys()], '');
+  const suggestions = suggestPayees(payees, recentPayeeIds, '');
 
   return (
     <PhoneSheet

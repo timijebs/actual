@@ -530,6 +530,40 @@ describe('what an AI may do', () => {
     expect(await names()).toContain('add_transactions');
   });
 
+  it('offers ready-made questions that fit the permission', async () => {
+    const { access } = await connect('look');
+    const list = (await rpc(access, 'prompts/list')).result.prompts;
+    const names = list.map((prompt: { name: string }) => prompt.name);
+    expect(names).toContain('can_i_afford');
+    expect(names).not.toContain('tidy_up');
+    const { result } = await rpc(access, 'prompts/get', {
+      name: 'can_i_afford',
+      arguments: { what: 'a bike of 400' },
+    });
+    const { text } = result.messages[0].content;
+    expect(text).toContain('Can I afford this: a bike of 400');
+    expect(text).not.toMatch(/[{}]/);
+  });
+
+  it('marks the tools that write over something', async () => {
+    const { access } = await connect('change');
+    const { tools } = (await rpc(access, 'tools/list')).result;
+    const hints = Object.fromEntries(
+      tools.map(
+        (tool: { name: string; annotations: { destructiveHint: boolean } }) => [
+          tool.name,
+          tool.annotations.destructiveHint,
+        ],
+      ),
+    );
+    expect(hints).toMatchObject({
+      close_account: true,
+      remove_transactions: true,
+      add_bill: false,
+      get_overview: false,
+    });
+  });
+
   it('passes on the hidden accounts and the money rules', async () => {
     const { access } = await connect('look');
     await settings('post', '/settings')

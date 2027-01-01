@@ -337,6 +337,7 @@ export function LinkRow({
   icon,
   emoji,
   iconColour,
+  tile,
   title,
   note,
   noteColour,
@@ -347,6 +348,8 @@ export function LinkRow({
   icon?: PhoneIconName;
   emoji?: string | null;
   iconColour?: string;
+  /** Something of its own in place of the icon, such as a bank's logo. */
+  tile?: ReactNode;
   title: ReactNode;
   note?: ReactNode;
   noteColour?: string;
@@ -355,9 +358,10 @@ export function LinkRow({
 }) {
   return (
     <button type="button" {...props} className={cx(pressable, rowClass)}>
-      {(icon || emoji) && (
-        <RowTile icon={icon} emoji={emoji} colour={iconColour} />
-      )}
+      {tile ||
+        ((icon || emoji) && (
+          <RowTile icon={icon} emoji={emoji} colour={iconColour} />
+        ))}
       <RowText title={title} note={note} noteColour={noteColour} />
       {end}
       {hasArrow && (

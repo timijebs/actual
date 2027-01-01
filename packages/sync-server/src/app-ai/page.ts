@@ -54,12 +54,12 @@ function layout(title: string, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${escapeHtml(title)} · GuapWise</title>
-<link rel="icon" href="/guapwise/icon-32.png">
+<link rel="icon" href="/guapwise/icon-32.png?v=2">
 <style>${STYLE}</style>
 </head>
 <body>
 <main>
-<header><img src="/guapwise/icon-192.png" alt=""><span>GuapWise</span></header>
+<header><img src="/guapwise/icon-192.png?v=2" alt=""><span>GuapWise</span></header>
 ${body}
 </main>
 </body>
@@ -136,7 +136,7 @@ const PERMISSIONS: Array<{
   {
     value: 'change',
     title: 'Look and change',
-    text: 'Also add, sort and split transactions, assign and move money, and set targets. You can undo each change in GuapWise.',
+    text: 'Also sort and add transactions, move money, and manage targets, bills, categories, payees, rules and accounts. You can undo each change in GuapWise.',
   },
 ];
 
@@ -177,7 +177,7 @@ ${PERMISSIONS.map(
 <span>${title}<small>${text}</small></span></label>`,
 ).join('\n')}
 </fieldset>
-<p>It can never touch your bank links, delete an account or delete the budget. Accounts you hide in Settings stay hidden.</p>
+<p>It can never touch your bank links, or delete an account, a category or the budget. Accounts you hide in Settings stay hidden.</p>
 <div class="buttons">
 <button form="cancel" name="answer" value="no">Cancel</button>
 <button class="go" name="answer" value="yes">Allow</button>

@@ -14,6 +14,7 @@ import type { AccountEntity } from '@actual-app/core/types/models';
 import { css } from '@emotion/css';
 
 import { useReopenAccountMutation, useUpdateAccountMutation } from '#accounts';
+import { BankLogo } from '#components/guapwise/BankLogo';
 import {
   useBankAccountStatus,
   useBankText,
@@ -185,6 +186,7 @@ export function AccountRow({ account, isClosed }: AccountRowProps) {
                 fontSize: 14,
               }}
             >
+              {!isClosed && <BankLogo account={account} size={18} />}
               {isEditing ? (
                 <InitialFocus>
                   <Input

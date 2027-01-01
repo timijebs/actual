@@ -9,6 +9,7 @@ import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 
+import { PhoneUndo } from './guapwise/phone/PhoneUndo';
 import { HelpMenu } from './HelpMenu';
 
 const HEADER_HEIGHT = 60;
@@ -137,6 +138,8 @@ export function MobilePageHeader({
           justifyContent: 'flex-end',
         }}
       >
+        {/* First, so that nothing else moves when it comes and goes */}
+        <PhoneUndo />
         {rightContent}
         {/* GuapWise: help is on every phone screen, as on the desktop */}
         <HelpMenu />

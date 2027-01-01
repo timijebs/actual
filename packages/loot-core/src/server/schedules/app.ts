@@ -5,6 +5,10 @@ import { v4 as uuidv4 } from 'uuid';
 import { captureBreadcrumb } from '#platform/exceptions';
 import * as connection from '#platform/server/connection';
 import { logger } from '#platform/server/log';
+import {
+  findBillPayments,
+  linkBillPayments,
+} from '#server/accounts/guapwise-smart-sync';
 import { addTransactions } from '#server/accounts/sync';
 import { createApp } from '#server/app';
 import { aqlQuery } from '#server/aql';
@@ -878,6 +882,8 @@ export type SchedulesHandlers = {
   'guapwise/refunds-list': typeof refunds.listRefunds;
   'guapwise/refund-info': typeof refunds.getRefundInfo;
   'guapwise/refund-expect': typeof refunds.expectRefund;
+  'guapwise/bill-payments': typeof findBillPayments;
+  'guapwise/bill-link-payments': typeof linkBillPayments;
   'guapwise/refund-link': typeof refunds.linkRefund;
   'guapwise/refund-unlink': typeof refunds.unlinkRefund;
   'guapwise/refund-stop': typeof refunds.stopRefund;
@@ -926,6 +932,11 @@ app.method(
 app.method(
   'guapwise/pay-in-n-add-payment-many',
   mutator(undoable(refreshesRegisters(payInN.addPaymentToPayInNPlans))),
+);
+app.method('guapwise/bill-payments', findBillPayments);
+app.method(
+  'guapwise/bill-link-payments',
+  mutator(undoable(refreshesRegisters(linkBillPayments))),
 );
 app.method('guapwise/refunds-list', refunds.listRefunds);
 app.method('guapwise/refund-info', refunds.getRefundInfo);

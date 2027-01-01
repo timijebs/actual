@@ -6,11 +6,13 @@ import { styles } from '@actual-app/components/styles';
 import { theme } from '@actual-app/components/theme';
 import { spacing } from '@actual-app/components/tokens';
 import { Tooltip } from '@actual-app/components/tooltip';
+import { View } from '@actual-app/components/view';
 import { tsToRelativeTime } from '@actual-app/core/shared/util';
 import type { AccountEntity } from '@actual-app/core/types/models';
 import { format as formatDate } from 'date-fns';
 import type { Locale } from 'date-fns';
 
+import { BankLogo } from '#components/guapwise/BankLogo';
 import { Cell, Row } from '#components/table';
 
 type AccountRowProps = {
@@ -79,7 +81,10 @@ export const AccountRow = memo(
             padding: `${spacing.sm}px ${spacing.lg}px`,
           }}
         >
-          {bankName}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <BankLogo account={account} size={20} />
+            {bankName}
+          </View>
         </Cell>
 
         {account.account_sync_source ? (

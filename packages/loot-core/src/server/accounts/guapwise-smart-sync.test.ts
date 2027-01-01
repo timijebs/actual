@@ -6,7 +6,11 @@ import { loadRules } from '#server/transactions/transaction-rules';
 import * as monthUtils from '#shared/months';
 
 import { app as accountsApp } from './app';
-import { settleBankEntries } from './guapwise-smart-sync';
+import {
+  findBillPayments,
+  linkBillPayments,
+  settleBankEntries,
+} from './guapwise-smart-sync';
 import { reconcileTransactions } from './sync';
 
 const TODAY = '2026-12-30';
@@ -183,18 +187,22 @@ describe('settleBankEntries', () => {
     );
   }
 
-  it('pays a missed bill the bank already charged, and moves it on', async () => {
-    const claude = await bill('Claude', -2160, '2026-11-24');
-    // As if it was made earlier and nothing paid it since
+  /** As if it was made earlier and nothing paid it since. */
+  async function missBill(id: string, date: number) {
     const row = await db.first<{ id: string }>(
       'SELECT id FROM schedules_next_date WHERE schedule_id = ?',
-      [claude],
+      [id],
     );
     await db.update('schedules_next_date', {
       id: row!.id,
-      base_next_date: 20261224,
-      local_next_date: 20261224,
+      base_next_date: date,
+      local_next_date: date,
     });
+  }
+
+  it('pays a missed bill the bank already charged, and moves it on', async () => {
+    const claude = await bill('Claude', -2160, '2026-11-24');
+    await missBill(claude, 20261224);
     expect((await dueDate(claude))!.next_date).toBe(20261224);
 
     const result = await bankSync('lcl', [
@@ -215,5 +223,41 @@ describe('settleBankEntries', () => {
     ]);
     expect(result.bills).toBe(0);
     expect((await byBankId('x'))!.schedule).toBe(null);
+  });
+
+  it('lets the user say which payment paid a bill', async () => {
+    const pass = await bill('Tisseo', -998, '2026-11-26');
+    await missBill(pass, 20261226);
+    await bankSync('lcl', [
+      ['ride', '2026-12-28', -3, 'CB VELO TOULOUSE 26/12/26 CARD'],
+      ['pass', '2026-12-28', -9.98, 'CB VELO TOULOUSE 26/12/26 CARD'],
+      ['food', '2026-12-26', -45, 'CB AUCHAN 26/12/26 CARD'],
+      ['in', '2026-12-26', 9.98, 'VIR FROM A FRIEND'],
+    ]);
+    const paidBy = await byBankId('pass');
+    expect(paidBy!.schedule).toBe(null);
+
+    const { payments } = await findBillPayments({ id: pass });
+    expect(payments).toHaveLength(3);
+    expect(payments[0]).toMatchObject({ id: paidBy!.id, account: 'LCL' });
+
+    await linkBillPayments({
+      id: pass,
+      transactionIds: [paidBy!.id],
+      isForOpenDate: true,
+    });
+    expect(await byBankId('pass')).toMatchObject({
+      schedule: pass,
+      payee: paidBy!.payee,
+    });
+    const due = (await dueDate(pass))!.next_date;
+    expect(due).toBe(20270126);
+
+    // An older payment of the same bill leaves its next date alone
+    await linkBillPayments({
+      id: pass,
+      transactionIds: [(await byBankId('ride'))!.id],
+    });
+    expect((await dueDate(pass))!.next_date).toBe(due);
   });
 });

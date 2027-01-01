@@ -32,6 +32,8 @@ const SHAPES = {
   expand: <path d="M6 6l6 6-6 6M13 6l6 6-6 6" />,
   left: <path d="M15 5l-7 7 7 7" />,
   right: <path d="M9 5l7 7-7 7" />,
+  undo: <path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3" />,
+  redo: <path d="M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3" />,
   bolt: <path d="M13 3L5 14h6l-1 7 8-11h-6z" />,
   move: <path d="M4 8h14l-4-4M20 16H6l4 4" />,
   target: (
@@ -165,6 +167,8 @@ const SHAPES = {
       <path d="M15.5 8.5l-2 5-5 2 2-5z" />
     </>
   ),
+  /** Safari's page menu: lines of text, the last one shorter. */
+  pageMenu: <path d="M4 7h16M4 12h16M4 17h10" />,
   menuBar: <path d="M4 5h16v14H4zM4 9h16M7 7h2" />,
   note: <path d="M5 4h14v11l-5 5H5zM14 20v-5h5" />,
 } satisfies Record<string, ReactNode>;

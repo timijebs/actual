@@ -5,6 +5,8 @@ import { join } from 'node:path';
 
 import { render, renderHook } from '@testing-library/react';
 
+import { TestProviders } from '#mocks';
+
 import { GUIDE_IDS, nextGuide } from './guideIds';
 import type { GuideId } from './guideIds';
 import { guidesForScreen } from './guidesForScreen';
@@ -94,15 +96,18 @@ describe('the guides', () => {
   });
 
   it('say the same in titles, words, answers, steps and cards', () => {
-    const { result } = renderHook(() => ({
-      info: useGuideInfo(),
-      levels: useLevelInfo(),
-      words: useWords(),
-      stuck: useStuck(),
-      cards: useFirstMonthTexts(),
-      desktop: useShowMeSteps(false),
-      phone: useShowMeSteps(true),
-    }));
+    const { result } = renderHook(
+      () => ({
+        info: useGuideInfo(),
+        levels: useLevelInfo(),
+        words: useWords(),
+        stuck: useStuck(),
+        cards: useFirstMonthTexts(),
+        desktop: useShowMeSteps(false),
+        phone: useShowMeSteps(true),
+      }),
+      { wrapper: TestProviders },
+    );
     // The search words may name what people used to call things
     expect(JSON.stringify(result.current)).not.toMatch(NOT_OURS);
     const { words } = result.current;

@@ -58,6 +58,7 @@ export function safariVersion(userAgent: string): number {
 /** Which set of steps to show for this device and browser. */
 export type InstallRoute =
   | 'iphone-safari'
+  | 'iphone-safari-26'
   | 'iphone-safari-old'
   | 'iphone-chrome'
   | 'ipad-safari'
@@ -82,8 +83,10 @@ export function installRoute(
       if (browser === 'chrome') return 'iphone-chrome';
       if (browser !== 'safari') return 'use-safari';
       if (device === 'ipad') return 'ipad-safari';
-      // Version 26 moved the Share button into a menu
-      return version >= 26 ? 'iphone-safari' : 'iphone-safari-old';
+      // Version 26 moved Share into a menu of three dots, and 27 into the page
+      // menu, whose button is a few lines inside the address bar
+      if (version >= 27) return 'iphone-safari';
+      return version >= 26 ? 'iphone-safari-26' : 'iphone-safari-old';
     case 'android':
       if (browser === 'chrome') return 'android-chrome';
       return browser === 'firefox' ? 'android-firefox' : 'use-chrome';

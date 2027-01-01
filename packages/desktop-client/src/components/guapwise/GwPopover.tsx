@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ComponentProps, CSSProperties, ReactNode } from 'react';
+import type {
+  ComponentProps,
+  CSSProperties,
+  Dispatch,
+  ReactNode,
+  SetStateAction,
+} from 'react';
 import { OverlayArrow } from 'react-aria-components';
 
 import { Popover } from '@actual-app/components/popover';
@@ -35,16 +41,18 @@ const EDGE = 12;
 
 /**
  * What a pop-up holds. In a low window there may be too little room beside
- * the thing that opened it; `onShort` then hears by how many pixels, and 0
- * once the pop-up is gone.
+ * the thing that opened it; `setLift` then moves it over that, and back once
+ * the pop-up is gone.
  */
 function PopoverBody({
   maxHeight,
   style,
   children,
-  onShort,
+  setLift,
 }: Pick<GwPopoverProps, 'maxHeight' | 'style' | 'children'> & {
-  onShort: (pixels: number) => void;
+  // The setter itself: with a function made anew on each render the effect
+  // would start over each time, and undo its own work
+  setLift: Dispatch<SetStateAction<number>>;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -60,14 +68,14 @@ function PopoverBody({
       const free = box.getAttribute('data-placement')?.startsWith('top')
         ? window.innerHeight - bottom
         : top;
-      if (free > EDGE) onShort(Math.min(short, free - EDGE));
+      if (free > EDGE) setLift(now => now + Math.min(short, free - EDGE));
     });
     observer.observe(body);
     return () => {
       observer.disconnect();
-      onShort(0);
+      setLift(0);
     };
-  }, [maxHeight, onShort]);
+  }, [maxHeight, setLift]);
 
   return (
     <div
@@ -134,11 +142,7 @@ export function GwPopover({
           />
         </svg>
       </OverlayArrow>
-      <PopoverBody
-        maxHeight={maxHeight}
-        style={style}
-        onShort={pixels => setLift(now => (pixels > 0 ? now + pixels : 0))}
-      >
+      <PopoverBody maxHeight={maxHeight} style={style} setLift={setLift}>
         {children}
       </PopoverBody>
     </Popover>

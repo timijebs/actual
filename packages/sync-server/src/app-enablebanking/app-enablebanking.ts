@@ -22,6 +22,7 @@ import {
   releaseBankAccount,
   rememberBankSession,
 } from './bank-access';
+import { getBankLogo } from './bank-logo';
 import {
   enableBankingService,
   isImportableTransaction,
@@ -406,6 +407,30 @@ app.post(
         },
       });
     }
+  }),
+);
+
+// GuapWise: the logo of a linked bank, to show beside the account
+app.post(
+  '/bank-logo',
+  handleError(async (req: Request, res: Response) => {
+    const { name, country } = req.body || {};
+    if (
+      typeof name !== 'string' ||
+      name === '' ||
+      name.length > 200 ||
+      (country != null && !/^[A-Za-z]{2}$/.test(String(country)))
+    ) {
+      res.status(400).send({ status: 'error', reason: 'invalid-input' });
+      return;
+    }
+    let logo: string | null = null;
+    try {
+      logo = await getBankLogo(name, country == null ? null : String(country));
+    } catch (error) {
+      debug('could not fetch a bank logo: %o', error);
+    }
+    res.send({ status: 'ok', data: { logo } });
   }),
 );
 

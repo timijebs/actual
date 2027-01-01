@@ -301,7 +301,8 @@ describe('MobileTagEditPage', () => {
     const mutations = vi
       .mocked(send)
       .mock.calls.map(([name]) => name)
-      .filter(name => name !== 'tags-get');
+      // The undo button in the page header asks a question of its own.
+      .filter(name => name.startsWith('tags-') && name !== 'tags-get');
     expect(mutations).toEqual(['tags-rename', 'tags-update']);
   });
 
