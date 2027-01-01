@@ -77,6 +77,9 @@ UI: `packages/desktop-client/src/components/guapwise/` (call it `gw/`). Engine:
 
 Server handlers are named `guapwise/...` (`schedules/app.ts`, `budget/app.ts`).
 Settings live in synced prefs (`guapwise-*` keys, typed in `types/prefs.ts`).
+Phone: swiping the Budget changes the month (`gw/phone/MonthSwipe.tsx`), and
+`gw/phone/phoneSize.ts` draws everything at 90%, so sizes in the code are a
+tenth bigger than what a phone shows.
 
 ## Run it and look at it (about 1 minute, verified)
 

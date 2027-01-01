@@ -163,6 +163,31 @@ describe('buildCalendar', () => {
     expect(day('2026-12-01').isPast).toBe(true);
   });
 
+  it('leaves out a target that is paused this month', () => {
+    const targetsOn = (pausedIds: string[]) =>
+      buildCalendar({
+        outlook: outlook(),
+        month: '2026-12',
+        accountIds: null,
+        targets: [
+          {
+            categoryId: 'c1',
+            name: 'Haircut',
+            targets: [
+              { cadence: 'monthly', amount: 2500, mode: 'set-aside', day: 26 },
+            ],
+          },
+        ],
+        pausedIds,
+        today: '2026-12-19',
+      })
+        .flat()
+        .flatMap(day => day.chips)
+        .filter(chip => chip.kind === 'target');
+    expect(targetsOn(['c1'])).toEqual([]);
+    expect(targetsOn(['c2'])).toMatchObject([{ name: 'Haircut' }]);
+  });
+
   it('knows a target saves for a bill early next month', () => {
     const next = outlook();
     next.rows.push({
