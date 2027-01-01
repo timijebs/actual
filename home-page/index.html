@@ -24,11 +24,11 @@
       content="https://guapwise.eu/pictures/share.png"
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="pictures/logo.svg" type="image/svg+xml" />
-    <link rel="icon" href="favicon.ico" sizes="48x48" />
-    <link rel="icon" href="pictures/icon-32.png" sizes="32x32" />
-    <link rel="icon" href="pictures/icon-192.png" sizes="192x192" />
-    <link rel="apple-touch-icon" href="pictures/apple-touch-icon.png" />
+    <link rel="icon" href="pictures/logo.svg?v=2" type="image/svg+xml" />
+    <link rel="icon" href="favicon.ico?v=2" sizes="48x48" />
+    <link rel="icon" href="pictures/icon-32.png?v=2" sizes="32x32" />
+    <link rel="icon" href="pictures/icon-192.png?v=2" sizes="192x192" />
+    <link rel="apple-touch-icon" href="pictures/apple-touch-icon.png?v=2" />
     <link
       rel="preload"
       href="fonts/bricolage-grotesque.woff2"
@@ -81,8 +81,10 @@
             <span>In the bank</span><b class="money" data-total>€3,779.27</b>
           </div>
           <div class="bar" aria-hidden="true">
-            <i class="later"></i><i class="spend"></i><i class="bills"></i
-            ><i class="free"></i>
+            <i class="later"><span>For later</span></i
+            ><i class="spend"><span>To spend</span></i
+            ><i class="bills"><span>Bills</span></i
+            ><i class="free"><span>Unassigned</span></i>
           </div>
           <div class="hand needs-script">
             <p aria-live="polite" data-hand-says>
@@ -454,12 +456,13 @@
                   value="1,800" /></span
             ></label>
             <label
-              ><span>Bills before payday</span
+              ><span><i class="bills"></i>Bills before payday</span
               ><output class="money" data-bills></output
               ><input type="range" name="bills" min="0" max="100" value="36"
             /></label>
             <label
-              ><span>For later: gifts, trips, rainy days</span
+              ><span
+                ><i class="later"></i>For later: gifts, trips, rainy days</span
               ><output class="money" data-later></output
               ><input type="range" name="later" min="0" max="100" value="11"
             /></label>
@@ -471,7 +474,9 @@
           </form>
           <div class="answer">
             <div class="bar" aria-hidden="true">
-              <i class="later"></i><i class="bills"></i><i class="spend"></i>
+              <i class="later"><span>Later</span></i
+              ><i class="bills"><span>Bills</span></i
+              ><i class="spend"><span>To spend</span></i>
             </div>
             <p aria-live="polite">
               <b class="money" data-day></b

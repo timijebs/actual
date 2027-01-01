@@ -3,6 +3,7 @@ import {
   guessCategory,
   guessPayee,
   guessTransferAccount,
+  isForDate,
   isSameName,
   matchBills,
   matchTransfers,
@@ -320,6 +321,27 @@ describe('matchBills', () => {
     expect(matchBills([bill()], [payment], [payment, before])).toEqual([]);
   });
 
+  it('knows a price to the cent in the category of the bill, in such a shop', () => {
+    const pass = bill({ amountFrom: -998, amountTo: -998, category: 'bus' });
+    const bikes = { payee: 'velo', bankName: 'CB VELO TOULOUSE' };
+    const ride = paid({ ...bikes, amount: -300, category: 'bus' });
+    const payment = paid({ ...bikes, amount: -998, category: 'bus' });
+    const all = [ride, payment];
+    expect(matchBills([pass], all, all)).toEqual([
+      { bill: 'bill', payment: payment.id },
+    ]);
+    const elsewhere = { ...payment, category: 'fun' };
+    expect(matchBills([pass], [elsewhere], [ride, elsewhere])).toEqual([]);
+  });
+
+  it('remembers what the bank called it the last time', () => {
+    const shop = { payee: 'velo', bankName: 'CB VELO TOULOUSE' };
+    const before = paid({ ...shop, schedule: 'bill', date: '2026-11-26' });
+    const payment = paid({ ...shop, amount: -2300 });
+    expect(matchBills([bill()], [payment], [payment, before])).toHaveLength(1);
+    expect(matchBills([bill()], [payment], [payment])).toEqual([]);
+  });
+
   it('keeps to the account, the direction and the days around it', () => {
     const name = { bankName: 'CLAUDE.AI' };
     const wrong = [
@@ -336,5 +358,17 @@ describe('matchBills', () => {
     const payment = paid({ bankName: 'CLAUDE.AI' });
     const matches = matchBills([bill(), bill({ id: 'other' })], [payment], []);
     expect(matches).toHaveLength(1);
+  });
+});
+
+describe('isForDate', () => {
+  const bill = { dueDate: '2026-12-26', nextDate: '2027-01-26' };
+
+  it('tells the month a payment is for', () => {
+    expect(isForDate(bill, '2026-12-28')).toBe(true);
+    expect(isForDate(bill, '2026-12-20')).toBe(true);
+    expect(isForDate(bill, '2026-11-27')).toBe(false);
+    expect(isForDate(bill, '2027-01-25')).toBe(false);
+    expect(isForDate({ ...bill, nextDate: null }, '2027-02-25')).toBe(true);
   });
 });

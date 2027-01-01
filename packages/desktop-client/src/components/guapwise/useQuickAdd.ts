@@ -73,6 +73,15 @@ export function useQuickAdd({
       payee.name.toLowerCase() === payeeText.trim().toLowerCase(),
   );
   const isTransfer = kind === 'transfer';
+  // Nobody spends money at the one who pays the salary
+  const comesIn = (payee: string) =>
+    categoryData?.list.find(each => each.id === habits.get(payee)?.category)
+      ?.is_income === true;
+  const recent = [...habits.keys()];
+  const recentPayeeIds =
+    kind === 'received'
+      ? [...recent.filter(comesIn), ...recent.filter(id => !comesIn(id))]
+      : recent.filter(id => !comesIn(id));
   // A name typed in full counts as picking it
   const habit = isTransfer
     ? undefined
@@ -203,6 +212,8 @@ export function useQuickAdd({
     signed,
     payees,
     habits,
+    /** Who to offer first, the latest one on top. */
+    recentPayeeIds,
     payeeText,
     exactPayee,
     pickPayee,

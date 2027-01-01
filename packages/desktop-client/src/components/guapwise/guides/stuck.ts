@@ -94,7 +94,9 @@ export function useStuck(): StuckInfo[] {
     },
     {
       problem: t('I did something by mistake'),
-      answer: t('Press Undo, on Budget or in the account, until it is back.'),
+      answer: t(
+        'Press Undo until it is back: on Budget or in the account, and on a phone the arrow beside Help.',
+      ),
       guides: ['fixing-mistakes'],
     },
     {

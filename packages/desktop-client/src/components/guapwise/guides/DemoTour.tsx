@@ -1,6 +1,7 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
+import { createPortal } from 'react-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
@@ -11,6 +12,7 @@ import { q } from '@actual-app/core/shared/query';
 import { closeBudget } from '#budgetfiles/budgetfilesSlice';
 import { useIsDemo } from '#components/guapwise/demo';
 import { useForecast } from '#components/guapwise/forecast/forecastStore';
+import { PhoneIcon } from '#components/guapwise/phone/icons';
 import { gw } from '#components/guapwise/tokens';
 import { useUnassigned } from '#components/guapwise/useUnassigned';
 import { useFormat } from '#hooks/useFormat';
@@ -19,16 +21,34 @@ import { useQuery } from '#hooks/useQuery';
 import { closeModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
-import { DEMO_STEPS, demoStepsDone, nextDemoStep } from './demoTour';
-import type { DemoStepId } from './demoTour';
-import { skipDemoStep, updateDemoTour, useDemoTour } from './demoTourStore';
+import {
+  DEMO_STEPS,
+  demoStepsDone,
+  isDemoTask,
+  nextDemoStep,
+} from './demoTour';
+import type { DemoStepId, DemoTaskId } from './demoTour';
+import {
+  finishDemoStep,
+  getDemoTour,
+  skipDemoStep,
+  updateDemoTour,
+  useDemoTour,
+} from './demoTourStore';
 import { ProgressRing, Shell } from './FirstMonthCard';
 import { GuideButton } from './GuideButton';
 import type { GuideId } from './guideIds';
-import { openGuide, startShowMe, useGuideStore } from './guideStore';
+import {
+  openGuide,
+  startShowMe,
+  stopShowMe,
+  useGuideStore,
+} from './guideStore';
+import { GUIDE_TARGETS } from './showMe';
 
-/** Between something being done and the next thing pointing itself out. */
-const BREATH_MS = 700;
+/** How often it looks whether a pop-up is gone, and how often it has to be. */
+const LOOK_MS = 250;
+const QUIET_LOOKS = 4;
 
 /**
  * The guide of the demo: a word of welcome, then one thing to try after the
@@ -40,7 +60,8 @@ export function DemoTour() {
 
 function Keeper() {
   const dispatch = useDispatch();
-  const { start, done, skipped, isGuided, dialog } = useDemoTour();
+  const { start, done, skipped, isGuided, lesson, dialog } = useDemoTour();
+  const { isNarrowWidth } = useResponsive();
   const { show, ended } = useGuideStore();
   // Left over from before this demo opened
   const [endedBefore] = useState(ended);
@@ -80,73 +101,70 @@ function Keeper() {
           .filter(id => !done.includes(id))
           .join(',')
       : '';
-  useEffect(() => {
-    if (newlyDone) {
-      updateDemoTour({
-        done: DEMO_STEPS.filter(
-          id => done.includes(id) || newlyDone.split(',').includes(id),
-        ),
-      });
+  const next = nextDemoStep(done, skipped);
+  const takeNote = useEffectEvent(() => {
+    const ids = DEMO_STEPS.filter(id => newlyDone.split(',').includes(id));
+    // The step they were on: now it can say why that matters
+    const isTheirs = isGuided && next !== null && ids.includes(next);
+    if (isTheirs && isDemoTask(next)) {
+      if (show) stopShowMe({ isPhone: isNarrowWidth, how: 'used' });
+      // On a phone the category that gave the money is still open: make room
+      if (next === 'move') dispatch(closeModal());
+      updateDemoTour({ lesson: next });
     }
-  }, [newlyDone, done]);
-
-  // On a phone the category that gave the money is still open: make room
-  const hasMoved = done.includes('move');
-  const makeRoom = useEffectEvent(() => {
-    if (isGuided) dispatch(closeModal());
+    ids.forEach(finishDemoStep);
   });
   useEffect(() => {
-    if (hasMoved) makeRoom();
-  }, [hasMoved]);
+    if (newlyDone) takeNote();
+  }, [newlyDone]);
 
-  // Stopped halfway: they look around by themselves. Read to the end without
-  // doing it: on to the next one.
-  const closePopUps = useEffectEvent(() => {
+  // Stopped halfway: they look around by themselves. Read or skipped: on to
+  // the next one.
+  const takeEnd = useEffectEvent(() => {
+    const id = DEMO_STEPS.find(step => ended?.id === `demo-${step}`);
+    if (!ended || !id) return;
+    if (ended.how === 'stopped') {
+      updateDemoTour({ isGuided: false });
+      return;
+    }
+    if (ended.how === 'used' && isDemoTask(id)) return;
+    if (isDemoTask(id)) {
+      skipDemoStep(id);
+    } else {
+      finishDemoStep(id);
+    }
     dispatch(closeModal());
     document
       .querySelector('[role="dialog"]')
       ?.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
       );
+    if (isGuided) goOn();
   });
   useEffect(() => {
-    if (ended === endedBefore || !ended?.id.startsWith('demo-')) return;
-    const id = DEMO_STEPS.find(step => ended.id === `demo-${step}`);
-    if (ended.how === 'stopped') {
-      updateDemoTour({ isGuided: false });
-    } else if (ended.how === 'read' && id) {
-      closePopUps();
-      skipDemoStep(id);
-    }
+    if (ended && ended !== endedBefore) takeEnd();
   }, [ended, endedBefore]);
 
-  const next = nextDemoStep(done, skipped);
-  // The first one is often done in two goes, so it comes back for the rest
-  const turn = next === 'place' ? `place ${unassigned}` : (next ?? 'end');
-  const lastTurn = useRef<string | null>(null);
-  const isWaiting = isGuided && !show && !dialog && isLoaded;
-
-  const takeTurn = useEffectEvent(() => {
-    if (lastTurn.current === turn) return true;
-    // After a step, whatever is open now is still being used
-    if (lastTurn.current && document.querySelector('[role="dialog"]')) {
-      return false;
-    }
-    lastTurn.current = turn;
-    if (next) {
-      startShowMe(`demo-${next}`);
+  // They closed what the step was about without doing it, such as the form
+  // of a payment: point at it again once nothing is open any more
+  const lookAgain = useEffectEvent(() => {
+    if (pathname === '/budget') {
+      goOn();
     } else {
-      updateDemoTour({ dialog: 'end', isGuided: false });
+      // Gone to another screen: they look around by themselves
+      updateDemoTour({ isGuided: false });
     }
-    return true;
   });
+  const isLeftOpen = isGuided && !show && !dialog && !lesson && isLoaded;
   useEffect(() => {
-    if (!isWaiting) return;
+    if (!isLeftOpen) return;
+    let quiet = 0;
     const timer = setInterval(() => {
-      if (takeTurn()) clearInterval(timer);
-    }, BREATH_MS);
+      quiet = document.querySelector('[role="dialog"]') ? 0 : quiet + 1;
+      if (quiet === QUIET_LOOKS) lookAgain();
+    }, LOOK_MS);
     return () => clearInterval(timer);
-  }, [isWaiting, turn]);
+  }, [isLeftOpen, next]);
 
   if (dialog === 'welcome' && isLoaded) {
     return (
@@ -159,7 +177,10 @@ function Keeper() {
               kind="gold"
               // oxlint-disable-next-line jsx-a11y/no-autofocus -- the one thing to do in a dialog that just opened
               autoFocus
-              onClick={() => updateDemoTour({ dialog: null, isGuided: true })}
+              onClick={() => {
+                updateDemoTour({ dialog: null, isGuided: true });
+                goOn();
+              }}
             >
               <Trans>Show me</Trans>
             </GuideButton>
@@ -173,8 +194,8 @@ function Keeper() {
         }
       >
         <Trans>
-          So you cannot break anything. Five small things to try, and you know
-          how it works.
+          So you cannot break anything. The idea: all the money you have gets a
+          purpose before you spend it. Six small steps show you how.
         </Trans>
       </Words>
     );
@@ -182,7 +203,134 @@ function Keeper() {
   if (dialog === 'end') {
     return <End />;
   }
-  return null;
+  return lesson ? <Lesson key={lesson} id={lesson} /> : null;
+}
+
+/** Shows the next thing to try, or the last words after all of them. */
+function goOn() {
+  const { done, skipped } = getDemoTour();
+  const next = nextDemoStep(done, skipped);
+  if (next) {
+    startShowMe(`demo-${next}`);
+  } else {
+    updateDemoTour({ dialog: 'end', isGuided: false });
+  }
+}
+
+/**
+ * Right after something was done: what it was good for. It leaves the screen
+ * as it is, so what changed is there to see.
+ */
+function Lesson({ id }: { id: DemoTaskId }) {
+  const { t } = useTranslation();
+  const { isNarrowWidth } = useResponsive();
+  const texts: Record<DemoTaskId, { title: string; text: string }> = {
+    place: {
+      title: t('Unassigned is zero'),
+      text: t(
+        'That is zero-based budgeting: nothing is left without a purpose. New pay gets its place once it is there, never before.',
+      ),
+    },
+    buy: {
+      title: t('It came out of its own category'),
+      text: t(
+        'So before you buy, look at the category, not at your bank balance. The rest in the bank already has a purpose.',
+      ),
+    },
+    move: {
+      title: t('A budget may change'),
+      text: t(
+        'You still have the same money, in other places. Spent too much somewhere? Cover it like this, and carry on.',
+      ),
+    },
+  };
+  const number = DEMO_STEPS.indexOf(id) + 1;
+
+  // On a phone the list was scrolled down to the category
+  useEffect(() => {
+    if (id === 'place') {
+      document
+        .querySelector(GUIDE_TARGETS.unassigned)
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }, [id]);
+
+  return createPortal(
+    <section
+      aria-label={t('What this was')}
+      aria-live="polite"
+      data-testid="demo-lesson"
+      data-react-aria-top-layer="true"
+      style={{
+        position: 'fixed',
+        zIndex: 200_000,
+        left: '50%',
+        bottom: isNarrowWidth ? 'calc(84px + env(safe-area-inset-bottom))' : 28,
+        transform: 'translateX(-50%)',
+        boxSizing: 'border-box',
+        width: 440,
+        maxWidth: 'calc(100vw - 24px)',
+        padding: 18,
+        borderRadius: 20,
+        background: gw.surface,
+        border: `1px solid ${gw.goldRule}`,
+        boxShadow: gw.shadow,
+        color: gw.text,
+        fontFamily: gw.font,
+        fontSize: 14.5,
+        lineHeight: 1.5,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 9,
+          fontSize: 17,
+          fontWeight: 700,
+        }}
+      >
+        <span
+          aria-hidden="true"
+          style={{
+            flexShrink: 0,
+            display: 'grid',
+            placeItems: 'center',
+            width: 24,
+            height: 24,
+            borderRadius: 999,
+            background: gw.green,
+            color: gw.onGreen,
+          }}
+        >
+          <PhoneIcon name="check" size={16} />
+        </span>
+        {texts[id].title}
+      </div>
+      <p style={{ margin: '8px 0 14px', color: gw.muted }}>{texts[id].text}</p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ flex: 1, color: gw.muted, fontSize: 12.5 }}>
+          {t('{{number}} of {{count}}', { number, count: DEMO_STEPS.length })}
+        </span>
+        <GuideButton
+          kind="quiet"
+          onClick={() => updateDemoTour({ lesson: null, isGuided: false })}
+        >
+          <Trans>Stop</Trans>
+        </GuideButton>
+        <GuideButton
+          kind="gold"
+          onClick={() => {
+            updateDemoTour({ lesson: null });
+            goOn();
+          }}
+        >
+          <Trans>Next</Trans>
+        </GuideButton>
+      </div>
+    </section>,
+    document.body,
+  );
 }
 
 function End() {
@@ -218,9 +366,25 @@ function End() {
         </>
       }
     >
+      <ul style={{ margin: '0 0 12px', padding: '0 0 0 18px' }}>
+        <li>
+          <Trans>
+            Money you have gets a purpose, until Unassigned is zero.
+          </Trans>
+        </li>
+        <li>
+          <Trans>Big costs come in small parts, a little each month.</Trans>
+        </li>
+        <li>
+          <Trans>Look at the category before you buy.</Trans>
+        </li>
+        <li>
+          <Trans>Plans change? Move the money.</Trans>
+        </li>
+      </ul>
       <Trans>
-        Ready for your own? It is free, and a guide walks you through the first
-        month. Or read what else it can do:
+        Your own is free, and a guide walks you through the first month. Or read
+        what else it can do:
       </Trans>
       <span
         style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14 }}
@@ -328,6 +492,10 @@ export function DemoCard() {
           : t('Give all the money a purpose'),
       line: t('Unassigned should say zero.'),
     },
+    later: {
+      title: t('Make a big cost small'),
+      line: t('A little each month, and it is there on time.'),
+    },
     buy: {
       title: t('Buy something'),
       line: t('It comes out of its own category.'),
@@ -336,15 +504,10 @@ export function DemoCard() {
       title: t('Change your mind'),
       line: t('Money can always move to another category.'),
     },
-    ahead: isNarrowWidth
-      ? {
-          title: t('Look ahead'),
-          line: t('Your bills and your pay on one calendar.'),
-        }
-      : {
-          title: t('Try out next month'),
-          line: t('On a copy, so the budget stays as it is.'),
-        },
+    ahead: {
+      title: t('Look ahead'),
+      line: t('Your bills and your pay on one calendar.'),
+    },
     insights: {
       title: t('See where it went'),
       line: t('One chart for each question.'),
@@ -379,8 +542,8 @@ export function DemoCard() {
             <GuideButton
               kind="gold"
               onClick={() => {
-                updateDemoTour({ isGuided: true });
-                startShowMe(`demo-${next}`);
+                updateDemoTour({ isGuided: true, lesson: null });
+                goOn();
               }}
             >
               <Trans>Show me</Trans>

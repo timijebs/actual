@@ -160,6 +160,45 @@ describe('Enable Banking Express routes', () => {
     });
   });
 
+  describe('POST /bank-logo', () => {
+    const picture = (type: string) =>
+      new Response(new Uint8Array([1, 2, 3]), {
+        headers: { 'Content-Type': type },
+      });
+
+    it('hands over the small version of the logo', async () => {
+      mockFetchResponse([
+        {
+          name: 'Nordea',
+          country: 'FI',
+          logo: 'https://enablebanking.com/brands/FI/Nordea/',
+        },
+      ]);
+      mockFetch.mockResolvedValueOnce(picture('image/png'));
+
+      const res = await request(app)
+        .post('/bank-logo')
+        .send({ name: 'nordea', country: 'FI' });
+
+      expect(res.body.data.logo).toBe('data:image/png;base64,AQID');
+      expect(mockFetch.mock.calls.at(-1)?.[0]).toBe(
+        'https://enablebanking.com/brands/FI/Nordea/-/resize/96x/',
+      );
+    });
+
+    it.each([
+      ['another address', 'https://example.com/logo.png', 'image/png'],
+      ['no picture', 'https://enablebanking.com/brands/FI/OP/', 'text/html'],
+    ])('has no logo for %s', async (_, logo, type) => {
+      mockFetchResponse([{ name: 'OP', country: 'FI', logo }]);
+      mockFetch.mockResolvedValueOnce(picture(type));
+
+      const res = await request(app).post('/bank-logo').send({ name: 'OP' });
+
+      expect(res.body.data.logo).toBeNull();
+    });
+  });
+
   describe('POST /start-auth', () => {
     it('returns error when aspsp is missing', async () => {
       const res = await request(app)

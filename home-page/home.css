@@ -303,7 +303,16 @@ footer .wrap {
   animation: part 900ms 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .bar i {
+  display: flex;
+  align-items: flex-end;
+  padding: 0 0 clamp(6px, 1vw, 11px) clamp(7px, 1vw, 13px);
   border-radius: 4px;
+  color: var(--on-gold);
+  font:
+    600 clamp(12.5px, 1.3vw, 16px) / 1.2 Inter,
+    system-ui,
+    sans-serif;
+  white-space: nowrap;
   transition:
     flex-grow 500ms cubic-bezier(0.2, 0.8, 0.2, 1),
     margin 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -313,20 +322,23 @@ footer .wrap {
   flex: var(--later) 1 0;
   border-radius: 14px 4px 4px 14px;
 }
+/* Never narrower than its name */
 .bar .spend {
   flex: var(--spend) 1 0;
+  min-width: 5.6em;
 }
 .bar .bills {
   flex: var(--bills) 1 0;
-  min-width: 8px;
+  min-width: 3.5em;
 }
 .bar .free {
   flex: var(--free) 1 0;
-  min-width: 6px;
+  min-width: 7em;
   border-radius: 4px 14px 14px 4px;
 }
 .bar .free.gone {
   min-width: 0;
+  padding: 0;
   margin-left: -6px;
 }
 .later {
@@ -855,9 +867,34 @@ footer .wrap {
   height: 56px;
   animation: none;
 }
+/* These follow the sliders down to nothing: a name shows while it fits */
 .answer .bar i {
+  container-type: inline-size;
   min-width: 0;
+  padding: 0 0 6px;
   border-radius: 4px;
+  font-size: clamp(12.5px, 1.2vw, 14px);
+}
+/* Which slider moves which part */
+.number label i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 9px;
+  border-radius: 4px;
+}
+.answer .bar span {
+  padding-left: 8px;
+}
+@container (max-width: 3.1em) {
+  .answer .bar span {
+    display: none;
+  }
+}
+@container (max-width: 4.9em) {
+  .answer .bar .spend span {
+    display: none;
+  }
 }
 .answer p b {
   display: block;

@@ -49,6 +49,7 @@ import type {
 } from '#types/models';
 
 import { releaseBankAccess } from './guapwise-bank-access';
+import { fetchBankLogos } from './guapwise-bank-logos';
 import * as carryOver from './guapwise-carry-over';
 import { setAccountCurrency } from './guapwise-currency';
 import * as holdings from './guapwise-holdings';
@@ -83,6 +84,7 @@ export type AccountHandlers = {
   'guapwise/carry-over-apply': typeof carryOver.applyCarryOver;
   'guapwise/loan-repay-with-savings': typeof repayLoanWithSavings;
   'guapwise/account-currency-set': typeof setAccountCurrency;
+  'guapwise/bank-logos': typeof fetchBankLogos;
   'guapwise/holdings-save': typeof holdings.saveHoldings;
   'guapwise/market-refresh': typeof holdings.refreshMarket;
   'guapwise/price-search': typeof holdings.searchPrices;
@@ -2041,6 +2043,7 @@ app.method(
   'guapwise/account-currency-set',
   mutator(undoable(setAccountCurrency)),
 );
+app.method('guapwise/bank-logos', fetchBankLogos);
 app.method('guapwise/holdings-save', mutator(undoable(holdings.saveHoldings)));
 app.method('guapwise/market-refresh', holdings.refreshMarket);
 app.method('guapwise/price-search', holdings.searchPrices);

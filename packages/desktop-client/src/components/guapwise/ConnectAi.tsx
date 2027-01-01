@@ -17,7 +17,12 @@ import { SettingsGroup } from '#components/settings/SettingsGroup';
 import { SettingsRow } from '#components/settings/SettingsRow';
 import { useAccounts } from '#hooks/useAccounts';
 
-import { AiChanges, HiddenFromAi, MoneyRules } from './ConnectAiPopups';
+import {
+  AiChanges,
+  HiddenFromAi,
+  MoneyRules,
+  ThingsToAsk,
+} from './ConnectAiPopups';
 import { formatAgo } from './formatAgo';
 import { gw } from './tokens';
 
@@ -132,6 +137,7 @@ export function ConnectAi() {
       </SettingsGroup>
       {isUsable && status.enabled && (
         <SettingsGroup title={t('What it may do')}>
+          <AskRow />
           <ConnectionsRow connections={status.connections} save={save} />
           <HiddenRow status={status} save={save} />
           <RulesRow status={status} save={save} />
@@ -394,6 +400,21 @@ function PopUpRow({
         </>
       }
     />
+  );
+}
+
+function AskRow() {
+  const { t } = useTranslation();
+  return (
+    <PopUpRow
+      title={t('Things to ask')}
+      description={t(
+        'With "Look and change" it can also sort payments, schedule bills, tidy up categories and payees, and close an account. It asks you first.',
+      )}
+      button={t('Ideas')}
+    >
+      {popUp => <ThingsToAsk {...popUp} />}
+    </PopUpRow>
   );
 }
 

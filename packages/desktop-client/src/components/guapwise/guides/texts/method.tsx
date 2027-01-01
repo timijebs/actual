@@ -286,7 +286,8 @@ export function Overspending() {
         <OnPhone>
           <P>
             <Trans>
-              Move the same amount back. Moving money can always be reversed.
+              Press the <strong>Undo</strong> arrow at the top. Moving money can
+              always be reversed.
             </Trans>
           </P>
         </OnPhone>

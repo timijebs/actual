@@ -10,6 +10,10 @@ import {
   checkToolArgs,
 } from '@actual-app/core/shared/guapwise-ai';
 import type { AiAccess } from '@actual-app/core/shared/guapwise-ai';
+import {
+  aiPromptsFor,
+  fillPrompt,
+} from '@actual-app/core/shared/guapwise-ai-prompts';
 import { createMcpHandler, Server } from '@modelcontextprotocol/server';
 import type { Request as ExpressRequest, Response } from 'express';
 
@@ -28,14 +32,6 @@ import {
 import type { AiGrant } from './store';
 
 const MAX_REPLY = 140_000;
-
-/** Tools that write over something, rather than add to it. */
-const OVERWRITES = [
-  'update_transactions',
-  'assign_money',
-  'set_target',
-  'undo_change',
-];
 
 function getAccess({ fileId, permission }: AiGrant): AiAccess {
   return { permission, ...getAiSettings(fileId) };
@@ -132,8 +128,36 @@ function makeServer(grant: AiGrant, accessToken: string): Server {
   const access = getAccess(grant);
   const server = new Server(
     { name: 'guapwise', title: 'GuapWise', version: '1.0.0' },
-    { capabilities: { tools: {} }, instructions: aiInstructions(access) },
+    {
+      capabilities: { tools: {}, prompts: {} },
+      instructions: aiInstructions(access),
+    },
   );
+  const prompts = aiPromptsFor(access.permission);
+  server.setRequestHandler('prompts/list', () => ({
+    prompts: prompts.map(({ name, title, description, arguments: args }) => ({
+      name,
+      title,
+      description,
+      arguments: args,
+    })),
+  }));
+  server.setRequestHandler('prompts/get', ({ params }) => {
+    const prompt = prompts.find(({ name }) => name === params.name);
+    if (!prompt) throw new Error(`There is no prompt called ${params.name}.`);
+    return {
+      description: prompt.description,
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: fillPrompt(prompt, params.arguments ?? {}),
+          },
+        },
+      ],
+    };
+  });
   server.setRequestHandler('tools/list', () => ({
     tools: aiToolsFor(access.permission).map(tool => ({
       name: tool.name,
@@ -143,7 +167,7 @@ function makeServer(grant: AiGrant, accessToken: string): Server {
       annotations: {
         title: tool.title,
         readOnlyHint: !tool.isChange,
-        destructiveHint: OVERWRITES.includes(tool.name),
+        destructiveHint: tool.isOverwriting === true,
         openWorldHint: false,
       },
     })),

@@ -51,13 +51,48 @@ const notInTheList = (
   </Trans>
 );
 
+/** Safari on an iPhone once its menu is open, since version 26. */
+const fromShare: Step[] = [
+  {
+    icon: 'share',
+    text: (
+      <Trans>
+        Tap <strong>Share</strong>
+      </Trans>
+    ),
+  },
+  {
+    icon: 'down',
+    text: (
+      <Trans>
+        Tap <strong>View More</strong>
+      </Trans>
+    ),
+    hint: <Trans>The last button of the bottom row.</Trans>,
+  },
+  addToHomeScreen,
+  addAsApp,
+];
+
 /**
- * What to press, for each device and browser. Checked on 31 December 2026:
- * iPhone on Ibk's own (Safari 26), the others in the help pages of Google,
+ * What to press, for each device and browser. Checked on 1 January 2027:
+ * iPhone on Ibk's own (Safari 27), the others in the help pages of Google,
  * Microsoft, Mozilla and Apple.
  */
 const STEPS: Record<InstallRoute, Step[]> = {
   'iphone-safari': [
+    {
+      icon: 'pageMenu',
+      text: (
+        <Trans>
+          Tap the <strong>lines</strong>, to the left of the address
+        </Trans>
+      ),
+      hint: <Trans>You see three dots instead? Tap those.</Trans>,
+    },
+    ...fromShare,
+  ],
+  'iphone-safari-26': [
     {
       icon: 'more',
       text: (
@@ -65,27 +100,13 @@ const STEPS: Record<InstallRoute, Step[]> = {
           Tap the <strong>three dots</strong> beside the address
         </Trans>
       ),
-      hint: <Trans>You see Share there already? Go to step 2.</Trans>,
-    },
-    {
-      icon: 'share',
-      text: (
+      hint: (
         <Trans>
-          Tap <strong>Share</strong>
+          No dots? Tap the lines to the left of the address instead.
         </Trans>
       ),
     },
-    {
-      icon: 'down',
-      text: (
-        <Trans>
-          Tap <strong>View More</strong>
-        </Trans>
-      ),
-      hint: <Trans>The last button of the bottom row.</Trans>,
-    },
-    addToHomeScreen,
-    addAsApp,
+    ...fromShare,
   ],
   'iphone-safari-old': [
     {

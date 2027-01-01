@@ -437,6 +437,12 @@ export function ScheduledBills() {
             so nothing counts twice.
           </Trans>
         </P>
+        <P>
+          <Trans>
+            It missed one? Open the bill, choose <strong>Already paid</strong>{' '}
+            and pick the payment.
+          </Trans>
+        </P>
       </More>
       <More title={<Trans>How do I change or skip one?</Trans>}>
         <OnComputer>

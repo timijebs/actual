@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -7,7 +7,6 @@ import * as monthUtils from '@actual-app/core/shared/months';
 
 import { chipClass } from '#components/guapwise/FilterChips';
 import {
-  chipRow,
   IconButton,
   PAGE_SIDE,
   PhoneChip,
@@ -270,7 +269,7 @@ export function ReflectPage() {
   );
 }
 
-/** The reports as chips that scroll sideways, the chosen one in view. */
+/** The reports as buttons, all in view at once. */
 function PhoneTabs({
   value,
   labels,
@@ -281,39 +280,38 @@ function PhoneTabs({
   onChange: (tab: ReflectTab) => void;
 }) {
   const { t } = useTranslation();
-  const chosenRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const chip = chosenRef.current;
-    const row = chip?.parentElement;
-    if (chip && row) {
-      row.scrollLeft =
-        chip.offsetLeft - (row.clientWidth - chip.clientWidth) / 2;
-    }
-  }, [value]);
   return (
     <div
       role="tablist"
       data-guide="insights-tabs"
       aria-label={t('Reports')}
-      className={chipRow}
-      style={{ position: 'relative' }}
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+        gap: 8,
+      }}
     >
       {REFLECT_TABS.map(id => (
-        <div
+        <PhoneChip
           key={id}
-          role="presentation"
-          ref={id === value ? chosenRef : undefined}
+          role="tab"
+          data-guide={`insights-${id}`}
+          aria-selected={id === value}
+          isOn={id === value}
+          onClick={() => onChange(id)}
+          style={{
+            height: 'auto',
+            minHeight: 46,
+            padding: '5px 6px',
+            justifyContent: 'center',
+            textAlign: 'center',
+            whiteSpace: 'normal',
+            lineHeight: 1.2,
+            fontSize: 13.5,
+          }}
         >
-          <PhoneChip
-            role="tab"
-            data-guide={`insights-${id}`}
-            aria-selected={id === value}
-            isOn={id === value}
-            onClick={() => onChange(id)}
-          >
-            {labels[id]}
-          </PhoneChip>
-        </div>
+          {labels[id]}
+        </PhoneChip>
       ))}
     </div>
   );

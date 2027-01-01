@@ -59,7 +59,8 @@ describe('installRoute', () => {
   it('knows where an iPhone keeps its Share button', () => {
     expect(
       installRoute('iphone', 'safari', safariVersion(iphoneSafari26)),
-    ).toBe('iphone-safari');
+    ).toBe('iphone-safari-26');
+    expect(installRoute('iphone', 'safari', 27)).toBe('iphone-safari');
     expect(installRoute('iphone', 'safari', safariVersion(iphoneSafari))).toBe(
       'iphone-safari-old',
     );

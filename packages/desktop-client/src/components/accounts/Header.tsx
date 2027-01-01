@@ -45,6 +45,7 @@ import { FiltersStack } from '#components/filters/FiltersStack';
 import type { SavedFilter } from '#components/filters/SavedFilterMenuButton';
 import { AccountBankStatus } from '#components/guapwise/AccountBankStatus';
 import { AccountSwitcher } from '#components/guapwise/AccountSwitcher';
+import { BankLogo } from '#components/guapwise/BankLogo';
 import { LoanPanel } from '#components/guapwise/LoanPanel';
 import { PayInNPopover } from '#components/guapwise/PayInN';
 import { UndoRedoButtons } from '#components/guapwise/PlanTable';
@@ -791,6 +792,11 @@ function AccountNameField({
             },
           }}
         >
+          {account && !account.closed && (
+            <span style={{ marginRight: 7 }}>
+              <BankLogo account={account} size={28} />
+            </span>
+          )}
           <View
             style={{
               fontSize: 24,

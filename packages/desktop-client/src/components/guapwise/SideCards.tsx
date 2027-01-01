@@ -346,6 +346,8 @@ type CardProps = {
   action?: ReactNode;
   /** Quick fill's card has its own colours, so it stands apart. */
   tone?: 'plain' | 'quick';
+  /** The mark the guides point at. */
+  guide?: string;
   children: ReactNode;
 };
 
@@ -358,11 +360,13 @@ export function Card({
   icon,
   action,
   tone = 'plain',
+  guide,
   children,
 }: CardProps) {
   const [isOpen, setIsOpen] = useState(true);
   return (
     <section
+      data-guide={guide}
       style={{
         flexShrink: 0,
         padding: 18,

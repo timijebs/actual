@@ -58,15 +58,7 @@ export function PlanHeader({
       }}
     >
       <SidebarMenuButton />
-      <div style={{ minWidth: 0 }}>
-        <MonthPicker
-          month={month}
-          monthCount={monthCount}
-          bounds={bounds}
-          onChangeMonth={onChangeMonth}
-        />
-        <MonthNote month={activeMonth} showMonth={monthCount > 1} />
-      </div>
+      {/* In front of the name, so a longer month never pushes them away */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <IconTile
           icon="left"
@@ -81,17 +73,26 @@ export function PlanHeader({
           disabled={!canGoForward}
           onClick={() => onChangeMonth(monthUtils.addMonths(month, 1))}
         />
-        {month !== currentMonth && (
-          <button
-            type="button"
-            onClick={() => onChangeMonth(currentMonth)}
-            className={iconTileClass}
-            style={{ padding: '0 12px', color: gw.gold }}
-          >
-            <Trans>Today</Trans>
-          </button>
-        )}
       </div>
+      <div style={{ minWidth: 0 }}>
+        <MonthPicker
+          month={month}
+          monthCount={monthCount}
+          bounds={bounds}
+          onChangeMonth={onChangeMonth}
+        />
+        <MonthNote month={activeMonth} showMonth={monthCount > 1} />
+      </div>
+      {month !== currentMonth && (
+        <button
+          type="button"
+          onClick={() => onChangeMonth(currentMonth)}
+          className={iconTileClass}
+          style={{ padding: '0 12px', color: gw.gold }}
+        >
+          <Trans>Today</Trans>
+        </button>
+      )}
 
       <div
         style={{

@@ -18,20 +18,22 @@ const art = readFileSync(
   join(client, 'src/components/guapwise/logo.svg'),
   'utf8',
 );
-// The tile behind the artwork: GuapWise's raised aubergine.
+// Tabs, bookmarks, the taskbar and the desktop show the cash by itself. Only
+// phones get a tile behind it (GuapWise's raised aubergine): an iPhone turns
+// see-through parts black, and Android cuts its icons to a shape.
 const BACKGROUND = '#2C1F35';
 
-// [file, size in px, share of the tile the artwork fills]
+// [file, size in px, share of the picture the artwork fills, has a tile]
 const ICONS = [
-  ['icon-16.png', 16, 0.9],
-  ['icon-32.png', 32, 0.86],
-  ['icon-48.png', 48, 0.84],
-  ['apple-touch-icon.png', 180, 0.66],
-  ['icon-192.png', 192, 0.7],
-  ['icon-512.png', 512, 0.7],
+  ['icon-16.png', 16, 1, false],
+  ['icon-32.png', 32, 1, false],
+  ['icon-48.png', 48, 1, false],
+  ['icon-192.png', 192, 0.96, false],
+  ['icon-512.png', 512, 0.96, false],
+  ['apple-touch-icon.png', 180, 0.66, true],
   // Android crops maskable icons to a circle: keep the artwork in the middle.
-  ['maskable-192.png', 192, 0.52],
-  ['maskable-512.png', 512, 0.52],
+  ['maskable-192.png', 192, 0.52, true],
+  ['maskable-512.png', 512, 0.52, true],
 ];
 
 // The cloud container's Chromium. Unset it to use Playwright's own browser.
@@ -40,18 +42,18 @@ const browser = await chromium.launch({
   executablePath: CHROMIUM || undefined,
 });
 const page = await browser.newPage({ deviceScaleFactor: 1 });
-for (const [file, size, share] of ICONS) {
+for (const [file, size, share, hasTile] of ICONS) {
   const inner = Math.round(size * share);
   // Details marked "fine" (the print on the cash) only blur at tab size.
   const drawing =
     size > 32 ? art : art.replace(/<g class="fine">[\s\S]*?<\/g>/, '');
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(
-    `<body style="margin:0;width:${size}px;height:${size}px;display:grid;place-items:center;background:${BACKGROUND}">
+    `<body style="margin:0;width:${size}px;height:${size}px;display:grid;place-items:center;background:${hasTile ? BACKGROUND : 'transparent'}">
       <div style="width:${inner}px;height:${inner}px">${drawing.replace('<svg ', '<svg width="100%" height="100%" ')}</div>
     </body>`,
   );
-  await page.screenshot({ path: join(folder, file), omitBackground: false });
+  await page.screenshot({ path: join(folder, file), omitBackground: !hasTile });
   console.log('wrote', file);
 }
 await browser.close();
@@ -71,7 +73,7 @@ for (const [index, size] of sizes.entries()) {
   head.writeUInt8(size, entry);
   head.writeUInt8(size, entry + 1);
   head.writeUInt16LE(1, entry + 4);
-  head.writeUInt16LE(24, entry + 6);
+  head.writeUInt16LE(32, entry + 6);
   head.writeUInt32LE(images[index].length, entry + 8);
   head.writeUInt32LE(start, entry + 12);
   start += images[index].length;
@@ -83,3 +85,5 @@ for (const file of ['icon-32.png', 'icon-192.png', 'apple-touch-icon.png']) {
   copyFileSync(join(folder, file), join(homePage, 'pictures', file));
 }
 console.log('wrote favicon.ico and the home page copies');
+// Browsers keep an icon until its address changes
+console.log('Now raise ?v= on the icons in index.html and site.webmanifest');

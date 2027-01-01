@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { tsToRelativeTime } from '@actual-app/core/shared/util';
 import type { AccountEntity } from '@actual-app/core/types/models';
 
+import { BankLogo, useBankLogo } from '#components/guapwise/BankLogo';
 import { LinkRow } from '#components/guapwise/phone/ui';
 import { gw } from '#components/guapwise/tokens';
 import { useLocale } from '#hooks/useLocale';
@@ -20,6 +21,7 @@ export function BankSyncAccountsListItem({
 }: BankSyncAccountsListItemProps) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const logo = useBankLogo(account);
   const lastSync = isLinked
     ? tsToRelativeTime(account.last_sync, locale, { capitalize: true })
     : null;
@@ -44,6 +46,7 @@ export function BankSyncAccountsListItem({
           t('Not linked to a bank')
         )
       }
+      tile={logo && <BankLogo account={account} size={42} radius={14} />}
       end={
         <span style={{ color: gw.gold, fontSize: 14, fontWeight: 600 }}>
           {isLinked ? t('Edit') : t('Link account')}

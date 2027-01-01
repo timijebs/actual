@@ -38,9 +38,9 @@ describe('the guide of the demo', () => {
   });
 
   it('goes on to the first thing that is neither done nor skipped', () => {
-    expect(nextDemoStep(['buy'], ['place'])).toBe('move');
+    expect(nextDemoStep(['later', 'buy'], ['place'])).toBe('move');
     expect(
-      nextDemoStep(['place', 'buy', 'move', 'ahead'], ['insights']),
+      nextDemoStep(['place', 'later', 'buy', 'move', 'ahead'], ['insights']),
     ).toBeNull();
   });
 });

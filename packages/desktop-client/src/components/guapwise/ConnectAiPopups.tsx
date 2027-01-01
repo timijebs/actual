@@ -32,6 +32,94 @@ const columnStyle = {
   flexDirection: 'column',
   gap: 12,
 } as const;
+const smallButtonClass = css({
+  flexShrink: 0,
+  minHeight: 32,
+  padding: '0 12px',
+  borderRadius: 8,
+  border: 0,
+  background: gw.tile,
+  color: gw.text,
+  font: 'inherit',
+  fontSize: 13,
+  fontWeight: 600,
+  cursor: 'pointer',
+  '&:hover:not(:disabled)': { background: gw.tileHover },
+  '&:disabled': { opacity: 0.5, cursor: 'default' },
+});
+
+/** Questions to start with, each with a button that copies it. */
+export function ThingsToAsk(popUp: PopUp) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState<string | null>(null);
+  const questions = [
+    t('How did last month go, and what should I change this month?'),
+    t('Can I afford a phone of 400 before my next pay?'),
+    t('I got paid. Help me give all of it a purpose.'),
+    t('Sort the payments that have no category yet.'),
+    t('Which subscriptions could I stop?'),
+    t('What is the quickest way out of my debt?'),
+    t('Schedule my rent, 650 on the 5th of every month.'),
+    t('Tidy up my payees and hide the categories I never use.'),
+  ];
+  return (
+    <GwPopover
+      {...popUp}
+      placement="bottom end"
+      width={400}
+      style={{ padding: 16 }}
+    >
+      <div style={columnStyle}>
+        <h3 style={titleStyle}>
+          <Trans>Things to ask your AI</Trans>
+        </h3>
+        <ul
+          className={scrollAreaClass}
+          style={{
+            margin: 0,
+            padding: 0,
+            listStyle: 'none',
+            maxHeight: 380,
+            overflowY: 'auto',
+          }}
+        >
+          {questions.map(question => (
+            <li
+              key={question}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                padding: '8px 4px 8px 0',
+                borderTop: `1px solid ${gw.line}`,
+                fontSize: 14,
+                lineHeight: 1.4,
+              }}
+            >
+              <span style={{ flex: 1, minWidth: 0 }}>{question}</span>
+              <button
+                type="button"
+                aria-label={t('Copy: {{question}}', { question })}
+                className={smallButtonClass}
+                onClick={() =>
+                  void navigator.clipboard
+                    .writeText(question)
+                    .then(() => setCopied(question))
+                }
+              >
+                {copied === question ? (
+                  <Trans>Copied</Trans>
+                ) : (
+                  <Trans>Copy</Trans>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </GwPopover>
+  );
+}
 
 export function HiddenFromAi({
   accounts,
@@ -382,21 +470,7 @@ function ChangeItem({
           aria-label={t('Undo: {{summary}}', { summary })}
           disabled={isDisabled}
           onClick={onUndo}
-          className={css({
-            flexShrink: 0,
-            minHeight: 32,
-            padding: '0 12px',
-            borderRadius: 8,
-            border: 0,
-            background: gw.tile,
-            color: gw.text,
-            font: 'inherit',
-            fontSize: 13,
-            fontWeight: 600,
-            cursor: 'pointer',
-            '&:hover:not(:disabled)': { background: gw.tileHover },
-            '&:disabled': { opacity: 0.5, cursor: 'default' },
-          })}
+          className={smallButtonClass}
         >
           <Trans>Undo</Trans>
         </button>

@@ -22,6 +22,7 @@ import {
   useAccountTypeLabels,
 } from '#components/guapwise/accountTypes';
 import type { AccountType } from '#components/guapwise/accountTypes';
+import { BankLogo, useBankLogo } from '#components/guapwise/BankLogo';
 import {
   isOpenBudget,
   isOpenOther,
@@ -251,6 +252,7 @@ function AccountRow({
   const [savedType] = useSyncedPref(`guapwise-account-type-${account.id}`);
   const type = accountTypeOf(account, savedType, stored ?? 0);
   const { status } = useBankAccountStatus(account);
+  const logo = useBankLogo(account);
   const isDebt = familyOf(type) === 'loan';
   const balance = stored == null ? null : fx.toBase(account.id, stored);
 
@@ -277,7 +279,11 @@ function AccountRow({
         padding: '10px 0',
       }}
     >
-      <RowTile icon={typeIcons[type] ?? 'card'} />
+      {logo ? (
+        <BankLogo account={account} size={42} radius={14} />
+      ) : (
+        <RowTile icon={typeIcons[type] ?? 'card'} />
+      )}
       <RowText
         title={
           <>

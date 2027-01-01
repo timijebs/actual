@@ -9,12 +9,14 @@ import { useSharedServer } from '#components/guapwise/sync/sharedServer';
 import { useOpenSync } from '#components/guapwise/sync/SyncSettings';
 import { gw } from '#components/guapwise/tokens';
 import { useBankAlerts } from '#components/guapwise/useBankStatus';
+import { useUndoAvailability } from '#components/guapwise/useUndoAvailability';
 import { MOBILE_NAV_SPACE } from '#components/mobile/MobileNavTabs';
 import { Page } from '#components/Page';
 import { useIsSharedServer } from '#components/ServerContext';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useNavigate } from '#hooks/useNavigate';
 import { useSyncedPref } from '#hooks/useSyncedPref';
+import { useUndo } from '#hooks/useUndo';
 import { useDispatch, useSelector } from '#redux';
 
 import { Switch } from './FormRows';
@@ -41,6 +43,8 @@ export function PhoneMore() {
   const isSignedIn = useIsSharedServer();
   const sharedServer = useSharedServer();
   const openSync = useOpenSync();
+  const { undo, redo } = useUndo();
+  const { canUndo, canRedo } = useUndoAvailability();
   const email = useSelector(state => state.user.data?.userName);
 
   if (!isNarrowWidth) {
@@ -119,6 +123,31 @@ export function PhoneMore() {
             note={t('Sort payments automatically')}
             onClick={() => navigate('/rules')}
           />
+        </PhoneCard>
+
+        <PhoneCard>
+          <LinkRow
+            icon="undo"
+            data-guide="phone-undo"
+            title={t('Undo')}
+            note={
+              canUndo
+                ? t('Takes back your last change')
+                : t('Nothing to take back right now')
+            }
+            hasArrow={false}
+            disabled={!canUndo}
+            onClick={undo}
+          />
+          {canRedo && (
+            <LinkRow
+              icon="redo"
+              title={t('Redo')}
+              note={t('Brings back what you took back')}
+              hasArrow={false}
+              onClick={redo}
+            />
+          )}
         </PhoneCard>
 
         <PhoneCard>

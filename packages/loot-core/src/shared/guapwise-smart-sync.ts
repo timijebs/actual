@@ -466,6 +466,7 @@ export type OpenBill = {
   dueDate: string;
   /** The occurrence after this one, so weekly bills do not mix up. */
   nextDate: string | null;
+  category?: string | null;
 };
 
 const BILL_EARLY_DAYS = 3;
@@ -473,8 +474,55 @@ const BILL_LATE_DAYS = 8;
 
 type BillPayment = Pick<
   PastEntry,
-  'id' | 'date' | 'account' | 'amount' | 'payee' | 'payeeName' | 'bankName'
+  | 'id'
+  | 'date'
+  | 'account'
+  | 'amount'
+  | 'payee'
+  | 'payeeName'
+  | 'bankName'
+  | 'category'
 >;
+
+/** Until how many days after its date a payment can be for a bill. */
+function lateDaysFor(bill: Pick<OpenBill, 'dueDate' | 'nextDate'>) {
+  return bill.nextDate
+    ? Math.min(
+        BILL_LATE_DAYS,
+        Math.floor(daysBetween(bill.nextDate, bill.dueDate) / 2),
+      )
+    : BILL_LATE_DAYS;
+}
+
+/** Whether a payment of this day is for the date a bill is waiting for. */
+export function isForDate(
+  bill: Pick<OpenBill, 'dueDate' | 'nextDate'>,
+  date: string,
+) {
+  const room = lateDaysFor(bill);
+  const days = daysBetween(date, bill.dueDate);
+  return (
+    days >= -room &&
+    (bill.nextDate == null ||
+      days < daysBetween(bill.nextDate, bill.dueDate) - room)
+  );
+}
+
+/** The closest payment first: by price, then by day. */
+export function byFitToBill(
+  bill: Pick<OpenBill, 'amountFrom' | 'amountTo' | 'dueDate'>,
+) {
+  const middle = (bill.amountFrom + bill.amountTo) / 2;
+  // A tenth of the price off counts like being two days off
+  const distance = (payment: Pick<PastEntry, 'amount' | 'date'>) =>
+    Math.min(5, Math.abs(payment.amount - middle) / Math.abs(middle || 1)) *
+      20 +
+    Math.abs(daysBetween(payment.date, bill.dueDate));
+  return (
+    a: Pick<PastEntry, 'amount' | 'date'>,
+    b: Pick<PastEntry, 'amount' | 'date'>,
+  ) => distance(a) - distance(b);
+}
 
 /**
  * Pairs open bills with bank entries that paid them. The bank's name for a
@@ -497,12 +545,14 @@ export function matchBills(
 
   for (const bill of bills) {
     const middle = (bill.amountFrom + bill.amountTo) / 2;
-    const lateDays = bill.nextDate
-      ? Math.min(
-          BILL_LATE_DAYS,
-          Math.floor(daysBetween(bill.nextDate, bill.dueDate) / 2),
-        )
-      : BILL_LATE_DAYS;
+    const lateDays = lateDaysFor(bill);
+    // The bank's names for it on the payments it had before
+    const knownNames = new Set(
+      past
+        .filter(entry => entry.schedule === bill.id)
+        .map(entry => bankNameKey(entry.bankName))
+        .filter(Boolean),
+    );
 
     for (const payment of payments) {
       if (bill.account != null && payment.account !== bill.account) continue;
@@ -512,6 +562,7 @@ export function matchBills(
 
       const isNamed =
         (bill.payee != null && payment.payee === bill.payee) ||
+        knownNames.has(bankNameKey(payment.bankName)) ||
         bill.names.some(
           name =>
             isSameName(payment.bankName, name) ||
@@ -543,10 +594,18 @@ export function matchBills(
           Math.abs(entry.amount - payment.amount) >
             Math.abs(payment.amount) * 0.02,
       );
+      // Unless it is this very price to the cent, an uneven one, in the
+      // bill's own category: the bike rides and the bus pass of one company
+      const isTellingPrice =
+        bill.category != null &&
+        payment.category === bill.category &&
+        bill.amountFrom === bill.amountTo &&
+        payment.amount === bill.amountFrom &&
+        payment.amount % 100 !== 0;
       if (
         (isNamed && isNearPrice) ||
         isAlike ||
-        (isSamePrice && !isShop && days <= 4)
+        (isSamePrice && (!isShop || isTellingPrice) && days <= 4)
       ) {
         pairs.push({
           bill,

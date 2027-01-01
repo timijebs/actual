@@ -39,6 +39,8 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { css } from '@emotion/css';
 
+import { GwPopover } from '#components/guapwise/GwPopover';
+import { SelectionMenu } from '#components/guapwise/SelectionMenu';
 import { useFormat } from '#hooks/useFormat';
 import type { FormatType } from '#hooks/useFormat';
 import { useMergedRefs } from '#hooks/useMergedRefs';
@@ -873,6 +875,12 @@ type SelectedItemsButtonProps<Name extends string> = {
   barRef?: Ref<HTMLDivElement>;
 };
 
+const SELECTION_MENU_WIDTH = 330;
+
+function isSameItem<Name>(item: MenuItem<Name>, name: Name) {
+  return typeof item === 'object' && 'name' in item && item.name === name;
+}
+
 export function SelectedItemsButton<Name extends string>({
   id,
   name,
@@ -937,15 +945,11 @@ export function SelectedItemsButton<Name extends string>({
       />
     );
     const contextItems: MenuItem<Name>[] = [
-      ...quickActions.map(action => ({
-        name: action.name,
-        text: action.text,
-      })),
+      ...quickActions
+        .filter(action => !items.some(item => isSameItem(item, action.name)))
+        .map(action => ({ name: action.name, text: action.text })),
+      ...items,
     ];
-    if (quickActions.length > 0) {
-      contextItems.push(Menu.line);
-    }
-    contextItems.push(...items);
     return (
       <View
         ref={barRef}
@@ -997,27 +1001,24 @@ export function SelectedItemsButton<Name extends string>({
         >
           <Trans>··· More</Trans>
         </Button>
-        <Popover
+        <GwPopover
           triggerRef={triggerRef}
           placement="top"
-          style={{
-            width: 220,
-            padding: 0,
-            backgroundColor: theme.menuBackground,
-          }}
+          width={SELECTION_MENU_WIDTH}
+          style={{ padding: 10 }}
           isOpen={menuOpen}
           onOpenChange={() => setMenuOpen(false)}
           data-testid={id + '-select-tooltip'}
         >
-          <Menu
-            onMenuSelect={menuName => {
-              onSelect(menuName, [...selectedItems]);
-              setMenuOpen(false);
-            }}
+          <SelectionMenu<Name>
             items={items}
-            footer={footer}
+            onPick={menuName => {
+              setMenuOpen(false);
+              onSelect(menuName, [...selectedItems]);
+            }}
           />
-        </Popover>
+          {footer}
+        </GwPopover>
         {/* In the page itself: the bar's transform would move a fixed spot. */}
         {createPortal(
           <div
@@ -1033,27 +1034,24 @@ export function SelectedItemsButton<Name extends string>({
           />,
           document.body,
         )}
-        <Popover
+        <GwPopover
           triggerRef={pointRef}
           placement="bottom start"
-          style={{
-            width: 220,
-            padding: 0,
-            backgroundColor: theme.menuBackground,
-          }}
+          width={SELECTION_MENU_WIDTH}
+          style={{ padding: 10 }}
           isOpen={menuPoint !== null}
           onOpenChange={() => setMenuPoint(null)}
           data-testid={id + '-context-menu'}
         >
-          <Menu<Name>
-            onMenuSelect={menuName => {
+          <SelectionMenu<Name>
+            items={contextItems}
+            onPick={menuName => {
               setMenuPoint(null);
               onSelect(menuName, [...selectedItems]);
             }}
-            items={contextItems}
-            footer={footer}
           />
-        </Popover>
+          {footer}
+        </GwPopover>
       </View>
     );
   }

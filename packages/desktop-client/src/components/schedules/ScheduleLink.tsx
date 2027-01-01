@@ -48,8 +48,9 @@ export function ScheduleLink({
 
   async function onSelect(scheduleId: string) {
     if (ids?.length > 0) {
-      await send('transactions-batch-update', {
-        updated: ids.map(id => ({ id, schedule: scheduleId })),
+      await send('guapwise/bill-link-payments', {
+        id: scheduleId,
+        transactionIds: [...ids],
       });
       onScheduleLinked?.(schedules.find(s => s.id === scheduleId));
     }

@@ -4,6 +4,13 @@ import * as sheet from '#server/sheet';
 import { AI_TOOLS, checkToolArgs } from '#shared/guapwise-ai';
 import type { AiAccess, AiChange, AiToolName } from '#shared/guapwise-ai';
 
+import {
+  addAccount,
+  closeAccount,
+  editAccount,
+  reopenAccount,
+  setAccountBalance,
+} from './guapwise-ai-accounts';
 import { undoCells } from './guapwise-ai-changes';
 import { AiToolError, loadContext } from './guapwise-ai-data';
 import type { AiContext } from './guapwise-ai-data';
@@ -11,56 +18,96 @@ import {
   addTransactions,
   assignMoney,
   moveMoney,
+  removeTransactions,
   setTarget,
   updateTransactions,
 } from './guapwise-ai-edit';
 import {
   getBudgetMonth,
+  getNetWorth,
   getOutlook,
   getOverview,
   getSpending,
   listAccounts,
   listBills,
+  listPayees,
+  listRules,
   listTransactions,
 } from './guapwise-ai-look';
+import {
+  addBill,
+  addPayInN,
+  editBill,
+  payPayInN,
+  removeBill,
+  trackRefund,
+} from './guapwise-ai-plans';
+import {
+  addCategories,
+  addRule,
+  editCategory,
+  editCategoryGroup,
+  mergePayees,
+  pauseTarget,
+  quickFill,
+  removeRule,
+  renamePayee,
+  writeNote,
+} from './guapwise-ai-setup';
 
 export { AiToolError };
 
-type Args<T extends (context: AiContext, args: never) => unknown> =
-  Parameters<T>[1];
+type Run<T> = (context: AiContext, args: object) => Promise<T>;
 
-const LOOK = {
-  get_overview: getOverview,
-  list_accounts: listAccounts,
-  get_budget_month: (context: AiContext, args: object) =>
-    getBudgetMonth(context, args),
-  list_transactions: (context: AiContext, args: object) =>
-    listTransactions(context, args),
-  get_spending: (context: AiContext, args: object) =>
-    getSpending(context, args as Args<typeof getSpending>),
-  list_bills: (context: AiContext, args: object) => listBills(context, args),
-  get_outlook: (context: AiContext, args: object) => getOutlook(context, args),
-};
-
-const CHANGE = {
-  add_transactions: (context: AiContext, args: object) =>
-    addTransactions(context, args as Args<typeof addTransactions>),
-  update_transactions: (context: AiContext, args: object) =>
-    updateTransactions(context, args as Args<typeof updateTransactions>),
-  assign_money: (context: AiContext, args: object) =>
-    assignMoney(context, args as Args<typeof assignMoney>),
-  move_money: (context: AiContext, args: object) =>
-    moveMoney(context, args as Args<typeof moveMoney>),
-  set_target: (context: AiContext, args: object) =>
-    setTarget(context, args as Args<typeof setTarget>),
-};
-
-function isIn<T extends object>(
-  tools: T,
-  name: string,
-): name is keyof T & string {
-  return Object.hasOwn(tools, name);
+/** The arguments fit: `runAiTool` checks them against the tool's schema. */
+function checked<Args extends object, T>(
+  run: (context: AiContext, args: Args) => Promise<T>,
+): Run<T> {
+  return (context, args) => run(context, args as Args);
 }
+
+const LOOK: Partial<Record<AiToolName, Run<object>>> = {
+  get_overview: checked(getOverview),
+  list_accounts: checked(listAccounts),
+  get_budget_month: checked(getBudgetMonth),
+  list_transactions: checked(listTransactions),
+  get_spending: checked(getSpending),
+  list_bills: checked(listBills),
+  get_outlook: checked(getOutlook),
+  get_net_worth: checked(getNetWorth),
+  list_payees: checked(listPayees),
+  list_rules: checked(listRules),
+};
+
+const CHANGE: Partial<Record<AiToolName, Run<AiToolReply>>> = {
+  add_transactions: checked(addTransactions),
+  update_transactions: checked(updateTransactions),
+  remove_transactions: checked(removeTransactions),
+  assign_money: checked(assignMoney),
+  move_money: checked(moveMoney),
+  quick_fill: checked(quickFill),
+  set_target: checked(setTarget),
+  pause_target: checked(pauseTarget),
+  add_bill: checked(addBill),
+  edit_bill: checked(editBill),
+  remove_bill: checked(removeBill),
+  track_refund: checked(trackRefund),
+  add_pay_in_n: checked(addPayInN),
+  pay_pay_in_n: checked(payPayInN),
+  add_account: checked(addAccount),
+  edit_account: checked(editAccount),
+  set_account_balance: checked(setAccountBalance),
+  close_account: checked(closeAccount),
+  reopen_account: checked(reopenAccount),
+  add_categories: checked(addCategories),
+  edit_category: checked(editCategory),
+  edit_category_group: checked(editCategoryGroup),
+  write_note: checked(writeNote),
+  rename_payee: checked(renamePayee),
+  merge_payees: checked(mergePayees),
+  add_rule: checked(addRule),
+  remove_rule: checked(removeRule),
+};
 
 export type AiToolReply = { result: object; change: AiChange | null };
 
@@ -80,14 +127,13 @@ export async function runAiTool(
       'This connection can only look. The user can allow changes in GuapWise under Settings, Connect your AI.',
     );
   }
-  // Checked against the schema, so the casts above hold
   const problem = checkToolArgs(tool, args);
   if (problem) throw new AiToolError(problem);
   const context = await loadContext(access);
-  if (isIn(LOOK, name)) {
-    return { result: await LOOK[name](context, args), change: null };
-  }
-  if (isIn(CHANGE, name)) return CHANGE[name](context, args);
+  const look = LOOK[name];
+  if (look) return { result: await look(context, args), change: null };
+  const changing = CHANGE[name];
+  if (changing) return changing(context, args);
   throw new AiToolError(`There is no tool called ${name} here.`);
 }
 

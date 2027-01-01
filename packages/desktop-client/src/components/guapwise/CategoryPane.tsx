@@ -401,7 +401,7 @@ export function TargetCard({
   const give = Math.min(need, Math.max(0, unassigned));
 
   return (
-    <Card title={t('Target')}>
+    <Card title={t('Target')} guide="target-card">
       {isEditing && (
         <TargetEditor
           categoryId={category.id}
