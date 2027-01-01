@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { AnimatedLoading } from '@actual-app/components/icons/AnimatedLoading';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type {
@@ -48,10 +49,10 @@ import { envelopeBudget, uncategorizedCount } from '#spreadsheet/bindings';
 
 import { EditCategories } from './EditCategories';
 import { PhoneIcon } from './icons';
+import { MonthStrip, ownSwipe, useMonthSwipe } from './MonthSwipe';
 import {
   CategoryRing,
   chipRow,
-  IconButton,
   LinkRow,
   Money,
   PAGE_SIDE,
@@ -73,6 +74,7 @@ import { useCategoryMenus } from './useCategoryMenus';
 export function PhoneBudget() {
   const { t } = useTranslation();
   const locale = useLocale();
+  const { width } = useResponsive();
   const dispatch = useDispatch();
   const spreadsheet = useSpreadsheet();
   const currentMonth = monthUtils.currentMonth();
@@ -84,17 +86,33 @@ export function PhoneBudget() {
   const [month, setMonth] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const wanted = bounds ? clampMonth(monthPref, bounds) : null;
+  const start = bounds?.start ?? '';
+  const end = bounds?.end ?? '';
+  const { titleRef, pageRef, titleSwipe, pageSwipe } = useMonthSwipe({
+    month,
+    start,
+    end,
+    onChange: setMonthPref,
+  });
 
   useEffect(() => {
     if (!wanted) return;
     let isCurrent = true;
     void prewarmMonth('envelope', spreadsheet, wanted).then(() => {
-      if (isCurrent) setMonth(wanted);
+      if (!isCurrent) return;
+      setMonth(wanted);
+      // The months beside it, so that a swipe finds them ready
+      for (const step of [1, -1]) {
+        const beside = monthUtils.addMonths(wanted, step);
+        if (beside >= start && beside <= end) {
+          void prewarmMonth('envelope', spreadsheet, beside);
+        }
+      }
     });
     return () => {
       isCurrent = false;
     };
-  }, [spreadsheet, wanted]);
+  }, [spreadsheet, wanted, start, end]);
 
   if (!month || !bounds || !categories) {
     return (
@@ -114,66 +132,64 @@ export function PhoneBudget() {
   }
 
   const isThisYear = month.slice(0, 4) === currentMonth.slice(0, 4);
+  const longName = monthUtils.format(month, 'MMMM', locale);
+  // The whole name where it fits beside its neighbours, Undo, Redo and Help
+  const isRoomy = longName.length * 14.5 + 26 <= width - 272;
+  const name = isThisYear
+    ? isRoomy
+      ? longName
+      : monthUtils.format(month, 'MMM', locale)
+    : monthUtils.format(month, 'MMM yyyy', locale);
 
   return (
     <Page
       padding={0}
       header={
         <MobilePageHeader
+          swipe={titleSwipe}
           title={
-            <button
-              type="button"
-              data-month={month}
-              aria-label={t('{{month}}: choose a month and more', {
-                month: monthUtils.format(month, 'MMMM yyyy', locale),
-              })}
-              onClick={() =>
-                dispatch(
-                  pushModal({
-                    modal: {
-                      name: 'guapwise-phone-month',
-                      options: {
-                        month,
-                        onEditOrder: () => setIsEditing(true),
-                      },
-                    },
-                  }),
-                )
-              }
-              className={pressable}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                fontSize: 'min(25px, 6.2vw)',
-                whiteSpace: 'nowrap',
-              }}
+            <MonthStrip
+              ref={titleRef}
+              month={month}
+              start={start}
+              end={end}
+              onChange={setMonthPref}
             >
-              {monthUtils.format(
-                month,
-                isThisYear ? 'MMMM' : 'MMM yyyy',
-                locale,
-              )}
-              <span style={{ color: gw.muted }}>
-                <PhoneIcon name="down" size={20} weight={2.4} />
-              </span>
-            </button>
-          }
-          rightContent={
-            <div style={{ display: 'flex', gap: 6 }}>
-              <IconButton
-                icon="left"
-                label={t('Previous month')}
-                disabled={month <= bounds.start}
-                onClick={() => setMonthPref(monthUtils.subMonths(month, 1))}
-              />
-              <IconButton
-                icon="right"
-                label={t('Next month')}
-                disabled={month >= bounds.end}
-                onClick={() => setMonthPref(monthUtils.addMonths(month, 1))}
-              />
-            </div>
+              <button
+                type="button"
+                data-month={month}
+                aria-label={t('{{month}}: choose a month and more', {
+                  month: monthUtils.format(month, 'MMMM yyyy', locale),
+                })}
+                onClick={() =>
+                  dispatch(
+                    pushModal({
+                      modal: {
+                        name: 'guapwise-phone-month',
+                        options: {
+                          month,
+                          onEditOrder: () => setIsEditing(true),
+                        },
+                      },
+                    }),
+                  )
+                }
+                className={pressable}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  flexShrink: 0,
+                  fontSize: 'min(25px, 6.2vw)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {name}
+                <span style={{ color: gw.muted }}>
+                  <PhoneIcon name="down" size={20} weight={2.4} />
+                </span>
+              </button>
+            </MonthStrip>
           }
         />
       }
@@ -184,27 +200,31 @@ export function PhoneBudget() {
             await dispatch(sync());
           }}
         >
-          <div
-            data-testid="budget-table"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 14,
-              minHeight: '100vh',
-              boxSizing: 'border-box',
-              padding: `4px ${PAGE_SIDE}px ${MOBILE_NAV_SPACE}`,
-              background: gw.page,
-              color: gw.text,
-              fontFamily: gw.font,
-            }}
-          >
-            <UnassignedCard month={month} />
-            <Notices />
-            <CategoryGroups
-              month={month}
-              groups={categories.grouped}
-              onEdit={() => setIsEditing(true)}
-            />
+          {/* Sideways belongs to the months */}
+          <div {...pageSwipe} style={{ touchAction: 'pan-y' }}>
+            <div
+              ref={pageRef}
+              data-testid="budget-table"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 14,
+                minHeight: '100vh',
+                boxSizing: 'border-box',
+                padding: `4px ${PAGE_SIDE}px ${MOBILE_NAV_SPACE}`,
+                background: gw.page,
+                color: gw.text,
+                fontFamily: gw.font,
+              }}
+            >
+              <UnassignedCard month={month} />
+              <Notices />
+              <CategoryGroups
+                month={month}
+                groups={categories.grouped}
+                onEdit={() => setIsEditing(true)}
+              />
+            </div>
           </div>
         </PullToRefresh>
       </SheetNameProvider>
@@ -509,6 +529,7 @@ function CategoryGroups({
   return (
     <>
       <div
+        {...ownSwipe}
         className={chipRow}
         // Nothing to narrow down yet in a new budget
         style={{ display: filters.length === 0 ? 'none' : undefined }}

@@ -8,6 +8,7 @@ import { css } from '@emotion/css';
 
 import { ScheduledTransactionPopover } from '#components/guapwise/ScheduledTransactionPopover';
 import { gw } from '#components/guapwise/tokens';
+import { useSnoozed } from '#components/guapwise/useSnoozed';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { getFirstDayOfWeekIdx } from '#components/select/getFirstDayOfWeek';
 import { useCategories } from '#hooks/useCategories';
@@ -57,6 +58,7 @@ export function BillsCalendar({ accountIds }: { accountIds: string[] | null }) {
   // the first bills of the next one.
   const { data: outlook } = useOutlook(monthsAhead + 2, accountIds);
   const targets = useCategoryTargets();
+  const { ids: pausedIds } = useSnoozed(month);
   const [firstDayPref] = useSyncedPref('firstDayOfWeekIdx');
   const triggerRef = useRef<HTMLElement | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -67,6 +69,7 @@ export function BillsCalendar({ accountIds }: { accountIds: string[] | null }) {
         month,
         accountIds,
         targets,
+        pausedIds,
         today: monthUtils.currentDay(),
         firstDay: getFirstDayOfWeekIdx(firstDayPref),
       })

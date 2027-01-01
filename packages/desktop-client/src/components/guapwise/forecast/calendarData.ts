@@ -123,6 +123,7 @@ export function buildCalendar({
   month,
   accountIds,
   targets,
+  pausedIds = [],
   today,
   firstDay,
 }: {
@@ -131,6 +132,8 @@ export function buildCalendar({
   /** The accounts chosen in Insights; null for all of them. */
   accountIds: string[] | null;
   targets: readonly CategoryTargets[];
+  /** Categories whose target is paused in `month`: nothing falls due. */
+  pausedIds?: readonly string[];
   today: string;
   /** The day weeks start on; 0 is Sunday. Left out: Monday. */
   firstDay?: number;
@@ -198,6 +201,7 @@ export function buildCalendar({
   }
 
   for (const category of targets) {
+    if (pausedIds.includes(category.categoryId)) continue;
     const target = targetForMonth(category.targets, month);
     if (!target) continue;
     for (const date of targetDueDays(target, month)) {
