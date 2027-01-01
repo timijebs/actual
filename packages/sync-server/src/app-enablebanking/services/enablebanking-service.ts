@@ -371,9 +371,9 @@ export const enableBankingService = {
     return request<unknown>('GET', '/application');
   },
 
-  async getAspsps(country?: string): Promise<EnableBankingAspsp[]> {
+  async getAspsps(country?: string): Promise<{ aspsps: EnableBankingAspsp[] }> {
     const query = country ? `?country=${encodeURIComponent(country)}` : '';
-    return request<EnableBankingAspsp[]>('GET', `/aspsps${query}`);
+    return request<{ aspsps: EnableBankingAspsp[] }>('GET', `/aspsps${query}`);
   },
 
   async startAuth(

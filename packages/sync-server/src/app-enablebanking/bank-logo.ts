@@ -47,7 +47,9 @@ export async function getBankLogo(
   name: string,
   country: string | null,
 ): Promise<string | null> {
-  const banks = await enableBankingService.getAspsps(country ?? undefined);
+  const { aspsps: banks } = await enableBankingService.getAspsps(
+    country ?? undefined,
+  );
   const wanted = name.trim().toLowerCase();
   const bank = banks.find(each => each.name.trim().toLowerCase() === wanted);
   const url = logoUrl(bank?.logo);
