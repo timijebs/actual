@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { ErrorBoundary, useErrorBoundary } from 'react-error-boundary';
@@ -66,6 +66,9 @@ import { Modals } from './Modals';
 import { SidebarProvider } from './sidebar/SidebarProvider';
 import { UpdateNotification } from './UpdateNotification';
 
+/** The app starts once per page, even if React mounts it again. */
+let hasStarted = false;
+
 function AppInner() {
   const [budgetId] = useMetadataPref('id');
   const [cloudFileId] = useMetadataPref('cloudFileId');
@@ -78,12 +81,12 @@ function AppInner() {
     setI18NextLanguage(null);
   }, []);
 
-  const isInitialized = useRef(false);
   useEffect(() => {
-    if (isInitialized.current) {
+    // Once per page: a second start never finishes connecting
+    if (hasStarted) {
       return;
     }
-    isInitialized.current = true;
+    hasStarted = true;
     const addressAtStart = window.location.href;
     rememberCountryFromAddress();
     rememberInviteFromAddress();
@@ -284,9 +287,8 @@ export function App() {
                     }}
                   >
                     <View
-                      key={
-                        hiddenScrollbars ? 'hidden-scrollbars' : 'scrollbars'
-                      }
+                      // No key here: a new one would start the whole app again
+                      data-scrollbars={hiddenScrollbars ? 'hidden' : 'shown'}
                       style={{
                         flexGrow: 1,
                         overflow: 'hidden',
