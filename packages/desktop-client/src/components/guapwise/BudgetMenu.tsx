@@ -10,6 +10,7 @@ import {
   closeAndCreateBudget,
   closeBudget,
 } from '#budgetfiles/budgetfilesSlice';
+import { useIsSharedServer } from '#components/ServerContext';
 import { useNavigate } from '#hooks/useNavigate';
 import { useDispatch } from '#redux';
 import { isTouchDevice } from '#util/isTouchDevice';
@@ -18,6 +19,8 @@ import { GuapwiseLogoTile } from './GuapwiseLogo';
 import { GwPopover } from './GwPopover';
 import { PhoneIcon } from './phone/icons';
 import { menuRowClass } from './SelectionMenu';
+import { useSharedServer } from './sync/sharedServer';
+import { useOpenSync } from './sync/SyncSettings';
 import { gw } from './tokens';
 
 type BudgetMenuProps = {
@@ -35,6 +38,9 @@ export function BudgetMenu({ isOpen, onOpenChange }: BudgetMenuProps) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const sharedServer = useSharedServer();
+  const isSignedIn = useIsSharedServer();
+  const openSync = useOpenSync();
 
   return (
     <>
@@ -101,6 +107,21 @@ export function BudgetMenu({ isOpen, onOpenChange }: BudgetMenuProps) {
           </span>
           <Trans>All budgets</Trans>
         </button>
+        {sharedServer && !isSignedIn && (
+          <button
+            type="button"
+            className={menuRowClass}
+            onClick={() => {
+              onOpenChange(false);
+              openSync();
+            }}
+          >
+            <span style={{ color: gw.muted, display: 'flex' }}>
+              <PhoneIcon name="cloud" size={18} />
+            </span>
+            <Trans>Sign in for laptop and phone</Trans>
+          </button>
+        )}
       </GwPopover>
     </>
   );
